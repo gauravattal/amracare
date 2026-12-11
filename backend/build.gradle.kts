@@ -9,7 +9,8 @@ plugins {
 group = "in.amracare"
 version = "0.1.0-SNAPSHOT"
 
-java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
+// Java 25 in production; `-PjavaVersion=21` builds on a machine that only has JDK 21.
+java { toolchain { languageVersion = JavaLanguageVersion.of((findProperty("javaVersion") ?: "25").toString().toInt()) } }
 
 repositories { mavenCentral() }
 
@@ -34,7 +35,7 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.modulith:spring-modulith-starter-test")
     testImplementation("com.tngtech.archunit:archunit-junit5:1.4.1")
-    testImplementation("org.testcontainers:postgresql")
+    testImplementation("org.testcontainers:testcontainers-postgresql")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

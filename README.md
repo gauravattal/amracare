@@ -21,9 +21,9 @@ cd web && pnpm install && pnpm dev
 
 | Task | Status |
 |---|---|
-| DEV-001 Monorepo | Scaffolded. Web builds; backend build needs Maven Central access |
+| DEV-001 Monorepo | Done. Backend `gradle build` and web `pnpm build` pass |
 | DEV-003 Local Compose | Written |
-| DEV-004 Module skeletons + ArchUnit | Packages and ArchUnit/Modulith test written |
+| DEV-004 Module skeletons + boundary test | Done; Spring Modulith verify passes |
 | DEV-005 Shared kernel | Money, ids, IST clock written with unit tests |
 | DEV-006 Tenancy + row-level security | Migration V1 written and tested on PostgreSQL |
 | DEV-002, 007 to 017 | Not started |
