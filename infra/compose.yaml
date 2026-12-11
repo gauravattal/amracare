@@ -1,0 +1,32 @@
+# DEV-003: everything the backend needs, for local development only. `docker compose -f infra/compose.yaml up -d`
+name: amracare
+services:
+  postgres:
+    image: postgres:18
+    environment: { POSTGRES_PASSWORD: postgres }
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql, ./db-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "postgres"], interval: 5s, retries: 10 }
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    command: start-dev --http-port 8180
+    environment: { KC_BOOTSTRAP_ADMIN_USERNAME: admin, KC_BOOTSTRAP_ADMIN_PASSWORD: admin }
+    ports: ["8180:8180"]
+  rabbitmq:
+    image: rabbitmq:4-management
+    ports: ["5672:5672", "15672:15672"]
+  valkey:
+    image: valkey/valkey:8
+    ports: ["6379:6379"]
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    command: server -s3
+    ports: ["8333:8333"]
+  gotenberg:
+    image: gotenberg/gotenberg:8
+    ports: ["3000:3000"]
+  wiremock:                      # fake WhatsApp, SMS and payment gateways
+    image: wiremock/wiremock:3.13.0
+    ports: ["8089:8080"]
+volumes:
+  pgdata:

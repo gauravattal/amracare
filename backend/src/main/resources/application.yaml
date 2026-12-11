@@ -1,0 +1,12 @@
+spring:
+  application.name: amracare
+  datasource:
+    url: jdbc:postgresql://localhost:5432/amracare
+    username: amracare_app        # the app role: no BYPASSRLS, no DELETE on audit tables
+    password: ${DB_PASSWORD:amracare}
+  flyway:
+    user: amracare_owner          # migrations run as the owner role
+    password: ${DB_OWNER_PASSWORD:amracare}
+  security.oauth2.resourceserver.jwt.issuer-uri: http://localhost:8180/realms/amracare
+  jackson.time-zone: Asia/Kolkata
+management.endpoints.web.exposure.include: health,info
