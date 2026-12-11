@@ -1,0 +1,23 @@
+package in.amracare.identity;
+
+import java.util.UUID;
+
+/** The single place that answers "may this person do this, at this branch?". */
+public final class Access {
+    private Access() {}
+
+    public static boolean can(CurrentUser user, Permission p, UUID facilityId) {
+        if (user == null || facilityId == null || !user.facilityIds().contains(facilityId)) return false;
+        return user.roles().stream().anyMatch(r -> r.permissions().contains(p));
+    }
+
+    public static void require(CurrentUser user, Permission p, UUID facilityId) {
+        if (!can(user, p, facilityId)) throw new Denied(p);
+    }
+
+    /** Becomes HTTP 403 with an RFC 9457 body naming the missing permission. */
+    public static final class Denied extends RuntimeException {
+        public final Permission permission;
+        Denied(Permission p) { super("not allowed: " + p); this.permission = p; }
+    }
+}

@@ -1,0 +1,145 @@
+{
+  "realm": "amracare",
+  "enabled": true,
+  "displayName": "AmraCare",
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "en",
+    "mr",
+    "hi"
+  ],
+  "defaultLocale": "en",
+  "accessTokenLifespan": 900,
+  "ssoSessionIdleTimeout": 43200,
+  "ssoSessionMaxLifespan": 43200,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "permanentLockout": false,
+  "passwordPolicy": "length(10) and notUsername and passwordHistory(3)",
+  "sslRequired": "external",
+  "roles": {
+    "realm": [
+      {
+        "name": "reception",
+        "description": "AmraCare reception"
+      },
+      {
+        "name": "doctor",
+        "description": "AmraCare doctor"
+      },
+      {
+        "name": "nurse",
+        "description": "AmraCare nurse"
+      },
+      {
+        "name": "pharmacist",
+        "description": "AmraCare pharmacist"
+      },
+      {
+        "name": "billing",
+        "description": "AmraCare billing"
+      },
+      {
+        "name": "admin",
+        "description": "AmraCare admin"
+      },
+      {
+        "name": "owner",
+        "description": "AmraCare owner"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "amracare-web",
+      "name": "AmraCare staff web app",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "redirectUris": [
+        "http://localhost:5173/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "tenant_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "tenant_id",
+            "claim.name": "tenant_id",
+            "jsonType.label": "String",
+            "multivalued": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "facility_ids",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "facility_ids",
+            "claim.name": "facility_ids",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"unmanagedAttributePolicy\": \"ADMIN_EDIT\", \"attributes\": [{\"name\": \"username\", \"displayName\": \"${username}\", \"validations\": {\"length\": {\"min\": 3, \"max\": 255}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\"]}}, {\"name\": \"email\", \"displayName\": \"${email}\", \"validations\": {\"email\": {}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}}, {\"name\": \"firstName\", \"displayName\": \"${firstName}\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}}, {\"name\": \"lastName\", \"displayName\": \"${lastName}\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}}, {\"name\": \"tenant_id\", \"displayName\": \"Hospital (tenant) id\", \"permissions\": {\"view\": [\"admin\"], \"edit\": [\"admin\"]}}, {\"name\": \"facility_ids\", \"displayName\": \"Branches\", \"multivalued\": true, \"permissions\": {\"view\": [\"admin\"], \"edit\": [\"admin\"]}}, {\"name\": \"phone_number\", \"displayName\": \"Mobile number\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\"]}}]}"
+          ]
+        }
+      }
+    ]
+  },
+  "users": [
+    {
+      "username": "demo.doctor",
+      "enabled": true,
+      "firstName": "Demo",
+      "lastName": "Doctor",
+      "email": "demo.doctor@amracare.example",
+      "emailVerified": true,
+      "attributes": {
+        "tenant_id": [
+          "0193b7a0-0000-7000-8000-00000000000a"
+        ],
+        "facility_ids": [
+          "0193b7a0-0000-7000-8000-0000000000f1"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "change-me-local-only",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "doctor"
+      ]
+    }
+  ]
+}

@@ -9,7 +9,8 @@ services:
     healthcheck: { test: ["CMD", "pg_isready", "-U", "postgres"], interval: 5s, retries: 10 }
   keycloak:
     image: quay.io/keycloak/keycloak:26.4
-    command: start-dev --http-port 8180
+    command: start-dev --http-port 8180 --import-realm   # loads infra/keycloak/amracare-realm.json (DEV-007)
+    volumes: [./keycloak:/opt/keycloak/data/import:ro]
     environment: { KC_BOOTSTRAP_ADMIN_USERNAME: admin, KC_BOOTSTRAP_ADMIN_PASSWORD: admin }
     ports: ["8180:8180"]
   rabbitmq:

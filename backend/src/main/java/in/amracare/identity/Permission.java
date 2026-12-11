@@ -1,0 +1,12 @@
+package in.amracare.identity;
+
+/** Things a person can do. Checked on every API call; the menu in the apps follows the same list. */
+public enum Permission {
+    PATIENT_REGISTER, PATIENT_READ, PATIENT_READ_CLINICAL,
+    QUEUE_MANAGE, CONSULT_WRITE, PRESCRIPTION_WRITE,
+    VITALS_WRITE, BED_MANAGE, DISCHARGE_SIGN,
+    STOCK_READ, STOCK_ADJUST, DISPENSE,
+    BILL_CREATE, PAYMENT_COLLECT, BILL_DISCOUNT, BILL_CANCEL,
+    CLAIM_MANAGE, PAYROLL_VIEW, PAYROLL_APPROVE,
+    REPORTS_VIEW, AUDIT_VIEW, STAFF_MANAGE
+}

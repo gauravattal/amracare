@@ -1,0 +1,30 @@
+package in.amracare.identity;
+
+import java.util.EnumSet;
+import java.util.Set;
+import static in.amracare.identity.Permission.*;
+
+/**
+ * Staff roles, named as in the Keycloak realm (lower case). A person can hold several.
+ * Deliberate gaps: billing cannot read clinical notes; doctors cannot cancel bills;
+ * only the owner approves payroll.
+ */
+public enum Role {
+    RECEPTION(PATIENT_REGISTER, PATIENT_READ, QUEUE_MANAGE, BILL_CREATE, PAYMENT_COLLECT),
+    DOCTOR(PATIENT_READ, PATIENT_READ_CLINICAL, QUEUE_MANAGE, CONSULT_WRITE, PRESCRIPTION_WRITE, DISCHARGE_SIGN, STOCK_READ),
+    NURSE(PATIENT_READ, PATIENT_READ_CLINICAL, VITALS_WRITE, BED_MANAGE, STOCK_READ),
+    PHARMACIST(PATIENT_READ, STOCK_READ, STOCK_ADJUST, DISPENSE, BILL_CREATE, PAYMENT_COLLECT),
+    BILLING(PATIENT_READ, BILL_CREATE, PAYMENT_COLLECT, BILL_DISCOUNT, CLAIM_MANAGE),
+    ADMIN(PATIENT_READ, REPORTS_VIEW, AUDIT_VIEW, STAFF_MANAGE, PAYROLL_VIEW, BILL_CANCEL, CLAIM_MANAGE, BED_MANAGE, STOCK_READ),
+    OWNER(PATIENT_READ, REPORTS_VIEW, AUDIT_VIEW, STAFF_MANAGE, PAYROLL_VIEW, PAYROLL_APPROVE, BILL_CANCEL, BILL_DISCOUNT, CLAIM_MANAGE, STOCK_READ);
+
+    private final Set<Permission> permissions;
+    Role(Permission first, Permission... rest) { this.permissions = EnumSet.of(first, rest); }
+    public Set<Permission> permissions() { return permissions; }
+
+    /** Keycloak role name to Role; unknown names are ignored rather than trusted. */
+    public static java.util.Optional<Role> fromClaim(String name) {
+        for (Role r : values()) if (r.name().equalsIgnoreCase(name)) return java.util.Optional.of(r);
+        return java.util.Optional.empty();
+    }
+}
