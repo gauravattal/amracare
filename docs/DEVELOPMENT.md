@@ -6,7 +6,7 @@ The single reference for anyone, person or AI agent, who builds or tests AmraCar
 - **This handbook** says what exists, where it is, how it works and the rules for changing it.
 - **Keep it true.** Any change that adds or alters a class, table, setting, role, permission, profile, environment variable or CI job updates this file in the same commit. Section 15 lists what to update for each kind of change.
 
-Last updated: 15 December 2026, after DEV-008.
+Last updated: 15 December 2026, after DEV-009 and the error-format work.
 
 ---
 
@@ -60,7 +60,9 @@ amracare/
 │   └── src/
 │       ├── main/java/in/amracare/
 │       │   ├── AmraCareApplication.java
-│       │   ├── shared/            Shared kernel: Money, Ids, IstClock, ApiProblem
+│       │   ├── shared/            Shared kernel: Money, Ids, IstClock, UserError, RequestContext
+│       │   ├── api/               Web layer: request ids, RFC 9457 error responses
+│       │   ├── numbering/         Gap-free document numbers (bills, receipts, ...)
 │       │   ├── tenancy/           TenantScope (hospital per DB transaction)
 │       │   ├── identity/          Roles, permissions, token reading, security config
 │       │   ├── audit/             AuditLog, @ClinicalRead, audit tables writer
@@ -68,7 +70,7 @@ amracare/
 │       │                          Empty modules (package-info.java only) for later tasks
 │       ├── main/resources/
 │       │   ├── application.yaml, application-local.yaml, application-prod.yaml
-│       │   └── db/migration/V1__tenancy.sql, V2__audit.sql
+│       │   └── db/migration/V1__tenancy.sql, V2__audit.sql, V3__number_series.sql
 │       └── test/
 │           ├── java/in/amracare/  JUnit tests (section 12)
 │           └── sql/               Database safety checks run against real PostgreSQL
@@ -121,7 +123,9 @@ One deployable Spring Boot application, split into **modules** enforced by Sprin
 
 | Module | Responsibility | State | Uses |
 |---|---|---|---|
-| `shared` | Money, ids, IST time, error format | Built | JDK only |
+| `shared` | Money, ids, IST time, `UserError`, request-id names | Built | JDK only |
+| `api` | Request-id filter; turns every error into RFC 9457 JSON | Built | `identity`, `shared` |
+| `numbering` | Gap-free document numbers per branch, series and financial year | Built (DEV-009) | `tenancy`, `shared` |
 | `tenancy` | Hospitals and branches; sets the hospital per DB transaction | `TenantScope` built; tables in V1 | Spring JDBC |
 | `identity` | Roles, permissions, reading the access token, HTTP security | Built (DEV-007) | Spring Security |
 | `audit` | Change log and clinical access log | Built (DEV-008) | `identity`, `tenancy`, `shared` |
@@ -142,14 +146,17 @@ Browser / app
   ▼
 Traefik (TLS) ─► Spring Boot app-1
   1. SecurityConfig: token signature, issuer and expiry checked (Spring Security resource server)
-  2. ✱ Request-id filter puts X-Request-Id into the logging context (MDC key "requestId")
+  0. RequestIdFilter (runs first) takes a safe X-Request-Id or makes one; puts it in the logging context
+     (MDC key "requestId") and the response header
   3. Controller ✱ → service method
   4. CurrentUserProvider.current() → CurrentUser {userId, tenantId, facilityIds, roles}
-  5. Access.require(user, Permission.X, facilityId)  → Access.Denied → ✱ HTTP 403 (RFC 9457 body)
+  5. Access.require(user, Permission.X, facilityId)  → Access.Denied → ProblemHandler → HTTP 403 (RFC 9457 body)
   6. @Transactional: TenantScope.apply(jdbc, user.tenantId())  → PostgreSQL row-level security now limits
      every query to this hospital
   7. SQL through JdbcClient as role amracare_app
   8. AuditLog.record(...) in the same transaction (changes)  /  @ClinicalRead (reads)
+     Documents that need a number call NumberSeries.next(...) in the same transaction
+  Any exception → ProblemHandler → RFC 9457 JSON with code and requestId (section 5.7)
   9. ✱ Events to other modules through the outbox (DEV-010)
 ```
 
@@ -174,7 +181,8 @@ Package prefix `in.amracare` is left out below. "Public API" means other modules
 | `Money` | `record Money(long paise)` | Rupees as whole paise in a `long`. `ofRupees(long)`, `parse("342.50")` (refuses more than 2 decimals, so `"1.005"` throws; `"1.500"` is fine), `plus`, `minus`, `times(qty)`, `percent("18")` (rounds half-up to the paisa, as on a GST invoice), `split(n)` (parts add up exactly; first parts get the leftover paise), `isNegative`, `compareTo`. `toString()` prints Indian grouping: `₹1,12,770.00`, `-₹342.50`. All arithmetic uses `Math.*Exact`, so overflow throws `ArithmeticException`. Never use `double` for money. |
 | `Ids` | utility | `newId()` returns a UUIDv7 (RFC 9562): time-ordered, version 7, variant 2, using `SecureRandom`. `timestampOf(uuid)` returns its milliseconds and refuses non-v7 ids. Every primary key is created with `Ids.newId()` in Java, not by the database. |
 | `IstClock` | class | Hospital time is always `Asia/Kolkata` (`IstClock.IST`). `new IstClock(Clock)` (inject a fixed `Clock` in tests), `IstClock.system()`, `today()`, `now()`. `financialYear(LocalDate)` returns `"2026-27"` for 1 April 2026 to 31 March 2027. Never use `LocalDate.now()` without a clock: the server runs in UTC, and 20:00 UTC on 31 March is already 1 April in India. |
-| `ApiProblem` | `record(URI type, String title, int status, String detail, Map extra)` | RFC 9457 problem body. `ApiProblem.of(code, title, status, detail)` makes `type = https://amracare.in/problems/<code>`. Not yet wired to an exception handler. |
+| `UserError` | `class UserError extends RuntimeException` | A business rule the user can fix. `new UserError(code, message)`: `code` is 1-64 of `a-z 0-9 -` (checked), message is plain words for staff. Becomes HTTP 422 with that code and message. Throw this, not `IllegalArgumentException`, for anything a user caused. |
+| `RequestContext` | constants | `MDC_KEY = "requestId"`, `HEADER = "X-Request-Id"`. Used by `api`, `audit` and logging. |
 
 ### 5.3 `tenancy`
 
@@ -206,9 +214,45 @@ Package prefix `in.amracare` is left out below. "Public API" means other modules
 | `AuditSink` | public interface | `write(AuditEntry)`, `write(AccessEntry)`. Tests use an in-memory list. |
 | `JdbcAuditSink` | package-private `@Component` | Writes the rows as `amracare_app`. Change rows use `Propagation.MANDATORY`: they must run inside the transaction of the change they describe, and commit or roll back with it (calling outside a transaction fails). Access rows use `Propagation.REQUIRES_NEW`: a read is logged even if the request fails later. Calls `TenantScope.apply` before inserting. `details` is serialised with Jackson 3 `JsonMapper` into `jsonb`. |
 | `ClinicalReadAspect` | package-private `@Aspect @Component` | Around `@ClinicalRead`: refuses with `IllegalStateException` if no user is signed in or the method has no `@PatientId UUID` argument; runs the method; **only after it returns** writes one `AccessEntry`. A method that throws is not logged, because nothing was shown. |
-| `RequestIds` | package-private | `current()` reads MDC key `requestId`. The filter that sets it is not built yet, so `request_id` is currently null. |
+| `RequestIds` | package-private | `current()` reads MDC key `RequestContext.MDC_KEY`, set by `api.RequestIdFilter`. |
 
-### 5.6 Empty modules
+### 5.6 `api`
+
+| Class | Kind | Details |
+|---|---|---|
+| `RequestIdFilter` | public `@Component`, `OncePerRequestFilter`, highest precedence | Uses the caller's `X-Request-Id` when it is 1-64 of `A-Za-z0-9-`, otherwise a new UUIDv7 (so a header cannot inject text into logs). Puts it in MDC and in the response header, removes it from MDC afterwards. Runs before security, so 401 responses carry it too. |
+| `ProblemHandler` | public `@RestControllerAdvice`, extends `ResponseEntityExceptionHandler` | Turns exceptions into RFC 9457 JSON (section 5.7). |
+
+### 5.7 Error responses
+
+Every error body is `application/problem+json`:
+
+```json
+{ "type": "https://amracare.in/problems/<code>", "title": "...", "status": 403,
+  "detail": "plain words for staff", "code": "<code>", "requestId": "<id>", "...": "extra fields" }
+```
+
+| Cause | Status | `code` | Extra fields |
+|---|---|---|---|
+| `Access.Denied` | 403 | `forbidden` | `permission` |
+| `TokenClaims.InvalidToken` | 401 | `sign-in-again` | |
+| `UserError` | 422 | the error's own code | |
+| `@Valid` body fails | 400 | `invalid-input` | `fields`: field name → message |
+| Spring MVC errors (unknown path, wrong method, unreadable JSON, ...) | Spring's status | `http-<status>` | |
+| Anything else | 500 | `server-error` | none; the full error is in the server log under the same `requestId` |
+
+A missing or invalid token is rejected by Spring Security before the controller, as a plain 401 (with `X-Request-Id`).
+
+### 5.8 `numbering` (DEV-009)
+
+| Class | Kind | Details |
+|---|---|---|
+| `NumberSeries` | public `@Service` | `configure(tenantId, facilityId, series, prefix)` sets up a series for a branch (`@Transactional`). `next(tenantId, facilityId, series, documentDate)` returns the next `DocumentNumber` in the financial year of `documentDate`; `Propagation.MANDATORY`, so it must run inside the transaction that saves the document. Errors (all `UserError`): `bad-series-name`, `bad-prefix`, `series-exists` (a prefix can't change once numbers may be printed), `prefix-in-use`, `series-not-set-up`, `series-full` (more than 999999 in a year). Permission checks are the caller's job. |
+| `DocumentNumber` | public record `(prefix, financialYear, sequence)` | Prints `PREFIX/YYYY/NNNNNN`, e.g. `AMR1/2627/000042`: at most 16 characters of `A-Z 0-9 /`, so it is a valid GST invoice number (rule 46). `of(prefix, date, sequence)` takes the financial year from the date. Validates prefix (1-4 of `A-Z0-9`), year format and 1 ≤ sequence ≤ 999999. |
+
+Series names: lower-case word (`bill`, `receipt`, `refund`, `admission`, `claim`), optionally `:` and a 1-2 character device code for an offline counter (`bill:C1`). An offline counter's series has its own prefix, so offline numbers can never collide with online ones.
+
+### 5.9 Empty modules
 
 `patient, opd, pharmacy, billing, ipd, claims, payroll, notification` contain only `package-info.java` with `@ApplicationModule` and a one-line description. Build them in the order of section 16.
 
@@ -262,7 +306,7 @@ Created by `infra/db-init.sql` before any migration. Neither role may bypass row
 | Role | Used by | Can |
 |---|---|---|
 | `amracare_owner` | Flyway (migrations), retention jobs | Owns the tables. Still subject to row-level security, because every table uses `FORCE ROW LEVEL SECURITY`. |
-| `amracare_app` | The running application | Only what each migration grants. Today: `SELECT` on `tenant`; `SELECT, INSERT, UPDATE` on `facility` and `patient`; `SELECT, INSERT` on `audit_event` and `access_log`. **No `DELETE` anywhere.** |
+| `amracare_app` | The running application | Only what each migration grants. Today: `SELECT` on `tenant`; `SELECT, INSERT, UPDATE` on `facility`, `patient`, `number_series_config`, `number_series`; `SELECT, INSERT` on `audit_event` and `access_log`. **No `DELETE` anywhere.** |
 
 The database is `amracare`, owned by `amracare_owner`. Local password for both roles: `amracare`.
 
@@ -274,6 +318,7 @@ Flyway runs on startup as `amracare_owner`. Files are `V<n>__<name>.sql` in `bac
 |---|---|---|
 | 1 | `V1__tenancy.sql` | `current_tenant()`, `tenant`, `facility`, `patient`, row-level security on all three, grants |
 | 2 | `V2__audit.sql` | `audit_event`, `access_log` (monthly partitions), `ensure_audit_partitions()`, append-only triggers, row-level security, grants |
+| 3 | `V3__number_series.sql` | `number_series_config`, `number_series`, row-level security, grants |
 
 ### 7.3 Row-level security (tenant isolation, EC-66)
 
@@ -347,6 +392,27 @@ Indexes: `(tenant_id, entity_type, entity_id, occurred_at)` and `(tenant_id, act
 | `purpose` | text NOT NULL | `treatment`, `billing`, `emergency`, ... |
 
 Indexes: `(tenant_id, patient_id, occurred_at)` and `(tenant_id, actor_id, occurred_at)`.
+
+`number_series_config` (one row per branch and series)
+
+| Column | Type | Notes |
+|---|---|---|
+| `tenant_id` | uuid NOT NULL → `tenant(id)` | PK part |
+| `facility_id` | uuid NOT NULL → `facility(id)` | PK part |
+| `series` | text NOT NULL | PK part; check `^[a-z][a-z-]{0,23}(:[A-Z0-9]{1,2})?$` |
+| `prefix` | text NOT NULL | check `^[A-Z0-9]{1,4}$`; unique per branch `(tenant_id, facility_id, prefix)` |
+| `created_at` | timestamptz NOT NULL | |
+
+`number_series` (last number used; one row per branch, series and financial year, created on first use)
+
+| Column | Type | Notes |
+|---|---|---|
+| `tenant_id`, `facility_id`, `series` | | → `number_series_config`; PK with `financial_year` |
+| `financial_year` | text NOT NULL | `2026-27`; check `^[0-9]{4}-[0-9]{2}$` |
+| `last_value` | bigint NOT NULL | check 1 to 999999 |
+| `updated_at` | timestamptz NOT NULL | |
+
+How a number is taken (gap-free): `INSERT ... VALUES (..., 1) ON CONFLICT (tenant_id, facility_id, series, financial_year) DO UPDATE SET last_value = number_series.last_value + 1 RETURNING last_value`, inside the transaction that saves the document. The row lock makes parallel requests wait their turn; a rolled-back transaction gives its number back.
 
 ### 7.5 Audit partitions and append-only rule
 
@@ -487,9 +553,12 @@ Then: `cd backend && ./gradlew bootRun` (profile `local`, migrations run automat
 | `identity.TokenClaimsTest` | Valid token; missing or bad tenant; no facility; no or unknown role |
 | `audit.ClinicalReadAspectTest` | Opening a chart writes exactly one access row with the right fields; failed read not logged; no user refused; method without `@PatientId` refused |
 | `audit.AuditLogTest` | Actor and sorted roles recorded; refused without user; `recordSystem` actor name |
+| `api.ProblemHandlerTest` | 403 / 401 / 422 / 400 / 404 / 500 bodies, codes, `permission` and `fields`; 500 hides internals; request id kept when safe, replaced when not, echoed in the body |
+| `numbering.DocumentNumberTest` | Format, financial-year boundary, the longest number is a valid 16-character GST number, bad parts refused |
+| `numbering.NumberSeriesIT` | **Needs Docker.** 100 parallel bills get exactly 1 to 100; a rolled-back bill gives its number back; new financial year restarts at 1; offline counter series; every `UserError` rule; another hospital can't use this hospital's series |
 | `AppStartupIT` | Starts the whole app on PostgreSQL 18 (Testcontainers) and checks migrations and grants. **Needs Docker**: runs in CI, skipped where Docker is missing |
 
-Total today: 43 tests plus `AppStartupIT`.
+Total today: 53 tests that run anywhere, plus 7 database tests (`AppStartupIT`, `NumberSeriesIT`) that need Docker and run in CI.
 
 ### 12.2 Database checks (`backend/src/test/sql/run_rls_check.sh`)
 
@@ -535,7 +604,7 @@ Test reports are uploaded as an artifact when the backend job fails.
 5. **Money** is `Money` (paise in a `long`); in SQL `bigint` columns named `*_paise`. Never `double`, `float` or `numeric` for money.
 6. **Ids** are UUIDv7 from `Ids.newId()`.
 7. **Time**: store `timestamptz`; compute business dates (today, financial year, month boundaries) with `IstClock`.
-8. **Errors**: RFC 9457 bodies (`ApiProblem`), messages in plain words staff can act on.
+8. **Errors**: throw `UserError(code, message)` for anything the user can fix; `ProblemHandler` turns every exception into RFC 9457 JSON. Messages are plain words staff can act on; never put SQL or stack traces in them.
 9. **Module boundaries**: other modules use only root-package public types and events. Keep implementation classes package-private.
 10. **Migrations**: never edit a merged one; add `V<next>__<name>.sql`. Each new tenant table gets RLS, grants and a line in `run_rls_check.sh`.
 11. **Languages**: every staff-facing word goes into `web/src/i18n.ts` in English and Marathi (Hindi when added); notification templates in all three.
@@ -607,18 +676,19 @@ Create `in/amracare/<name>/package-info.java` with `@org.springframework.modulit
 | DEV-006 | Tenancy tables, row-level security, `TenantScope` |
 | DEV-007 | Roles, permissions, token reading, security config, Keycloak realm file |
 | DEV-008 | Audit tables, partitions, append-only triggers, `AuditLog`, `@ClinicalRead` |
+| DEV-009 | Number series (`numbering` module, V3) |
+| (extra) | `api` module: request ids and RFC 9457 errors |
 
 ### 16.2 Next, in order
 
-DEV-009 number series (gap-free bill numbers per facility and financial year) → DEV-010 outbox and RabbitMQ → DEV-011 notifications (WhatsApp / SMS; also unblocks OTP login) → DEV-012 PDFs with Devanagari → DEV-013 OpenAPI and TypeScript client → DEV-014 staff web shell with real login → DEV-015 mobile shell → DEV-016 server setup scripts → DEV-017 test environment and seed data. Then the OPD, pharmacy and billing features.
+DEV-010 outbox and RabbitMQ → DEV-011 notifications (WhatsApp / SMS; also unblocks OTP login) → DEV-012 PDFs with Devanagari → DEV-013 OpenAPI and TypeScript client → DEV-014 staff web shell with real login → DEV-015 mobile shell → DEV-016 server setup scripts → DEV-017 test environment and seed data. Then the OPD, pharmacy and billing features.
 
 ### 16.3 Known gaps (each needs a task)
 
 | Gap | Effect today | Planned fix |
 |---|---|---|
-| No request-id filter | `request_id` is null in audit rows | Servlet filter setting MDC `requestId` from `X-Request-Id` or a new UUIDv7 |
-| No exception handler | `Access.Denied` and `InvalidToken` become HTTP 500, not 403 / 401 with `ApiProblem` | `@RestControllerAdvice` in `shared` or `identity` |
-| No idempotency-key filter (part of DEV-005) | Repeated POSTs could double-bill | With DEV-009 |
+| No idempotency-key filter (part of DEV-005) | A repeated POST (double tap, retry on bad network) could create a bill twice | Before the first billing endpoint |
+| No admin endpoint for `NumberSeries.configure` | Series are set up from code or SQL | With the admin screens |
 | No monthly partition job | After 3 months audit rows go to the default partition (still safe) | Scheduled job calling `ensure_audit_partitions` as owner |
 | Keycloak realm not yet loaded in a running Keycloak | Realm file unverified | First local-services run; add a CI check |
 | OTP (mobile number) login | Only password login in the realm | After DEV-011 |
