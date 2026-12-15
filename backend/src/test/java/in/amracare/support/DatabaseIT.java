@@ -15,7 +15,8 @@ import org.springframework.test.context.DynamicPropertySource;
  *   - otherwise, if Docker is available: one PostgreSQL 18 container shared by every test class in the run.
  *   - otherwise the test class is skipped (each subclass has @EnabledIf("in.amracare.support.DatabaseIT#available")).
  *
- * RabbitMQ listeners are switched off here; RabbitIT switches them on for messaging tests.
+ * RabbitMQ listeners and queue declaration are off in tests (src/test/resources/application.properties);
+ * RabbitIT switches them on for messaging tests.
  */
 public abstract class DatabaseIT {
     private static final String EXTERNAL = System.getenv("AMRACARE_TEST_JDBC_URL");
@@ -45,7 +46,5 @@ public abstract class DatabaseIT {
         r.add("spring.flyway.url", DatabaseIT::jdbcUrl);
         r.add("spring.flyway.user", () -> "amracare_owner");
         r.add("spring.flyway.password", () -> "amracare");
-        r.add("spring.rabbitmq.listener.simple.auto-startup", () -> "false");
-        r.add("amracare.messaging.declare", () -> "false");
     }
 }
