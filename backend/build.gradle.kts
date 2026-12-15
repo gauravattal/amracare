@@ -42,4 +42,7 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
-tasks.withType<Test> { useJUnitPlatform() }
+tasks.withType<Test> {
+    useJUnitPlatform()
+    testLogging { events("passed", "skipped", "failed") }   // CI logs show each test, so a skipped AppStartupIT is visible
+}

@@ -1,5 +1,7 @@
 # AmraCare
 
+**Developers and AI agents: start with [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)**, the full handbook (architecture, classes, configuration, profiles, database, roles, tests, CI).
+
 Clinic and hospital management system for Amravati. Built from the architecture document
 "AmraCare: system architecture and delivery plan".
 
