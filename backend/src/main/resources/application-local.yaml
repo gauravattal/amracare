@@ -11,3 +11,4 @@ spring:
   security.oauth2.resourceserver.jwt.issuer-uri: http://localhost:8180/realms/amracare
 logging.level.in.amracare: DEBUG
 amracare.documents.gotenberg-url: http://localhost:3000
+amracare.internal-secret: local-internal-secret   # shared with Keycloak (AMRACARE_INTERNAL_SECRET there)

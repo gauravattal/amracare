@@ -985,7 +985,6 @@ DEV-013 OpenAPI and TypeScript client → DEV-014 staff web shell with real logi
 | WhatsApp templates not yet approved | Meta must approve each `whatsappName` in en / mr / hi before real sends | Submit in WhatsApp Manager once the business is verified |
 | Only the prescription template exists | Bills, receipts and discharge summaries have no PDF yet | Add each template (with labels and an approved sample) together with its module |
 | PDFs are not stored | `Documents` returns bytes only | Store in SeaweedFS (S3) with the hash and version, with the OPD and billing modules |
-| Approved sample not yet signed off | `prescription-v1-mr.png` is the first Gotenberg render | Founder reviews and records approval in `approved/README.md` |
 | Gotenberg image follows the `8` tag | A Chromium update could shift pixels and fail the sample check | Pin an exact `gotenberg/gotenberg:8.x.y` tag in compose and tests |
 | Marketing consent not checked | `send` trusts the caller | Patient module stores consent; marketing sends check it |
 | Hindi | Web words in en / mr only | Add `hi` to `i18n.ts` |

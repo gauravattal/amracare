@@ -50,6 +50,10 @@
       {
         "name": "platform-ops",
         "description": "AmraCare operations team (queues, dead letters). No patient data."
+      },
+      {
+        "name": "patient",
+        "description": "A patient using the AmraCare patient app (no staff access)"
       }
     ]
   },
@@ -103,6 +107,28 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "amracare-patient",
+      "name": "AmraCare patient app",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "redirectUris": [
+        "in.amracare.patient:/callback",
+        "http://localhost:8081/*"
+      ],
+      "webOrigins": [
+        "http://localhost:8081"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8081/*"
+      },
+      "authenticationFlowBindingOverrides": {
+        "browser": "6a1f0c2e-6f4b-4a35-9a0e-0000000000b3"
+      }
     }
   ],
   "components": {
@@ -132,6 +158,9 @@
         ],
         "facility_ids": [
           "0193b7a0-0000-7000-8000-0000000000f1"
+        ],
+        "phone_number": [
+          "+919800000001"
         ]
       },
       "credentials": [
@@ -145,5 +174,104 @@
         "doctor"
       ]
     }
-  ]
+  ],
+  "authenticationFlows": [
+    {
+      "id": "6a1f0c2e-6f4b-4a35-9a0e-0000000000b1",
+      "alias": "amracare browser",
+      "description": "Staff: password, then a code sent to the mobile number (AmraCare OTP extension)",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false,
+          "authenticator": "auth-cookie"
+        },
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticatorFlow": true,
+          "flowAlias": "amracare browser forms"
+        }
+      ]
+    },
+    {
+      "id": "6a1f0c2e-6f4b-4a35-9a0e-0000000000b2",
+      "alias": "amracare browser forms",
+      "description": "Username and password, then mobile OTP",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false,
+          "authenticator": "auth-username-password-form"
+        },
+        {
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false,
+          "authenticator": "amracare-mobile-otp"
+        }
+      ]
+    },
+    {
+      "id": "6a1f0c2e-6f4b-4a35-9a0e-0000000000b3",
+      "alias": "amracare patient",
+      "description": "Patients: mobile number, then a code sent to it",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false,
+          "authenticator": "auth-cookie"
+        },
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticatorFlow": true,
+          "flowAlias": "amracare patient forms"
+        }
+      ]
+    },
+    {
+      "id": "6a1f0c2e-6f4b-4a35-9a0e-0000000000b4",
+      "alias": "amracare patient forms",
+      "description": "Mobile number, then mobile OTP",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false,
+          "authenticator": "amracare-phone-identifier"
+        },
+        {
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false,
+          "authenticator": "amracare-mobile-otp"
+        }
+      ]
+    }
+  ],
+  "browserFlow": "amracare browser"
 }

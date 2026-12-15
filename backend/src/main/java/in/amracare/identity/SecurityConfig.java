@@ -20,6 +20,8 @@ class SecurityConfig {
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                 // Provider webhooks (WhatsApp, SMS) carry no user token; each controller checks the provider's signature or secret.
                 .requestMatchers("/api/webhooks/**").permitAll()
+                // Service-to-service calls (Keycloak → backend) with a shared secret; never routed from the internet.
+                .requestMatchers("/internal/**").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(o -> o.jwt(j -> {}))
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

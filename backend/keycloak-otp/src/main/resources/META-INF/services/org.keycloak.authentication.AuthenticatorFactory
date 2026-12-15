@@ -1,0 +1,2 @@
+in.amracare.keycloak.MobileOtpAuthenticatorFactory
+in.amracare.keycloak.PhoneIdentifierAuthenticatorFactory
