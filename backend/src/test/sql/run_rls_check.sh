@@ -1,14 +1,37 @@
 #!/usr/bin/env bash
-# EC-66: proves one hospital can never read or write another's rows. Needs PGHOST/PGPORT and a superuser in PGUSER.
+# Database safety checks, run in CI on PostgreSQL 18 (job "database").
+#   EC-66   one hospital can never read or write another's rows
+#   DEV-008 audit logs are append-only, partitioned and tenant-isolated
+# Needs PGHOST/PGPORT and a superuser in PGUSER; the roles from infra/db-init.sql use password "amracare".
 set -euo pipefail
 cd "$(dirname "$0")"
 M=../../main/resources/db/migration
+fail() { echo "FAIL: $*"; exit 1; }
+
 psql -v ON_ERROR_STOP=1 -q -f ../../../../infra/db-init.sql
-psql -v ON_ERROR_STOP=1 -q -U amracare_owner -d amracare -f $M/V1__tenancy.sql
+for f in $(ls $M/V*__*.sql | sort -V); do
+  psql -v ON_ERROR_STOP=1 -q -U amracare_owner -d amracare -f "$f"
+done
 psql -v ON_ERROR_STOP=1 -q -U amracare_owner -d amracare -f rls_seed.sql
-got=$(psql -U amracare_app -d amracare -At -f rls_check.sql | grep -E '^[0-9]+$' | tr '\n' ' ')
-[ "$got" = "2 1 1 0 0 " ] || { echo "FAIL isolation counts: $got (want 2 1 1 0 0)"; exit 1; }
-if psql -U amracare_app -d amracare -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; INSERT INTO patient(id,tenant_id,mrn,full_name) VALUES (gen_random_uuid(),'00000000-0000-7000-8000-00000000000a','X-1','x'); COMMIT;" 2>/dev/null; then
-  echo "FAIL: cross-tenant insert was allowed"; exit 1; fi
-if psql -U amracare_app -d amracare -c "DELETE FROM patient" 2>/dev/null; then echo "FAIL: app role could delete"; exit 1; fi
-echo "row-level security checks pass"
+
+app() { psql -U amracare_app -d amracare "$@"; }
+own() { psql -U amracare_owner -d amracare "$@"; }
+
+got=$(app -At -f rls_check.sql | grep -E '^[0-9]+$' | tr '\n' ' ')
+[ "$got" = "2 1 1 0 0 " ] || fail "tenant isolation counts: $got (want 2 1 1 0 0)"
+app -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; INSERT INTO patient(id,tenant_id,mrn,full_name) VALUES (gen_random_uuid(),'00000000-0000-7000-8000-00000000000a','X-1','x'); COMMIT;" 2>/dev/null \
+  && fail "cross-tenant insert was allowed"
+app -c "DELETE FROM patient" 2>/dev/null && fail "app role could delete patients"
+echo "ok  tenant isolation (EC-66)"
+
+got=$(app -At -f audit_check.sql 2>&1 | grep -E '^[0-9]+$|ERROR' | tr '\n' ' ')
+case "$got" in "1 1 "*) ;; *) fail "audit inserts: $got";; esac
+[ "$(own -At -c "SELECT count(*) FROM audit_event_default")" = "0" ] || fail "audit row fell into the default partition"
+[ "$(own -At -c "SELECT count(*) FROM pg_inherits WHERE inhparent='audit_event'::regclass")" -ge 4 ] || fail "monthly partitions missing"
+for sql in "UPDATE audit_event SET action='x'" "DELETE FROM audit_event" "TRUNCATE audit_event" "DELETE FROM access_log"; do
+  app -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000a'; $sql; COMMIT;" 2>/dev/null && fail "app role could run: $sql"
+  own -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000a'; $sql; COMMIT;" 2>/dev/null && fail "owner role could run: $sql"
+done
+app -c "SELECT count(*) FROM audit_event_default" 2>/dev/null && fail "app role can read a partition directly"
+[ "$(own -At -c "SELECT count(*) FROM audit_event")" = "0" ] || fail "owner without tenant saw audit rows"
+echo "ok  audit trail append-only, partitioned, tenant-isolated (DEV-008)"

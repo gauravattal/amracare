@@ -28,4 +28,5 @@ cd web && pnpm install && pnpm dev
 | DEV-006 Tenancy + row-level security | Migration V1 written and tested on PostgreSQL |
 | DEV-002 CI pipeline | GitHub Actions: backend, web, database isolation, dependency review |
 | DEV-007 Roles and permissions | Keycloak realm as code, token claims, permission checks for 7 roles (OTP login by SMS comes with DEV-011) |
-| DEV-008 to 017 | Not started |
+| DEV-008 Audit trail | audit_event + access_log (monthly partitions, append-only, tenant-isolated), AuditLog API, @ClinicalRead |
+| DEV-009 to 017 | Not started |
