@@ -19,7 +19,8 @@ class AccessTest {
         "PHARMACIST, DISPENSE, true",         "PHARMACIST, STOCK_ADJUST, true",          "PHARMACIST, PATIENT_READ_CLINICAL, false",
         "BILLING, BILL_DISCOUNT, true",       "BILLING, CLAIM_MANAGE, true",             "BILLING, PATIENT_READ_CLINICAL, false",
         "ADMIN, AUDIT_VIEW, true",            "ADMIN, PAYROLL_VIEW, true",               "ADMIN, PAYROLL_APPROVE, false", "ADMIN, PRESCRIPTION_WRITE, false",
-        "OWNER, PAYROLL_APPROVE, true",       "OWNER, PATIENT_READ_CLINICAL, false",     "OWNER, DISPENSE, false",
+        "OWNER, PAYROLL_APPROVE, true",       "OWNER, PATIENT_READ_CLINICAL, false",     "OWNER, DISPENSE, false", "OWNER, OPS_MANAGE, false",
+        "PLATFORM_OPS, OPS_MANAGE, true",     "PLATFORM_OPS, PATIENT_READ, false",       "ADMIN, OPS_MANAGE, false",
     })
     void roleMatrix(Role role, Permission p, boolean allowed) {
         assertThat(Access.can(as(role), p, MAIN)).isEqualTo(allowed);
@@ -34,6 +35,13 @@ class AccessTest {
         var both = new CurrentUser("u2", TENANT, Set.of(MAIN), Set.of(Role.RECEPTION, Role.BILLING));
         assertThat(Access.can(both, Permission.PATIENT_REGISTER, MAIN)).isTrue();
         assertThat(Access.can(both, Permission.BILL_DISCOUNT, MAIN)).isTrue();
+    }
+
+    @Test void platformChecksIgnoreBranchButStillNeedThePermission() {
+        var ops = new CurrentUser("ops", TENANT, Set.of(MAIN), Set.of(Role.PLATFORM_OPS));
+        Access.requirePlatform(ops, Permission.OPS_MANAGE);
+        assertThatThrownBy(() -> Access.requirePlatform(as(Role.OWNER), Permission.OPS_MANAGE)).isInstanceOf(Access.Denied.class);
+        assertThatThrownBy(() -> Access.requirePlatform(null, Permission.OPS_MANAGE)).isInstanceOf(Access.Denied.class);
     }
 
     @Test void everyRoleHasAtLeastOnePermissionAndNobodyHasEverything() {

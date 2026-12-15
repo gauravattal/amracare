@@ -14,7 +14,7 @@ java { toolchain { languageVersion = JavaLanguageVersion.of((findProperty("javaV
 
 repositories { mavenCentral() }
 
-extra["springModulithVersion"] = "2.0.0"
+extra["springModulithVersion"] = "2.2.0"   // 2.2 pairs with Boot 4.2 (2.0 breaks RabbitMQ externalization)
 
 dependencyManagement {
     imports { mavenBom("org.springframework.modulith:spring-modulith-bom:${property("springModulithVersion")}") }
@@ -28,7 +28,9 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-aspectj")   // @ClinicalRead (DEV-008)
     implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
     implementation("org.springframework.modulith:spring-modulith-starter-core")
-    implementation("org.springframework.modulith:spring-modulith-starter-jdbc")
+    implementation("org.springframework.modulith:spring-modulith-starter-jdbc")   // event publication table (outbox)
+    implementation("org.springframework.modulith:spring-modulith-events-amqp")    // sends @Externalized events to RabbitMQ
+    implementation("org.springframework.boot:spring-boot-starter-rabbitmq")   // Boot 4: classic RabbitMQ (starter-amqp is AMQP 1.0)
     implementation("org.springframework.boot:spring-boot-starter-flyway")   // Boot 4: Flyway auto-config lives in its own starter
     implementation("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
@@ -39,6 +41,7 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:testcontainers-postgresql")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
+    testImplementation("org.testcontainers:testcontainers-rabbitmq")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

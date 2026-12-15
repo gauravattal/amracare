@@ -2,6 +2,7 @@ package in.amracare.audit;
 
 import in.amracare.identity.CurrentUser;
 import in.amracare.identity.CurrentUserProvider;
+import in.amracare.identity.Role;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
@@ -30,6 +31,6 @@ public class AuditLog {
     }
 
     static java.util.List<String> roleNames(CurrentUser u) {
-        return u.roles().stream().map(r -> r.name().toLowerCase()).sorted().toList();
+        return u.roles().stream().map(Role::claimName).sorted().toList();
     }
 }

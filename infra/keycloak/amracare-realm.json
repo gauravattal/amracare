@@ -46,6 +46,10 @@
       {
         "name": "owner",
         "description": "AmraCare owner"
+      },
+      {
+        "name": "platform-ops",
+        "description": "AmraCare operations team (queues, dead letters). No patient data."
       }
     ]
   },

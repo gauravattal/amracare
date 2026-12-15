@@ -1,19 +1,14 @@
 package in.amracare.numbering;
 
 import in.amracare.shared.UserError;
-import org.junit.jupiter.api.BeforeAll;
+import in.amracare.support.DatabaseIT;
+import in.amracare.support.TestData;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.utility.MountableFile;
 
 import java.time.LocalDate;
 import java.util.*;
@@ -23,46 +18,16 @@ import java.util.stream.LongStream;
 import static org.assertj.core.api.Assertions.*;
 
 /** DEV-009 done-when: 100 parallel requests yield 100 unique consecutive numbers. Needs Docker (runs in CI). */
-@Testcontainers(disabledWithoutDocker = true)
+@EnabledIf("in.amracare.support.DatabaseIT#available")
 @SpringBootTest
-class NumberSeriesIT {
-    @Container
-    static PostgreSQLContainer pg = new PostgreSQLContainer("postgres:18")
-        .withCopyFileToContainer(MountableFile.forHostPath("../infra/db-init.sql"), "/docker-entrypoint-initdb.d/01-init.sql");
-
-    static String url() { return "jdbc:postgresql://" + pg.getHost() + ":" + pg.getMappedPort(5432) + "/amracare"; }
-
-    @DynamicPropertySource
-    static void db(DynamicPropertyRegistry r) {
-        r.add("spring.datasource.url", NumberSeriesIT::url);
-        r.add("spring.datasource.username", () -> "amracare_app");
-        r.add("spring.datasource.password", () -> "amracare");
-        r.add("spring.datasource.hikari.maximum-pool-size", () -> "20");
-        r.add("spring.flyway.url", NumberSeriesIT::url);
-        r.add("spring.flyway.user", () -> "amracare_owner");
-        r.add("spring.flyway.password", () -> "amracare");
-    }
-
-    static final UUID A = UUID.fromString("0193b7a0-0000-7000-8000-00000000000a"), B = UUID.fromString("0193b7a0-0000-7000-8000-00000000000b");
-    static final UUID FA = UUID.fromString("0193b7a0-0000-7000-8000-0000000000f1"), FB = UUID.fromString("0193b7a0-0000-7000-8000-0000000000f2");
+class NumberSeriesIT extends DatabaseIT {
+    static final UUID A = TestData.TENANT_A, B = TestData.TENANT_B, FA = TestData.FACILITY_A;
     static final LocalDate DEC_2026 = LocalDate.of(2026, 12, 15);
 
     @Autowired NumberSeries numbers;
     @Autowired TransactionTemplate tx;
 
-    /** Two hospitals with one branch each, inserted as the owner (new tenants need FORCE RLS off briefly). */
-    static boolean seeded;
-    @Autowired void seed(org.springframework.boot.flyway.autoconfigure.FlywayMigrationInitializer migrated) {
-        if (seeded) return;
-        var owner = JdbcClient.create(new DriverManagerDataSource(url(), "amracare_owner", "amracare"));
-        owner.sql("ALTER TABLE tenant NO FORCE ROW LEVEL SECURITY").update();
-        owner.sql("INSERT INTO tenant (id, name) VALUES (?, 'Hospital A'), (?, 'Clinic B')").params(A, B).update();
-        owner.sql("ALTER TABLE tenant FORCE ROW LEVEL SECURITY").update();
-        owner.sql("ALTER TABLE facility NO FORCE ROW LEVEL SECURITY").update();
-        owner.sql("INSERT INTO facility (id, tenant_id, name) VALUES (?, ?, 'Main'), (?, ?, 'Main')").params(FA, A, FB, B).update();
-        owner.sql("ALTER TABLE facility FORCE ROW LEVEL SECURITY").update();
-        seeded = true;
-    }
+    @BeforeEach void seed() { TestData.ensureSeeded(); }
 
     DocumentNumber next(UUID t, UUID f, String series, LocalDate d) {
         return tx.execute(s -> numbers.next(t, f, series, d));

@@ -8,5 +8,7 @@ public enum Permission {
     STOCK_READ, STOCK_ADJUST, DISPENSE,
     BILL_CREATE, PAYMENT_COLLECT, BILL_DISCOUNT, BILL_CANCEL,
     CLAIM_MANAGE, PAYROLL_VIEW, PAYROLL_APPROVE,
-    REPORTS_VIEW, AUDIT_VIEW, STAFF_MANAGE
+    REPORTS_VIEW, AUDIT_VIEW, STAFF_MANAGE,
+    /** AmraCare's own operations team: queues, dead letters, jobs. Not for hospital staff. */
+    OPS_MANAGE
 }

@@ -23,6 +23,11 @@ class TokenClaimsTest {
         assertThat(u.roles()).containsExactly(Role.DOCTOR);   // Keycloak's own roles are ignored
     }
 
+    @Test void readsHyphenatedRoleNames() {
+        assertThat(TokenClaims.toUser(claims(T, List.of(F), List.of("platform-ops"))).roles()).containsExactly(Role.PLATFORM_OPS);
+        assertThatThrownBy(() -> TokenClaims.toUser(claims(T, List.of(F), List.of("PLATFORM_OPS")))).isInstanceOf(TokenClaims.InvalidToken.class);
+    }
+
     @Test void refusesMissingOrBadTenant() {
         assertThatThrownBy(() -> TokenClaims.toUser(claims(null, List.of(F), List.of("doctor")))).isInstanceOf(TokenClaims.InvalidToken.class);
         assertThatThrownBy(() -> TokenClaims.toUser(claims("not-a-uuid", List.of(F), List.of("doctor")))).isInstanceOf(TokenClaims.InvalidToken.class);

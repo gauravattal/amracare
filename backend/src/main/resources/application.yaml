@@ -9,6 +9,24 @@ spring:
     locations: classpath:db/migration
     baseline-on-migrate: false
   threads.virtual.enabled: true
+  # DEV-010 reliable events. Outbox: Modulith writes event_publication rows (V5) in the publishing transaction.
+  modulith.events:
+    completion-mode: update                       # keep completed rows; an owner job prunes them
+    republish-outstanding-events-on-restart: true
+    jdbc.schema-initialization.enabled: false     # the table comes from Flyway V5; the app role cannot create tables
+  rabbitmq.listener.simple:
+    acknowledge-mode: auto
+    default-requeue-rejected: false               # after the retries, reject → dead-letter queue
+    prefetch: 10
+    retry:
+      enabled: true
+      initial-interval: 1s
+      multiplier: 2
+      max-interval: 30s
+      max-attempts: 5                             # 1s, 2s, 4s, 8s, then dead-letter
+amracare.messaging:
+  declare: true                                   # declare exchanges and queues on startup
+  outbox-retry: PT1M                              # how often incomplete events are re-sent
 server:
   shutdown: graceful
 management:

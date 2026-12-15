@@ -15,6 +15,14 @@ public final class Access {
         if (!can(user, p, facilityId)) throw new Denied(p);
     }
 
+    /**
+     * For platform-wide actions that belong to no branch (OPS_MANAGE): checks the permission only.
+     * Never use this for hospital data; use require(user, permission, facilityId).
+     */
+    public static void requirePlatform(CurrentUser user, Permission p) {
+        if (user == null || user.roles().stream().noneMatch(r -> r.permissions().contains(p))) throw new Denied(p);
+    }
+
     /** Becomes HTTP 403 with an RFC 9457 body naming the missing permission. */
     public static final class Denied extends RuntimeException {
         public final Permission permission;

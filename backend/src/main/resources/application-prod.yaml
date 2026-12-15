@@ -9,6 +9,11 @@ spring:
   flyway:
     user: amracare_owner
     password: ${AMRACARE_DB_OWNER_PASSWORD}
+  rabbitmq:
+    host: ${AMRACARE_RABBIT_HOST}
+    port: 5672
+    username: ${AMRACARE_RABBIT_USER}
+    password: ${AMRACARE_RABBIT_PASSWORD}
   security.oauth2.resourceserver.jwt.issuer-uri: ${AMRACARE_ISSUER_URI}
 server.forward-headers-strategy: framework   # behind Traefik
 logging.level.root: INFO

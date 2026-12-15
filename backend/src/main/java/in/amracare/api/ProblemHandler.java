@@ -48,6 +48,12 @@ public class ProblemHandler extends ResponseEntityExceptionHandler {
                 "Your login is missing hospital, branch or role details. Sign out and sign in again.");
     }
 
+    @ExceptionHandler(IdempotencyKeyRequired.class)
+    ProblemDetail keyRequired(IdempotencyKeyRequired e) {
+        return problem(HttpStatus.BAD_REQUEST, "idempotency-key-required", "Bad request",
+                "This request must carry an Idempotency-Key header, so a double tap cannot save it twice.");
+    }
+
     @ExceptionHandler(UserError.class)
     ProblemDetail userError(UserError e) {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, e.code(), "Cannot do this", e.getMessage());
