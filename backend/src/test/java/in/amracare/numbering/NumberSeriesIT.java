@@ -105,9 +105,10 @@ class NumberSeriesIT {
         assertThat(next(A, FA, "bill:C1", DEC_2026)).hasToString("AC1/2627/000001");
     }
 
+    // Tests share one database, so each uses series names no other test uses.
     @Test void rulesAreEnforced() {
         numbers.configure(A, FA, "admission", "ADM");
-        assertThatThrownBy(() -> numbers.configure(A, FA, "claim", "ADM"))
+        assertThatThrownBy(() -> numbers.configure(A, FA, "lab-report", "ADM"))
             .isInstanceOfSatisfying(UserError.class, e -> assertThat(e.code()).isEqualTo("prefix-in-use"));
         assertThatThrownBy(() -> numbers.configure(A, FA, "admission", "AD2"))
             .isInstanceOfSatisfying(UserError.class, e -> assertThat(e.code()).isEqualTo("series-exists"));
