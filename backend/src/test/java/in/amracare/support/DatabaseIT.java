@@ -30,7 +30,8 @@ public abstract class DatabaseIT {
     public static synchronized String jdbcUrl() {
         if (EXTERNAL != null && !EXTERNAL.isBlank()) return EXTERNAL;
         if (container == null) {
-            container = new PostgreSQLContainer("postgres:18")
+            // Each cached Spring test context keeps its own connection pool, so allow plenty of connections.
+            container = new PostgreSQLContainer("postgres:18").withCommand("postgres", "-c", "max_connections=400")
                 .withCopyFileToContainer(MountableFile.forHostPath("../infra/db-init.sql"), "/docker-entrypoint-initdb.d/01-init.sql");
             container.start();   // stopped by Testcontainers' cleanup when the JVM exits
         }
@@ -43,6 +44,7 @@ public abstract class DatabaseIT {
         r.add("spring.datasource.username", () -> "amracare_app");
         r.add("spring.datasource.password", () -> "amracare");
         r.add("spring.datasource.hikari.maximum-pool-size", () -> "20");
+        r.add("spring.datasource.hikari.minimum-idle", () -> "2");          // don't hold 20 idle connections per test context
         r.add("spring.flyway.url", DatabaseIT::jdbcUrl);
         r.add("spring.flyway.user", () -> "amracare_owner");
         r.add("spring.flyway.password", () -> "amracare");
