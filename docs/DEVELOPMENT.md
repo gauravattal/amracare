@@ -6,7 +6,7 @@ The single reference for anyone, person or AI agent, who builds or tests AmraCar
 - **This handbook** says what exists, where it is, how it works and the rules for changing it.
 - **Keep it true.** Any change that adds or alters a class, table, setting, role, permission, profile, environment variable or CI job updates this file in the same commit. Section 15 lists what to update for each kind of change.
 
-Last updated: 15 December 2026, after DEV-011 (WhatsApp and SMS notifications).
+Last updated: 15 December 2026, after DEV-012 (PDF documents).
 
 ---
 
@@ -24,6 +24,7 @@ Last updated: 15 December 2026, after DEV-011 (WhatsApp and SMS notifications).
 9a. [Events between modules (outbox and RabbitMQ)](#9a-events-between-modules-outbox-and-rabbitmq)
 9b. [Stopping duplicate saves (idempotency keys)](#9b-stopping-duplicate-saves-idempotency-keys)
 9c. [WhatsApp and SMS notifications](#9c-whatsapp-and-sms-notifications)
+9d. [PDF documents](#9d-pdf-documents)
 10. [Staff web app](#10-staff-web-app)
 11. [Local services](#11-local-services)
 12. [Testing](#12-testing)
@@ -71,15 +72,18 @@ amracare/
 │       │   ├── identity/          Roles, permissions, token reading, security config
 │       │   ├── audit/             AuditLog, @ClinicalRead, audit tables writer
 │       │   ├── notification/      WhatsApp and SMS in en / mr / hi (DEV-011)
+│       │   ├── documents/         Printable PDFs through Gotenberg (DEV-012)
 │       │   └── patient/ opd/ pharmacy/ billing/ ipd/ claims/ payroll/
 │       │                          Empty modules (package-info.java only) for later tasks
 │       ├── main/resources/
 │       │   ├── application.yaml, application-local.yaml, application-prod.yaml
 │       │   ├── notifications/templates.json   Message templates in en / mr / hi
+│       │   ├── documents/         PDF templates (templates/<name>/v<n>.html), labels, Noto fonts (OFL)
 │       │   └── db/migration/V1__tenancy.sql … V6__notifications.sql
 │       └── test/
 │           ├── java/in/amracare/  JUnit tests (section 12); support/ has the database and RabbitMQ test bases
 │           ├── resources/application.properties   Test defaults (RabbitMQ off)
+│           ├── resources/documents/approved/       Approved page images that PDFs must match
 │           └── sql/               Database safety checks run against real PostgreSQL
 ├── web/                           Staff web app: React + TypeScript + Vite (pnpm)
 └── infra/
@@ -106,10 +110,12 @@ Versions are what the build actually resolves today. Change them only on purpose
 | Database | PostgreSQL | 18 (CI and production). Checks also pass on 16 | `infra/compose.yaml`, CI |
 | Login server | Keycloak | 26.4 | `infra/compose.yaml` |
 | AOP | `spring-boot-starter-aspectj` | via Boot | for `@ClinicalRead` |
+| HTTP clients | `spring-boot-starter-restclient` | via Boot | Boot 4: without it there is no `RestClient.Builder` bean |
+| Documents | Thymeleaf (standalone, OGNL) for HTML; Gotenberg 8 (Chromium) for PDF; Noto Sans + Noto Sans Devanagari woff2 (Fontsource 5.3, OFL 1.1) | Thymeleaf via Boot; Gotenberg image `gotenberg/gotenberg:8` | |
 | Messaging | RabbitMQ 4 via `spring-boot-starter-rabbitmq` (Spring AMQP 4.2) + `spring-modulith-events-amqp` | via Boot / BOM | Boot 4: `spring-boot-starter-amqp` is the AMQP 1.0 client, not classic RabbitMQ |
-| Tests | JUnit 5, AssertJ, Awaitility, Spring Modulith test, Testcontainers 2.x (PostgreSQL, RabbitMQ) | via Boot / BOM | |
+| Tests | JUnit 5, AssertJ, Awaitility, Spring Modulith test, Testcontainers 2.x (PostgreSQL, RabbitMQ, Gotenberg), PDFBox 3.0.8 | via Boot / BOM | |
 | Web | React 19, TypeScript 5.9, Vite 7, Vitest 5, pnpm 10, Node 22 | | `web/package.json` |
-| Planned, not added yet | Valkey, SeaweedFS, Gotenberg, HAPI FHIR, Orval, React Native Expo | | |
+| Planned, not added yet | Valkey, SeaweedFS, HAPI FHIR, Orval, React Native Expo | | |
 
 Testcontainers 2.x renamed artifacts: use `org.testcontainers:testcontainers-postgresql` and class `org.testcontainers.postgresql.PostgreSQLContainer`.
 
@@ -131,7 +137,7 @@ One deployable Spring Boot application, split into **modules** enforced by Sprin
 
 | Module | Responsibility | State | Uses |
 |---|---|---|---|
-| `shared` | Money, ids, IST time, Indian mobile numbers, `UserError`, request-id names | Built | JDK only |
+| `shared` | Money, ids, IST time, Indian mobile numbers, languages, `UserError`, request-id names | Built | JDK only |
 | `api` | Request ids, RFC 9457 errors, idempotency keys | Built | `identity`, `tenancy`, `shared` |
 | `messaging` | RabbitMQ exchanges and queues, inbox, outbox retry job, dead-letter replay | Built (DEV-010) | `identity`, `audit`, `shared` |
 | `numbering` | Gap-free document numbers per branch, series and financial year | Built (DEV-009) | `tenancy`, `shared` |
@@ -145,6 +151,7 @@ One deployable Spring Boot application, split into **modules** enforced by Sprin
 | `ipd` | Wards, beds, admission, discharge | Empty | |
 | `claims` | MJPJAY / PM-JAY / TPA claims | Empty | |
 | `payroll` | Attendance and payouts | Empty | |
+| `documents` | Printable PDFs: versioned HTML templates, labels in en / mr / hi, Gotenberg | Built (DEV-012) | `shared` |
 | `notification` | WhatsApp and SMS in en / mr / hi: templates, delivery, SMS fallback, STOP, throttling, webhooks | Built (DEV-011) | `tenancy`, `shared` |
 
 ### 4.3 How a request flows (target design; parts marked ✱ are not built yet)
@@ -193,6 +200,7 @@ Package prefix `in.amracare` is left out below. "Public API" means other modules
 | `IstClock` | class | Hospital time is always `Asia/Kolkata` (`IstClock.IST`). `new IstClock(Clock)` (inject a fixed `Clock` in tests), `IstClock.system()`, `today()`, `now()`. `financialYear(LocalDate)` returns `"2026-27"` for 1 April 2026 to 31 March 2027. Never use `LocalDate.now()` without a clock: the server runs in UTC, and 20:00 UTC on 31 March is already 1 April in India. |
 | `UserError` | `class UserError extends RuntimeException` | A business rule the user can fix. `new UserError(code, message)`: `code` is 1-64 of `a-z 0-9 -` (checked), message is plain words for staff. Becomes HTTP 422 with that code and message. Throw this, not `IllegalArgumentException`, for anything a user caused. |
 | `IndianMobile` | `record IndianMobile(String e164)` | `parse(typed)` accepts `98220 41112`, `098220-41112`, `+91 98220 41112`, `919822041112` and returns `+919822041112`, or empty for anything that is not 10 digits starting 6-9. `digits()` gives `919822041112` (for WhatsApp / SMS), `masked()` and `toString()` give `+91 98xxxxx112`: **never log a full number**. A landline typed with its STD code can look like a mobile, so numbers are confirmed by OTP before being trusted. |
+| `Lang` | public enum | `EN, MR, HI`; `code()` gives `en` / `mr` / `hi` (ISO 639-1, also WhatsApp's template language codes); `of(code)`. Used by notifications and documents. |
 | `RequestContext` | constants | `MDC_KEY = "requestId"`, `HEADER = "X-Request-Id"`. Used by `api`, `audit` and logging. |
 
 ### 5.3 `tenancy`
@@ -289,7 +297,6 @@ Series names: lower-case word (`bill`, `receipt`, `refund`, `admission`, `claim`
 | `Notifications` | public `@Service` | `send(NotificationRequest)` (`Propagation.MANDATORY`): checks template, phone (`UserError` `unknown-template`, `bad-phone`) and parameters (`IllegalArgumentException`), applies the dedup key and throttle, saves the row and publishes `NotificationQueued`. Returns `QueuedNotification(id, status)` with status `queued` or `skipped_throttled`. `status(tenantId, messageId)` reads the current status. |
 | `NotificationRequest` | public record | `(tenantId, patientId, phone, lang, templateCode, params, dedupKey)`; `patientId` and `dedupKey` optional. |
 | `QueuedNotification` | public record | `(id, status)` |
-| `Lang` | public enum | `EN, MR, HI`; `code()` is `en` / `mr` / `hi`, the same codes WhatsApp uses. |
 | `Category` | public enum | `OTP, REQUIRED, SERVICE, MARKETING`; `blockedByOptOut()` is true for SERVICE and MARKETING (section 9c). |
 | `FakeWhatsAppGateway`, `FakeSmsGateway` | public `@Component`s, active when the provider is `fake` (default) | Log and keep what they were asked to send (`sent()`, `clear()`); `notOnWhatsApp(e164)` makes a number behave like one without WhatsApp. Used locally and in tests. |
 | `Template`, `TemplateCatalog` | package-private | Load and check `resources/notifications/templates.json` at startup (all three languages present, same parameters in each, WhatsApp parameters among them; a broken file stops startup). `render(lang, params)` refuses missing, extra, empty, multi-line or over-200-character values. |
@@ -303,7 +310,19 @@ Series names: lower-case word (`bill`, `receipt`, `refund`, `admission`, `claim`
 | `WebhookSignature` | package-private | HMAC-SHA256 signing and constant-time checking. |
 | `NotificationProperties`, `NotificationConfig` | package-private | `amracare.notifications.*` (section 6). |
 
-### 5.11 Empty modules
+### 5.11 `documents` (DEV-012)
+
+| Class | Kind | Details |
+|---|---|---|
+| `Documents` | public `@Service` | `prescription(PrescriptionData, Lang)` renders the current prescription template. `render(template, version, lang, data)` re-prints with any earlier version. `previewHtml(template, lang, data)` gives HTML for on-screen previews. Does not store, check permissions or audit: the calling module does. Call outside database transactions (Gotenberg can take seconds). |
+| `PrescriptionData` | public record | Prescription number, date, token; nested `Hospital(name, address, phone)`, `Doctor(name, qualification, registrationNo)`, `Patient(name, ageYears, sex M/F/O, mrn)`, `Vitals(bloodPressure, pulse, weightKg, temperatureF)` (each may be null); complaints, diagnosis, allergies; `Item(medicine, strength, form, morning, noon, night, timing, days, note)`; advice; follow-up date. At least one item required. |
+| `PrescriptionData.Timing` | public enum | `BEFORE_FOOD, AFTER_FOOD, EMPTY_STOMACH, BEDTIME, AS_NEEDED`; printed from labels `timing.*`. |
+| `RenderedDocument` | public record | `(pdf, template, version, language, sha256)`: store the version and hash with the document record. |
+| `DocumentTemplate` | public enum | `PRESCRIPTION("prescription", version 1, A5)`. `Paper` is `A4` or `A5` in inches. |
+| `HtmlRenderer` | package-private | Standalone Thymeleaf engine over `classpath:documents/templates/`; variables `d` (data), `t` (labels map), `lang`. Every `th:text` is HTML-escaped. `labels(template, lang)` reads `documents/labels/{name}_{lang}.properties` (UTF-8). |
+| `GotenbergClient` | package-private | `POST {gotenberg-url}/forms/chromium/convert/html`, multipart: `index.html` + the four font files; `paperWidth`, `paperHeight`, margins 0 (the template's `@page` sets them), `printBackground`. Connect timeout 5 s, read timeout `amracare.documents.timeout-seconds`. Refuses an answer that is not a PDF. |
+
+### 5.12 Empty modules
 
 `patient, opd, pharmacy, billing, ipd, claims, payroll` contain only `package-info.java` with `@ApplicationModule` and a one-line description. Build them in the order of section 16.
 
@@ -315,8 +334,8 @@ Series names: lower-case word (`bill`, `receipt`, `refund`, `admission`, `claim`
 
 | File | Used when | Contents |
 |---|---|---|
-| `application.yaml` | Always | App name; **default profile `local`**; Jackson time zone `Asia/Kolkata`; Flyway location `classpath:db/migration`; virtual threads on; graceful shutdown; actuator `health` and `info` with probes. Events: `spring.modulith.events.completion-mode: update`, `republish-outstanding-events-on-restart: true`, `jdbc.schema-initialization.enabled: false` (the table comes from Flyway). RabbitMQ listeners: auto acknowledge, prefetch 10, `default-requeue-rejected: false`, retry 5 attempts at 1 s, 2 s, 4 s, 8 s (max interval 30 s), then dead-letter. `amracare.messaging.declare: true`, `amracare.messaging.outbox-retry: PT1M`. `amracare.notifications.whatsapp.provider: fake`, `amracare.notifications.sms.provider: fake`. |
-| `application-local.yaml` | Profile `local` (default) | Database `jdbc:postgresql://localhost:5432/amracare` as `amracare_app` / `amracare`; Flyway as `amracare_owner` / `amracare`; RabbitMQ `localhost:5672` guest/guest; issuer `http://localhost:8180/realms/amracare`; `in.amracare` logs at DEBUG. Passwords are for the local containers only. |
+| `application.yaml` | Always | App name; **default profile `local`**; Jackson time zone `Asia/Kolkata`; Flyway location `classpath:db/migration`; virtual threads on; graceful shutdown; actuator `health` and `info` with probes. Events: `spring.modulith.events.completion-mode: update`, `republish-outstanding-events-on-restart: true`, `jdbc.schema-initialization.enabled: false` (the table comes from Flyway). RabbitMQ listeners: auto acknowledge, prefetch 10, `default-requeue-rejected: false`, retry 5 attempts at 1 s, 2 s, 4 s, 8 s (max interval 30 s), then dead-letter. `amracare.messaging.declare: true`, `amracare.messaging.outbox-retry: PT1M`. `amracare.notifications.whatsapp.provider: fake`, `amracare.notifications.sms.provider: fake`. `amracare.documents.timeout-seconds: 30`. |
+| `application-local.yaml` | Profile `local` (default) | Database `jdbc:postgresql://localhost:5432/amracare` as `amracare_app` / `amracare`; Flyway as `amracare_owner` / `amracare`; RabbitMQ `localhost:5672` guest/guest; Gotenberg `http://localhost:3000`; issuer `http://localhost:8180/realms/amracare`; `in.amracare` logs at DEBUG. Passwords are for the local containers only. |
 | `application-prod.yaml` | Profile `prod` | Every secret from environment variables (below), no defaults, so a missing one stops startup. Hikari pool 20. WhatsApp provider `meta`; SMS still `fake` until a DLT provider is chosen. `server.forward-headers-strategy: framework` (behind Traefik). Root log level INFO. |
 
 Choose a profile with `SPRING_PROFILES_ACTIVE=prod` (environment) or `--spring.profiles.active=prod`. Tests set their own database through `@DynamicPropertySource`.
@@ -337,6 +356,7 @@ Choose a profile with `SPRING_PROFILES_ACTIVE=prod` (environment) or `--spring.p
 | `AMRACARE_WA_APP_SECRET` | (secret) | Meta app secret; checks webhook signatures |
 | `AMRACARE_WA_VERIFY_TOKEN` | (secret) | Chosen by us; typed into Meta when the webhook is set up |
 | `AMRACARE_SMS_WEBHOOK_SECRET` | (secret) | Shared with the SMS provider for inbound replies and statuses |
+| `AMRACARE_GOTENBERG_URL` | `http://gotenberg:3000` | Internal Gotenberg; never exposed to the internet |
 
 Secrets never go into the repository. Production values live in the server's environment file managed by Ansible (DEV-016).
 
@@ -720,6 +740,25 @@ Rules:
 
 Meta WhatsApp Cloud API (provider `meta`): `POST https://graph.facebook.com/{api-version}/{phone-number-id}/messages` with `Authorization: Bearer {access-token}` and body `{"messaging_product":"whatsapp","to":"91...","type":"template","template":{"name":...,"language":{"code":"mr"},"components":[{"type":"body","parameters":[{"type":"text","text":...}]}]}}`. Webhook URL for Meta: `https://<api host>/api/webhooks/whatsapp`, verify token `AMRACARE_WA_VERIFY_TOKEN`, subscribed field `messages`.
 
+### 9d. PDF documents
+
+```
+module data (e.g. PrescriptionData) + Lang
+  → HtmlRenderer: templates/<name>/v<version>.html with labels/<name>_<lang>.properties   (Thymeleaf, escaped)
+  → GotenbergClient: index.html + 4 Noto woff2 fonts → Chromium → PDF
+  → RenderedDocument(pdf, template, version, language, sha256)
+```
+
+Rules:
+- **Versions are frozen.** Once documents have been printed from `v1.html`, it never changes: a new layout is `v2.html` plus a new `currentVersion` in `DocumentTemplate`, so an old prescription prints again exactly as first given.
+- **Fonts travel with every request**, so the PDF looks the same whatever fonts Gotenberg's image has. Only glyphs in Noto Sans (Latin) and Noto Sans Devanagari exist: no emoji or symbols such as ℞ or ⚠ (they would print as empty boxes). The `Rx` heading is plain text for that reason.
+- **Numbers stay in 0-9 digits** in every language, as doctors and pharmacists write them (a test checks the template output). Dates print `dd-MM-yyyy`.
+- **Medicine names** print exactly as given (generic names in capitals); instructions and advice are in the patient's language.
+- Every label key exists in en, mr and hi (test). Patient-entered text is escaped (test).
+- **Approved samples:** `PrescriptionPdfIT` renders the sample Marathi prescription in a real Gotenberg, draws page 1 at 100 dpi and compares it with `src/test/resources/documents/approved/prescription-v1-mr.png` (fails above 0.5% of pixels different). Each CI run uploads the rendered PDFs and image as the `document-samples` artifact. To approve a new look: check that image by eye, copy it over the approved file and record the approver in `approved/README.md`.
+
+The prescription (v1, A5 portrait) prints: hospital name, address and phone; doctor's name, qualification and registration number; title, date and token; patient name, age, sex and number; vitals; complaints; diagnosis; an allergy box in red; numbered medicines with strength, form, morning-noon-night dose, when (food), days and a note; advice; next visit; signature line; footer with emergency number 108 and the prescription number.
+
 ---
 
 ## 10. Staff web app
@@ -769,11 +808,14 @@ Then: `cd backend && ./gradlew bootRun` (profile `local`, migrations run automat
 | `notification.TemplateCatalogTest` | **DEV-011 done-when:** the token message renders exactly in English, Marathi and Hindi; every template has all three in the right script; marketing says how to STOP; bad parameters refused; queue throttle settings |
 | `notification.MetaWhatsAppGatewayTest` | Cloud API request shape (URL, token, template, language, parameter order) against a stand-in server; 131026 and 132001 fall back; other 4xx rejected; 429 and 5xx throw; webhook signatures |
 | `notification.NotificationsIT` | Real database, fake gateways, real webhook HTTP: Marathi token message by WhatsApp; no-WhatsApp number gets a Hindi SMS (EC-63); later WhatsApp failure falls back to SMS; **STOP blocks marketing on every channel, OTP still sent, service moves to SMS, START undoes it (EC-64)**; Marathi STOP word by SMS; one queue message per 10 minutes (EC-65); dedup key; statuses only move forward; webhook signature, secret and handshake; bad input refused |
+| `documents.DocumentsTest` | Every label in en / mr / hi (and Devanagari titles); the Marathi prescription HTML contains every piece of data; only 0-9 digits; patient text escaped; empty sections left out; at least one medicine required. Writes `build/preview/prescription-{en,mr,hi}.html` for a browser check |
+| `documents.GotenbergClientTest` | Multipart sent to Gotenberg (index.html, fonts, A5 paper, printBackground); a non-PDF answer is refused |
+| `documents.PrescriptionPdfIT` | **Needs Docker or `AMRACARE_TEST_GOTENBERG_URL`; DEV-012 done-when.** Real Gotenberg: Marathi prescription is one A5 page and matches the approved image; English and Hindi also fit one page |
 | `messaging.MessagingIT` | **Needs RabbitMQ too.** 30 events each handled once and the outbox fully completed; a stopped consumer catches up on 20 queued events with no repeats; a duplicate delivery is handled once; a failing message goes to the dead-letter queue and is handled after replay |
 | `numbering.NumberSeriesIT` | 100 parallel bills get exactly 1 to 100; a rolled-back bill gives its number back; new financial year restarts at 1; offline counter series; every `UserError` rule; another hospital can't use this hospital's series |
 | `AppStartupIT` | Starts the whole app on PostgreSQL 18 and checks migrations and grants (6 tables visible to the app role) |
 
-Total today: 73 tests that run anywhere, plus 28 that need a database (`*IT`), 4 of which also need RabbitMQ. All 101 run in CI.
+Total today: 79 tests that run anywhere, plus 30 `*IT` tests that need Docker or outside services (28 a database, 4 of those also RabbitMQ, 2 Gotenberg). All 109 run in CI.
 
 **Where the `*IT` tests get their database and RabbitMQ** (`src/test/java/in/amracare/support/`):
 
@@ -825,7 +867,7 @@ PGHOST=/tmp PGPORT=5499 PGUSER=postgres backend/src/test/sql/run_rls_check.sh
 | `database` | PostgreSQL 18 service, `run_rls_check.sh` | Any tenant isolation or audit check fails |
 | `dependencies` | Pull requests only: `dependency-review-action`, `fail-on-severity: critical` | A new dependency with a critical vulnerability |
 
-Test reports are uploaded as an artifact when the backend job fails.
+Test reports are uploaded as an artifact when the backend job fails. The rendered sample PDFs and page images are uploaded on every run as `document-samples`.
 
 ---
 
@@ -921,12 +963,13 @@ Create `in/amracare/<name>/package-info.java` with `@org.springframework.modulit
 | DEV-009 | Number series (`numbering` module, V3) |
 | DEV-010 | Outbox (Modulith, V5), RabbitMQ exchanges and queues, retry, dead letters, inbox, replay API |
 | DEV-005 (rest) | Idempotency keys (V4, `IdempotencyFilter`, `@Idempotent`) |
+| DEV-012 | Documents: Thymeleaf templates, en / mr / hi labels, embedded Noto fonts, Gotenberg; Marathi prescription v1 with approved-sample check |
 | DEV-011 | Notifications: templates en / mr / hi, Meta WhatsApp + fake gateways, SMS fallback, STOP, throttling, webhooks (V6) |
 | (extra) | `api` module: request ids and RFC 9457 errors |
 
 ### 16.2 Next, in order
 
-DEV-012 PDFs with Devanagari → DEV-013 OpenAPI and TypeScript client → DEV-014 staff web shell with real login → DEV-015 mobile shell → DEV-016 server setup scripts → DEV-017 test environment and seed data. Then the OPD, pharmacy and billing features.
+DEV-013 OpenAPI and TypeScript client → DEV-014 staff web shell with real login → DEV-015 mobile shell → DEV-016 server setup scripts → DEV-017 test environment and seed data. Then the OPD, pharmacy and billing features.
 
 ### 16.3 Known gaps (each needs a task)
 
@@ -940,6 +983,10 @@ DEV-012 PDFs with Devanagari → DEV-013 OpenAPI and TypeScript client → DEV-0
 | OTP (mobile number) login | Only password login in the realm; `otp.login` template ready | Keycloak SMS/WhatsApp OTP authenticator calling the notification module |
 | No real SMS provider | SMS goes to `FakeSmsGateway` even in `prod` | Choose a DLT-registered provider; register sender id, entity id and every template; add its gateway |
 | WhatsApp templates not yet approved | Meta must approve each `whatsappName` in en / mr / hi before real sends | Submit in WhatsApp Manager once the business is verified |
+| Only the prescription template exists | Bills, receipts and discharge summaries have no PDF yet | Add each template (with labels and an approved sample) together with its module |
+| PDFs are not stored | `Documents` returns bytes only | Store in SeaweedFS (S3) with the hash and version, with the OPD and billing modules |
+| Approved sample not yet signed off | `prescription-v1-mr.png` is the first Gotenberg render | Founder reviews and records approval in `approved/README.md` |
+| Gotenberg image follows the `8` tag | A Chromium update could shift pixels and fail the sample check | Pin an exact `gotenberg/gotenberg:8.x.y` tag in compose and tests |
 | Marketing consent not checked | `send` trusts the caller | Patient module stores consent; marketing sends check it |
 | Hindi | Web words in en / mr only | Add `hi` to `i18n.ts` |
 | Tenant onboarding | New hospitals need a manual owner-role insert | Tenant admin module |

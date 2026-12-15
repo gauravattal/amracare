@@ -36,4 +36,5 @@ cd web && pnpm install && pnpm dev
 | DEV-005 Idempotency keys | A double tap or retry never saves twice |
 | DEV-010 Reliable events | Outbox, RabbitMQ retry, dead letters, duplicate protection, replay API |
 | DEV-011 Notifications | WhatsApp + SMS in English, Marathi, Hindi; SMS fallback; STOP; throttling |
-| DEV-012 to 017 | Not started |
+| DEV-012 Documents | PDFs through Gotenberg with Marathi/Hindi fonts; Marathi prescription matches its approved sample |
+| DEV-013 to 017 | Not started |
