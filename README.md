@@ -39,4 +39,5 @@ cd web && pnpm install && pnpm dev
 | DEV-011 Notifications | WhatsApp + SMS in English, Marathi, Hindi; SMS fallback; STOP; throttling |
 | DEV-012 Documents | PDFs through Gotenberg with Marathi/Hindi fonts; Marathi prescription matches its approved sample |
 | (extra) Mobile OTP login | Staff: password + code on WhatsApp/SMS; patients: mobile number + code (Keycloak extension) |
-| DEV-013 to 017 | Not started |
+| DEV-013 API contract | api/openapi.json from the code, TypeScript client (Orval), CI blocks breaking API changes |
+| DEV-014 to 017 | Not started |

@@ -6,7 +6,7 @@ The single reference for anyone, person or AI agent, who builds or tests AmraCar
 - **This handbook** says what exists, where it is, how it works and the rules for changing it.
 - **Keep it true.** Any change that adds or alters a class, table, setting, role, permission, profile, environment variable or CI job updates this file in the same commit. Section 15 lists what to update for each kind of change.
 
-Last updated: 15 December 2026, after mobile OTP login (Keycloak extension).
+Last updated: 15 December 2026, after DEV-013 (API description, TypeScript client, breaking-change check).
 
 ---
 
@@ -25,6 +25,7 @@ Last updated: 15 December 2026, after mobile OTP login (Keycloak extension).
 9b. [Stopping duplicate saves (idempotency keys)](#9b-stopping-duplicate-saves-idempotency-keys)
 9c. [WhatsApp and SMS notifications](#9c-whatsapp-and-sms-notifications)
 9d. [PDF documents](#9d-pdf-documents)
+9e. [The API contract (OpenAPI, TypeScript client, breaking changes)](#9e-the-api-contract-openapi-typescript-client-breaking-changes)
 10. [Staff web app](#10-staff-web-app)
 11. [Local services](#11-local-services)
 12. [Testing](#12-testing)
@@ -55,6 +56,8 @@ amracare/
 ├── AGENTS.md                      Short entry point for AI agents; points here
 ├── CLAUDE.md                      Same, for Claude
 ├── README.md                      Quick start and task status table
+├── api/openapi.json               The staff API description (written by OpenApiSpecIT; section 9e)
+├── scripts/api-breaking-check.sh  Breaking-change check with oasdiff (section 9e)
 ├── docs/DEVELOPMENT.md            This handbook
 ├── .github/workflows/ci.yml       CI pipeline (section 13)
 ├── backend/                       Java / Spring Boot API (Gradle)
@@ -86,7 +89,7 @@ amracare/
 │           ├── resources/application.properties   Test defaults (RabbitMQ off)
 │           ├── resources/documents/approved/       Approved page images that PDFs must match
 │           └── sql/               Database safety checks run against real PostgreSQL
-├── web/                           Staff web app: React + TypeScript + Vite (pnpm)
+├── web/                           Staff web app: React + TypeScript + Vite (pnpm); src/api/generated is made by Orval
 └── infra/
     ├── compose.yaml               Local services (PostgreSQL, Keycloak, RabbitMQ, ...)
     ├── db-init.sql                Creates the database and its two roles
@@ -116,6 +119,7 @@ Versions are what the build actually resolves today. Change them only on purpose
 | Messaging | RabbitMQ 4 via `spring-boot-starter-rabbitmq` (Spring AMQP 4.2) + `spring-modulith-events-amqp` | via Boot / BOM | Boot 4: `spring-boot-starter-amqp` is the AMQP 1.0 client, not classic RabbitMQ |
 | Tests | JUnit 5, AssertJ, Awaitility, Spring Modulith test, Testcontainers 2.x (PostgreSQL, RabbitMQ, Gotenberg), PDFBox 3.0.8 | via Boot / BOM | |
 | Web | React 19, TypeScript 5.9, Vite 7, Vitest 5, pnpm 10, Node 22 | | `web/package.json` |
+| API contract | springdoc-openapi 3.3.0 (OpenAPI 3.1 from the code); Orval 8.53.0 (TypeScript fetch client); oasdiff 1.45.0 (breaking changes, installed with `go install` in CI) | | `backend/build.gradle.kts`, `web/package.json`, `.github/workflows/ci.yml` |
 | Planned, not added yet | Valkey, SeaweedFS, HAPI FHIR, Orval, React Native Expo | | |
 
 Testcontainers 2.x renamed artifacts: use `org.testcontainers:testcontainers-postgresql` and class `org.testcontainers.postgresql.PostgreSQLContainer`.
@@ -139,7 +143,7 @@ One deployable Spring Boot application, split into **modules** enforced by Sprin
 | Module | Responsibility | State | Uses |
 |---|---|---|---|
 | `shared` | Money, ids, IST time, Indian mobile numbers, languages, `UserError`, request-id names | Built | JDK only |
-| `api` | Request ids, RFC 9457 errors, idempotency keys | Built | `identity`, `tenancy`, `shared` |
+| `api` | Request ids, RFC 9457 errors, idempotency keys, OpenAPI description | Built | `identity`, `tenancy`, `shared` |
 | `messaging` | RabbitMQ exchanges and queues, inbox, outbox retry job, dead-letter replay | Built (DEV-010) | `identity`, `audit`, `shared` |
 | `numbering` | Gap-free document numbers per branch, series and financial year | Built (DEV-009) | `tenancy`, `shared` |
 | `tenancy` | Hospitals and branches; sets the hospital per DB transaction; the platform tenant | `TenantScope`, `PlatformTenant` built; tables in V1, V7 | Spring JDBC |
@@ -222,7 +226,9 @@ Package prefix `in.amracare` is left out below. "Public API" means other modules
 | `Access` | public utility | `can(user, permission, facilityId)` is true only if the user belongs to that facility **and** at least one of their roles has the permission (roles add up). `require(...)` throws `Access.Denied` (field `permission`). `requirePlatform(user, permission)` checks the permission without a branch; only for platform-wide actions such as `OPS_MANAGE`, never for hospital data. The single place for permission decisions: do not write role checks anywhere else. |
 | `CurrentUserProvider` | public functional interface | `Optional<CurrentUser> current()`. Empty for scheduled jobs and unauthenticated calls. Tests pass a lambda. |
 | `SecurityCurrentUserProvider` | package-private `@Component` | Production implementation: reads the `JwtAuthenticationToken` from Spring Security's context and calls `TokenClaims.toUser`. |
-| `SecurityConfig` | package-private `@Configuration` | One `SecurityFilterChain`: `/actuator/health` and `/actuator/health/**` are open; everything else needs a valid Bearer JWT (OAuth2 resource server, issuer from `spring.security.oauth2.resourceserver.jwt.issuer-uri`). Stateless, no sessions, CSRF off (token-only API). |
+| `MeController` | package-private `@RestController` | `GET /api/me` (operationId `getMe`) → `MeResponse`. Any signed-in user. The first typed staff endpoint; the web app builds its menu from it. |
+| `MeResponse` | public record | `(userId, tenantId, facilityIds, roles, permissions)`, all required: facilities sorted, roles as Keycloak names, permissions the distinct `Permission` names of all the user's roles. |
+| `SecurityConfig` | package-private `@Configuration` | One `SecurityFilterChain`: `/actuator/health` and `/actuator/health/**` are open; `/api/webhooks/**`, `/internal/**` and `/v3/api-docs/**` are open (their own checks apply); everything else needs a valid Bearer JWT (OAuth2 resource server, issuer from `spring.security.oauth2.resourceserver.jwt.issuer-uri`). Stateless, no sessions, CSRF off (token-only API). |
 
 ### 5.5 `audit` (DEV-008)
 
@@ -248,6 +254,7 @@ Package prefix `in.amracare` is left out below. "Public API" means other modules
 | `IdempotentCheck` | package-private `@Configuration`, `HandlerInterceptor` | Throws `IdempotencyKeyRequired` for an `@Idempotent` method called without the header. |
 | `IdempotencyKeyRequired` | public exception | Becomes 400 `idempotency-key-required`. |
 | `Problems` | package-private | Writes the same RFC 9457 JSON from filters, where `ProblemHandler` cannot reach. |
+| `OpenApiConfig` | package-private `@Configuration` | OpenAPI info ("AmraCare staff API", v1), server `/` (keeps the file stable), bearer-JWT security scheme `keycloak`; group `staff` = `/api/**` minus `/api/webhooks/**`, `/api/ops/**`, `/api/test/**`; replaces springdoc's `ProblemDetail` schema with the real error body (top-level `code`, `requestId`, `permission`, `fields`). `ProblemHandler` methods carry `@ResponseStatus` so each operation lists its error answers. |
 
 ### 5.7 Error responses
 
@@ -337,7 +344,7 @@ Series names: lower-case word (`bill`, `receipt`, `refund`, `admission`, `claim`
 
 | File | Used when | Contents |
 |---|---|---|
-| `application.yaml` | Always | App name; **default profile `local`**; Jackson time zone `Asia/Kolkata`; Flyway location `classpath:db/migration`; virtual threads on; graceful shutdown; actuator `health` and `info` with probes. Events: `spring.modulith.events.completion-mode: update`, `republish-outstanding-events-on-restart: true`, `jdbc.schema-initialization.enabled: false` (the table comes from Flyway). RabbitMQ listeners: auto acknowledge, prefetch 10, `default-requeue-rejected: false`, retry 5 attempts at 1 s, 2 s, 4 s, 8 s (max interval 30 s), then dead-letter. `amracare.messaging.declare: true`, `amracare.messaging.outbox-retry: PT1M`. `amracare.notifications.whatsapp.provider: fake`, `amracare.notifications.sms.provider: fake`. `amracare.documents.timeout-seconds: 30`. `amracare.internal-secret` is empty unless a profile sets it (then `/internal/**` refuses everything). |
+| `application.yaml` | Always | App name; **default profile `local`**; Jackson time zone `Asia/Kolkata`; Flyway location `classpath:db/migration`; virtual threads on; graceful shutdown; actuator `health` and `info` with probes. Events: `spring.modulith.events.completion-mode: update`, `republish-outstanding-events-on-restart: true`, `jdbc.schema-initialization.enabled: false` (the table comes from Flyway). RabbitMQ listeners: auto acknowledge, prefetch 10, `default-requeue-rejected: false`, retry 5 attempts at 1 s, 2 s, 4 s, 8 s (max interval 30 s), then dead-letter. `amracare.messaging.declare: true`, `amracare.messaging.outbox-retry: PT1M`. `amracare.notifications.whatsapp.provider: fake`, `amracare.notifications.sms.provider: fake`. `amracare.documents.timeout-seconds: 30`. `amracare.internal-secret` is empty unless a profile sets it (then `/internal/**` refuses everything). `springdoc.writer-with-order-by-keys` and `writer-with-default-pretty-printer` true (stable file). Production: `springdoc.api-docs.enabled: false`. |
 | `application-local.yaml` | Profile `local` (default) | Database `jdbc:postgresql://localhost:5432/amracare` as `amracare_app` / `amracare`; Flyway as `amracare_owner` / `amracare`; RabbitMQ `localhost:5672` guest/guest; Gotenberg `http://localhost:3000`; `amracare.internal-secret: local-internal-secret`; issuer `http://localhost:8180/realms/amracare`; `in.amracare` logs at DEBUG. Passwords are for the local containers only. |
 | `application-prod.yaml` | Profile `prod` | Every secret from environment variables (below), no defaults, so a missing one stops startup. Hikari pool 20. WhatsApp provider `meta`; SMS still `fake` until a DLT provider is chosen. `server.forward-headers-strategy: framework` (behind Traefik). Root log level INFO. |
 
@@ -803,6 +810,34 @@ Rules:
 
 The prescription (v1, A5 portrait) prints: hospital name, address and phone; doctor's name, qualification and registration number; title, date and token; patient name, age, sex and number; vitals; complaints; diagnosis; an allergy box in red; numbered medicines with strength, form, morning-noon-night dose, when (food), days and a note; advice; next visit; signature line; footer with emergency number 108 and the prescription number.
 
+### 9e. The API contract (OpenAPI, TypeScript client, breaking changes)
+
+```
+backend code (@RestController, records)
+  → springdoc: /v3/api-docs/staff (not in production)
+  → OpenApiSpecIT writes api/openapi.json                       commit it
+  → web: pnpm generate:api (Orval) → web/src/api/generated/     commit it
+  → apps call e.g. getMe() through web/src/api/client.ts (apiFetch)
+CI: backend job fails if api/openapi.json differs from what the code makes;
+    web job fails if src/api/generated differs from api/openapi.json;
+    api-contract job fails if api/openapi.json breaks the previous version (oasdiff).
+```
+
+**After changing any `/api` endpoint or record:** run the backend tests (`./gradlew test`, with Docker or `AMRACARE_TEST_JDBC_URL`), then `pnpm generate:api` in `web`, and commit `api/openapi.json` and `web/src/api/generated` with the change.
+
+**Breaking changes.** Phones and browsers keep running old app versions for weeks, so the API must not remove what they use. `scripts/api-breaking-check.sh` runs `oasdiff breaking <previous> <new> --fail-on ERR`; the previous file is the pull request's base branch, or the commit before a push to `main`. Example of the failure:
+
+```
+error	[response-required-property-removed] at api/openapi.json
+	in API GET /api/me
+		removed the required property `tenantId` from the response with the `200` status
+::error::Breaking API change. The apps in use would break. Keep the old field or endpoint (add new ones beside it), or get the change approved ...
+```
+
+Adding a field, an optional parameter or an endpoint is fine. To replace something, add the new field beside the old one, move the apps over, and remove the old one later as an approved breaking change: pull-request label `breaking-api-approved`, or `[breaking-api]` in the commit message (the check then warns instead of failing). The `api-contract` job also runs a self-test each time: it deletes `MeResponse.tenantId` from a copy of the file and checks that the script catches it.
+
+**Web client** (`web/src/api/client.ts`): every generated call goes through `apiFetch`, which adds `Authorization: Bearer <token>` (`setAccessToken`), adds an `Idempotency-Key` to `POST`/`PUT`/`PATCH`/`DELETE` unless the caller passed one (to retry a save, pass the same key again), prefixes `setApiBaseUrl`, and throws `ApiProblem` (`.status`, `.code`, `.problem`) for any error answer, so a resolved call is always a success.
+
 ---
 
 ## 10. Staff web app
@@ -817,8 +852,12 @@ The prescription (v1, A5 portrait) prints: hospital name, address and phone; doc
 | `src/i18n.test.ts` | Every key has a Marathi word, and Marathi words (except the brand) are in Devanagari. |
 | `src/styles.css` | Brand colours: navy `#1f2b4d`, orange `#f7941d`. Touch targets at least 44 px. |
 | `vite.config.ts` | Dev server proxies `/api` to `http://localhost:8080` |
+| `src/api/client.ts` | `apiFetch` (used by the generated client), `setAccessToken`, `setApiBaseUrl`, `ApiProblem` (section 9e) |
+| `src/api/generated/amracare.ts` | **Generated by Orval, never edit.** Types (`MeResponse`, `ProblemDetail`) and functions (`getMe`) |
+| `src/api/client.test.ts` | `getMe` sends the token and returns typed data; errors become `ApiProblem` with the stable code; saving requests get an Idempotency-Key and keep a caller's key |
+| `orval.config.ts` | Input `../api/openapi.json`, output `src/api/generated/amracare.ts`, fetch client, mutator `apiFetch` |
 
-Commands: `pnpm install`, `pnpm dev`, `pnpm test`, `pnpm build` (runs `tsc -b` first).
+Commands: `pnpm install`, `pnpm dev`, `pnpm test`, `pnpm build` (runs `tsc -b` first), `pnpm generate:api` (Orval).
 
 ---
 
@@ -855,6 +894,8 @@ Then: `cd backend && ./gradlew bootRun` (profile `local`, migrations run automat
 | `documents.DocumentsTest` | Every label in en / mr / hi (and Devanagari titles); the Marathi prescription HTML contains every piece of data; only 0-9 digits; patient text escaped; empty sections left out; at least one medicine required. Writes `build/preview/prescription-{en,mr,hi}.html` for a browser check |
 | `documents.GotenbergClientTest` | Multipart sent to Gotenberg (index.html, fonts, A5 paper, printBackground); a non-PDF answer is refused |
 | `documents.PrescriptionPdfIT` | **Needs Docker or `AMRACARE_TEST_GOTENBERG_URL`; DEV-012 done-when.** Real Gotenberg: Marathi prescription is one A5 page and matches the approved image; English and Hindi also fit one page |
+| `api.OpenApiSpecIT` | Writes `api/openapi.json` from the running app; checks it has `/api/me` and `MeResponse` and nothing internal (webhooks, `/internal`, `/api/ops`, `localhost`) |
+| `identity.MeEndpointIT` | `/api/me` returns the user, hospital, branch, roles and permissions; 401 without a token |
 | `notification.OtpDeliveryIT` | Patient code in Marathi under the platform tenant; staff code under their hospital; wrong or missing secret 401; bad input 400; sixth code in an hour 429 |
 | `keycloak-otp: OtpChallengeTest` | Right / wrong / spaced codes; 10-minute expiry; 5 wrong tries lock; resend after 30 s and at most 3 sends; session-note round trip; phone rules |
 | `keycloak-otp: KeycloakLoginIT` | **Needs Docker.** Real Keycloak 26.4.7 with the extension and the real realm file, a stand-in backend, logins driven like a browser with PKCE: staff password + Marathi code (wrong code shows the Marathi error, then the right one gives a token carrying `tenant_id`, `facility_ids` and the role); patient by phone + code; unknown and malformed numbers refused without sending; resend too soon refused; five wrong codes end the attempt |
@@ -862,7 +903,7 @@ Then: `cd backend && ./gradlew bootRun` (profile `local`, migrations run automat
 | `numbering.NumberSeriesIT` | 100 parallel bills get exactly 1 to 100; a rolled-back bill gives its number back; new financial year restarts at 1; offline counter series; every `UserError` rule; another hospital can't use this hospital's series |
 | `AppStartupIT` | Starts the whole app on PostgreSQL 18 and checks migrations and grants (6 tables visible to the app role) |
 
-Total today: 85 tests that run anywhere, plus 39 `*IT` tests that need Docker or outside services (33 a database, 4 of those also RabbitMQ; 2 Gotenberg; 4 Keycloak). All 124 run in CI (`./gradlew build` runs the backend and `keycloak-otp` projects).
+Total today: 85 Java tests that run anywhere, plus 42 `*IT` tests that need Docker or outside services (36 a database, 4 of those also RabbitMQ; 2 Gotenberg; 4 Keycloak), plus 5 web tests. All run in CI (`./gradlew build` runs the backend and `keycloak-otp` projects).
 
 **Where the `*IT` tests get their database and RabbitMQ** (`src/test/java/in/amracare/support/`):
 
@@ -909,8 +950,9 @@ PGHOST=/tmp PGPORT=5499 PGUSER=postgres backend/src/test/sql/run_rls_check.sh
 
 | Job | Runs | Fails when |
 |---|---|---|
-| `backend` | Java 25 (Temurin), `./gradlew build`: the backend and the `keycloak-otp` extension, all their tests | Compile error, test failure, module boundary broken, app does not start |
-| `web` | Node 22, pnpm 10: install (frozen lockfile), `pnpm test`, `pnpm build`, `pnpm audit --audit-level=critical` | Test or type error, or a critical vulnerability in a library |
+| `backend` | Java 25 (Temurin), `./gradlew build`: the backend and the `keycloak-otp` extension, all their tests; then checks `api/openapi.json` is unchanged | Compile error, test failure, module boundary broken, app does not start, API description not committed |
+| `web` | Node 22, pnpm 10: install (frozen lockfile), `pnpm generate:api` + check unchanged, `pnpm test`, `pnpm build`, `pnpm audit --audit-level=critical` | Generated client out of date, test or type error, or a critical vulnerability |
+| `api-contract` | Go 1.24, oasdiff 1.45.0: self-test (a removed field must be caught), then `scripts/api-breaking-check.sh` against the base branch or previous commit | A breaking API change without approval |
 | `database` | PostgreSQL 18 service, `run_rls_check.sh` | Any tenant isolation or audit check fails |
 | `dependencies` | Pull requests only: `dependency-review-action`, `fail-on-severity: critical` | A new dependency with a critical vulnerability |
 
@@ -932,7 +974,8 @@ Test reports are uploaded as an artifact when the backend job fails. The rendere
 10. **Migrations**: never edit a merged one; add `V<next>__<name>.sql`. Each new tenant table gets RLS, grants and a line in `run_rls_check.sh`.
 11. **Languages**: every staff-facing word goes into `web/src/i18n.ts` in English and Marathi (Hindi when added); notification templates in all three.
 12. **Secrets** never in the repository. Local passwords are only for local containers.
-13. **Commits**: one task per commit where possible, message starts with the task id (`DEV-009: ...`). Update `README.md` status and this handbook in the same commit.
+13. **API contract**: after changing an `/api` endpoint, commit the regenerated `api/openapi.json` and `web/src/api/generated`; never remove or rename a field the apps use without an approved breaking change (9e).
+14. **Commits**: one task per commit where possible, message starts with the task id (`DEV-009: ...`). Update `README.md` status and this handbook in the same commit.
 
 ---
 
@@ -977,7 +1020,7 @@ public class PatientRegistry {                      // root package of in.amraca
 
 ### 15.4 A saving endpoint
 
-Mark it `@Idempotent`, call `Access.require` first, do the work in one `@Transactional` service method, audit it, and publish any event in the same transaction.
+Mark it `@Idempotent`, call `Access.require` first, do the work in one `@Transactional` service method, audit it, and publish any event in the same transaction. Give it an `operationId` (`@Operation`), use records with `@NotNull` on required fields, then regenerate `api/openapi.json` and the web client (9e).
 
 ### 15.5 A new event or consumer
 
@@ -1010,6 +1053,7 @@ Create `in/amracare/<name>/package-info.java` with `@org.springframework.modulit
 | DEV-009 | Number series (`numbering` module, V3) |
 | DEV-010 | Outbox (Modulith, V5), RabbitMQ exchanges and queues, retry, dead letters, inbox, replay API |
 | DEV-005 (rest) | Idempotency keys (V4, `IdempotencyFilter`, `@Idempotent`) |
+| DEV-013 | API contract: springdoc (`/api/me`, real error schema), `api/openapi.json`, Orval client with `apiFetch`, oasdiff breaking-change check with self-test |
 | (extra) | Mobile OTP login: Keycloak extension, realm flows and patient client, `/internal/notifications/otp`, platform tenant (V7) |
 | DEV-012 | Documents: Thymeleaf templates, en / mr / hi labels, embedded Noto fonts, Gotenberg; Marathi prescription v1 with approved-sample check |
 | DEV-011 | Notifications: templates en / mr / hi, Meta WhatsApp + fake gateways, SMS fallback, STOP, throttling, webhooks (V6) |
@@ -1017,7 +1061,7 @@ Create `in/amracare/<name>/package-info.java` with `@org.springframework.modulit
 
 ### 16.2 Next, in order
 
-DEV-013 OpenAPI and TypeScript client → DEV-014 staff web shell with real login → DEV-015 mobile shell → DEV-016 server setup scripts → DEV-017 test environment and seed data. Then the OPD, pharmacy and billing features.
+DEV-014 staff web shell with real login → DEV-015 mobile shell → DEV-016 server setup scripts → DEV-017 test environment and seed data. Then the OPD, pharmacy and billing features.
 
 ### 16.3 Known gaps (each needs a task)
 
