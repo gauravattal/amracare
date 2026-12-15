@@ -132,17 +132,36 @@ class KeycloakLoginIT {
 
     // ---------- a tiny browser ----------
 
+    /**
+     * Keeps cookies by hand: Keycloak marks its login cookies Secure (SameSite=None), and Java's CookieManager will not
+     * send Secure cookies over the plain HTTP of a test container.
+     */
     static final class Browser {
-        final HttpClient http = HttpClient.newBuilder().cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL))
-            .followRedirects(HttpClient.Redirect.NEVER).build();
+        final HttpClient http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
+        final Map<String, String> cookies = new LinkedHashMap<>();
         final String verifier = UUID.randomUUID() + "-" + UUID.randomUUID();
+
+        HttpResponse<String> send(HttpRequest.Builder req) throws Exception {
+            if (!cookies.isEmpty()) {
+                StringJoiner c = new StringJoiner("; ");
+                cookies.forEach((k, v) -> c.add(k + "=" + v));
+                req.header("Cookie", c.toString());
+            }
+            var r = http.send(req.build(), HttpResponse.BodyHandlers.ofString());
+            for (String sc : r.headers().allValues("Set-Cookie")) {
+                String pair = sc.split(";", 2)[0];
+                int eq = pair.indexOf('=');
+                if (eq > 0) cookies.put(pair.substring(0, eq).trim(), pair.substring(eq + 1).trim());
+            }
+            return r;
+        }
 
         String start(String client, String redirect) throws Exception {
             String challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(
                 MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII)));
             String url = base + "/realms/amracare/protocol/openid-connect/auth?client_id=" + client + "&response_type=code&scope=openid"
                 + "&redirect_uri=" + enc(redirect) + "&state=s1&code_challenge=" + challenge + "&code_challenge_method=S256";
-            var r = http.send(HttpRequest.newBuilder(URI.create(url)).build(), HttpResponse.BodyHandlers.ofString());
+            var r = send(HttpRequest.newBuilder(URI.create(url)));
             assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
             return r.body();
         }
@@ -155,8 +174,8 @@ class KeycloakLoginIT {
             String url = action.group(1).replace("&amp;", "&");
             StringJoiner body = new StringJoiner("&");
             fields.forEach((k, v) -> body.add(enc(k) + "=" + enc(v)));
-            return http.send(HttpRequest.newBuilder(URI.create(url)).header("Content-Type", "application/x-www-form-urlencoded")
-                .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(), HttpResponse.BodyHandlers.ofString());
+            return send(HttpRequest.newBuilder(URI.create(url)).header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(body.toString())));
         }
 
         String submit(String page, String formId, Map<String, String> fields) throws Exception {
