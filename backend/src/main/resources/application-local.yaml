@@ -1,0 +1,11 @@
+# Local development against infra/compose.yaml. Passwords here are for the local containers only.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/amracare
+    username: amracare_app          # the app role: no BYPASSRLS, cannot delete audit rows
+    password: amracare
+  flyway:
+    user: amracare_owner            # migrations run as the owner role
+    password: amracare
+  security.oauth2.resourceserver.jwt.issuer-uri: http://localhost:8180/realms/amracare
+logging.level.in.amracare: DEBUG

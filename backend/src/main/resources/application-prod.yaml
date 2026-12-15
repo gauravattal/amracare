@@ -1,0 +1,14 @@
+# Production on the Hostinger servers (app-1 talks to db-1 over WireGuard). No defaults for secrets:
+# the app refuses to start if any of these environment variables is missing.
+spring:
+  datasource:
+    url: ${AMRACARE_DB_URL}
+    username: amracare_app
+    password: ${AMRACARE_DB_PASSWORD}
+    hikari.maximum-pool-size: 20
+  flyway:
+    user: amracare_owner
+    password: ${AMRACARE_DB_OWNER_PASSWORD}
+  security.oauth2.resourceserver.jwt.issuer-uri: ${AMRACARE_ISSUER_URI}
+server.forward-headers-strategy: framework   # behind Traefik
+logging.level.root: INFO
