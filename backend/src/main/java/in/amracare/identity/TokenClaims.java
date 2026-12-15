@@ -26,7 +26,7 @@ public final class TokenClaims {
     }
 
     public static final class InvalidToken extends RuntimeException {
-        InvalidToken(String m) { super(m); }
+        public InvalidToken(String m) { super(m); }
     }
     private static InvalidToken refuse(String why) { return new InvalidToken("token refused: " + why); }
     private static Optional<String> str(Object o) { return o instanceof String s && !s.isBlank() ? Optional.of(s) : Optional.empty(); }

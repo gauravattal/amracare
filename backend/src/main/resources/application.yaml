@@ -32,6 +32,9 @@ amracare.documents:
 amracare.messaging:
   declare: true                                   # declare exchanges and queues on startup
   outbox-retry: PT1M                              # how often incomplete events are re-sent
+springdoc:
+  writer-with-order-by-keys: true                 # stable api/openapi.json
+  writer-with-default-pretty-printer: true
 server:
   shutdown: graceful
 management:

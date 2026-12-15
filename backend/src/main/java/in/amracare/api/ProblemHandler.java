@@ -14,6 +14,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
@@ -34,6 +35,7 @@ public class ProblemHandler extends ResponseEntityExceptionHandler {
     static final String TYPE_BASE = "https://amracare.in/problems/";
 
     @ExceptionHandler(Access.Denied.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
     ProblemDetail denied(Access.Denied e) {
         ProblemDetail p = problem(HttpStatus.FORBIDDEN, "forbidden", "Not allowed",
                 "Your role does not allow this action at this branch.");
@@ -42,6 +44,7 @@ public class ProblemHandler extends ResponseEntityExceptionHandler {
     }
 
     @ExceptionHandler(TokenClaims.InvalidToken.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
     ProblemDetail badToken(TokenClaims.InvalidToken e) {
         log.warn("refused token: {}", e.getMessage());
         return problem(HttpStatus.UNAUTHORIZED, "sign-in-again", "Sign in again",
@@ -49,17 +52,20 @@ public class ProblemHandler extends ResponseEntityExceptionHandler {
     }
 
     @ExceptionHandler(IdempotencyKeyRequired.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
     ProblemDetail keyRequired(IdempotencyKeyRequired e) {
         return problem(HttpStatus.BAD_REQUEST, "idempotency-key-required", "Bad request",
                 "This request must carry an Idempotency-Key header, so a double tap cannot save it twice.");
     }
 
     @ExceptionHandler(UserError.class)
+    @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
     ProblemDetail userError(UserError e) {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, e.code(), "Cannot do this", e.getMessage());
     }
 
     @ExceptionHandler(Exception.class)
+    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     ProblemDetail unexpected(Exception e) {
         log.error("unexpected error", e);
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "server-error", "Something went wrong",

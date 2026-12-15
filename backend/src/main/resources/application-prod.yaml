@@ -31,3 +31,4 @@ amracare.notifications:
     webhook-secret: ${AMRACARE_SMS_WEBHOOK_SECRET}
 amracare.documents.gotenberg-url: ${AMRACARE_GOTENBERG_URL}        # internal only, e.g. http://gotenberg:3000
 amracare.internal-secret: ${AMRACARE_INTERNAL_SECRET}   # shared with Keycloak's OTP extension
+springdoc.api-docs.enabled: false               # the API description is published from the repository, not from production
