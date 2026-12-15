@@ -26,6 +26,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-data-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-aspectj")   // @ClinicalRead (DEV-008)
+    implementation("org.thymeleaf:thymeleaf")                                 // PDF document templates (DEV-012), used standalone
     implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
     implementation("org.springframework.modulith:spring-modulith-starter-core")
     implementation("org.springframework.modulith:spring-modulith-starter-jdbc")   // event publication table (outbox)
@@ -42,6 +43,7 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-postgresql")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-rabbitmq")
+    testImplementation("org.apache.pdfbox:pdfbox:3.0.8")                     // reads and rasterises PDFs in document tests
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

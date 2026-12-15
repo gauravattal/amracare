@@ -29,3 +29,4 @@ amracare.notifications:
   sms:
     provider: fake                                # change when the DLT provider is chosen
     webhook-secret: ${AMRACARE_SMS_WEBHOOK_SECRET}
+amracare.documents.gotenberg-url: ${AMRACARE_GOTENBERG_URL}        # internal only, e.g. http://gotenberg:3000

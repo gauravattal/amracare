@@ -10,3 +10,4 @@ spring:
   rabbitmq: { host: localhost, port: 5672, username: guest, password: guest }
   security.oauth2.resourceserver.jwt.issuer-uri: http://localhost:8180/realms/amracare
 logging.level.in.amracare: DEBUG
+amracare.documents.gotenberg-url: http://localhost:3000

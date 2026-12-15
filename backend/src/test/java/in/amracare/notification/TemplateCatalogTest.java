@@ -1,5 +1,6 @@
 package in.amracare.notification;
 
+import in.amracare.shared.Lang;
 import org.junit.jupiter.api.Test;
 import java.util.Map;
 import static org.assertj.core.api.Assertions.*;

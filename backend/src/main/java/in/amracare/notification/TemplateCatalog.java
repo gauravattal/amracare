@@ -1,5 +1,6 @@
 package in.amracare.notification;
 
+import in.amracare.shared.Lang;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;

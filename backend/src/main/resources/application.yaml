@@ -27,6 +27,8 @@ spring:
 amracare.notifications:
   whatsapp.provider: fake                         # fake | meta
   sms.provider: fake                              # fake until the DLT SMS provider is chosen
+amracare.documents:
+  timeout-seconds: 30                             # Gotenberg answer time for one document
 amracare.messaging:
   declare: true                                   # declare exchanges and queues on startup
   outbox-retry: PT1M                              # how often incomplete events are re-sent

@@ -19,6 +19,9 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@v4
         with: { name: backend-test-reports, path: backend/build/reports/tests }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: document-samples, path: backend/build/approval, if-no-files-found: ignore }   # PDFs and page images to approve
 
   web:
     runs-on: ubuntu-latest

@@ -1,5 +1,6 @@
 package in.amracare.notification;
 
+import in.amracare.shared.Lang;
 import in.amracare.shared.Ids;
 import in.amracare.shared.IndianMobile;
 import in.amracare.shared.UserError;

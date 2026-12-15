@@ -1,6 +1,6 @@
-package in.amracare.notification;
+package in.amracare.shared;
 
-/** Message languages. The code is the same one WhatsApp uses for template languages. */
+/** Patient languages for messages and documents. code() is the ISO 639-1 code, which WhatsApp also uses. */
 public enum Lang {
     EN, MR, HI;
     public String code() { return name().toLowerCase(); }

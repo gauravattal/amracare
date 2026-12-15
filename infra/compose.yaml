@@ -23,7 +23,7 @@ services:
     image: chrislusf/seaweedfs:latest
     command: server -s3
     ports: ["8333:8333"]
-  gotenberg:
+  gotenberg:                     # HTML → PDF (DEV-012); internal only, never exposed to the internet
     image: gotenberg/gotenberg:8
     ports: ["3000:3000"]
   wiremock:                      # fake WhatsApp, SMS and payment gateways
