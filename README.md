@@ -33,4 +33,6 @@ cd web && pnpm install && pnpm dev
 | DEV-008 Audit trail | audit_event + access_log (monthly partitions, append-only, tenant-isolated), AuditLog API, @ClinicalRead |
 | DEV-009 Number series | Gap-free GST-valid numbers per branch, series and financial year |
 | (extra) Error format | Request ids and RFC 9457 error responses (`api` module) |
-| DEV-010 to 017 | Not started |
+| DEV-005 Idempotency keys | A double tap or retry never saves twice |
+| DEV-010 Reliable events | Outbox, RabbitMQ retry, dead letters, duplicate protection, replay API |
+| DEV-011 to 017 | Not started |

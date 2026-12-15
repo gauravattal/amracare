@@ -6,7 +6,7 @@ The single reference for anyone, person or AI agent, who builds or tests AmraCar
 - **This handbook** says what exists, where it is, how it works and the rules for changing it.
 - **Keep it true.** Any change that adds or alters a class, table, setting, role, permission, profile, environment variable or CI job updates this file in the same commit. Section 15 lists what to update for each kind of change.
 
-Last updated: 15 December 2026, after DEV-009 and the error-format work.
+Last updated: 15 December 2026, after DEV-010 (events) and idempotency keys.
 
 ---
 
@@ -21,6 +21,8 @@ Last updated: 15 December 2026, after DEV-009 and the error-format work.
 7. [Database](#7-database)
 8. [Login, roles and permissions](#8-login-roles-and-permissions)
 9. [Audit trail](#9-audit-trail)
+9a. [Events between modules (outbox and RabbitMQ)](#9a-events-between-modules-outbox-and-rabbitmq)
+9b. [Stopping duplicate saves (idempotency keys)](#9b-stopping-duplicate-saves-idempotency-keys)
 10. [Staff web app](#10-staff-web-app)
 11. [Local services](#11-local-services)
 12. [Testing](#12-testing)
@@ -61,7 +63,8 @@ amracare/
 │       ├── main/java/in/amracare/
 │       │   ├── AmraCareApplication.java
 │       │   ├── shared/            Shared kernel: Money, Ids, IstClock, UserError, RequestContext
-│       │   ├── api/               Web layer: request ids, RFC 9457 error responses
+│       │   ├── api/               Web layer: request ids, RFC 9457 errors, idempotency keys
+│       │   ├── messaging/         RabbitMQ queues, inbox, outbox retry, dead-letter replay
 │       │   ├── numbering/         Gap-free document numbers (bills, receipts, ...)
 │       │   ├── tenancy/           TenantScope (hospital per DB transaction)
 │       │   ├── identity/          Roles, permissions, token reading, security config
@@ -70,9 +73,10 @@ amracare/
 │       │                          Empty modules (package-info.java only) for later tasks
 │       ├── main/resources/
 │       │   ├── application.yaml, application-local.yaml, application-prod.yaml
-│       │   └── db/migration/V1__tenancy.sql, V2__audit.sql, V3__number_series.sql
+│       │   └── db/migration/V1__tenancy.sql … V5__events.sql
 │       └── test/
-│           ├── java/in/amracare/  JUnit tests (section 12)
+│           ├── java/in/amracare/  JUnit tests (section 12); support/ has the database and RabbitMQ test bases
+│           ├── resources/application.properties   Test defaults (RabbitMQ off)
 │           └── sql/               Database safety checks run against real PostgreSQL
 ├── web/                           Staff web app: React + TypeScript + Vite (pnpm)
 └── infra/
@@ -92,16 +96,17 @@ Versions are what the build actually resolves today. Change them only on purpose
 | Language | Java | 25 (LTS) in CI and production. `-PjavaVersion=21` builds on a machine with only JDK 21 | `build.gradle.kts` toolchain |
 | Build | Gradle (wrapper) | 9.9.3 (Gradle 8 cannot run on Java 25) | `gradle/wrapper/gradle-wrapper.properties` |
 | Framework | Spring Boot | 4.2.0 (Spring Framework 7.1, Spring Security 7) | `build.gradle.kts` plugins |
-| Modules | Spring Modulith | 2.0.0 | `springModulithVersion` |
+| Modules and outbox | Spring Modulith | 2.2.0 (2.2 pairs with Boot 4.2; 2.0 fails with RabbitMQ) | `springModulithVersion` |
 | JSON | Jackson | 3.x, package `tools.jackson` (not `com.fasterxml`) | via Boot |
 | DB access | Spring `JdbcClient` (+ Spring Data JDBC available) | via Boot | |
 | Migrations | Flyway via `spring-boot-starter-flyway` | via Boot | Boot 4 needs the starter; `flyway-core` alone does nothing |
 | Database | PostgreSQL | 18 (CI and production). Checks also pass on 16 | `infra/compose.yaml`, CI |
 | Login server | Keycloak | 26.4 | `infra/compose.yaml` |
 | AOP | `spring-boot-starter-aspectj` | via Boot | for `@ClinicalRead` |
-| Tests | JUnit 5, AssertJ, Spring Modulith test, Testcontainers 2.x | via Boot / BOM | |
+| Messaging | RabbitMQ 4 via `spring-boot-starter-rabbitmq` (Spring AMQP 4.2) + `spring-modulith-events-amqp` | via Boot / BOM | Boot 4: `spring-boot-starter-amqp` is the AMQP 1.0 client, not classic RabbitMQ |
+| Tests | JUnit 5, AssertJ, Awaitility, Spring Modulith test, Testcontainers 2.x (PostgreSQL, RabbitMQ) | via Boot / BOM | |
 | Web | React 19, TypeScript 5.9, Vite 7, Vitest 5, pnpm 10, Node 22 | | `web/package.json` |
-| Planned, not added yet | RabbitMQ (outbox), Valkey, SeaweedFS, Gotenberg, HAPI FHIR, Orval, React Native Expo | | |
+| Planned, not added yet | Valkey, SeaweedFS, Gotenberg, HAPI FHIR, Orval, React Native Expo | | |
 
 Testcontainers 2.x renamed artifacts: use `org.testcontainers:testcontainers-postgresql` and class `org.testcontainers.postgresql.PostgreSQLContainer`.
 
@@ -124,7 +129,8 @@ One deployable Spring Boot application, split into **modules** enforced by Sprin
 | Module | Responsibility | State | Uses |
 |---|---|---|---|
 | `shared` | Money, ids, IST time, `UserError`, request-id names | Built | JDK only |
-| `api` | Request-id filter; turns every error into RFC 9457 JSON | Built | `identity`, `shared` |
+| `api` | Request ids, RFC 9457 errors, idempotency keys | Built | `identity`, `tenancy`, `shared` |
+| `messaging` | RabbitMQ exchanges and queues, inbox, outbox retry job, dead-letter replay | Built (DEV-010) | `identity`, `audit`, `shared` |
 | `numbering` | Gap-free document numbers per branch, series and financial year | Built (DEV-009) | `tenancy`, `shared` |
 | `tenancy` | Hospitals and branches; sets the hospital per DB transaction | `TenantScope` built; tables in V1 | Spring JDBC |
 | `identity` | Roles, permissions, reading the access token, HTTP security | Built (DEV-007) | Spring Security |
@@ -157,7 +163,8 @@ Traefik (TLS) ─► Spring Boot app-1
   8. AuditLog.record(...) in the same transaction (changes)  /  @ClinicalRead (reads)
      Documents that need a number call NumberSeries.next(...) in the same transaction
   Any exception → ProblemHandler → RFC 9457 JSON with code and requestId (section 5.7)
-  9. ✱ Events to other modules through the outbox (DEV-010)
+  9. Events: ApplicationEventPublisher.publishEvent(...) in the same transaction → outbox row → after commit,
+     in-process listeners run and @Externalized events go to RabbitMQ (section 9a)
 ```
 
 Tenant isolation is enforced twice: by the application (the tenant always comes from the token, never from the request body) and by PostgreSQL row-level security (section 7.3). Either one alone would stop a leak.
@@ -194,11 +201,11 @@ Package prefix `in.amracare` is left out below. "Public API" means other modules
 
 | Class | Kind | Details |
 |---|---|---|
-| `Permission` | public enum | 22 actions, listed in section 8.3. Checked on every API call; app menus follow the same list. |
-| `Role` | public enum | `RECEPTION, DOCTOR, NURSE, PHARMACIST, BILLING, ADMIN, OWNER`, each with an `EnumSet<Permission>` (`permissions()`). `fromClaim(String)` maps a Keycloak role name, case-insensitively, and returns empty for unknown names (unknown roles are ignored, never trusted). |
+| `Permission` | public enum | 23 actions, listed in section 8.3. Checked on every API call; app menus follow the same list. |
+| `Role` | public enum | `RECEPTION, DOCTOR, NURSE, PHARMACIST, BILLING, ADMIN, OWNER, PLATFORM_OPS`, each with an `EnumSet<Permission>` (`permissions()`). `claimName()` is the Keycloak / token name: lower case with `-` for `_` (`platform-ops`). `fromClaim(String)` matches that name exactly and returns empty for unknown names (unknown roles are ignored, never trusted). |
 | `CurrentUser` | public record | `(String userId, UUID tenantId, Set<UUID> facilityIds, Set<Role> roles)`. Sets are copied and immutable. Always built from the token, never from request data. |
 | `TokenClaims` | public utility | `toUser(Map<String,Object> claims)` turns access-token claims into a `CurrentUser`. Reads `sub`, `tenant_id`, `facility_ids` (list) and `realm_access.roles` (list). **Fails closed**: throws `TokenClaims.InvalidToken` when the subject is missing, `tenant_id` is missing or not a UUID, any facility id is not a UUID, there is no facility, or there is no known AmraCare role. Keycloak's own roles (`offline_access`, `default-roles-amracare`) are ignored. |
-| `Access` | public utility | `can(user, permission, facilityId)` is true only if the user belongs to that facility **and** at least one of their roles has the permission (roles add up). `require(...)` throws `Access.Denied` (field `permission`). The single place for permission decisions: do not write role checks anywhere else. |
+| `Access` | public utility | `can(user, permission, facilityId)` is true only if the user belongs to that facility **and** at least one of their roles has the permission (roles add up). `require(...)` throws `Access.Denied` (field `permission`). `requirePlatform(user, permission)` checks the permission without a branch; only for platform-wide actions such as `OPS_MANAGE`, never for hospital data. The single place for permission decisions: do not write role checks anywhere else. |
 | `CurrentUserProvider` | public functional interface | `Optional<CurrentUser> current()`. Empty for scheduled jobs and unauthenticated calls. Tests pass a lambda. |
 | `SecurityCurrentUserProvider` | package-private `@Component` | Production implementation: reads the `JwtAuthenticationToken` from Spring Security's context and calls `TokenClaims.toUser`. |
 | `SecurityConfig` | package-private `@Configuration` | One `SecurityFilterChain`: `/actuator/health` and `/actuator/health/**` are open; everything else needs a valid Bearer JWT (OAuth2 resource server, issuer from `spring.security.oauth2.resourceserver.jwt.issuer-uri`). Stateless, no sessions, CSRF off (token-only API). |
@@ -222,6 +229,11 @@ Package prefix `in.amracare` is left out below. "Public API" means other modules
 |---|---|---|
 | `RequestIdFilter` | public `@Component`, `OncePerRequestFilter`, highest precedence | Uses the caller's `X-Request-Id` when it is 1-64 of `A-Za-z0-9-`, otherwise a new UUIDv7 (so a header cannot inject text into logs). Puts it in MDC and in the response header, removes it from MDC afterwards. Runs before security, so 401 responses carry it too. |
 | `ProblemHandler` | public `@RestControllerAdvice`, extends `ResponseEntityExceptionHandler` | Turns exceptions into RFC 9457 JSON (section 5.7). |
+| `IdempotencyFilter` | public `@Component`, `OncePerRequestFilter`, default order (after Spring Security) | Replays kept responses for repeated `Idempotency-Key`s (section 9b). Constant `HEADER = "Idempotency-Key"`. |
+| `Idempotent` | public method annotation | Marks controller methods that must carry an `Idempotency-Key`. |
+| `IdempotentCheck` | package-private `@Configuration`, `HandlerInterceptor` | Throws `IdempotencyKeyRequired` for an `@Idempotent` method called without the header. |
+| `IdempotencyKeyRequired` | public exception | Becomes 400 `idempotency-key-required`. |
+| `Problems` | package-private | Writes the same RFC 9457 JSON from filters, where `ProblemHandler` cannot reach. |
 
 ### 5.7 Error responses
 
@@ -237,6 +249,8 @@ Every error body is `application/problem+json`:
 | `Access.Denied` | 403 | `forbidden` | `permission` |
 | `TokenClaims.InvalidToken` | 401 | `sign-in-again` | |
 | `UserError` | 422 | the error's own code | |
+| `IdempotencyKeyRequired` | 400 | `idempotency-key-required` | |
+| From `IdempotencyFilter` | 400 / 409 / 413 / 422 | `bad-idempotency-key`, `request-in-progress` (with `Retry-After: 1`), `too-large`, `idempotency-key-reused` | |
 | `@Valid` body fails | 400 | `invalid-input` | `fields`: field name → message |
 | Spring MVC errors (unknown path, wrong method, unreadable JSON, ...) | Spring's status | `http-<status>` | |
 | Anything else | 500 | `server-error` | none; the full error is in the server log under the same `requestId` |
@@ -252,7 +266,19 @@ A missing or invalid token is rejected by Spring Security before the controller,
 
 Series names: lower-case word (`bill`, `receipt`, `refund`, `admission`, `claim`), optionally `:` and a 1-2 character device code for an offline counter (`bill:C1`). An offline counter's series has its own prefix, so offline numbers can never collide with online ones.
 
-### 5.9 Empty modules
+### 5.9 `messaging` (DEV-010)
+
+| Class | Kind | Details |
+|---|---|---|
+| `IntegrationEvent` | public interface | `eventId()` (UUIDv7, for duplicate checks) and `tenantId()`. Every event sent to RabbitMQ implements it. |
+| `ConsumerQueue` | public record `(name, routingKeys)` | A consumer declares one as a bean. Queue `amracare.<name>` with dead-letter exchange `amracare.dlx`; dead-letter queue `amracare.<name>.dlq`; bindings from `amracare.events` for each routing key. Name check `[a-z][a-z0-9-]{1,40}`. |
+| `Inbox` | public `@Service` | `firstTime(consumer, eventId)`: inserts into `processed_message`, returns false for a repeat. `Propagation.MANDATORY`: call it inside the consumer's transaction. |
+| `DeadLetters` | public `@Service` | `counts()`: messages per dead-letter queue. `replay(consumer, max)`: moves messages back to the consumer's own queue (other consumers are not disturbed); unknown consumer → `UserError("unknown-consumer")`. |
+| `MessagingConfig` | package-private `@Configuration @EnableScheduling` | JSON converter (`JacksonJsonMessageConverter`, Jackson 3); topic exchange `amracare.events`; direct exchange `amracare.dlx`; all `ConsumerQueue` declarables (only if `amracare.messaging.declare=true`); `RabbitAdmin` that declares on startup when that property is true. |
+| `OutboxRetryJob` | package-private `@Component` | Every `amracare.messaging.outbox-retry` (default 1 minute) re-sends outbox rows incomplete for over a minute (`IncompleteEventPublications`). Single-server only; add ShedLock before running two app servers. |
+| `DeadLetterController` | package-private `@RestController` | `GET /api/ops/dead-letters`, `POST /api/ops/dead-letters/{consumer}/replay?max=100` (1-1000). Needs `OPS_MANAGE` (`Access.requirePlatform`); a replay is audited as `dead-letters.replayed`. |
+
+### 5.10 Empty modules
 
 `patient, opd, pharmacy, billing, ipd, claims, payroll, notification` contain only `package-info.java` with `@ApplicationModule` and a one-line description. Build them in the order of section 16.
 
@@ -264,8 +290,8 @@ Series names: lower-case word (`bill`, `receipt`, `refund`, `admission`, `claim`
 
 | File | Used when | Contents |
 |---|---|---|
-| `application.yaml` | Always | App name; **default profile `local`**; Jackson time zone `Asia/Kolkata`; Flyway location `classpath:db/migration`; virtual threads on; graceful shutdown; actuator exposes `health` and `info` with liveness/readiness probes. |
-| `application-local.yaml` | Profile `local` (default) | Database `jdbc:postgresql://localhost:5432/amracare` as `amracare_app` / `amracare`; Flyway as `amracare_owner` / `amracare`; issuer `http://localhost:8180/realms/amracare`; `in.amracare` logs at DEBUG. Passwords are for the local containers only. |
+| `application.yaml` | Always | App name; **default profile `local`**; Jackson time zone `Asia/Kolkata`; Flyway location `classpath:db/migration`; virtual threads on; graceful shutdown; actuator `health` and `info` with probes. Events: `spring.modulith.events.completion-mode: update`, `republish-outstanding-events-on-restart: true`, `jdbc.schema-initialization.enabled: false` (the table comes from Flyway). RabbitMQ listeners: auto acknowledge, prefetch 10, `default-requeue-rejected: false`, retry 5 attempts at 1 s, 2 s, 4 s, 8 s (max interval 30 s), then dead-letter. `amracare.messaging.declare: true`, `amracare.messaging.outbox-retry: PT1M`. |
+| `application-local.yaml` | Profile `local` (default) | Database `jdbc:postgresql://localhost:5432/amracare` as `amracare_app` / `amracare`; Flyway as `amracare_owner` / `amracare`; RabbitMQ `localhost:5672` guest/guest; issuer `http://localhost:8180/realms/amracare`; `in.amracare` logs at DEBUG. Passwords are for the local containers only. |
 | `application-prod.yaml` | Profile `prod` | Every secret from environment variables (below), no defaults, so a missing one stops startup. Hikari pool 20. `server.forward-headers-strategy: framework` (behind Traefik). Root log level INFO. |
 
 Choose a profile with `SPRING_PROFILES_ACTIVE=prod` (environment) or `--spring.profiles.active=prod`. Tests set their own database through `@DynamicPropertySource`.
@@ -278,6 +304,8 @@ Choose a profile with `SPRING_PROFILES_ACTIVE=prod` (environment) or `--spring.p
 | `AMRACARE_DB_PASSWORD` | (secret) | Password of `amracare_app` |
 | `AMRACARE_DB_OWNER_PASSWORD` | (secret) | Password of `amracare_owner`, used only by Flyway at startup |
 | `AMRACARE_ISSUER_URI` | `https://login.amracare.in/realms/amracare` | Keycloak realm URL; tokens must carry this `iss` |
+| `AMRACARE_RABBIT_HOST` | `10.8.0.1` | RabbitMQ host (port 5672) |
+| `AMRACARE_RABBIT_USER` / `AMRACARE_RABBIT_PASSWORD` | (secret) | RabbitMQ login |
 
 Secrets never go into the repository. Production values live in the server's environment file managed by Ansible (DEV-016).
 
@@ -306,7 +334,7 @@ Created by `infra/db-init.sql` before any migration. Neither role may bypass row
 | Role | Used by | Can |
 |---|---|---|
 | `amracare_owner` | Flyway (migrations), retention jobs | Owns the tables. Still subject to row-level security, because every table uses `FORCE ROW LEVEL SECURITY`. |
-| `amracare_app` | The running application | Only what each migration grants. Today: `SELECT` on `tenant`; `SELECT, INSERT, UPDATE` on `facility`, `patient`, `number_series_config`, `number_series`; `SELECT, INSERT` on `audit_event` and `access_log`. **No `DELETE` anywhere.** |
+| `amracare_app` | The running application | Only what each migration grants. Today: `SELECT` on `tenant`; `SELECT, INSERT, UPDATE` on `facility`, `patient`, `number_series_config`, `number_series`, `idempotency_key`, `event_publication`; `SELECT, INSERT` on `audit_event`, `access_log`, `processed_message`. **No `DELETE` anywhere**, and no right to create tables. |
 
 The database is `amracare`, owned by `amracare_owner`. Local password for both roles: `amracare`.
 
@@ -319,6 +347,8 @@ Flyway runs on startup as `amracare_owner`. Files are `V<n>__<name>.sql` in `bac
 | 1 | `V1__tenancy.sql` | `current_tenant()`, `tenant`, `facility`, `patient`, row-level security on all three, grants |
 | 2 | `V2__audit.sql` | `audit_event`, `access_log` (monthly partitions), `ensure_audit_partitions()`, append-only triggers, row-level security, grants |
 | 3 | `V3__number_series.sql` | `number_series_config`, `number_series`, row-level security, grants |
+| 4 | `V4__idempotency.sql` | `idempotency_key`, row-level security, grants |
+| 5 | `V5__events.sql` | `event_publication` (Modulith outbox, v2 structure), `processed_message` (inbox), grants. No row-level security (system tables; see 9a) |
 
 ### 7.3 Row-level security (tenant isolation, EC-66)
 
@@ -414,6 +444,31 @@ Indexes: `(tenant_id, patient_id, occurred_at)` and `(tenant_id, actor_id, occur
 
 How a number is taken (gap-free): `INSERT ... VALUES (..., 1) ON CONFLICT (tenant_id, facility_id, series, financial_year) DO UPDATE SET last_value = number_series.last_value + 1 RETURNING last_value`, inside the transaction that saves the document. The row lock makes parallel requests wait their turn; a rolled-back transaction gives its number back.
 
+`idempotency_key` (row-level security; one row per hospital, user and key)
+
+| Column | Type | Notes |
+|---|---|---|
+| `tenant_id`, `user_id`, `key` | uuid, text, text | PK; key check `^[A-Za-z0-9_-]{8,128}$` |
+| `request_hash` | text NOT NULL | SHA-256 of method, path, query and body |
+| `method`, `path` | text NOT NULL | |
+| `state` | text NOT NULL | `in_progress`, `completed` or `failed` |
+| `response_status`, `response_type`, `response_body` | int, text, bytea | The kept response |
+| `created_at`, `updated_at` | timestamptz NOT NULL | Index on `created_at` for the cleanup job |
+
+`event_publication` (Spring Modulith outbox; columns exactly as Modulith 2.2 "v2" expects)
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `listener_id` | text NOT NULL | Which listener or externalizer |
+| `event_type` | text NOT NULL | Java class name |
+| `serialized_event` | text NOT NULL | JSON; hash index |
+| `publication_date` | timestamptz NOT NULL | |
+| `completion_date` | timestamptz | NULL until handled; index |
+| `status`, `completion_attempts`, `last_resubmission_date` | text, int, timestamptz | Managed by Modulith |
+
+`processed_message` (inbox): `consumer` text, `message_id` uuid (PK together), `processed_at` timestamptz (indexed).
+
 ### 7.5 Audit partitions and append-only rule
 
 - Partitions are named `audit_event_YYYY_MM` and `access_log_YYYY_MM`. Month boundaries are midnight IST.
@@ -440,7 +495,7 @@ Loaded when Keycloak starts (`--import-realm`, mounted at `/opt/keycloak/data/im
 | Brute-force protection | On; lock after 5 failures, temporary |
 | Password policy | at least 10 characters, not the username, not one of the last 3 |
 | SSL required | external requests |
-| Realm roles | `reception, doctor, nurse, pharmacist, billing, admin, owner` |
+| Realm roles | `reception, doctor, nurse, pharmacist, billing, admin, owner, platform-ops` |
 | Client | `amracare-web`: public client, authorisation code flow with PKCE S256, no password grant, no implicit flow. Redirect `http://localhost:5173/*` (add production URLs per environment). |
 | Protocol mappers on `amracare-web` | `tenant_id` (single) and `facility_ids` (multivalued), user attribute → access-token claim |
 | User profile | Declarative. Admin-only attributes `tenant_id`, `facility_ids` (multivalued); `phone_number` (admin edits, user views). Unmanaged attributes: admin edit. |
@@ -468,32 +523,33 @@ Anything missing or malformed is refused (`TokenClaims.InvalidToken`). See 5.4.
 
 From `Role.java`. A person may hold several roles; permissions add up. Permissions apply only at facilities listed in the person's `facility_ids`.
 
-| Permission | Reception | Doctor | Nurse | Pharmacist | Billing | Admin | Owner |
-|---|---|---|---|---|---|---|---|
-| `PATIENT_REGISTER` | ✓ |  |  |  |  |  |  |
-| `PATIENT_READ` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `PATIENT_READ_CLINICAL` |  | ✓ | ✓ |  |  |  |  |
-| `QUEUE_MANAGE` | ✓ | ✓ |  |  |  |  |  |
-| `CONSULT_WRITE` |  | ✓ |  |  |  |  |  |
-| `PRESCRIPTION_WRITE` |  | ✓ |  |  |  |  |  |
-| `VITALS_WRITE` |  |  | ✓ |  |  |  |  |
-| `BED_MANAGE` |  |  | ✓ |  |  | ✓ |  |
-| `DISCHARGE_SIGN` |  | ✓ |  |  |  |  |  |
-| `STOCK_READ` |  | ✓ | ✓ | ✓ |  | ✓ | ✓ |
-| `STOCK_ADJUST` |  |  |  | ✓ |  |  |  |
-| `DISPENSE` |  |  |  | ✓ |  |  |  |
-| `BILL_CREATE` | ✓ |  |  | ✓ | ✓ |  |  |
-| `PAYMENT_COLLECT` | ✓ |  |  | ✓ | ✓ |  |  |
-| `BILL_DISCOUNT` |  |  |  |  | ✓ |  | ✓ |
-| `BILL_CANCEL` |  |  |  |  |  | ✓ | ✓ |
-| `CLAIM_MANAGE` |  |  |  |  | ✓ | ✓ | ✓ |
-| `PAYROLL_VIEW` |  |  |  |  |  | ✓ | ✓ |
-| `PAYROLL_APPROVE` |  |  |  |  |  |  | ✓ |
-| `REPORTS_VIEW` |  |  |  |  |  | ✓ | ✓ |
-| `AUDIT_VIEW` |  |  |  |  |  | ✓ | ✓ |
-| `STAFF_MANAGE` |  |  |  |  |  | ✓ | ✓ |
+| Permission | Reception | Doctor | Nurse | Pharmacist | Billing | Admin | Owner | Platform Ops |
+|---|---|---|---|---|---|---|---|---|
+| `PATIENT_REGISTER` | ✓ |  |  |  |  |  |  |  |
+| `PATIENT_READ` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| `PATIENT_READ_CLINICAL` |  | ✓ | ✓ |  |  |  |  |  |
+| `QUEUE_MANAGE` | ✓ | ✓ |  |  |  |  |  |  |
+| `CONSULT_WRITE` |  | ✓ |  |  |  |  |  |  |
+| `PRESCRIPTION_WRITE` |  | ✓ |  |  |  |  |  |  |
+| `VITALS_WRITE` |  |  | ✓ |  |  |  |  |  |
+| `BED_MANAGE` |  |  | ✓ |  |  | ✓ |  |  |
+| `DISCHARGE_SIGN` |  | ✓ |  |  |  |  |  |  |
+| `STOCK_READ` |  | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |
+| `STOCK_ADJUST` |  |  |  | ✓ |  |  |  |  |
+| `DISPENSE` |  |  |  | ✓ |  |  |  |  |
+| `BILL_CREATE` | ✓ |  |  | ✓ | ✓ |  |  |  |
+| `PAYMENT_COLLECT` | ✓ |  |  | ✓ | ✓ |  |  |  |
+| `BILL_DISCOUNT` |  |  |  |  | ✓ |  | ✓ |  |
+| `BILL_CANCEL` |  |  |  |  |  | ✓ | ✓ |  |
+| `CLAIM_MANAGE` |  |  |  |  | ✓ | ✓ | ✓ |  |
+| `PAYROLL_VIEW` |  |  |  |  |  | ✓ | ✓ |  |
+| `PAYROLL_APPROVE` |  |  |  |  |  |  | ✓ |  |
+| `REPORTS_VIEW` |  |  |  |  |  | ✓ | ✓ |  |
+| `AUDIT_VIEW` |  |  |  |  |  | ✓ | ✓ |  |
+| `STAFF_MANAGE` |  |  |  |  |  | ✓ | ✓ |  |
+| `OPS_MANAGE` |  |  |  |  |  |  |  | ✓ |
 
-Deliberate limits, each covered by `AccessTest`: billing, admin and owner cannot read clinical notes; doctors cannot cancel bills or adjust stock; nurses cannot prescribe; only the owner approves payroll; no role has every permission.
+Deliberate limits, each covered by `AccessTest`: billing, admin and owner cannot read clinical notes; doctors cannot cancel bills or adjust stock; nurses cannot prescribe; only the owner approves payroll; no role has every permission; `platform-ops` (AmraCare's own operations staff) sees no patient data, and hospital roles cannot manage queues.
 
 ---
 
@@ -510,6 +566,72 @@ Rules:
 - `details` holds what changed (old and new values of the changed fields, a reason). Never whole clinical notes, never passwords or OTPs.
 - An `AuditLog.record` call outside a transaction fails on purpose (`MANDATORY`).
 - `@ClinicalRead` must be on a Spring bean method called from another bean (Spring AOP proxies do not see calls within the same class).
+
+### 9a. Events between modules (outbox and RabbitMQ)
+
+How an event travels:
+
+```
+Module A, inside @Transactional:  events.publishEvent(new BillPaid(Ids.newId(), tenantId, billId, ...))
+  → Spring Modulith writes one event_publication row per listener, in A's transaction   (outbox: nothing lost)
+  → after commit:
+       in-process @ApplicationModuleListener methods run, each marks its row complete
+       @Externalized events are sent to RabbitMQ exchange amracare.events, routing key e.g. "bill.paid"
+  → incomplete rows are re-sent every minute (OutboxRetryJob) and on restart
+RabbitMQ: amracare.events (topic) → queue amracare.<consumer> (per ConsumerQueue bean)
+  → @RabbitListener method, @Transactional: Inbox.firstTime(...) drops repeats, then the work
+  → failure: retried 1 s, 2 s, 4 s, 8 s, then moved to amracare.<consumer>.dlq
+  → fixed? POST /api/ops/dead-letters/<consumer>/replay
+```
+
+Publishing an event:
+
+```java
+@Externalized("amracare.events::bill.paid")       // leave out if only this application listens
+public record BillPaid(UUID eventId, UUID tenantId, UUID billId, UUID facilityId, long amountPaise)
+        implements IntegrationEvent {}
+
+@Transactional
+public void pay(...) { ...; events.publishEvent(new BillPaid(Ids.newId(), u.tenantId(), billId, facilityId, paise)); }
+```
+
+Consuming an event from RabbitMQ:
+
+```java
+@Bean ConsumerQueue stockOnBillPaid() { return new ConsumerQueue("pharmacy-stock", "bill.paid"); }
+
+@RabbitListener(queues = "amracare.pharmacy-stock")
+@Transactional
+public void on(BillPaid e) {
+    if (!inbox.firstTime("pharmacy-stock", e.eventId())) return;    // already handled
+    TenantScope.apply(jdbc, e.tenantId());
+    ...
+}
+```
+
+Rules:
+- Events carry ids, codes, amounts and dates only. **Never names, phone numbers or clinical text**, because `event_publication` and the queues have no row-level security.
+- Routing keys are `entity.past-tense-verb` (`bill.paid`, `patient.registered`), the same style as audit actions.
+- Event records are a contract: add fields, never rename or remove them (old messages may still be queued).
+- Consumers must be safe to run twice; the inbox handles the common case.
+- No real events exist yet; the first come with billing and OPD.
+
+### 9b. Stopping duplicate saves (idempotency keys)
+
+Apps send a new random `Idempotency-Key` (8-128 of `A-Z a-z 0-9 _ -`; a UUID is fine) with every saving request, and **the same key when retrying that request**. The server then carries the request out at most once:
+
+| Situation | Response |
+|---|---|
+| First request with the key | Runs normally; the response is kept |
+| Same key, same body, first one finished | The kept response again, with header `Idempotent-Replayed: true`; nothing runs |
+| Same key, same body, first one still running | 409 `request-in-progress`, `Retry-After: 1` |
+| Same key, different body | 422 `idempotency-key-reused` |
+| First try ended in a 5xx | The retry runs again |
+| First try stuck "in progress" for over 2 minutes (server stopped) | The retry runs again |
+| Malformed key | 400 `bad-idempotency-key` |
+| Body over 1 MB | 413 `too-large` |
+
+Keys belong to one hospital and one user. Mark every endpoint that creates money or clinical records with `@Idempotent`, which makes the header compulsory (400 `idempotency-key-required` without it). Only `POST`, `PUT`, `PATCH` and `DELETE` are covered.
 
 ---
 
@@ -532,7 +654,7 @@ Commands: `pnpm install`, `pnpm dev`, `pnpm test`, `pnpm build` (runs `tsc -b` f
 
 ## 11. Local services
 
-`docker compose -f infra/compose.yaml up -d` starts PostgreSQL 18 (runs `db-init.sql` on first start), Keycloak 26.4 (imports the realm), RabbitMQ 4, Valkey 8, SeaweedFS, Gotenberg 8 and WireMock 3.13. Only PostgreSQL and Keycloak are used by the code today.
+`docker compose -f infra/compose.yaml up -d` starts PostgreSQL 18 (runs `db-init.sql` on first start), Keycloak 26.4 (imports the realm), RabbitMQ 4, Valkey 8, SeaweedFS, Gotenberg 8 and WireMock 3.13. PostgreSQL, Keycloak and RabbitMQ are used by the code today (RabbitMQ management UI: http://localhost:15672, guest/guest).
 
 Then: `cd backend && ./gradlew bootRun` (profile `local`, migrations run automatically), and `cd web && pnpm dev`.
 
@@ -549,16 +671,36 @@ Then: `cd backend && ./gradlew bootRun` (profile `local`, migrations run automat
 | `ModuleStructureTest` | Module boundaries and no cycles (DEV-004) |
 | `shared.MoneyTest` | GST half-up rounding, exact split, 3-decimal refusal, Indian grouping, overflow |
 | `shared.IdsAndClockTest` | UUIDv7 version, variant, time and ordering; IST date and financial year at the 31 March boundary |
-| `identity.AccessTest` | 23-row role matrix (allowed and denied), branch the user is not in, roles adding up, no role has everything |
-| `identity.TokenClaimsTest` | Valid token; missing or bad tenant; no facility; no or unknown role |
+| `identity.AccessTest` | 27-row role matrix (allowed and denied), branch the user is not in, roles adding up, platform checks, no role has everything |
+| `identity.TokenClaimsTest` | Valid token; hyphenated role names; missing or bad tenant; no facility; no or unknown role |
 | `audit.ClinicalReadAspectTest` | Opening a chart writes exactly one access row with the right fields; failed read not logged; no user refused; method without `@PatientId` refused |
 | `audit.AuditLogTest` | Actor and sorted roles recorded; refused without user; `recordSystem` actor name |
 | `api.ProblemHandlerTest` | 403 / 401 / 422 / 400 / 404 / 500 bodies, codes, `permission` and `fields`; 500 hides internals; request id kept when safe, replaced when not, echoed in the body |
 | `numbering.DocumentNumberTest` | Format, financial-year boundary, the longest number is a valid 16-character GST number, bad parts refused |
-| `numbering.NumberSeriesIT` | **Needs Docker.** 100 parallel bills get exactly 1 to 100; a rolled-back bill gives its number back; new financial year restarts at 1; offline counter series; every `UserError` rule; another hospital can't use this hospital's series |
-| `AppStartupIT` | Starts the whole app on PostgreSQL 18 (Testcontainers) and checks migrations and grants. **Needs Docker**: runs in CI, skipped where Docker is missing |
+| `api.IdempotencyIT` | Real HTTP through every filter: double tap saves once and replays the same answer; different body refused; `@Idempotent` needs a key; bad key refused; failed try can be retried; second tap while saving gets 409; keys are per user |
+| `messaging.MessagingIT` | **Needs RabbitMQ too.** 30 events each handled once and the outbox fully completed; a stopped consumer catches up on 20 queued events with no repeats; a duplicate delivery is handled once; a failing message goes to the dead-letter queue and is handled after replay |
+| `numbering.NumberSeriesIT` | 100 parallel bills get exactly 1 to 100; a rolled-back bill gives its number back; new financial year restarts at 1; offline counter series; every `UserError` rule; another hospital can't use this hospital's series |
+| `AppStartupIT` | Starts the whole app on PostgreSQL 18 and checks migrations and grants (6 tables visible to the app role) |
 
-Total today: 53 tests that run anywhere, plus 7 database tests (`AppStartupIT`, `NumberSeriesIT`) that need Docker and run in CI.
+Total today: 59 tests that run anywhere, plus 18 that need a database (`*IT`), 4 of which also need RabbitMQ. All 77 run in CI.
+
+**Where the `*IT` tests get their database and RabbitMQ** (`src/test/java/in/amracare/support/`):
+
+| Class | Gives |
+|---|---|
+| `DatabaseIT` | Base class. PostgreSQL from `AMRACARE_TEST_JDBC_URL` if set (must have `db-init.sql` applied, and be fresh, because tests insert fixed rows), otherwise one shared `postgres:18` container. Subclasses carry `@EnabledIf("in.amracare.support.DatabaseIT#available")`, so they are skipped where neither exists. |
+| `RabbitIT` | Extends `DatabaseIT`. RabbitMQ from `AMRACARE_TEST_RABBIT_HOST` (5672, guest/guest) or a shared `rabbitmq:4-management` container; switches listeners and queue declaration on. Use `@EnabledIf("in.amracare.support.RabbitIT#available")`. |
+| `TestData` | Fixed hospitals A and B with branches; `ensureSeeded()` inserts them once per database as the owner. |
+| `TestTokens` | `@TestConfiguration` replacing Keycloak: bearer token `<user>.<role>` (e.g. `rita.reception`) for hospital A, branch A. Bearer tokens may not contain `:`. |
+
+`src/test/resources/application.properties` turns RabbitMQ listeners and queue declaration off for every test; `RabbitIT` turns them back on.
+
+Running the database tests without Docker:
+```bash
+# a fresh PostgreSQL on 5432 with a postgres superuser, then:
+psql -h localhost -U postgres -f infra/db-init.sql
+cd backend && AMRACARE_TEST_JDBC_URL=jdbc:postgresql://localhost:5432/amracare ./gradlew test
+```
 
 ### 12.2 Database checks (`backend/src/test/sql/run_rls_check.sh`)
 
@@ -652,11 +794,19 @@ public class PatientRegistry {                      // root package of in.amraca
 3. For a new role: add it to `realm.roles` in `amracare-realm.json`.
 4. Update the matrix in 8.3 (it is generated from `Role.java`; regenerate rather than hand-edit).
 
-### 15.4 A new setting or environment variable
+### 15.4 A saving endpoint
+
+Mark it `@Idempotent`, call `Access.require` first, do the work in one `@Transactional` service method, audit it, and publish any event in the same transaction.
+
+### 15.5 A new event or consumer
+
+Follow 9a: a record implementing `IntegrationEvent`, `@Externalized` if RabbitMQ consumers need it, a `ConsumerQueue` bean and a `@RabbitListener` that starts with `Inbox.firstTime`. List real events and consumers in 9a.
+
+### 15.6 A new setting or environment variable
 
 Add it to `application.yaml` (shared) or the profile file; for `prod`, read it from `${AMRACARE_...}` with no default and add it to table 6.2.
 
-### 15.5 A new module
+### 15.7 A new module
 
 Create `in/amracare/<name>/package-info.java` with `@org.springframework.modulith.ApplicationModule`, add it to table 4.2, and keep `ModuleStructureTest` green.
 
@@ -672,22 +822,25 @@ Create `in/amracare/<name>/package-info.java` with `@org.springframework.modulit
 | DEV-002 | CI pipeline (section 13) |
 | DEV-003 | `infra/compose.yaml` |
 | DEV-004 | Modules + boundary test |
-| DEV-005 | Shared kernel (except the idempotency-key filter) |
+| DEV-005 | Shared kernel |
 | DEV-006 | Tenancy tables, row-level security, `TenantScope` |
 | DEV-007 | Roles, permissions, token reading, security config, Keycloak realm file |
 | DEV-008 | Audit tables, partitions, append-only triggers, `AuditLog`, `@ClinicalRead` |
 | DEV-009 | Number series (`numbering` module, V3) |
+| DEV-010 | Outbox (Modulith, V5), RabbitMQ exchanges and queues, retry, dead letters, inbox, replay API |
+| DEV-005 (rest) | Idempotency keys (V4, `IdempotencyFilter`, `@Idempotent`) |
 | (extra) | `api` module: request ids and RFC 9457 errors |
 
 ### 16.2 Next, in order
 
-DEV-010 outbox and RabbitMQ → DEV-011 notifications (WhatsApp / SMS; also unblocks OTP login) → DEV-012 PDFs with Devanagari → DEV-013 OpenAPI and TypeScript client → DEV-014 staff web shell with real login → DEV-015 mobile shell → DEV-016 server setup scripts → DEV-017 test environment and seed data. Then the OPD, pharmacy and billing features.
+DEV-011 notifications (WhatsApp / SMS; also unblocks OTP login) → DEV-012 PDFs with Devanagari → DEV-013 OpenAPI and TypeScript client → DEV-014 staff web shell with real login → DEV-015 mobile shell → DEV-016 server setup scripts → DEV-017 test environment and seed data. Then the OPD, pharmacy and billing features.
 
 ### 16.3 Known gaps (each needs a task)
 
 | Gap | Effect today | Planned fix |
 |---|---|---|
-| No idempotency-key filter (part of DEV-005) | A repeated POST (double tap, retry on bad network) could create a bill twice | Before the first billing endpoint |
+| No cleanup jobs for technical tables | `idempotency_key`, completed `event_publication` rows and `processed_message` grow forever | Owner-role jobs: keys after 48 h, events and inbox after 30 days |
+| Jobs assume one app server | `OutboxRetryJob` would run on every server | ShedLock (lock table) before scaling out |
 | No admin endpoint for `NumberSeries.configure` | Series are set up from code or SQL | With the admin screens |
 | No monthly partition job | After 3 months audit rows go to the default partition (still safe) | Scheduled job calling `ensure_audit_partitions` as owner |
 | Keycloak realm not yet loaded in a running Keycloak | Realm file unverified | First local-services run; add a CI check |
