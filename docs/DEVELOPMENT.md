@@ -6,7 +6,7 @@ The single reference for anyone, person or AI agent, who builds or tests AmraCar
 - **This handbook** says what exists, where it is, how it works and the rules for changing it.
 - **Keep it true.** Any change that adds or alters a class, table, setting, role, permission, profile, environment variable or CI job updates this file in the same commit. Section 15 lists what to update for each kind of change.
 
-Last updated: 15 December 2026, after DEV-012 (PDF documents).
+Last updated: 15 December 2026, after mobile OTP login (Keycloak extension).
 
 ---
 
@@ -19,7 +19,7 @@ Last updated: 15 December 2026, after DEV-012 (PDF documents).
 5. [Backend class reference](#5-backend-class-reference)
 6. [Configuration and profiles](#6-configuration-and-profiles)
 7. [Database](#7-database)
-8. [Login, roles and permissions](#8-login-roles-and-permissions)
+8. [Login, roles and permissions](#8-login-roles-and-permissions) (8.4: mobile OTP login)
 9. [Audit trail](#9-audit-trail)
 9a. [Events between modules (outbox and RabbitMQ)](#9a-events-between-modules-outbox-and-rabbitmq)
 9b. [Stopping duplicate saves (idempotency keys)](#9b-stopping-duplicate-saves-idempotency-keys)
@@ -59,7 +59,8 @@ amracare/
 ├── .github/workflows/ci.yml       CI pipeline (section 13)
 ├── backend/                       Java / Spring Boot API (Gradle)
 │   ├── build.gradle.kts           Dependencies and Java toolchain
-│   ├── settings.gradle.kts
+│   ├── settings.gradle.kts        Includes the keycloak-otp project
+│   ├── keycloak-otp/              Keycloak extension: login by mobile OTP (section 8.4); jar goes into Keycloak
 │   ├── gradlew, gradle/wrapper/   Gradle 9.9.3 wrapper; always use ./gradlew
 │   └── src/
 │       ├── main/java/in/amracare/
@@ -108,7 +109,7 @@ Versions are what the build actually resolves today. Change them only on purpose
 | DB access | Spring `JdbcClient` (+ Spring Data JDBC available) | via Boot | |
 | Migrations | Flyway via `spring-boot-starter-flyway` | via Boot | Boot 4 needs the starter; `flyway-core` alone does nothing |
 | Database | PostgreSQL | 18 (CI and production). Checks also pass on 16 | `infra/compose.yaml`, CI |
-| Login server | Keycloak | 26.4 | `infra/compose.yaml` |
+| Login server | Keycloak | 26.4.7 (pinned: the OTP extension is built against it) | `infra/compose.yaml`, `keycloak-otp/build.gradle.kts` (`keycloakVersion`) |
 | AOP | `spring-boot-starter-aspectj` | via Boot | for `@ClinicalRead` |
 | HTTP clients | `spring-boot-starter-restclient` | via Boot | Boot 4: without it there is no `RestClient.Builder` bean |
 | Documents | Thymeleaf (standalone, OGNL) for HTML; Gotenberg 8 (Chromium) for PDF; Noto Sans + Noto Sans Devanagari woff2 (Fontsource 5.3, OFL 1.1) | Thymeleaf via Boot; Gotenberg image `gotenberg/gotenberg:8` | |
@@ -141,7 +142,7 @@ One deployable Spring Boot application, split into **modules** enforced by Sprin
 | `api` | Request ids, RFC 9457 errors, idempotency keys | Built | `identity`, `tenancy`, `shared` |
 | `messaging` | RabbitMQ exchanges and queues, inbox, outbox retry job, dead-letter replay | Built (DEV-010) | `identity`, `audit`, `shared` |
 | `numbering` | Gap-free document numbers per branch, series and financial year | Built (DEV-009) | `tenancy`, `shared` |
-| `tenancy` | Hospitals and branches; sets the hospital per DB transaction | `TenantScope` built; tables in V1 | Spring JDBC |
+| `tenancy` | Hospitals and branches; sets the hospital per DB transaction; the platform tenant | `TenantScope`, `PlatformTenant` built; tables in V1, V7 | Spring JDBC |
 | `identity` | Roles, permissions, reading the access token, HTTP security | Built (DEV-007) | Spring Security |
 | `audit` | Change log and clinical access log | Built (DEV-008) | `identity`, `tenancy`, `shared` |
 | `patient` | Patient registry, AmraCare Health Card, ABHA fields | Table in V1 only | |
@@ -208,6 +209,7 @@ Package prefix `in.amracare` is left out below. "Public API" means other modules
 | Class | Kind | Details |
 |---|---|---|
 | `TenantScope` | public utility | `apply(JdbcClient, UUID tenantId)` runs `SELECT set_config('app.tenant_id', ?, true)`. The `true` makes it transaction-local (same as `SET LOCAL`), so a pooled connection never carries one hospital's id into another request. Throws `IllegalArgumentException` for a null tenant and `IllegalStateException` outside an active transaction (the setting would not stick). Call it first in every transaction that touches tenant tables. |
+| `PlatformTenant` | public constants | `ID = 00000000-0000-7000-8000-000000000001`: AmraCare's own tenant (V7), owner of things that belong to no hospital, such as patients' login codes. |
 
 ### 5.4 `identity` (DEV-007)
 
@@ -309,6 +311,7 @@ Series names: lower-case word (`bill`, `receipt`, `refund`, `admission`, `claim`
 | `SmsWebhookController` | package-private | `POST /api/webhooks/sms/inbound` `{"from","text"}` and `POST /api/webhooks/sms/status` `{"id","status","code"}`, both with `X-Webhook-Secret` when a secret is set. |
 | `WebhookSignature` | package-private | HMAC-SHA256 signing and constant-time checking. |
 | `NotificationProperties`, `NotificationConfig` | package-private | `amracare.notifications.*` (section 6). |
+| `OtpDeliveryController` | package-private | `POST /internal/notifications/otp` for Keycloak's OTP extension only (section 8.4): header `X-Internal-Secret` = `amracare.internal-secret`; body `{phone, code (6 digits), lang, tenantId?}`; sends template `otp.login` under the user's hospital, or `PlatformTenant` for patients; 202, 400, 401, or 429 after 5 codes to one number in an hour. |
 
 ### 5.11 `documents` (DEV-012)
 
@@ -334,8 +337,8 @@ Series names: lower-case word (`bill`, `receipt`, `refund`, `admission`, `claim`
 
 | File | Used when | Contents |
 |---|---|---|
-| `application.yaml` | Always | App name; **default profile `local`**; Jackson time zone `Asia/Kolkata`; Flyway location `classpath:db/migration`; virtual threads on; graceful shutdown; actuator `health` and `info` with probes. Events: `spring.modulith.events.completion-mode: update`, `republish-outstanding-events-on-restart: true`, `jdbc.schema-initialization.enabled: false` (the table comes from Flyway). RabbitMQ listeners: auto acknowledge, prefetch 10, `default-requeue-rejected: false`, retry 5 attempts at 1 s, 2 s, 4 s, 8 s (max interval 30 s), then dead-letter. `amracare.messaging.declare: true`, `amracare.messaging.outbox-retry: PT1M`. `amracare.notifications.whatsapp.provider: fake`, `amracare.notifications.sms.provider: fake`. `amracare.documents.timeout-seconds: 30`. |
-| `application-local.yaml` | Profile `local` (default) | Database `jdbc:postgresql://localhost:5432/amracare` as `amracare_app` / `amracare`; Flyway as `amracare_owner` / `amracare`; RabbitMQ `localhost:5672` guest/guest; Gotenberg `http://localhost:3000`; issuer `http://localhost:8180/realms/amracare`; `in.amracare` logs at DEBUG. Passwords are for the local containers only. |
+| `application.yaml` | Always | App name; **default profile `local`**; Jackson time zone `Asia/Kolkata`; Flyway location `classpath:db/migration`; virtual threads on; graceful shutdown; actuator `health` and `info` with probes. Events: `spring.modulith.events.completion-mode: update`, `republish-outstanding-events-on-restart: true`, `jdbc.schema-initialization.enabled: false` (the table comes from Flyway). RabbitMQ listeners: auto acknowledge, prefetch 10, `default-requeue-rejected: false`, retry 5 attempts at 1 s, 2 s, 4 s, 8 s (max interval 30 s), then dead-letter. `amracare.messaging.declare: true`, `amracare.messaging.outbox-retry: PT1M`. `amracare.notifications.whatsapp.provider: fake`, `amracare.notifications.sms.provider: fake`. `amracare.documents.timeout-seconds: 30`. `amracare.internal-secret` is empty unless a profile sets it (then `/internal/**` refuses everything). |
+| `application-local.yaml` | Profile `local` (default) | Database `jdbc:postgresql://localhost:5432/amracare` as `amracare_app` / `amracare`; Flyway as `amracare_owner` / `amracare`; RabbitMQ `localhost:5672` guest/guest; Gotenberg `http://localhost:3000`; `amracare.internal-secret: local-internal-secret`; issuer `http://localhost:8180/realms/amracare`; `in.amracare` logs at DEBUG. Passwords are for the local containers only. |
 | `application-prod.yaml` | Profile `prod` | Every secret from environment variables (below), no defaults, so a missing one stops startup. Hikari pool 20. WhatsApp provider `meta`; SMS still `fake` until a DLT provider is chosen. `server.forward-headers-strategy: framework` (behind Traefik). Root log level INFO. |
 
 Choose a profile with `SPRING_PROFILES_ACTIVE=prod` (environment) or `--spring.profiles.active=prod`. Tests set their own database through `@DynamicPropertySource`.
@@ -357,6 +360,7 @@ Choose a profile with `SPRING_PROFILES_ACTIVE=prod` (environment) or `--spring.p
 | `AMRACARE_WA_VERIFY_TOKEN` | (secret) | Chosen by us; typed into Meta when the webhook is set up |
 | `AMRACARE_SMS_WEBHOOK_SECRET` | (secret) | Shared with the SMS provider for inbound replies and statuses |
 | `AMRACARE_GOTENBERG_URL` | `http://gotenberg:3000` | Internal Gotenberg; never exposed to the internet |
+| `AMRACARE_INTERNAL_SECRET` | (secret, 32+ random characters) | Shared by the backend and Keycloak's OTP extension for `/internal/**`. Set the same value in Keycloak's environment |
 
 Secrets never go into the repository. Production values live in the server's environment file managed by Ansible (DEV-016).
 
@@ -400,6 +404,7 @@ Flyway runs on startup as `amracare_owner`. Files are `V<n>__<name>.sql` in `bac
 | 3 | `V3__number_series.sql` | `number_series_config`, `number_series`, row-level security, grants |
 | 4 | `V4__idempotency.sql` | `idempotency_key`, row-level security, grants |
 | 6 | `V6__notifications.sql` | `notification_message` (row-level security), `notification_ref` and `notification_opt_out` (system tables), grants |
+| 7 | `V7__platform_tenant.sql` | The platform tenant row (`PlatformTenant.ID`, "AmraCare platform") |
 | 5 | `V5__events.sql` | `event_publication` (Modulith outbox, v2 structure), `processed_message` (inbox), grants. No row-level security (system tables; see 9a) |
 
 ### 7.3 Row-level security (tenant isolation, EC-66)
@@ -570,13 +575,15 @@ Loaded when Keycloak starts (`--import-realm`, mounted at `/opt/keycloak/data/im
 | Brute-force protection | On; lock after 5 failures, temporary |
 | Password policy | at least 10 characters, not the username, not one of the last 3 |
 | SSL required | external requests |
-| Realm roles | `reception, doctor, nurse, pharmacist, billing, admin, owner, platform-ops` |
+| Realm roles | `reception, doctor, nurse, pharmacist, billing, admin, owner, platform-ops, patient` (`patient` has no staff permissions) |
 | Client | `amracare-web`: public client, authorisation code flow with PKCE S256, no password grant, no implicit flow. Redirect `http://localhost:5173/*` (add production URLs per environment). |
 | Protocol mappers on `amracare-web` | `tenant_id` (single) and `facility_ids` (multivalued), user attribute → access-token claim |
+| Client | `amracare-patient`: public, PKCE S256, redirects `in.amracare.patient:/callback` (app) and `http://localhost:8081/*`; its browser flow is overridden to `amracare patient` |
+| Login flows | Realm browser flow `amracare browser` (staff): cookie, or username + password **then** `amracare-mobile-otp`. `amracare patient`: cookie, or `amracare-phone-identifier` then `amracare-mobile-otp`. Flow ids are fixed in the file (`…0000000000b1` to `b4`) because client overrides refer to ids |
 | User profile | Declarative. Admin-only attributes `tenant_id`, `facility_ids` (multivalued); `phone_number` (admin edits, user views). Unmanaged attributes: admin edit. |
-| Demo user (local only) | `demo.doctor`, role `doctor`, tenant `0193b7a0-0000-7000-8000-00000000000a`, facility `0193b7a0-0000-7000-8000-0000000000f1`, temporary password `change-me-local-only`. Remove from any realm file used outside a laptop. |
+| Demo user (local only) | `demo.doctor`, role `doctor`, tenant `0193b7a0-0000-7000-8000-00000000000a`, facility `0193b7a0-0000-7000-8000-0000000000f1`, phone `+919800000001`, temporary password `change-me-local-only`. Remove from any realm file used outside a laptop. |
 
-Not built yet: login by mobile number with an SMS code (needs DEV-011), and the realm has not yet been loaded in a running Keycloak. Check it the first time the local services start.
+The realm file is loaded into a real Keycloak 26.4.7 in every CI run (`KeycloakLoginIT`, section 8.4).
 
 ### 8.2 Token contract
 
@@ -593,6 +600,43 @@ The backend accepts an access token only if it carries:
 ```
 
 Anything missing or malformed is refused (`TokenClaims.InvalidToken`). See 5.4.
+
+### 8.4 Mobile OTP login (Keycloak extension `backend/keycloak-otp`)
+
+Staff sign in with username and password, then a 6-digit code sent to their mobile. Patients sign in with only their mobile number and a code. Keycloak makes and checks the codes; the backend only delivers them (WhatsApp, else SMS).
+
+```
+Keycloak (extension jar in /opt/keycloak/providers)
+  amracare-phone-identifier (patients): form amracare-phone.ftl → finds the one enabled user whose phone_number matches
+  amracare-mobile-otp: new code → POST {AMRACARE_OTP_BACKEND_URL}/internal/notifications/otp (X-Internal-Secret)
+                       → form amracare-otp.ftl → checks the code → login continues
+Backend: OtpDeliveryController → Notifications.send("otp.login") → WhatsApp / SMS in the user's language
+```
+
+| Rule | Value |
+|---|---|
+| Code | 6 digits, `SecureRandom`; only a salted SHA-256 hash is kept, in the authentication session note `amracare.otp` |
+| Valid for | 10 minutes |
+| Wrong tries | 5, then the attempt ends ("start signing in again") |
+| New code | Button "Send a new code"; 30 seconds apart; at most 3 per login |
+| Per number | At most 5 codes an hour (backend, 429) |
+| Language | The user's Keycloak locale (`locale` attribute); mr and hi, else en |
+| Hospital | Staff: the user's `tenant_id`; patients: none, so the backend uses `PlatformTenant` |
+| Phone | User attribute `phone_number`, any typed Indian form, normalised to `+91…`. A staff user without one gets "ask your hospital admin". Several patient accounts on one number are refused for now ("ask the reception desk") |
+
+| Class (package `in.amracare.keycloak`) | What it does |
+|---|---|
+| `MobileOtpAuthenticatorFactory` / `MobileOtpAuthenticator` | Provider id `amracare-mobile-otp`. `authenticate` sends a code and shows the form; `action` handles `otp` and `resend`. Errors show Keycloak error pages or the form with a message |
+| `PhoneIdentifierAuthenticatorFactory` / `PhoneIdentifierAuthenticator` | Provider id `amracare-phone-identifier`. Form field `phone`; sets the user when exactly one enabled user has that number |
+| `OtpChallenge` | Pure Java: issue, hash, check (OK, WRONG, EXPIRED, LOCKED), resend rules, session-note format |
+| `BackendClient` | Calls the backend with Java's HttpClient (5 s connect, 10 s answer); reads `AMRACARE_OTP_BACKEND_URL` and `AMRACARE_INTERNAL_SECRET` from Keycloak's environment |
+| `IndianPhone` | Same number rules as the backend's `IndianMobile` |
+
+Files: forms `src/main/resources/theme-resources/templates/amracare-{otp,phone}.ftl` (Keycloak's own login layout); texts `theme-resources/messages/messages_{en,mr,hi}.properties` (keys `amracare.otp.*`, `amracare.phone.*`); registration `META-INF/services/org.keycloak.authentication.AuthenticatorFactory`. Compiled for Java 21 (Keycloak's runtime) against Keycloak 26.4.7 (`compileOnly`).
+
+Running it: `cd backend && ./gradlew :keycloak-otp:jar` builds `keycloak-otp/build/libs/amracare-keycloak-otp.jar`; `infra/compose.yaml` mounts it into Keycloak and sets `AMRACARE_OTP_BACKEND_URL=http://host.docker.internal:8080` and `AMRACARE_INTERNAL_SECRET=local-internal-secret`. In production, put the jar in the Keycloak image and set both variables (the backend URL over WireGuard, never public).
+
+**Security:** `/internal/**` is open in `SecurityConfig` (no user token) and protected only by the shared secret, so Traefik must route `/api/**` only and never `/internal/**`.
 
 ### 8.3 Role and permission matrix
 
@@ -811,11 +855,14 @@ Then: `cd backend && ./gradlew bootRun` (profile `local`, migrations run automat
 | `documents.DocumentsTest` | Every label in en / mr / hi (and Devanagari titles); the Marathi prescription HTML contains every piece of data; only 0-9 digits; patient text escaped; empty sections left out; at least one medicine required. Writes `build/preview/prescription-{en,mr,hi}.html` for a browser check |
 | `documents.GotenbergClientTest` | Multipart sent to Gotenberg (index.html, fonts, A5 paper, printBackground); a non-PDF answer is refused |
 | `documents.PrescriptionPdfIT` | **Needs Docker or `AMRACARE_TEST_GOTENBERG_URL`; DEV-012 done-when.** Real Gotenberg: Marathi prescription is one A5 page and matches the approved image; English and Hindi also fit one page |
+| `notification.OtpDeliveryIT` | Patient code in Marathi under the platform tenant; staff code under their hospital; wrong or missing secret 401; bad input 400; sixth code in an hour 429 |
+| `keycloak-otp: OtpChallengeTest` | Right / wrong / spaced codes; 10-minute expiry; 5 wrong tries lock; resend after 30 s and at most 3 sends; session-note round trip; phone rules |
+| `keycloak-otp: KeycloakLoginIT` | **Needs Docker.** Real Keycloak 26.4.7 with the extension and the real realm file, a stand-in backend, logins driven like a browser with PKCE: staff password + Marathi code (wrong code shows the Marathi error, then the right one gives a token carrying `tenant_id`, `facility_ids` and the role); patient by phone + code; unknown and malformed numbers refused without sending; resend too soon refused; five wrong codes end the attempt |
 | `messaging.MessagingIT` | **Needs RabbitMQ too.** 30 events each handled once and the outbox fully completed; a stopped consumer catches up on 20 queued events with no repeats; a duplicate delivery is handled once; a failing message goes to the dead-letter queue and is handled after replay |
 | `numbering.NumberSeriesIT` | 100 parallel bills get exactly 1 to 100; a rolled-back bill gives its number back; new financial year restarts at 1; offline counter series; every `UserError` rule; another hospital can't use this hospital's series |
 | `AppStartupIT` | Starts the whole app on PostgreSQL 18 and checks migrations and grants (6 tables visible to the app role) |
 
-Total today: 79 tests that run anywhere, plus 30 `*IT` tests that need Docker or outside services (28 a database, 4 of those also RabbitMQ, 2 Gotenberg). All 109 run in CI.
+Total today: 85 tests that run anywhere, plus 39 `*IT` tests that need Docker or outside services (33 a database, 4 of those also RabbitMQ; 2 Gotenberg; 4 Keycloak). All 124 run in CI (`./gradlew build` runs the backend and `keycloak-otp` projects).
 
 **Where the `*IT` tests get their database and RabbitMQ** (`src/test/java/in/amracare/support/`):
 
@@ -862,7 +909,7 @@ PGHOST=/tmp PGPORT=5499 PGUSER=postgres backend/src/test/sql/run_rls_check.sh
 
 | Job | Runs | Fails when |
 |---|---|---|
-| `backend` | Java 25 (Temurin), `./gradlew build` (all Java tests including `AppStartupIT`) | Compile error, test failure, module boundary broken, app does not start |
+| `backend` | Java 25 (Temurin), `./gradlew build`: the backend and the `keycloak-otp` extension, all their tests | Compile error, test failure, module boundary broken, app does not start |
 | `web` | Node 22, pnpm 10: install (frozen lockfile), `pnpm test`, `pnpm build`, `pnpm audit --audit-level=critical` | Test or type error, or a critical vulnerability in a library |
 | `database` | PostgreSQL 18 service, `run_rls_check.sh` | Any tenant isolation or audit check fails |
 | `dependencies` | Pull requests only: `dependency-review-action`, `fail-on-severity: critical` | A new dependency with a critical vulnerability |
@@ -963,6 +1010,7 @@ Create `in/amracare/<name>/package-info.java` with `@org.springframework.modulit
 | DEV-009 | Number series (`numbering` module, V3) |
 | DEV-010 | Outbox (Modulith, V5), RabbitMQ exchanges and queues, retry, dead letters, inbox, replay API |
 | DEV-005 (rest) | Idempotency keys (V4, `IdempotencyFilter`, `@Idempotent`) |
+| (extra) | Mobile OTP login: Keycloak extension, realm flows and patient client, `/internal/notifications/otp`, platform tenant (V7) |
 | DEV-012 | Documents: Thymeleaf templates, en / mr / hi labels, embedded Noto fonts, Gotenberg; Marathi prescription v1 with approved-sample check |
 | DEV-011 | Notifications: templates en / mr / hi, Meta WhatsApp + fake gateways, SMS fallback, STOP, throttling, webhooks (V6) |
 | (extra) | `api` module: request ids and RFC 9457 errors |
@@ -979,8 +1027,9 @@ DEV-013 OpenAPI and TypeScript client → DEV-014 staff web shell with real logi
 | Jobs assume one app server | `OutboxRetryJob` would run on every server | ShedLock (lock table) before scaling out |
 | No admin endpoint for `NumberSeries.configure` | Series are set up from code or SQL | With the admin screens |
 | No monthly partition job | After 3 months audit rows go to the default partition (still safe) | Scheduled job calling `ensure_audit_partitions` as owner |
-| Keycloak realm not yet loaded in a running Keycloak | Realm file unverified | First local-services run; add a CI check |
-| OTP (mobile number) login | Only password login in the realm; `otp.login` template ready | Keycloak SMS/WhatsApp OTP authenticator calling the notification module |
+| Admins and owners: authenticator app | Everyone uses the mobile code | Add Keycloak's TOTP (authenticator app) for admin and owner, as the architecture asks |
+| Shared family phone | Patient login refused when several accounts share a number | Profile picker with the patient module |
+| Patient self-registration | Patients need an account made by reception | With the patient module |
 | No real SMS provider | SMS goes to `FakeSmsGateway` even in `prod` | Choose a DLT-registered provider; register sender id, entity id and every template; add its gateway |
 | WhatsApp templates not yet approved | Meta must approve each `whatsappName` in en / mr / hi before real sends | Submit in WhatsApp Manager once the business is verified |
 | Only the prescription template exists | Bills, receipts and discharge summaries have no PDF yet | Add each template (with labels and an approved sample) together with its module |

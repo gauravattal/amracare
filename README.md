@@ -14,6 +14,7 @@ Clinic and hospital management system for Amravati. Built from the architecture 
 ## Start locally
 
 ```bash
+(cd backend && ./gradlew :keycloak-otp:jar)      # the login extension Keycloak loads
 docker compose -f infra/compose.yaml up -d      # DEV-003
 cd backend && ./gradlew bootRun                 # needs JDK 25
 cd web && pnpm install && pnpm dev
@@ -37,4 +38,5 @@ cd web && pnpm install && pnpm dev
 | DEV-010 Reliable events | Outbox, RabbitMQ retry, dead letters, duplicate protection, replay API |
 | DEV-011 Notifications | WhatsApp + SMS in English, Marathi, Hindi; SMS fallback; STOP; throttling |
 | DEV-012 Documents | PDFs through Gotenberg with Marathi/Hindi fonts; Marathi prescription matches its approved sample |
+| (extra) Mobile OTP login | Staff: password + code on WhatsApp/SMS; patients: mobile number + code (Keycloak extension) |
 | DEV-013 to 017 | Not started |
