@@ -17,3 +17,15 @@ spring:
   security.oauth2.resourceserver.jwt.issuer-uri: ${AMRACARE_ISSUER_URI}
 server.forward-headers-strategy: framework   # behind Traefik
 logging.level.root: INFO
+amracare.notifications:
+  whatsapp:
+    provider: meta
+    meta:
+      api-version: ${AMRACARE_WA_API_VERSION}
+      phone-number-id: ${AMRACARE_WA_PHONE_NUMBER_ID}
+      access-token: ${AMRACARE_WA_ACCESS_TOKEN}
+      app-secret: ${AMRACARE_WA_APP_SECRET}
+      verify-token: ${AMRACARE_WA_VERIFY_TOKEN}
+  sms:
+    provider: fake                                # change when the DLT provider is chosen
+    webhook-secret: ${AMRACARE_SMS_WEBHOOK_SECRET}

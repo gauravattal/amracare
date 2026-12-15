@@ -1,0 +1,59 @@
+{
+  "_about": "Message templates (DEV-011). Every template has en, mr and hi text. {{name}} is replaced by a parameter. whatsappName is the template's name as approved by Meta; whatsappParams lists the parameters in the order of Meta's {{1}}, {{2}}, ... ; smsDltTemplateId is the id registered on the DLT platform (TBD until registration). category: otp and required are sent even after STOP; service and marketing are not. throttleMinutes: at most one message of this throttleGroup per phone in that many minutes (EC-65).",
+  "templates": [
+    {
+      "code": "otp.login", "category": "otp",
+      "whatsappName": "amracare_otp_login", "whatsappParams": ["code"], "smsDltTemplateId": "TBD-otp-login",
+      "text": {
+        "en": "{{code}} is your AmraCare login code. It expires in 10 minutes. Do not share it with anyone.",
+        "mr": "{{code}} हा तुमचा AmraCare लॉगिन कोड आहे. तो 10 मिनिटांत संपेल. तो कोणालाही सांगू नका.",
+        "hi": "{{code}} आपका AmraCare लॉगिन कोड है। यह 10 मिनट में समाप्त हो जाएगा। इसे किसी के साथ साझा न करें।"
+      }
+    },
+    {
+      "code": "opd.token_issued", "category": "service",
+      "whatsappName": "amracare_token_issued", "whatsappParams": ["hospital", "token", "doctor"], "smsDltTemplateId": "TBD-token-issued",
+      "text": {
+        "en": "{{hospital}}: your token is {{token}} for {{doctor}}. We will message you when your turn is near.",
+        "mr": "{{hospital}}: {{doctor}} यांच्यासाठी तुमचा टोकन क्रमांक {{token}} आहे. तुमचा नंबर जवळ आल्यावर आम्ही संदेश पाठवू.",
+        "hi": "{{hospital}}: {{doctor}} के लिए आपका टोकन नंबर {{token}} है। आपकी बारी नज़दीक आने पर हम संदेश भेजेंगे।"
+      }
+    },
+    {
+      "code": "opd.turn_near", "category": "service", "throttleGroup": "opd-queue", "throttleMinutes": 10,
+      "whatsappName": "amracare_turn_near", "whatsappParams": ["hospital", "token", "ahead", "room"], "smsDltTemplateId": "TBD-turn-near",
+      "text": {
+        "en": "{{hospital}}: token {{token}}, {{ahead}} patients are ahead of you. Please come to {{room}}.",
+        "mr": "{{hospital}}: टोकन {{token}}, तुमच्या आधी {{ahead}} रुग्ण आहेत. कृपया {{room}} येथे या.",
+        "hi": "{{hospital}}: टोकन {{token}}, आपसे पहले {{ahead}} मरीज़ हैं। कृपया {{room}} पर आएँ।"
+      }
+    },
+    {
+      "code": "bill.receipt", "category": "service",
+      "whatsappName": "amracare_bill_receipt", "whatsappParams": ["hospital", "amount", "bill"], "smsDltTemplateId": "TBD-bill-receipt",
+      "text": {
+        "en": "{{hospital}}: payment of Rs {{amount}} received for bill {{bill}}. Thank you.",
+        "mr": "{{hospital}}: बिल {{bill}} साठी रु. {{amount}} मिळाले. धन्यवाद.",
+        "hi": "{{hospital}}: बिल {{bill}} के लिए रु. {{amount}} का भुगतान मिला। धन्यवाद।"
+      }
+    },
+    {
+      "code": "privacy.notice", "category": "required",
+      "whatsappName": "amracare_privacy_notice", "whatsappParams": ["hospital", "summary"], "smsDltTemplateId": "TBD-privacy-notice",
+      "text": {
+        "en": "{{hospital}}: important notice about your personal data. {{summary}}",
+        "mr": "{{hospital}}: तुमच्या वैयक्तिक माहितीबद्दल महत्त्वाची सूचना. {{summary}}",
+        "hi": "{{hospital}}: आपकी व्यक्तिगत जानकारी के बारे में महत्वपूर्ण सूचना। {{summary}}"
+      }
+    },
+    {
+      "code": "camp.invite", "category": "marketing",
+      "whatsappName": "amracare_camp_invite", "whatsappParams": ["hospital", "date"], "smsDltTemplateId": "TBD-camp-invite",
+      "text": {
+        "en": "{{hospital}} free health check camp on {{date}}. Reply STOP to stop these messages.",
+        "mr": "{{hospital}} येथे {{date}} रोजी मोफत आरोग्य तपासणी शिबिर. हे संदेश थांबवण्यासाठी STOP पाठवा.",
+        "hi": "{{hospital}} में {{date}} को मुफ़्त स्वास्थ्य जाँच शिविर। ये संदेश बंद करने के लिए STOP भेजें।"
+      }
+    }
+  ]
+}

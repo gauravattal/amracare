@@ -6,7 +6,7 @@ The single reference for anyone, person or AI agent, who builds or tests AmraCar
 - **This handbook** says what exists, where it is, how it works and the rules for changing it.
 - **Keep it true.** Any change that adds or alters a class, table, setting, role, permission, profile, environment variable or CI job updates this file in the same commit. Section 15 lists what to update for each kind of change.
 
-Last updated: 15 December 2026, after DEV-010 (events) and idempotency keys.
+Last updated: 15 December 2026, after DEV-011 (WhatsApp and SMS notifications).
 
 ---
 
@@ -23,6 +23,7 @@ Last updated: 15 December 2026, after DEV-010 (events) and idempotency keys.
 9. [Audit trail](#9-audit-trail)
 9a. [Events between modules (outbox and RabbitMQ)](#9a-events-between-modules-outbox-and-rabbitmq)
 9b. [Stopping duplicate saves (idempotency keys)](#9b-stopping-duplicate-saves-idempotency-keys)
+9c. [WhatsApp and SMS notifications](#9c-whatsapp-and-sms-notifications)
 10. [Staff web app](#10-staff-web-app)
 11. [Local services](#11-local-services)
 12. [Testing](#12-testing)
@@ -69,11 +70,13 @@ amracare/
 │       │   ├── tenancy/           TenantScope (hospital per DB transaction)
 │       │   ├── identity/          Roles, permissions, token reading, security config
 │       │   ├── audit/             AuditLog, @ClinicalRead, audit tables writer
-│       │   └── patient/ opd/ pharmacy/ billing/ ipd/ claims/ payroll/ notification/
+│       │   ├── notification/      WhatsApp and SMS in en / mr / hi (DEV-011)
+│       │   └── patient/ opd/ pharmacy/ billing/ ipd/ claims/ payroll/
 │       │                          Empty modules (package-info.java only) for later tasks
 │       ├── main/resources/
 │       │   ├── application.yaml, application-local.yaml, application-prod.yaml
-│       │   └── db/migration/V1__tenancy.sql … V5__events.sql
+│       │   ├── notifications/templates.json   Message templates in en / mr / hi
+│       │   └── db/migration/V1__tenancy.sql … V6__notifications.sql
 │       └── test/
 │           ├── java/in/amracare/  JUnit tests (section 12); support/ has the database and RabbitMQ test bases
 │           ├── resources/application.properties   Test defaults (RabbitMQ off)
@@ -128,7 +131,7 @@ One deployable Spring Boot application, split into **modules** enforced by Sprin
 
 | Module | Responsibility | State | Uses |
 |---|---|---|---|
-| `shared` | Money, ids, IST time, `UserError`, request-id names | Built | JDK only |
+| `shared` | Money, ids, IST time, Indian mobile numbers, `UserError`, request-id names | Built | JDK only |
 | `api` | Request ids, RFC 9457 errors, idempotency keys | Built | `identity`, `tenancy`, `shared` |
 | `messaging` | RabbitMQ exchanges and queues, inbox, outbox retry job, dead-letter replay | Built (DEV-010) | `identity`, `audit`, `shared` |
 | `numbering` | Gap-free document numbers per branch, series and financial year | Built (DEV-009) | `tenancy`, `shared` |
@@ -142,7 +145,7 @@ One deployable Spring Boot application, split into **modules** enforced by Sprin
 | `ipd` | Wards, beds, admission, discharge | Empty | |
 | `claims` | MJPJAY / PM-JAY / TPA claims | Empty | |
 | `payroll` | Attendance and payouts | Empty | |
-| `notification` | WhatsApp and SMS in en / mr / hi | Empty | |
+| `notification` | WhatsApp and SMS in en / mr / hi: templates, delivery, SMS fallback, STOP, throttling, webhooks | Built (DEV-011) | `tenancy`, `shared` |
 
 ### 4.3 How a request flows (target design; parts marked ✱ are not built yet)
 
@@ -189,6 +192,7 @@ Package prefix `in.amracare` is left out below. "Public API" means other modules
 | `Ids` | utility | `newId()` returns a UUIDv7 (RFC 9562): time-ordered, version 7, variant 2, using `SecureRandom`. `timestampOf(uuid)` returns its milliseconds and refuses non-v7 ids. Every primary key is created with `Ids.newId()` in Java, not by the database. |
 | `IstClock` | class | Hospital time is always `Asia/Kolkata` (`IstClock.IST`). `new IstClock(Clock)` (inject a fixed `Clock` in tests), `IstClock.system()`, `today()`, `now()`. `financialYear(LocalDate)` returns `"2026-27"` for 1 April 2026 to 31 March 2027. Never use `LocalDate.now()` without a clock: the server runs in UTC, and 20:00 UTC on 31 March is already 1 April in India. |
 | `UserError` | `class UserError extends RuntimeException` | A business rule the user can fix. `new UserError(code, message)`: `code` is 1-64 of `a-z 0-9 -` (checked), message is plain words for staff. Becomes HTTP 422 with that code and message. Throw this, not `IllegalArgumentException`, for anything a user caused. |
+| `IndianMobile` | `record IndianMobile(String e164)` | `parse(typed)` accepts `98220 41112`, `098220-41112`, `+91 98220 41112`, `919822041112` and returns `+919822041112`, or empty for anything that is not 10 digits starting 6-9. `digits()` gives `919822041112` (for WhatsApp / SMS), `masked()` and `toString()` give `+91 98xxxxx112`: **never log a full number**. A landline typed with its STD code can look like a mobile, so numbers are confirmed by OTP before being trusted. |
 | `RequestContext` | constants | `MDC_KEY = "requestId"`, `HEADER = "X-Request-Id"`. Used by `api`, `audit` and logging. |
 
 ### 5.3 `tenancy`
@@ -278,9 +282,30 @@ Series names: lower-case word (`bill`, `receipt`, `refund`, `admission`, `claim`
 | `OutboxRetryJob` | package-private `@Component` | Every `amracare.messaging.outbox-retry` (default 1 minute) re-sends outbox rows incomplete for over a minute (`IncompleteEventPublications`). Single-server only; add ShedLock before running two app servers. |
 | `DeadLetterController` | package-private `@RestController` | `GET /api/ops/dead-letters`, `POST /api/ops/dead-letters/{consumer}/replay?max=100` (1-1000). Needs `OPS_MANAGE` (`Access.requirePlatform`); a replay is audited as `dead-letters.replayed`. |
 
-### 5.10 Empty modules
+### 5.10 `notification` (DEV-011)
 
-`patient, opd, pharmacy, billing, ipd, claims, payroll, notification` contain only `package-info.java` with `@ApplicationModule` and a one-line description. Build them in the order of section 16.
+| Class | Kind | Details |
+|---|---|---|
+| `Notifications` | public `@Service` | `send(NotificationRequest)` (`Propagation.MANDATORY`): checks template, phone (`UserError` `unknown-template`, `bad-phone`) and parameters (`IllegalArgumentException`), applies the dedup key and throttle, saves the row and publishes `NotificationQueued`. Returns `QueuedNotification(id, status)` with status `queued` or `skipped_throttled`. `status(tenantId, messageId)` reads the current status. |
+| `NotificationRequest` | public record | `(tenantId, patientId, phone, lang, templateCode, params, dedupKey)`; `patientId` and `dedupKey` optional. |
+| `QueuedNotification` | public record | `(id, status)` |
+| `Lang` | public enum | `EN, MR, HI`; `code()` is `en` / `mr` / `hi`, the same codes WhatsApp uses. |
+| `Category` | public enum | `OTP, REQUIRED, SERVICE, MARKETING`; `blockedByOptOut()` is true for SERVICE and MARKETING (section 9c). |
+| `FakeWhatsAppGateway`, `FakeSmsGateway` | public `@Component`s, active when the provider is `fake` (default) | Log and keep what they were asked to send (`sent()`, `clear()`); `notOnWhatsApp(e164)` makes a number behave like one without WhatsApp. Used locally and in tests. |
+| `Template`, `TemplateCatalog` | package-private | Load and check `resources/notifications/templates.json` at startup (all three languages present, same parameters in each, WhatsApp parameters among them; a broken file stops startup). `render(lang, params)` refuses missing, extra, empty, multi-line or over-200-character values. |
+| `Delivery` | package-private `@Component` | `@ApplicationModuleListener` on `NotificationQueued` (after commit, asynchronous, own transaction, retried from the outbox when a gateway throws). Tries WhatsApp then SMS as in 9c; writes `notification_ref` for each accepted message. `fallBackToSms(...)` re-sends by SMS when WhatsApp reports a failure later. |
+| `StatusUpdates` | package-private | Applies delivery reports via `notification_ref`; statuses only move forward (`sent` → `delivered` → `read`); a WhatsApp failure with a fall-back code re-sends by SMS. |
+| `OptOuts`, `InboundReplies` | package-private | STOP / START per number and channel. Words: `stop`, `unsubscribe`, `stop all`, `बंद`, `थांबवा`, `थांबा`, `रोकें`, `रोको`, `बंद करें`, `बंद करा`; `start`, `subscribe`, `सुरू`, `सुरू करा`, `शुरू`, `शुरू करें` (case and trailing `.` `!` `।` ignored). |
+| `WhatsAppGateway`, `SmsGateway`, `SendResult` | package-private | Gateway contracts. `SendResult` is `Accepted(providerId)`, `NotDeliverable(reason)` (try the next channel) or `Rejected(reason)` (stop). Temporary problems are exceptions, so the outbox retries. |
+| `MetaWhatsAppGateway` | package-private, active when `whatsapp.provider=meta` | WhatsApp Cloud API template sends (section 9c). |
+| `WhatsAppWebhookController` | package-private | `GET /api/webhooks/whatsapp` (Meta's set-up handshake), `POST /api/webhooks/whatsapp` (replies and statuses; `X-Hub-Signature-256` checked whenever an app secret is set). |
+| `SmsWebhookController` | package-private | `POST /api/webhooks/sms/inbound` `{"from","text"}` and `POST /api/webhooks/sms/status` `{"id","status","code"}`, both with `X-Webhook-Secret` when a secret is set. |
+| `WebhookSignature` | package-private | HMAC-SHA256 signing and constant-time checking. |
+| `NotificationProperties`, `NotificationConfig` | package-private | `amracare.notifications.*` (section 6). |
+
+### 5.11 Empty modules
+
+`patient, opd, pharmacy, billing, ipd, claims, payroll` contain only `package-info.java` with `@ApplicationModule` and a one-line description. Build them in the order of section 16.
 
 ---
 
@@ -290,9 +315,9 @@ Series names: lower-case word (`bill`, `receipt`, `refund`, `admission`, `claim`
 
 | File | Used when | Contents |
 |---|---|---|
-| `application.yaml` | Always | App name; **default profile `local`**; Jackson time zone `Asia/Kolkata`; Flyway location `classpath:db/migration`; virtual threads on; graceful shutdown; actuator `health` and `info` with probes. Events: `spring.modulith.events.completion-mode: update`, `republish-outstanding-events-on-restart: true`, `jdbc.schema-initialization.enabled: false` (the table comes from Flyway). RabbitMQ listeners: auto acknowledge, prefetch 10, `default-requeue-rejected: false`, retry 5 attempts at 1 s, 2 s, 4 s, 8 s (max interval 30 s), then dead-letter. `amracare.messaging.declare: true`, `amracare.messaging.outbox-retry: PT1M`. |
+| `application.yaml` | Always | App name; **default profile `local`**; Jackson time zone `Asia/Kolkata`; Flyway location `classpath:db/migration`; virtual threads on; graceful shutdown; actuator `health` and `info` with probes. Events: `spring.modulith.events.completion-mode: update`, `republish-outstanding-events-on-restart: true`, `jdbc.schema-initialization.enabled: false` (the table comes from Flyway). RabbitMQ listeners: auto acknowledge, prefetch 10, `default-requeue-rejected: false`, retry 5 attempts at 1 s, 2 s, 4 s, 8 s (max interval 30 s), then dead-letter. `amracare.messaging.declare: true`, `amracare.messaging.outbox-retry: PT1M`. `amracare.notifications.whatsapp.provider: fake`, `amracare.notifications.sms.provider: fake`. |
 | `application-local.yaml` | Profile `local` (default) | Database `jdbc:postgresql://localhost:5432/amracare` as `amracare_app` / `amracare`; Flyway as `amracare_owner` / `amracare`; RabbitMQ `localhost:5672` guest/guest; issuer `http://localhost:8180/realms/amracare`; `in.amracare` logs at DEBUG. Passwords are for the local containers only. |
-| `application-prod.yaml` | Profile `prod` | Every secret from environment variables (below), no defaults, so a missing one stops startup. Hikari pool 20. `server.forward-headers-strategy: framework` (behind Traefik). Root log level INFO. |
+| `application-prod.yaml` | Profile `prod` | Every secret from environment variables (below), no defaults, so a missing one stops startup. Hikari pool 20. WhatsApp provider `meta`; SMS still `fake` until a DLT provider is chosen. `server.forward-headers-strategy: framework` (behind Traefik). Root log level INFO. |
 
 Choose a profile with `SPRING_PROFILES_ACTIVE=prod` (environment) or `--spring.profiles.active=prod`. Tests set their own database through `@DynamicPropertySource`.
 
@@ -306,6 +331,12 @@ Choose a profile with `SPRING_PROFILES_ACTIVE=prod` (environment) or `--spring.p
 | `AMRACARE_ISSUER_URI` | `https://login.amracare.in/realms/amracare` | Keycloak realm URL; tokens must carry this `iss` |
 | `AMRACARE_RABBIT_HOST` | `10.8.0.1` | RabbitMQ host (port 5672) |
 | `AMRACARE_RABBIT_USER` / `AMRACARE_RABBIT_PASSWORD` | (secret) | RabbitMQ login |
+| `AMRACARE_WA_API_VERSION` | `v23.0` | WhatsApp Cloud API (Graph API) version |
+| `AMRACARE_WA_PHONE_NUMBER_ID` | `1234567890` | The WhatsApp business number's id in Meta |
+| `AMRACARE_WA_ACCESS_TOKEN` | (secret) | System-user access token |
+| `AMRACARE_WA_APP_SECRET` | (secret) | Meta app secret; checks webhook signatures |
+| `AMRACARE_WA_VERIFY_TOKEN` | (secret) | Chosen by us; typed into Meta when the webhook is set up |
+| `AMRACARE_SMS_WEBHOOK_SECRET` | (secret) | Shared with the SMS provider for inbound replies and statuses |
 
 Secrets never go into the repository. Production values live in the server's environment file managed by Ansible (DEV-016).
 
@@ -334,7 +365,7 @@ Created by `infra/db-init.sql` before any migration. Neither role may bypass row
 | Role | Used by | Can |
 |---|---|---|
 | `amracare_owner` | Flyway (migrations), retention jobs | Owns the tables. Still subject to row-level security, because every table uses `FORCE ROW LEVEL SECURITY`. |
-| `amracare_app` | The running application | Only what each migration grants. Today: `SELECT` on `tenant`; `SELECT, INSERT, UPDATE` on `facility`, `patient`, `number_series_config`, `number_series`, `idempotency_key`, `event_publication`; `SELECT, INSERT` on `audit_event`, `access_log`, `processed_message`. **No `DELETE` anywhere**, and no right to create tables. |
+| `amracare_app` | The running application | Only what each migration grants. Today: `SELECT` on `tenant`; `SELECT, INSERT, UPDATE` on `facility`, `patient`, `number_series_config`, `number_series`, `idempotency_key`, `event_publication`; `SELECT, INSERT` on `audit_event`, `access_log`, `processed_message`; `SELECT, INSERT, UPDATE` on `notification_message`; `SELECT, INSERT` on `notification_ref`; `SELECT, INSERT, DELETE` on `notification_opt_out` (the only `DELETE`: a START reply removes an opt-out). No right to create tables. |
 
 The database is `amracare`, owned by `amracare_owner`. Local password for both roles: `amracare`.
 
@@ -348,6 +379,7 @@ Flyway runs on startup as `amracare_owner`. Files are `V<n>__<name>.sql` in `bac
 | 2 | `V2__audit.sql` | `audit_event`, `access_log` (monthly partitions), `ensure_audit_partitions()`, append-only triggers, row-level security, grants |
 | 3 | `V3__number_series.sql` | `number_series_config`, `number_series`, row-level security, grants |
 | 4 | `V4__idempotency.sql` | `idempotency_key`, row-level security, grants |
+| 6 | `V6__notifications.sql` | `notification_message` (row-level security), `notification_ref` and `notification_opt_out` (system tables), grants |
 | 5 | `V5__events.sql` | `event_publication` (Modulith outbox, v2 structure), `processed_message` (inbox), grants. No row-level security (system tables; see 9a) |
 
 ### 7.3 Row-level security (tenant isolation, EC-66)
@@ -468,6 +500,29 @@ How a number is taken (gap-free): `INSERT ... VALUES (..., 1) ON CONFLICT (tenan
 | `status`, `completion_attempts`, `last_resubmission_date` | text, int, timestamptz | Managed by Modulith |
 
 `processed_message` (inbox): `consumer` text, `message_id` uuid (PK together), `processed_at` timestamptz (indexed).
+
+`notification_message` (row-level security; one row per message a hospital asked to send)
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `tenant_id` | uuid NOT NULL → `tenant(id)` | |
+| `patient_id` | uuid | Optional |
+| `phone` | text NOT NULL | E.164, check `^\+91[6-9][0-9]{9}$` |
+| `template_code`, `language`, `category` | text NOT NULL | `language` in en / mr / hi; `category` in otp / required / service / marketing |
+| `params` | jsonb NOT NULL | Template parameters |
+| `dedup_key` | text | Unique per tenant |
+| `throttle_group` | text | From the template |
+| `status` | text NOT NULL | `queued`, `sent`, `delivered`, `read`, `failed`, `skipped_opt_out`, `skipped_throttled` |
+| `channel` | text | `whatsapp` or `sms`, once sent |
+| `provider_id` | text | Provider's message id |
+| `fallback_reason` | text | Why WhatsApp was not used, e.g. `not-on-whatsapp`, `whatsapp-131026` |
+| `error` | text | For `failed` |
+| `created_at`, `updated_at` | timestamptz NOT NULL | Indexes `(tenant_id, phone, throttle_group, created_at)`, `(tenant_id, patient_id, created_at)` |
+
+`notification_ref` (system table): `provider_id` text PK, `tenant_id`, `message_id`, `channel`, `created_at`. Lets webhooks, which carry no hospital, find the message.
+
+`notification_opt_out` (system table): `phone`, `channel` (PK together), `source` (`reply-stop`, ...), `created_at`. Platform-wide, because the sender number is AmraCare's.
 
 ### 7.5 Audit partitions and append-only rule
 
@@ -633,6 +688,38 @@ Apps send a new random `Idempotency-Key` (8-128 of `A-Z a-z 0-9 _ -`; a UUID is 
 
 Keys belong to one hospital and one user. Mark every endpoint that creates money or clinical records with `@Idempotent`, which makes the header compulsory (400 `idempotency-key-required` without it). Only `POST`, `PUT`, `PATCH` and `DELETE` are covered.
 
+### 9c. WhatsApp and SMS notifications
+
+Sending (from any module, inside the transaction the message is about):
+
+```java
+notifications.send(new NotificationRequest(tenantId, patientId, patient.phone(), Lang.MR, "opd.token_issued",
+    Map.of("hospital", "Sai Clinic", "token", "11", "doctor", "Dr. Deshmukh"), "token-issued:" + visitId));
+```
+
+What happens after commit:
+
+1. **MARKETING** to a number that said STOP on any channel: not sent (`skipped_opt_out`) (EC-64).
+2. **WhatsApp**, unless the number said STOP on WhatsApp and the message is SERVICE. Sends the approved template (`whatsappName`, parameters in `whatsappParams` order).
+3. If WhatsApp cannot carry it (not on WhatsApp, template not approved: Meta codes 131026, 131030, 132000, 132001, 132005, 132007, 132012, 132015, 132016), **SMS** with the rendered text, as Unicode for Marathi and Hindi (EC-63). `fallback_reason` records why. The same happens when WhatsApp first accepts a message and reports one of those failures later by webhook.
+4. A provider error that is temporary (network, 429, 5xx) is retried from the outbox; a permanent refusal marks the message `failed`.
+
+| Category | Examples | After STOP |
+|---|---|---|
+| `otp` | Login and consent codes | Always sent |
+| `required` | Personal-data breach notice | Always sent |
+| `service` | Token issued, turn near, payment receipt | Not sent on the stopped channel; may go by the other channel |
+| `marketing` | Health camp | Not sent at all |
+
+Rules:
+- **Throttling (EC-65):** templates with `throttleGroup` and `throttleMinutes` send at most one message per phone per group in that time, per hospital (`opd.turn_near`: one per 10 minutes). Later ones are saved as `skipped_throttled`.
+- **Dedup key:** the same key from the same hospital returns the first message and sends nothing new.
+- **Templates** live in `src/main/resources/notifications/templates.json`. Every template needs en, mr and hi text with the same `{{parameters}}`. WhatsApp sends only templates approved in Meta's WhatsApp Manager under `whatsappName`, in each language; SMS sends only text registered on the DLT platform under `smsDltTemplateId`. **Change the text here and in Meta and DLT together.** Today's templates: `otp.login`, `opd.token_issued`, `opd.turn_near`, `bill.receipt`, `privacy.notice`, `camp.invite`.
+- **Marketing** also needs the patient's consent (DPDP); the patient module must check it before calling `send` (not built yet).
+- Phone numbers are personal data: tables are read only by this module, and logs show `IndianMobile.masked()`.
+
+Meta WhatsApp Cloud API (provider `meta`): `POST https://graph.facebook.com/{api-version}/{phone-number-id}/messages` with `Authorization: Bearer {access-token}` and body `{"messaging_product":"whatsapp","to":"91...","type":"template","template":{"name":...,"language":{"code":"mr"},"components":[{"type":"body","parameters":[{"type":"text","text":...}]}]}}`. Webhook URL for Meta: `https://<api host>/api/webhooks/whatsapp`, verify token `AMRACARE_WA_VERIFY_TOKEN`, subscribed field `messages`.
+
 ---
 
 ## 10. Staff web app
@@ -678,11 +765,15 @@ Then: `cd backend && ./gradlew bootRun` (profile `local`, migrations run automat
 | `api.ProblemHandlerTest` | 403 / 401 / 422 / 400 / 404 / 500 bodies, codes, `permission` and `fields`; 500 hides internals; request id kept when safe, replaced when not, echoed in the body |
 | `numbering.DocumentNumberTest` | Format, financial-year boundary, the longest number is a valid 16-character GST number, bad parts refused |
 | `api.IdempotencyIT` | Real HTTP through every filter: double tap saves once and replays the same answer; different body refused; `@Idempotent` needs a key; bad key refused; failed try can be retried; second tap while saving gets 409; keys are per user |
+| `shared.IndianMobileTest` | Formats staff type, landlines and junk refused, masking |
+| `notification.TemplateCatalogTest` | **DEV-011 done-when:** the token message renders exactly in English, Marathi and Hindi; every template has all three in the right script; marketing says how to STOP; bad parameters refused; queue throttle settings |
+| `notification.MetaWhatsAppGatewayTest` | Cloud API request shape (URL, token, template, language, parameter order) against a stand-in server; 131026 and 132001 fall back; other 4xx rejected; 429 and 5xx throw; webhook signatures |
+| `notification.NotificationsIT` | Real database, fake gateways, real webhook HTTP: Marathi token message by WhatsApp; no-WhatsApp number gets a Hindi SMS (EC-63); later WhatsApp failure falls back to SMS; **STOP blocks marketing on every channel, OTP still sent, service moves to SMS, START undoes it (EC-64)**; Marathi STOP word by SMS; one queue message per 10 minutes (EC-65); dedup key; statuses only move forward; webhook signature, secret and handshake; bad input refused |
 | `messaging.MessagingIT` | **Needs RabbitMQ too.** 30 events each handled once and the outbox fully completed; a stopped consumer catches up on 20 queued events with no repeats; a duplicate delivery is handled once; a failing message goes to the dead-letter queue and is handled after replay |
 | `numbering.NumberSeriesIT` | 100 parallel bills get exactly 1 to 100; a rolled-back bill gives its number back; new financial year restarts at 1; offline counter series; every `UserError` rule; another hospital can't use this hospital's series |
 | `AppStartupIT` | Starts the whole app on PostgreSQL 18 and checks migrations and grants (6 tables visible to the app role) |
 
-Total today: 59 tests that run anywhere, plus 18 that need a database (`*IT`), 4 of which also need RabbitMQ. All 77 run in CI.
+Total today: 73 tests that run anywhere, plus 28 that need a database (`*IT`), 4 of which also need RabbitMQ. All 101 run in CI.
 
 **Where the `*IT` tests get their database and RabbitMQ** (`src/test/java/in/amracare/support/`):
 
@@ -706,6 +797,7 @@ cd backend && AMRACARE_TEST_JDBC_URL=jdbc:postgresql://localhost:5432/amracare .
 
 Runs against a real PostgreSQL with a superuser in `PGUSER` (and `PGHOST`, `PGPORT`, `PGPASSWORD`). It creates the roles, applies every migration in version order, seeds two hospitals (`rls_seed.sql`) and checks:
 - each hospital sees only its own patients; no tenant set sees nothing; a cross-tenant insert is refused; the app cannot delete patients (`rls_check.sql`);
+- later tenant tables (`notification_message`, `idempotency_key`, `number_series_config`) are isolated too (`tenant_tables_check.sql`);
 - audit rows land in a monthly partition; at least 4 partitions exist; `UPDATE`, `DELETE` and `TRUNCATE` on the audit tables are refused for the app **and** the owner; the app cannot read a partition directly; nothing is visible without a tenant (`audit_check.sql`).
 
 Prints `ok  ...` per group; exits non-zero with `FAIL: ...` on the first problem.
@@ -829,22 +921,26 @@ Create `in/amracare/<name>/package-info.java` with `@org.springframework.modulit
 | DEV-009 | Number series (`numbering` module, V3) |
 | DEV-010 | Outbox (Modulith, V5), RabbitMQ exchanges and queues, retry, dead letters, inbox, replay API |
 | DEV-005 (rest) | Idempotency keys (V4, `IdempotencyFilter`, `@Idempotent`) |
+| DEV-011 | Notifications: templates en / mr / hi, Meta WhatsApp + fake gateways, SMS fallback, STOP, throttling, webhooks (V6) |
 | (extra) | `api` module: request ids and RFC 9457 errors |
 
 ### 16.2 Next, in order
 
-DEV-011 notifications (WhatsApp / SMS; also unblocks OTP login) → DEV-012 PDFs with Devanagari → DEV-013 OpenAPI and TypeScript client → DEV-014 staff web shell with real login → DEV-015 mobile shell → DEV-016 server setup scripts → DEV-017 test environment and seed data. Then the OPD, pharmacy and billing features.
+DEV-012 PDFs with Devanagari → DEV-013 OpenAPI and TypeScript client → DEV-014 staff web shell with real login → DEV-015 mobile shell → DEV-016 server setup scripts → DEV-017 test environment and seed data. Then the OPD, pharmacy and billing features.
 
 ### 16.3 Known gaps (each needs a task)
 
 | Gap | Effect today | Planned fix |
 |---|---|---|
-| No cleanup jobs for technical tables | `idempotency_key`, completed `event_publication` rows and `processed_message` grow forever | Owner-role jobs: keys after 48 h, events and inbox after 30 days |
+| No cleanup jobs for technical tables | `idempotency_key`, completed `event_publication` rows, `processed_message` and `notification_ref` grow forever | Owner-role jobs: keys after 48 h, events and inbox after 30 days |
 | Jobs assume one app server | `OutboxRetryJob` would run on every server | ShedLock (lock table) before scaling out |
 | No admin endpoint for `NumberSeries.configure` | Series are set up from code or SQL | With the admin screens |
 | No monthly partition job | After 3 months audit rows go to the default partition (still safe) | Scheduled job calling `ensure_audit_partitions` as owner |
 | Keycloak realm not yet loaded in a running Keycloak | Realm file unverified | First local-services run; add a CI check |
-| OTP (mobile number) login | Only password login in the realm | After DEV-011 |
+| OTP (mobile number) login | Only password login in the realm; `otp.login` template ready | Keycloak SMS/WhatsApp OTP authenticator calling the notification module |
+| No real SMS provider | SMS goes to `FakeSmsGateway` even in `prod` | Choose a DLT-registered provider; register sender id, entity id and every template; add its gateway |
+| WhatsApp templates not yet approved | Meta must approve each `whatsappName` in en / mr / hi before real sends | Submit in WhatsApp Manager once the business is verified |
+| Marketing consent not checked | `send` trusts the caller | Patient module stores consent; marketing sends check it |
 | Hindi | Web words in en / mr only | Add `hi` to `i18n.ts` |
 | Tenant onboarding | New hospitals need a manual owner-role insert | Tenant admin module |
 | Java 25 locally | This build machine has JDK 21; CI uses 25 | Install JDK 25 where possible |

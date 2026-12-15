@@ -2,6 +2,7 @@
 # Database safety checks, run in CI on PostgreSQL 18 (job "database").
 #   EC-66   one hospital can never read or write another's rows
 #   DEV-008 audit logs are append-only, partitioned and tenant-isolated
+#   every later tenant table (notifications, idempotency keys, number series) is tenant-isolated
 # Needs PGHOST/PGPORT and a superuser in PGUSER; the roles from infra/db-init.sql use password "amracare".
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -35,3 +36,7 @@ done
 app -c "SELECT count(*) FROM audit_event_default" 2>/dev/null && fail "app role can read a partition directly"
 [ "$(own -At -c "SELECT count(*) FROM audit_event")" = "0" ] || fail "owner without tenant saw audit rows"
 echo "ok  audit trail append-only, partitioned, tenant-isolated (DEV-008)"
+
+got=$(app -At -f tenant_tables_check.sql | grep -E '^[0-9]+$' | tr '\n' ' ')
+[ "$got" = "1 1 0 0 0 " ] || fail "later tenant tables isolation: $got (want 1 1 0 0 0)"
+echo "ok  notification_message, idempotency_key, number_series_config tenant-isolated"

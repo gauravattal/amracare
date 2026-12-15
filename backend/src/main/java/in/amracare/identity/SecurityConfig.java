@@ -7,8 +7,8 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
- * Every API call needs a valid Keycloak access token (Bearer JWT). Only health probes are open,
- * so Traefik and the uptime monitor can check the app without a login. No sessions, no cookies, no CSRF
+ * Every API call needs a valid Keycloak access token (Bearer JWT). Open without a token: health probes (for Traefik and
+ * the uptime monitor) and /api/webhooks/** (providers sign their calls instead). No sessions, no cookies, no CSRF
  * (the API is token-only).
  */
 @Configuration
@@ -18,6 +18,8 @@ class SecurityConfig {
         return http
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                // Provider webhooks (WhatsApp, SMS) carry no user token; each controller checks the provider's signature or secret.
+                .requestMatchers("/api/webhooks/**").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(o -> o.jwt(j -> {}))
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

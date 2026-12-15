@@ -35,4 +35,5 @@ cd web && pnpm install && pnpm dev
 | (extra) Error format | Request ids and RFC 9457 error responses (`api` module) |
 | DEV-005 Idempotency keys | A double tap or retry never saves twice |
 | DEV-010 Reliable events | Outbox, RabbitMQ retry, dead letters, duplicate protection, replay API |
-| DEV-011 to 017 | Not started |
+| DEV-011 Notifications | WhatsApp + SMS in English, Marathi, Hindi; SMS fallback; STOP; throttling |
+| DEV-012 to 017 | Not started |
