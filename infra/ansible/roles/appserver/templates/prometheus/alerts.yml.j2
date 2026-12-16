@@ -1,0 +1,64 @@
+# DEV-016 (Ansible role appserver). Alerts go to Alertmanager, which e-mails them (if SMTP is set).
+groups:
+  - name: amracare
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 3m
+        labels: { severity: critical }
+        annotations: { summary: "{{ '{{' }} $labels.job {{ '}}' }} on {{ '{{' }} $labels.instance {{ '}}' }} is not answering" }
+      - alert: DiskAlmostFull
+        expr: (node_filesystem_avail_bytes{fstype=~"ext4|xfs"} / node_filesystem_size_bytes{fstype=~"ext4|xfs"}) < 0.15
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "Less than 15% disk free on {{ '{{' }} $labels.server {{ '}}' }} ({{ '{{' }} $labels.mountpoint {{ '}}' }})" }
+      - alert: DiskWillFillIn24h
+        expr: predict_linear(node_filesystem_avail_bytes{fstype=~"ext4|xfs"}[6h], 24 * 3600) < 0
+        for: 30m
+        labels: { severity: warning }
+        annotations: { summary: "Disk on {{ '{{' }} $labels.server {{ '}}' }} will be full within a day" }
+      - alert: MemoryLow
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "Less than 10% memory free on {{ '{{' }} $labels.server {{ '}}' }}" }
+      - alert: DatabaseBackupTooOld
+        expr: time() - max by (repo) (amracare_db_backup_last_success_timestamp_seconds) > 36 * 3600
+        for: 30m
+        labels: { severity: critical }
+        annotations: { summary: "No successful database backup to repository {{ '{{' }} $labels.repo {{ '}}' }} for over 36 hours" }
+      - alert: DatabaseBackupMissing
+        expr: absent(amracare_db_backup_last_success_timestamp_seconds)
+        for: 2h
+        labels: { severity: critical }
+        annotations: { summary: "No database backup has been recorded at all" }
+      - alert: WalArchivingFailing
+        expr: increase(pg_stat_archiver_failed_count[15m]) > 0
+        for: 15m
+        labels: { severity: critical }
+        annotations: { summary: "PostgreSQL cannot archive WAL to pgBackRest: point-in-time recovery is at risk" }
+      - alert: DatabaseConnectionsHigh
+        expr: sum(pg_stat_activity_count) > 0.8 * max(pg_settings_max_connections)
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "PostgreSQL is using over 80% of its connections" }
+      - alert: ApiErrorsHigh
+        expr: sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count[5m])), 1) > 0.05
+        for: 10m
+        labels: { severity: critical }
+        annotations: { summary: "More than 5% of API requests fail with a server error" }
+      - alert: CertificateExpiresSoon
+        expr: (min by (cn) (traefik_tls_certs_not_after) - time()) < 14 * 24 * 3600
+        for: 1h
+        labels: { severity: warning }
+        annotations: { summary: "TLS certificate {{ '{{' }} $labels.cn {{ '}}' }} expires within 14 days (Let's Encrypt renewal failing?)" }
+      - alert: MessagesPilingUp
+        expr: sum(rabbitmq_queue_messages_ready) > 1000
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: "Over 1000 messages waiting in RabbitMQ (notifications or partner calls stuck?)" }
+      - alert: FileBackupTooOld
+        expr: time() - amracare_file_backup_last_success_timestamp_seconds > 36 * 3600
+        for: 30m
+        labels: { severity: warning }
+        annotations: { summary: "No successful file backup (restic) for over 36 hours" }

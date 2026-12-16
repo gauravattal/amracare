@@ -1,0 +1,4 @@
+# Control machine (your laptop or CI): pip install -r infra/ansible/requirements.txt
+# The "ansible" package includes the collections used here (community.general, ansible.posix, community.docker).
+ansible==15.1.0
+ansible-lint==26.11.1

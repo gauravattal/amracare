@@ -1,0 +1,27 @@
+#!/bin/bash
+# DEV-016 (Ansible role dbserver). Usage: amracare-db-backup full|diff|incr
+# Backs up to every repository (1 = on this server, 2 = off-site) and records the result for Prometheus.
+set -uo pipefail
+type="${1:-diff}"
+repos="1{% if offsite_s3_endpoint %} 2{% endif %}"
+metrics=/var/lib/node_exporter/textfile/amracare_db_backup.prom
+status=0
+tmp=$(mktemp)
+for repo in $repos; do
+  if docker exec -u postgres amracare-postgres pgbackrest --stanza=amracare --repo="$repo" --type="$type" backup; then
+    echo "amracare_db_backup_last_success_timestamp_seconds{repo=\"$repo\"} $(date +%s)" >> "$tmp"
+  else
+    echo "amracare-db-backup: $type backup to repo $repo FAILED" >&2
+    status=1
+  fi
+done
+# Keep earlier success times for repositories that failed this time.
+if [ -f "$metrics" ]; then
+  grep -v -F -f <(sed 's/ .*//' "$tmp") "$metrics" | grep '^amracare_db_backup_last_success' >> "$tmp" || true
+fi
+{ echo "# HELP amracare_db_backup_last_success_timestamp_seconds Last successful pgBackRest backup per repository."
+  echo "# TYPE amracare_db_backup_last_success_timestamp_seconds gauge"
+  grep '^amracare' "$tmp" | sort -u; } > "$metrics.tmp" && mv "$metrics.tmp" "$metrics"
+chmod 0644 "$metrics"
+rm -f "$tmp"
+exit $status

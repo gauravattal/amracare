@@ -93,6 +93,46 @@ jobs:
         run: pnpm exec expo install --check
       - run: pnpm audit --audit-level=critical
 
+  infra:
+    # DEV-016: server setup scripts. The full fresh-server test is in infra-test.yml.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: infra/ansible/requirements.txt }
+      - run: pip install -r infra/ansible/requirements.txt shellcheck-py==0.12.0.1
+      - name: No unencrypted production secrets
+        run: scripts/infra/check-vault.sh
+      - name: Realm generator tests
+        run: python3 -m unittest discover -s infra/keycloak -v
+      - name: Shell scripts
+        run: shellcheck -S warning infra/scripts/*.sh infra/test/*.sh scripts/infra/*.sh
+      - name: ansible-lint (production profile)
+        working-directory: infra/ansible
+        run: ansible-lint
+      - name: Playbook syntax
+        working-directory: infra/ansible
+        run: |
+          for inv in production test; do
+            ansible-playbook -i inventories/$inv/hosts.yml site.yml --syntax-check
+            ansible-playbook -i inventories/$inv/hosts.yml bootstrap.yml --syntax-check
+          done
+      - name: Render every server file and validate it
+        working-directory: infra/ansible
+        run: |
+          set -e
+          for inv in production test; do
+            extra=""; [ $inv = production ] && extra="-e @inventories/production/group_vars/all/vault.example.yml"
+            ansible-playbook -i inventories/$inv/hosts.yml render-check.yml -e render_dir=/tmp/render-$inv $extra
+            sudo mkdir -p /etc/amracare/env && sudo cp /tmp/render-$inv/app-1/env/*.env /etc/amracare/env/
+            for h in app-1 db-1; do docker compose -f /tmp/render-$inv/$h/compose.yaml config -q; done
+            docker run --rm -v /tmp/render-$inv/app-1:/r --entrypoint promtool prom/prometheus:v3.17.0 \
+              check rules /r/prometheus/alerts.yml
+            docker run --rm -v /tmp/render-$inv/app-1:/r --entrypoint amtool prom/alertmanager:v0.35.1 \
+              check-config /r/alertmanager.yml
+            sudo rm -rf /etc/amracare
+          done
+
   database:
     runs-on: ubuntu-latest
     services:

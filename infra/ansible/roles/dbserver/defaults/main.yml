@@ -1,0 +1,15 @@
+luks_size_gb: 80
+luks_name: amracare-pgdata
+luks_image: /srv/luks/pgdata.img
+pg_mount: /srv/pgdata
+pgbackrest_repo_path: /srv/pgbackrest
+# PostgreSQL memory: a quarter of RAM for shared buffers, half for the planner's cache estimate.
+pg_shared_buffers_mb: "{{ (ansible_memtotal_mb * 0.25) | int }}"
+pg_effective_cache_mb: "{{ (ansible_memtotal_mb * 0.5) | int }}"
+pg_max_connections: 200
+# Backups kept: local copy = the last 2 full backups (with their differentials); off-site = 35 days.
+pgbackrest_local_full_keep: 2
+pgbackrest_offsite_days: 35
+keyholder_host: app-1
+offsite_s3_endpoint: ""
+offsite_s3_verify_tls: true

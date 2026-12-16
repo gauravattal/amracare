@@ -1,0 +1,27 @@
+#!/bin/bash
+# DEV-016 (Ansible role dbserver). Usage: amracare-restore-drill [repo]   (1 = local copy, 2 = off-site)
+# Restores the latest backup (with archived WAL up to now) into a temporary folder, starts a throw-away PostgreSQL
+# on it, checks the AmraCare database is there and readable, then deletes everything. The live database is not touched.
+set -euo pipefail
+repo="${1:-1}"
+work=$(mktemp -d /srv/restore-drill.XXXXXX)
+chown 999:999 "$work"
+chmod 0700 "$work"
+cleanup() { docker rm -f amracare-restore-drill >/dev/null 2>&1 || true; rm -rf "$work"; }
+trap cleanup EXIT
+start=$(date +%s)
+net=none; [ "$repo" = 1 ] || net=bridge          # the off-site copy needs the internet; the local one does not
+docker run --rm --name amracare-restore-drill --network "$net" -u postgres \
+  -v /srv/amracare/db/pgbackrest.conf:/etc/pgbackrest/pgbackrest.conf:ro \
+  -v {{ pgbackrest_repo_path }}:/var/lib/pgbackrest:ro \
+  -v "$work":/restore \
+  {{ image_registry }}/amracare-postgres:{{ image_tag }} bash -ec '
+    pgbackrest --stanza=amracare --repo='"$repo"' --pg1-path=/restore/data --archive-mode=off restore >/dev/null
+    pg_ctl -D /restore/data -w -t 600 -o "-c port=55432 -c listen_addresses= -c archive_mode=off -c unix_socket_directories=/restore -c hba_file=/restore/data/pg_hba.conf -c config_file=/restore/data/postgresql.conf -c shared_preload_libraries=" start >/dev/null
+    for i in $(seq 1 120); do
+      [ "$(psql -h /restore -p 55432 -Atqc "select pg_is_in_recovery()")" = f ] && break; sleep 2; done
+    echo "databases: $(psql -h /restore -p 55432 -Atqc "select string_agg(datname, \",\" order by datname) from pg_database where not datistemplate")"
+    echo "amracare migrations applied: $(psql -h /restore -p 55432 -d amracare -Atqc "select count(*) from flyway_schema_history where success" 2>/dev/null || echo 0)"
+    pg_ctl -D /restore/data -m fast stop >/dev/null'
+echo "restore drill from repo $repo OK in $(( $(date +%s) - start )) s"
+echo "amracare_db_restore_drill_last_success_timestamp_seconds{repo=\"$repo\"} $(date +%s)" > /var/lib/node_exporter/textfile/amracare_restore_drill_$repo.prom

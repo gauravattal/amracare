@@ -1,0 +1,62 @@
+# DEV-016 (app-1): keeps the key that unlocks db-1's encrypted database disk.
+# Hostinger backups and snapshots are not encrypted, so the key must never sit on db-1's own disk: at every boot
+# db-1 fetches it from here over WireGuard, through an SSH account that can do nothing but print the key.
+- name: Folder for keys
+  ansible.builtin.file:
+    path: /etc/amracare/keys
+    state: directory
+    owner: root
+    group: root
+    mode: "0711"
+
+- name: Account that hands the key to db-1 (no password, no shell use)
+  ansible.builtin.user:
+    name: unlock
+    system: true
+    shell: /bin/sh
+    password: "!"
+    create_home: true
+    home: /var/lib/amracare-unlock
+
+- name: db-1 disk key (made once; back it up OFF the servers, see the runbook)
+  ansible.builtin.shell: |
+    set -o pipefail
+    umask 077
+    openssl rand -hex 64 > /etc/amracare/keys/db-1-data.key
+  args:
+    executable: /bin/bash
+    creates: /etc/amracare/keys/db-1-data.key
+
+- name: Only root and the unlock account can read the key
+  ansible.builtin.file:
+    path: /etc/amracare/keys/db-1-data.key
+    owner: root
+    group: unlock
+    mode: "0440"
+
+- name: db-1 may log in as unlock from its WireGuard address only, and only to print the key
+  ansible.posix.authorized_key:
+    user: unlock
+    key: "{{ hostvars[item].unlock_public_key }}"
+    key_options: 'restrict,from="{{ hostvars[item].wg_address }}",command="/usr/bin/cat /etc/amracare/keys/db-1-data.key"'
+    exclusive: true
+  loop: "{{ groups['db'] }}"
+
+- name: Firewall lets db-1 reach SSH over WireGuard
+  community.general.ufw:
+    rule: allow
+    interface: wg0
+    direction: in
+    port: "22"
+    proto: tcp
+    from_ip: "{{ hostvars[item].wg_address }}"
+  loop: "{{ groups['db'] }}"
+
+- name: Read this server's SSH host key (db-1 checks it before trusting the key server)
+  ansible.builtin.slurp:
+    src: /etc/ssh/ssh_host_ed25519_key.pub
+  register: keyholder_host_key
+
+- name: Remember it
+  ansible.builtin.set_fact:
+    keyholder_host_key_pub: "{{ keyholder_host_key.content | b64decode | trim }}"

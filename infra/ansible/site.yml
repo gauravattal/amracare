@@ -1,0 +1,32 @@
+# DEV-016: brings app-1 and db-1 from "fresh Ubuntu 24.04 with an admin user" (bootstrap.yml) to running AmraCare.
+# Safe to run again at any time; a second run should change nothing.
+#   ansible-playbook site.yml                          # everything
+#   ansible-playbook site.yml --tags deploy -e image_tag=<git sha>   # only pull and start a new version
+- name: Base hardening, Docker, WireGuard (all servers)
+  hosts: servers
+  become: true
+  roles: [common, docker, wireguard]
+
+- name: db-1 makes its key for fetching the disk key
+  hosts: db
+  become: true
+  tasks:
+    - name: Unlock client key
+      ansible.builtin.import_role:
+        name: dbserver
+        tasks_from: unlock_client
+
+- name: app-1 holds the db-1 disk key
+  hosts: app
+  become: true
+  roles: [luks_keyholder]
+
+- name: db-1 database server
+  hosts: db
+  become: true
+  roles: [dbserver]
+
+- name: app-1 application server
+  hosts: app
+  become: true
+  roles: [appserver]

@@ -1,0 +1,36 @@
+# DEV-016 (Ansible role dbserver). Every backup and archived WAL file is encrypted (AES-256) before it is written.
+# repo1: copy on db-1 itself (fast restore). repo2: off-site, S3-compatible storage at a second India-hosted provider.
+[global]
+repo1-path=/var/lib/pgbackrest
+repo1-cipher-type=aes-256-cbc
+repo1-cipher-pass={{ vault_pgbackrest_cipher_pass }}
+repo1-retention-full={{ pgbackrest_local_full_keep }}
+{% if offsite_s3_endpoint %}
+repo2-type=s3
+repo2-path=/amracare/pgbackrest
+repo2-s3-endpoint={{ offsite_s3_endpoint }}
+repo2-s3-bucket={{ offsite_s3_bucket }}
+repo2-s3-region={{ offsite_s3_region }}
+repo2-s3-key={{ vault_offsite_s3_access_key }}
+repo2-s3-key-secret={{ vault_offsite_s3_secret_key }}
+repo2-s3-uri-style={{ offsite_s3_uri_style }}
+repo2-storage-verify-tls={{ 'y' if offsite_s3_verify_tls else 'n' }}
+{% if offsite_s3_port is defined %}
+repo2-storage-port={{ offsite_s3_port }}
+{% endif %}
+repo2-cipher-type=aes-256-cbc
+repo2-cipher-pass={{ vault_pgbackrest_cipher_pass }}
+repo2-retention-full-type=time
+repo2-retention-full={{ pgbackrest_offsite_days }}
+{% endif %}
+compress-type=zst
+process-max=2
+start-fast=y
+archive-async=y
+spool-path=/var/spool/pgbackrest
+log-level-console=info
+log-level-file=detail
+
+[amracare]
+pg1-path=/var/lib/postgresql/18/docker
+pg1-socket-path=/var/run/postgresql

@@ -1,0 +1,7 @@
+admin_user: amracare
+admin_ssh_keys: []
+ssh_allowed_from: []
+# Extra users sshd accepts on this host (app-1 adds "unlock", see role luks_keyholder).
+ssh_extra_users: []
+journal_max_use: 1G
+journal_retention: 180day       # security log retention (architecture doc: 180 days)

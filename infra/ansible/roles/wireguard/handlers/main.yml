@@ -1,0 +1,7 @@
+- name: Reload wireguard
+  ansible.builtin.shell: |
+    set -o pipefail
+    wg syncconf wg0 <(wg-quick strip wg0)
+  args:
+    executable: /bin/bash
+  changed_when: true

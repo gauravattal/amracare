@@ -1,0 +1,28 @@
+#!/bin/bash
+# DEV-016 (Ansible role dbserver). Unlocks and mounts db-1's encrypted database disk.
+# The key comes from {{ keyholder_host }} over WireGuard and only ever lives in this script's memory.
+set -euo pipefail
+IMAGE={{ luks_image }}
+NAME={{ luks_name }}
+MOUNT={{ pg_mount }}
+KEYHOST={{ hostvars[keyholder_host].wg_address }}
+
+if [ ! -e "/dev/mapper/$NAME" ]; then
+  for attempt in $(seq 1 60); do        # app-1 may still be booting: keep trying for about 10 minutes
+    if key=$(ssh -i /etc/amracare/unlock/id_ed25519 -o BatchMode=yes -o ConnectTimeout=5 \
+                 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/etc/amracare/unlock/known_hosts \
+                 "unlock@$KEYHOST" 2>/dev/null) && [ -n "$key" ]; then
+      printf '%s' "$key" | cryptsetup open --type luks2 --key-file=- "$IMAGE" "$NAME"
+      unset key
+      break
+    fi
+    echo "amracare-unlock: key server $KEYHOST not reachable yet (attempt $attempt)" >&2
+    sleep 10
+  done
+fi
+if [ ! -e "/dev/mapper/$NAME" ]; then
+  echo "amracare-unlock: could not unlock $IMAGE; the database stays off" >&2
+  exit 1
+fi
+mountpoint -q "$MOUNT" || mount -o noatime,nodev,nosuid "/dev/mapper/$NAME" "$MOUNT"
+echo "amracare-unlock: $MOUNT ready"

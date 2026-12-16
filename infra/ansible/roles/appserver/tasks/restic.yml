@@ -1,0 +1,62 @@
+# Off-site file backups (restic, encrypted). Today: settings, secrets, Keycloak realm, Grafana. Patient files
+# (SeaweedFS) are added here when file storage arrives.
+- name: restic
+  ansible.builtin.apt:
+    name: [restic]
+    state: present
+
+- name: restic settings
+  ansible.builtin.template:
+    src: restic.env.j2
+    dest: /etc/amracare/restic.env
+    mode: "0600"
+  no_log: true
+
+- name: Backup script
+  ansible.builtin.template:
+    src: amracare-file-backup.sh.j2
+    dest: /usr/local/sbin/amracare-file-backup
+    mode: "0750"
+
+- name: Repository exists
+  ansible.builtin.shell: |
+    set -a; . /etc/amracare/restic.env; set +a
+    r() { restic {{ '--insecure-tls' if not offsite_s3_verify_tls else '' }} "$@"; }
+    r cat config >/dev/null 2>&1 || r init
+  args:
+    executable: /bin/bash
+  register: restic_init
+  changed_when: "'created restic repository' in restic_init.stdout"
+  no_log: true
+
+- name: Daily file backup at 02:30 IST
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}"
+    mode: "0644"
+    content: "{{ item.content }}"
+  loop:
+    - name: amracare-file-backup.service
+      content: |
+        [Unit]
+        Description=AmraCare: file backup (restic)
+        After=network-online.target
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/local/sbin/amracare-file-backup
+    - name: amracare-file-backup.timer
+      content: |
+        [Unit]
+        Description=AmraCare: daily file backup
+        [Timer]
+        OnCalendar=*-*-* 02:30:00
+        Persistent=true
+        RandomizedDelaySec=10min
+        [Install]
+        WantedBy=timers.target
+
+- name: Timer on
+  ansible.builtin.systemd_service:
+    name: amracare-file-backup.timer
+    state: started
+    enabled: true
+    daemon_reload: true

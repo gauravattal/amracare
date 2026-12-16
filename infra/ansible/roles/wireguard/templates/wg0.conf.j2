@@ -1,0 +1,14 @@
+# DEV-016 (Ansible role wireguard)
+[Interface]
+Address = {{ wg_address }}/24
+ListenPort = {{ wg_port }}
+PrivateKey = {{ wg_private.content | b64decode | trim }}
+{% for peer in groups['servers'] | difference([inventory_hostname]) %}
+
+[Peer]
+# {{ peer }}
+PublicKey = {{ hostvars[peer].wg_public_key }}
+Endpoint = {{ hostvars[peer].wg_endpoint | default(hostvars[peer].ansible_host) }}:{{ wg_port }}
+AllowedIPs = {{ hostvars[peer].wg_address }}/32
+PersistentKeepalive = 25
+{% endfor %}

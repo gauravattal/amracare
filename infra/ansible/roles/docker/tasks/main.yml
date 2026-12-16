@@ -1,0 +1,45 @@
+# DEV-016: Docker Engine from Docker's own apt repository, with the compose plugin.
+- name: Docker apt key
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+
+- name: Docker apt repository
+  ansible.builtin.apt_repository:
+    repo: "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu {{ ansible_distribution_release }} stable"
+    filename: docker
+    state: present
+
+- name: Docker Engine and compose
+  ansible.builtin.apt:
+    name: [docker-ce, docker-ce-cli, containerd.io, docker-compose-plugin, docker-buildx-plugin]
+    state: present
+
+- name: Docker settings (log rotation, keep containers running during daemon restarts, real client addresses)
+  ansible.builtin.template:
+    src: daemon.json.j2
+    dest: /etc/docker/daemon.json
+    mode: "0644"
+  notify: Restart docker
+
+- name: Docker running
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Apply Docker settings now
+  ansible.builtin.meta: flush_handlers
+
+- name: Log in to the image registry
+  ansible.builtin.shell: |
+    set -o pipefail
+    printf '%s' "$REGISTRY_PASSWORD" | docker login {{ registry_login_host }} -u {{ registry_username }} --password-stdin >/dev/null
+  args:
+    executable: /bin/bash
+  environment:
+    REGISTRY_PASSWORD: "{{ vault_registry_password }}"
+  changed_when: false
+  no_log: true
+  when: registry_login_host | length > 0 and (vault_registry_password | default('')) | length > 0

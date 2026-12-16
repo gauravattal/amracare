@@ -1,0 +1,13 @@
+#!/bin/bash
+# DEV-016 (Ansible role appserver). Encrypted, de-duplicated file backup to the off-site bucket.
+set -euo pipefail
+set -a; . /etc/amracare/restic.env; set +a
+restic() { command restic {{ '--insecure-tls' if not offsite_s3_verify_tls else '' }} "$@"; }
+restic backup --quiet --tag amracare \
+  /etc/amracare /srv/amracare \
+  /var/lib/docker/volumes/amracare_grafana \
+  /var/lib/docker/volumes/amracare_letsencrypt
+restic forget --quiet --tag amracare --keep-daily {{ restic_keep_daily }} --keep-monthly 12 --prune
+restic check --quiet --read-data-subset=1%
+m=/var/lib/node_exporter/textfile/amracare_file_backup.prom
+printf '# TYPE amracare_file_backup_last_success_timestamp_seconds gauge\namracare_file_backup_last_success_timestamp_seconds %s\n' "$(date +%s)" > "$m.tmp" && mv "$m.tmp" "$m"

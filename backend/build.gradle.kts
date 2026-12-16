@@ -27,6 +27,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-data-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
+    runtimeOnly("io.micrometer:micrometer-registry-prometheus")   // DEV-016: /actuator/prometheus on the private management port
     implementation("org.springframework.boot:spring-boot-starter-aspectj")   // @ClinicalRead (DEV-008)
     implementation("org.thymeleaf:thymeleaf")                                 // PDF document templates (DEV-012), used standalone
     implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
@@ -53,3 +54,7 @@ tasks.withType<Test> {
     useJUnitPlatform()
     testLogging { events("passed", "skipped", "failed") }   // CI logs show each test, so a skipped AppStartupIT is visible
 }
+
+// DEV-016: fixed name for the container image (backend/Dockerfile).
+tasks.bootJar { archiveFileName = "amracare-backend.jar" }
+tasks.jar { enabled = false }

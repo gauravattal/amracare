@@ -1,0 +1,11 @@
+- name: Reload systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Restart postgres
+  ansible.builtin.command: docker restart amracare-postgres
+  changed_when: true
+
+- name: Reload postgres
+  ansible.builtin.command: docker exec -u postgres amracare-postgres pg_ctl reload -D /var/lib/postgresql/18/docker
+  changed_when: true

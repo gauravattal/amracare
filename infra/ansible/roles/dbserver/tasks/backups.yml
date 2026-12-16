@@ -1,0 +1,73 @@
+- name: pgBackRest stanza (once; safe to repeat)
+  ansible.builtin.command: docker exec -u postgres amracare-postgres pgbackrest --stanza=amracare stanza-create
+  register: stanza
+  changed_when: false
+
+- name: pgBackRest can archive WAL to every repository
+  ansible.builtin.command: docker exec -u postgres amracare-postgres pgbackrest --stanza=amracare check
+  changed_when: false
+
+- name: Backup script (writes a "last success" metric for monitoring)
+  ansible.builtin.template:
+    src: amracare-db-backup.sh.j2
+    dest: /usr/local/sbin/amracare-db-backup
+    mode: "0750"
+
+- name: Restore drill script (restores the latest backup into a throw-away database and checks it)
+  ansible.builtin.template:
+    src: amracare-restore-drill.sh.j2
+    dest: /usr/local/sbin/amracare-restore-drill
+    mode: "0750"
+
+- name: Backup services
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/amracare-db-backup@.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=AmraCare: %i database backup (pgBackRest)
+      Requires=docker.service
+      After=docker.service
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/amracare-db-backup %i
+  notify: Reload systemd
+
+- name: Backup timers (full on Sunday, differential on other days, 01:30 IST)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/amracare-db-backup-{{ item.type }}.timer
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=AmraCare: {{ item.type }} database backup
+      [Timer]
+      OnCalendar={{ item.when }}
+      Persistent=true
+      RandomizedDelaySec=10min
+      Unit=amracare-db-backup@{{ item.type }}.service
+      [Install]
+      WantedBy=timers.target
+  loop:
+    - { type: full, when: "Sun *-*-* 01:30:00" }
+    - { type: diff, when: "Mon..Sat *-*-* 01:30:00" }
+  notify: Reload systemd
+
+- name: Apply systemd changes
+  ansible.builtin.meta: flush_handlers
+
+- name: Timers on
+  ansible.builtin.systemd_service:
+    name: amracare-db-backup-{{ item }}.timer
+    state: started
+    enabled: true
+  loop: [full, diff]
+
+- name: First full backup, if there is none yet
+  ansible.builtin.shell: |
+    set -o pipefail
+    docker exec -u postgres amracare-postgres pgbackrest --stanza=amracare --output=json info \
+      | jq -e '.[0].backup | length > 0' >/dev/null || /usr/local/sbin/amracare-db-backup full
+  args:
+    executable: /bin/bash
+  register: first_backup
+  changed_when: "'backup command end: completed successfully' in first_backup.stdout"

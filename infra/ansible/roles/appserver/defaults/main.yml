@@ -1,0 +1,10 @@
+tls_mode: acme                   # acme = Let's Encrypt; selfsigned = Traefik's own certificate (tests only)
+db_host: db-1
+alert_email_to: ""
+smtp_host: ""
+smtp_from: ""
+smtp_username: ""
+offsite_s3_endpoint: ""
+offsite_s3_verify_tls: true
+restic_keep_daily: 35
+prometheus_retention: 30d

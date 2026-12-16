@@ -1,0 +1,94 @@
+- name: Database settings folder
+  ansible.builtin.file:
+    path: /srv/amracare/db
+    state: directory
+    mode: "0750"
+
+- name: Local backup copy folder (pgBackRest encrypts everything in it)
+  ansible.builtin.file:
+    path: "{{ pgbackrest_repo_path }}"
+    state: directory
+    owner: "999"
+    group: "999"
+    mode: "0700"
+
+- name: PostgreSQL settings
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: /srv/amracare/db/{{ item }}
+    owner: "999"
+    group: "999"
+    mode: "0440"
+  loop: [postgresql.conf, pg_hba.conf]
+  notify: Restart postgres
+
+- name: pgBackRest settings (hold the backup encryption password)
+  ansible.builtin.template:
+    src: pgbackrest.conf.j2
+    dest: /srv/amracare/db/pgbackrest.conf
+    owner: "999"
+    group: "999"
+    mode: "0400"
+  no_log: true
+
+- name: Superuser password file
+  ansible.builtin.copy:
+    dest: /srv/amracare/db/superuser-password
+    content: "{{ vault_postgres_superuser_password }}"
+    owner: "999"
+    group: "999"
+    mode: "0400"
+  no_log: true
+
+- name: Exporter password file
+  ansible.builtin.copy:
+    dest: /srv/amracare/db/exporter-password
+    content: "{{ vault_db_exporter_password }}"
+    owner: "65534"
+    group: "65534"
+    mode: "0400"
+  no_log: true
+
+- name: Compose file
+  ansible.builtin.template:
+    src: compose.yaml.j2
+    dest: /srv/amracare/db/compose.yaml
+    mode: "0640"
+
+- name: Start PostgreSQL and exporters
+  community.docker.docker_compose_v2:
+    project_src: /srv/amracare/db
+    state: present
+    pull: missing
+    wait: true
+    wait_timeout: 300
+  tags: [deploy]
+
+- name: Apply changed settings now
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait until PostgreSQL answers
+  ansible.builtin.command: docker exec amracare-postgres pg_isready -h 127.0.0.1 -q
+  register: pg_ready
+  until: pg_ready.rc == 0
+  retries: 30
+  delay: 5
+  changed_when: false
+
+- name: Roles and databases (passwords set every run, so a changed vault value takes effect)
+  ansible.builtin.command: docker exec -i -u postgres amracare-postgres psql -X -q -v ON_ERROR_STOP=1 -d postgres
+  args:
+    stdin: "{{ lookup('ansible.builtin.template', 'roles.sql.j2') }}"
+  register: roles_sql
+  changed_when: "'CREATED' in roles_sql.stderr"
+  no_log: true
+
+- name: Firewall lets app-1 reach PostgreSQL and the exporters over WireGuard only
+  community.general.ufw:
+    rule: allow
+    interface: wg0
+    direction: in
+    proto: tcp
+    port: "{{ item[1] }}"
+    from_ip: "{{ hostvars[item[0]].wg_address }}"
+  loop: "{{ groups['app'] | product(['5432', '9100', '9187']) | list }}"

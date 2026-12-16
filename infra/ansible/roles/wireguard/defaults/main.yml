@@ -1,0 +1,4 @@
+wg_port: 51820
+wg_network: 10.70.0.0/24
+# The address other servers use to reach this one; normally its public IP.
+wg_endpoint: "{{ ansible_host }}"

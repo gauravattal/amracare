@@ -1,0 +1,124 @@
+- name: Disk encryption tools
+  ansible.builtin.apt:
+    name: [cryptsetup]
+    state: present
+
+- name: app-1 is trusted as the key server (its SSH host key over WireGuard)
+  ansible.builtin.copy:
+    dest: /etc/amracare/unlock/known_hosts
+    mode: "0600"
+    content: "{{ hostvars[keyholder_host].wg_address }} {{ hostvars[keyholder_host].keyholder_host_key_pub }}\n"
+
+- name: Unlock script (fetches the key from app-1 at boot; the key never touches this disk)
+  ansible.builtin.template:
+    src: amracare-unlock.sh.j2
+    dest: /usr/local/sbin/amracare-unlock
+    mode: "0750"
+
+- name: Unlock at boot, before Docker
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/amracare-unlock.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=AmraCare: unlock and mount the encrypted database disk (key from app-1 over WireGuard)
+      Wants=network-online.target wg-quick@wg0.service
+      After=network-online.target wg-quick@wg0.service
+      Before=docker.service
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/usr/local/sbin/amracare-unlock
+      TimeoutStartSec=15min
+
+      [Install]
+      WantedBy=multi-user.target
+  notify: Reload systemd
+
+- name: Docker on db-1 starts only after the disk is unlocked (no database on an unencrypted disk, ever)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/docker.service.d/10-amracare-unlock.conf
+    mode: "0644"
+    content: |
+      [Unit]
+      Requires=amracare-unlock.service
+      After=amracare-unlock.service
+  notify: Reload systemd
+
+- name: Folders
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  loop: [/srv/luks, "{{ pg_mount }}"]
+
+- name: Encrypted container file, size in GB {{ luks_size_gb }}
+  ansible.builtin.command: fallocate -l {{ luks_size_gb }}G {{ luks_image }}
+  args:
+    creates: "{{ luks_image }}"
+
+- name: Fetch the disk key from app-1 (kept in memory only)
+  ansible.builtin.slurp:
+    src: /etc/amracare/keys/db-1-data.key
+  delegate_to: "{{ keyholder_host }}"
+  become: true
+  register: luks_key
+  no_log: true
+
+- name: Is it already encrypted?
+  ansible.builtin.command: cryptsetup isLuks {{ luks_image }}
+  register: is_luks
+  changed_when: false
+  failed_when: is_luks.rc not in [0, 1]
+
+- name: Encrypt (LUKS2, AES-XTS, Argon2id)
+  ansible.builtin.command: >-
+    cryptsetup luksFormat --batch-mode --type luks2 --cipher aes-xts-plain64 --key-size 512
+    --pbkdf argon2id --pbkdf-memory 262144 --key-file=- {{ luks_image }}
+  args:
+    stdin: "{{ luks_key.content | b64decode | trim }}"
+    stdin_add_newline: false
+  when: is_luks.rc == 1
+  no_log: true
+  changed_when: true
+
+- name: Is it open?
+  ansible.builtin.stat:
+    path: /dev/mapper/{{ luks_name }}
+  register: luks_open
+
+- name: Open
+  ansible.builtin.command: cryptsetup open --type luks2 --key-file=- {{ luks_image }} {{ luks_name }}
+  args:
+    stdin: "{{ luks_key.content | b64decode | trim }}"
+    stdin_add_newline: false
+  when: not luks_open.stat.exists
+  no_log: true
+  changed_when: true
+
+- name: File system on the encrypted disk
+  community.general.filesystem:
+    fstype: ext4
+    dev: /dev/mapper/{{ luks_name }}
+
+- name: Unlock service on (mounts the disk now and at every boot)
+  ansible.builtin.systemd_service:
+    name: amracare-unlock
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: The disk is mounted
+  ansible.builtin.command: findmnt --noheadings --output SOURCE {{ pg_mount }}
+  register: pg_mounted
+  changed_when: false
+  failed_when: luks_name not in pg_mounted.stdout
+
+- name: Database folder exists only inside the encrypted disk
+  ansible.builtin.file:
+    path: "{{ pg_mount }}/db"
+    state: directory
+    owner: "999"
+    group: "999"
+    mode: "0700"

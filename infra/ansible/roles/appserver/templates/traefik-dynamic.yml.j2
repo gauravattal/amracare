@@ -1,0 +1,35 @@
+# DEV-016 (Ansible role appserver). Traefik rules shared by every route.
+tls:
+  options:
+    modern:
+      minVersion: VersionTLS12
+      sniStrict: {{ 'true' if tls_mode == 'acme' else 'false' }}
+      cipherSuites:
+        - TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256
+        - TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256
+        - TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384
+        - TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384
+        - TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256
+        - TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256
+
+http:
+  middlewares:
+    secure-headers:
+      headers:
+        stsSeconds: 31536000
+        stsIncludeSubdomains: true
+        contentTypeNosniff: true
+        referrerPolicy: strict-origin-when-cross-origin
+        customResponseHeaders:
+          Server: ""
+          X-Powered-By: ""
+    api-rate:
+      rateLimit:
+        average: 50
+        burst: 100
+        period: 1s
+    login-rate:
+      rateLimit:
+        average: 10
+        burst: 30
+        period: 1s

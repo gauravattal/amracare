@@ -1,0 +1,43 @@
+# DEV-016 production settings. Secrets are NOT here: they are in vault.yml (encrypted with ansible-vault,
+# made by scripts/infra/new-secrets.sh). Everything below is safe to commit.
+
+amracare_domain: amracare.in
+web_host: "app.{{ amracare_domain }}"      # staff web app; /api on the same address
+api_host: "api.{{ amracare_domain }}"      # patient mobile app
+login_host: "login.{{ amracare_domain }}"  # Keycloak
+
+# Let's Encrypt account e-mail (expiry warnings).
+acme_email: CHANGE-ME@example.com
+tls_mode: acme
+
+# Admin login. Put the public half of your own SSH key(s) here (never the private key).
+admin_user: amracare
+admin_ssh_keys:
+  - "ssh-ed25519 AAAA-CHANGE-ME your-laptop"
+# Optional: only these addresses may reach SSH (port 22). Empty = anyone (still key-only, with fail2ban).
+ssh_allowed_from: []
+
+# Images built by .github/workflows/images.yml. Use a commit id (git sha) for a release; "main" = latest main.
+image_registry: ghcr.io/gauravattal
+image_tag: main
+registry_login_host: ghcr.io
+registry_username: gauravattal
+
+# db-1 encrypted data volume (GB). KVM 4 has a 200 GB disk; leave room for the local backup copy.
+luks_size_gb: 80
+
+# Off-site backups (S3-compatible storage at a second, India-hosted provider). Empty endpoint = local backups only.
+offsite_s3_endpoint: ""          # e.g. s3.example-provider.in
+offsite_s3_region: ap-south-1
+offsite_s3_bucket: amracare-backups
+offsite_s3_uri_style: path       # path or host, as the provider says
+
+# Alerts by e-mail through any SMTP service. Empty smtp_host = alerts only visible in Grafana / Alertmanager.
+alert_email_to: ""
+smtp_host: ""                    # host:port, e.g. smtp.example.com:587
+smtp_from: ""
+smtp_username: ""
+
+# WhatsApp Cloud API (Meta). Non-secret part; tokens are in the vault.
+wa_api_version: v23.0
+wa_phone_number_id: "CHANGE-ME"

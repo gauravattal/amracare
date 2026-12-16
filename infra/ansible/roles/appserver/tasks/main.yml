@@ -1,0 +1,120 @@
+# DEV-016 (app-1): Traefik (TLS), web app, backend, Keycloak, RabbitMQ, Gotenberg, monitoring; file backups.
+- name: Folders
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    mode: "{{ item.mode | default('0750') }}"
+    owner: "{{ item.owner | default('root') }}"
+    group: "{{ item.owner | default('root') }}"
+  loop:
+    - { path: /srv/amracare/app }
+    - { path: /srv/amracare/app/traefik }
+    - { path: /srv/amracare/app/keycloak, mode: "0755" }
+    - { path: /srv/amracare/app/prometheus, mode: "0755" }
+    - { path: /srv/amracare/app/grafana, mode: "0755" }
+    - { path: /srv/amracare/app/alertmanager, owner: "65534" }
+    - { path: /etc/amracare/env, mode: "0700" }
+
+- name: Realm for this server (made on your machine from infra/keycloak/amracare-realm.json; no demo users)
+  ansible.builtin.command: >-
+    python3 {{ playbook_dir }}/../keycloak/make-realm.py --web-host {{ web_host }}
+    --in {{ playbook_dir }}/../keycloak/amracare-realm.json
+  delegate_to: localhost
+  become: false
+  register: realm_json
+  changed_when: false
+  check_mode: false
+
+- name: Realm file (Keycloak imports it on first start only)
+  ansible.builtin.copy:
+    dest: /srv/amracare/app/keycloak/amracare-realm.json
+    content: "{{ realm_json.stdout }}"
+    mode: "0644"
+
+- name: Secrets for each service (readable by root only; Docker passes them in)
+  ansible.builtin.template:
+    src: "env/{{ item }}.env.j2"
+    dest: /etc/amracare/env/{{ item }}.env
+    mode: "0600"
+  loop: [backend, keycloak, rabbitmq, grafana]
+  no_log: true
+  notify: Recreate app stack
+
+- name: Traefik rules (TLS options, security headers, rate limits)
+  ansible.builtin.template:
+    src: traefik-dynamic.yml.j2
+    dest: /srv/amracare/app/traefik/dynamic.yml
+    mode: "0644"
+
+- name: Prometheus scrape and alert rules
+  ansible.builtin.template:
+    src: "prometheus/{{ item }}.j2"
+    dest: /srv/amracare/app/prometheus/{{ item }}
+    mode: "0644"
+  loop: [prometheus.yml, alerts.yml]
+  notify: Reload prometheus
+
+- name: Alertmanager (e-mail settings include the SMTP password)
+  ansible.builtin.template:
+    src: alertmanager.yml.j2
+    dest: /srv/amracare/app/alertmanager/alertmanager.yml
+    owner: "65534"
+    group: "65534"
+    mode: "0400"
+  no_log: true
+  notify: Restart alertmanager
+
+- name: Grafana data source
+  ansible.builtin.copy:
+    dest: /srv/amracare/app/grafana/datasources.yml
+    mode: "0644"
+    content: |
+      apiVersion: 1
+      datasources:
+        - name: Prometheus
+          type: prometheus
+          url: http://prometheus:9090
+          isDefault: true
+          editable: false
+
+- name: Compose file
+  ansible.builtin.template:
+    src: compose.yaml.j2
+    dest: /srv/amracare/app/compose.yaml
+    mode: "0640"
+
+- name: Start everything (pulls the images for image_tag)
+  community.docker.docker_compose_v2:
+    project_src: /srv/amracare/app
+    state: present
+    pull: "{{ 'always' if image_tag in ['main', 'latest', 'test'] else 'missing' }}"
+    remove_orphans: true
+    wait: true
+    wait_timeout: 600
+  register: app_up
+  tags: [deploy]
+
+- name: Apply changed settings now
+  ansible.builtin.meta: flush_handlers
+
+- name: Backend is healthy (database, RabbitMQ)
+  ansible.builtin.command: >-
+    docker exec amracare-backend bash -c
+    'exec 3<>/dev/tcp/127.0.0.1/8081; printf "GET /actuator/health HTTP/1.0\r\n\r\n" >&3; cat <&3'
+  register: backend_health
+  until: backend_health.rc == 0 and '"status":"UP"' in backend_health.stdout
+  retries: 30
+  delay: 10
+  changed_when: false
+  tags: [deploy]
+
+- name: Firewall lets the world reach HTTP and HTTPS (Traefik); nothing else
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop: ["80", "443"]
+
+- name: File backups (restic)
+  ansible.builtin.import_tasks: restic.yml
+  when: offsite_s3_endpoint | length > 0

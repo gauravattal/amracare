@@ -1,0 +1,52 @@
+# DEV-016: an encrypted private network between the servers (wg0). app-1 = 10.70.0.1, db-1 = 10.70.0.2.
+# The database, its monitoring and the disk-unlock key travel only over this tunnel.
+- name: WireGuard tools
+  ansible.builtin.apt:
+    name: [wireguard-tools]
+    state: present
+
+- name: Private key (made once on the server, never leaves it)
+  ansible.builtin.shell: |
+    set -o pipefail
+    umask 077
+    wg genkey > /etc/wireguard/private.key
+  args:
+    executable: /bin/bash
+    creates: /etc/wireguard/private.key
+
+- name: Read public key
+  ansible.builtin.shell: wg pubkey < /etc/wireguard/private.key
+  register: wg_pub
+  changed_when: false
+
+- name: Remember public key for the other servers
+  ansible.builtin.set_fact:
+    wg_public_key: "{{ wg_pub.stdout }}"
+
+- name: Read private key
+  ansible.builtin.slurp:
+    src: /etc/wireguard/private.key
+  register: wg_private
+  no_log: true
+
+- name: wg0 configuration
+  ansible.builtin.template:
+    src: wg0.conf.j2
+    dest: /etc/wireguard/wg0.conf
+    mode: "0600"
+  no_log: true
+  notify: Reload wireguard
+
+- name: wg0 up at boot
+  ansible.builtin.service:
+    name: wg-quick@wg0
+    state: started
+    enabled: true
+
+- name: Firewall lets the other servers' WireGuard in
+  community.general.ufw:
+    rule: allow
+    port: "{{ wg_port }}"
+    proto: udp
+    from_ip: "{{ hostvars[item].wg_endpoint | default(hostvars[item].ansible_host) }}"
+  loop: "{{ groups['servers'] | difference([inventory_hostname]) }}"

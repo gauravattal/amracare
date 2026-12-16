@@ -1,0 +1,20 @@
+-- DEV-016 (Ansible role dbserver). Same roles as infra/db-init.sql (local development), with real passwords.
+-- Prints CREATED (to stderr) when it had to create a role or a database, so Ansible can report a change.
+SELECT (SELECT count(*) FROM pg_roles WHERE rolname IN ('amracare_owner','amracare_app','keycloak','postgres_exporter')) < 4
+    OR (SELECT count(*) FROM pg_database WHERE datname IN ('amracare','keycloak')) < 2 AS missing \gset
+\if :missing
+\warn CREATED
+\endif
+SELECT format('CREATE ROLE %I LOGIN NOBYPASSRLS', r)
+  FROM unnest(ARRAY['amracare_owner','amracare_app','keycloak','postgres_exporter']) r
+ WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) \gexec
+ALTER ROLE amracare_owner PASSWORD '{{ vault_db_owner_password | replace("'", "''") }}';
+ALTER ROLE amracare_app PASSWORD '{{ vault_db_app_password | replace("'", "''") }}';
+ALTER ROLE keycloak PASSWORD '{{ vault_db_keycloak_password | replace("'", "''") }}';
+ALTER ROLE postgres_exporter PASSWORD '{{ vault_db_exporter_password | replace("'", "''") }}';
+GRANT pg_monitor TO postgres_exporter;
+SELECT 'CREATE DATABASE amracare OWNER amracare_owner' WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'amracare') \gexec
+SELECT 'CREATE DATABASE keycloak OWNER keycloak' WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'keycloak') \gexec
+\c amracare
+SET client_min_messages = warning;
+CREATE EXTENSION IF NOT EXISTS pg_stat_statements;

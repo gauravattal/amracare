@@ -1,0 +1,39 @@
+# DEV-016 test settings: same playbook as production, with a made-up domain, Traefik's own certificate,
+# images from a local registry and an S3 stand-in (SeaweedFS) for the off-site backups.
+amracare_domain: amracare.test
+web_host: "app.{{ amracare_domain }}"
+api_host: "api.{{ amracare_domain }}"
+login_host: "login.{{ amracare_domain }}"
+acme_email: test@example.com
+tls_mode: selfsigned
+
+admin_user: amracare
+admin_ssh_keys:
+  - "{{ lookup('ansible.builtin.file', inventory_dir + '/../../../test/.ssh/id_ed25519.pub') }}"
+ssh_allowed_from: []
+
+image_registry: 172.30.0.5:5000
+image_tag: test
+registry_login_host: ""
+registry_username: ""
+docker_registry_mirrors: ["https://mirror.gcr.io"]
+docker_insecure_registries: ["172.30.0.5:5000"]
+
+luks_size_gb: 2
+pg_shared_buffers_mb: 256
+pg_effective_cache_mb: 1024
+pg_max_connections: 100
+
+offsite_s3_endpoint: 172.30.0.6
+offsite_s3_port: 8443
+offsite_s3_region: us-east-1
+offsite_s3_bucket: amracare-backups
+offsite_s3_uri_style: path
+offsite_s3_verify_tls: false
+
+alert_email_to: ""
+smtp_host: ""
+smtp_from: ""
+smtp_username: ""
+wa_api_version: v23.0
+wa_phone_number_id: "test"

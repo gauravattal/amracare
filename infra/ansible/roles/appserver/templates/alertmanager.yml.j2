@@ -1,0 +1,20 @@
+# DEV-016 (Ansible role appserver).
+route:
+  receiver: {{ 'email' if smtp_host and alert_email_to else 'none' }}
+  group_by: [alertname, server]
+  group_wait: 1m
+  group_interval: 10m
+  repeat_interval: 6h
+receivers:
+  - name: none
+{% if smtp_host and alert_email_to %}
+  - name: email
+    email_configs:
+      - to: "{{ alert_email_to }}"
+        from: "{{ smtp_from }}"
+        smarthost: "{{ smtp_host }}"
+        auth_username: "{{ smtp_username }}"
+        auth_password: "{{ vault_smtp_password }}"
+        require_tls: true
+        send_resolved: true
+{% endif %}

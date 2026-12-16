@@ -1,0 +1,32 @@
+# DEV-016: serves the staff web app. ${LOGIN_ORIGIN} (e.g. https://login.amracare.in) is filled in at start-up
+# by the nginx image (envsubst over /etc/nginx/templates). TLS ends at Traefik; this listens on 8080 inside Docker.
+# Headers are set once here; the locations below use `expires` (not add_header), so they all inherit them.
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    server_tokens off;
+
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' ${LOGIN_ORIGIN}; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self' ${LOGIN_ORIGIN}; object-src 'none'" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=()" always;
+    add_header Cross-Origin-Opener-Policy "same-origin" always;
+
+    # Files with a content hash in the name never change: cache for a year.
+    location /assets/ {
+        expires 1y;
+        try_files $uri =404;
+    }
+    # The service worker, the manifest and the page itself must always be checked for a new version.
+    location ~ ^/(sw\.js|workbox-[^/]*\.js|registerSW\.js|manifest\.webmanifest|index\.html)$ {
+        expires -1;
+        try_files $uri =404;
+    }
+    # Every other path is a screen of the app (/billing, /callback…): send index.html.
+    location / {
+        expires -1;
+        try_files $uri $uri/ /index.html;
+    }
+    location = /healthz { access_log off; default_type text/plain; return 200 "ok\n"; }
+}

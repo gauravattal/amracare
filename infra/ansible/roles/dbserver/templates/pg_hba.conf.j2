@@ -1,0 +1,11 @@
+# DEV-016 (Ansible role dbserver). Who may connect, from where. First match wins.
+# TYPE  DATABASE  USER                          ADDRESS            METHOD
+local   all       postgres                                         peer
+local   all       all                                              scram-sha-256
+host    postgres  postgres_exporter             127.0.0.1/32       scram-sha-256
+{% for h in groups['app'] %}
+host    amracare  amracare_owner,amracare_app   {{ hostvars[h].wg_address }}/32   scram-sha-256
+host    keycloak  keycloak                      {{ hostvars[h].wg_address }}/32   scram-sha-256
+{% endfor %}
+host    all       all                           0.0.0.0/0          reject
+host    all       all                           ::/0               reject

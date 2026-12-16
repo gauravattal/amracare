@@ -1,0 +1,37 @@
+# DEV-016 step 1 on brand-new servers, connecting as root (Hostinger gives you root):
+#   ansible-playbook bootstrap.yml -e ansible_user=root
+# It only creates the admin user with your SSH key and sudo. Step 2, as that user, does everything else and
+# switches root login off:  ansible-playbook site.yml
+- name: Admin user on fresh servers
+  hosts: servers
+  gather_facts: false
+  tasks:
+    - name: Python is present (Ubuntu images have it)
+      ansible.builtin.raw: test -x /usr/bin/python3
+      changed_when: false
+
+    - name: Admin user
+      ansible.builtin.user:
+        name: "{{ admin_user }}"
+        shell: /bin/bash
+        groups: [sudo]
+        append: true
+        password: "!"
+        update_password: on_create
+
+    - name: Admin SSH keys
+      ansible.posix.authorized_key:
+        user: "{{ admin_user }}"
+        key: "{{ admin_ssh_keys | join('\n') }}"
+        exclusive: true
+
+    - name: Admin may use sudo without a password
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/90-amracare-admin
+        mode: "0440"
+        content: "{{ admin_user }} ALL=(ALL) NOPASSWD:ALL\n"
+        validate: visudo -cf %s
+
+    - name: Next step
+      ansible.builtin.debug:
+        msg: "Done. Now run: ansible-playbook site.yml   (connects as {{ admin_user }} and switches root login off)"

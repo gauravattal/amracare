@@ -17,7 +17,7 @@ class SecurityConfig {
     SecurityFilterChain api(HttpSecurity http) throws Exception {
         return http
             .authorizeHttpRequests(a -> a
-                .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/prometheus").permitAll()   // prod: only on port 8081, never routed by Traefik
                 // Provider webhooks (WhatsApp, SMS) carry no user token; each controller checks the provider's signature or secret.
                 .requestMatchers("/api/webhooks/**").permitAll()
                 // Service-to-service calls (Keycloak → backend) with a shared secret; never routed from the internet.

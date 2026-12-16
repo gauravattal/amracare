@@ -1,0 +1,19 @@
+- name: Recreate app stack
+  community.docker.docker_compose_v2:
+    project_src: /srv/amracare/app
+    state: present
+    recreate: always
+    services: [backend, keycloak, rabbitmq, grafana]
+    wait: true
+    wait_timeout: 600
+  when: not (app_up.changed | default(false))   # containers just (re)created already have the new settings
+
+- name: Reload prometheus
+  ansible.builtin.command: docker kill --signal HUP amracare-prometheus
+  changed_when: true
+  failed_when: false
+
+- name: Restart alertmanager
+  ansible.builtin.command: docker restart amracare-alertmanager
+  changed_when: true
+  failed_when: false

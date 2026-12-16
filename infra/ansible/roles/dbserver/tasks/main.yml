@@ -1,0 +1,7 @@
+# DEV-016 (db-1): encrypted data disk, PostgreSQL 18 with pgBackRest, monitoring exporters.
+- name: Encrypted data disk
+  ansible.builtin.import_tasks: luks.yml
+- name: PostgreSQL
+  ansible.builtin.import_tasks: postgres.yml
+- name: Backups
+  ansible.builtin.import_tasks: backups.yml

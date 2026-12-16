@@ -1,0 +1,63 @@
+# DEV-016 CI check (job "infra"): renders every template for both inventories on the CI machine, without servers,
+# and checks the compose files and Traefik/Prometheus/Alertmanager files are valid.
+#   ansible-playbook -i inventories/test/hosts.yml render-check.yml -e render_dir=/tmp/render
+- name: Render all server files locally
+  hosts: servers
+  connection: local
+  gather_facts: false
+  vars:
+    render_dir: /tmp/amracare-render
+    ansible_memtotal_mb: 16000
+    out: "{{ render_dir }}/{{ inventory_hostname }}"
+  tasks:
+    - name: Read role defaults
+      ansible.builtin.set_fact:
+        defaults_list: "{{ defaults_list | default([]) + (lookup('ansible.builtin.file', item) | from_yaml | dict2items) }}"
+      loop: "{{ ['common', 'docker', 'wireguard', 'dbserver', 'appserver'] | map('regex_replace', '^(.*)$', playbook_dir ~ '/roles/\\1/defaults/main.yml') }}"
+
+    - name: Role defaults, only where the inventory sets no value (as in a real run)
+      ansible.builtin.set_fact:
+        "{{ item.key }}": "{{ item.value }}"
+      loop: "{{ defaults_list }}"
+      when: item.key not in hostvars[inventory_hostname]
+
+    - name: Stand-ins for facts the real run collects from the servers
+      ansible.builtin.set_fact:
+        wg_public_key: "dGVzdC1wdWJsaWMta2V5LXRlc3QtcHVibGljLWtleS0="
+        wg_private: { content: "{{ 'test-private-key' | b64encode }}" }
+        keyholder_host_key_pub: "ssh-ed25519 AAAAtest app-1"
+        unlock_public_key: "ssh-ed25519 AAAAtest db-1"
+
+    - name: Output folders
+      ansible.builtin.file:
+        path: "{{ out }}/{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: ["", env, prometheus]
+
+    - name: Templates for every server
+      ansible.builtin.template:
+        src: "{{ item.src }}"
+        dest: "{{ out }}/{{ item.dest }}"
+        mode: "0644"
+      loop:
+        - { src: "{{ playbook_dir }}/roles/common/templates/sshd.conf.j2", dest: sshd.conf }
+        - { src: "{{ playbook_dir }}/roles/docker/templates/daemon.json.j2", dest: daemon.json }
+        - { src: "{{ playbook_dir }}/roles/wireguard/templates/wg0.conf.j2", dest: wg0.conf }
+
+    - name: Templates for db-1
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/roles/dbserver/templates/{{ item }}.j2"
+        dest: "{{ out }}/{{ item }}"
+        mode: "0644"
+      loop: [compose.yaml, postgresql.conf, pg_hba.conf, pgbackrest.conf, roles.sql, amracare-unlock.sh, amracare-db-backup.sh, amracare-restore-drill.sh]
+      when: inventory_hostname in groups['db']
+
+    - name: Templates for app-1
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/roles/appserver/templates/{{ item }}.j2"
+        dest: "{{ out }}/{{ item }}"
+        mode: "0644"
+      loop: [compose.yaml, traefik-dynamic.yml, alertmanager.yml, prometheus/prometheus.yml, prometheus/alerts.yml,
+             env/backend.env, env/keycloak.env, env/rabbitmq.env, env/grafana.env, restic.env, amracare-file-backup.sh]
+      when: inventory_hostname in groups['app']

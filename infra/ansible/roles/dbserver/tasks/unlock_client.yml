@@ -1,0 +1,18 @@
+# Runs before luks_keyholder on app-1: db-1's own SSH key for fetching the disk key.
+- name: Folder for the unlock client
+  ansible.builtin.file:
+    path: /etc/amracare/unlock
+    state: directory
+    mode: "0700"
+
+- name: db-1's SSH key for fetching the disk key
+  community.crypto.openssh_keypair:
+    path: /etc/amracare/unlock/id_ed25519
+    type: ed25519
+    comment: "db-1 disk unlock"
+    mode: "0600"
+  register: unlock_keypair
+
+- name: Remember the public half for app-1
+  ansible.builtin.set_fact:
+    unlock_public_key: "{{ unlock_keypair.public_key }}"

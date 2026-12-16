@@ -1,0 +1,192 @@
+# DEV-016 (Ansible role appserver): app-1. Only Traefik is reachable from the internet (80, 443).
+# Admin screens listen on 127.0.0.1 only; reach them with an SSH tunnel (docs/RUNBOOK-servers.md).
+{% set tls_labels = 'traefik.http.routers.%s.tls.certresolver: le' if tls_mode == 'acme' else 'traefik.http.routers.%s.tls: "true"' %}
+name: amracare
+x-defaults: &defaults
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging: { driver: local, options: { max-size: 20m, max-file: "5" } }
+
+services:
+  socket-proxy:            # Traefik reads container labels through this read-only filter, never the raw Docker socket
+    <<: *defaults
+    image: tecnativa/docker-socket-proxy:3.4
+    container_name: amracare-socket-proxy
+    environment: { CONTAINERS: 1, NETWORKS: 1, SERVICES: 0, TASKS: 0, POST: 0, EVENTS: 1, PING: 1, VERSION: 1 }
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
+    networks: [socket]
+
+  traefik:
+    <<: *defaults
+    image: traefik:v3.8.2
+    container_name: amracare-traefik
+    depends_on: [socket-proxy]
+    command:
+      - --global.checkNewVersion=false
+      - --global.sendAnonymousUsage=false
+      - --log.level=INFO
+      - --accesslog=true
+      - --accesslog.format=json
+      - --accesslog.fields.headers.defaultmode=drop
+      - --ping=true
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --entrypoints.websecure.http.middlewares=secure-headers@file
+      - --entrypoints.websecure.http.tls.options=modern@file
+      - --entrypoints.metrics.address=:8082
+      - --metrics.prometheus=true
+      - --metrics.prometheus.entrypoint=metrics
+      - --providers.docker.endpoint=tcp://socket-proxy:2375
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=amracare_edge
+      - --providers.file.filename=/etc/traefik/dynamic.yml
+{% if tls_mode == 'acme' %}
+      - --certificatesresolvers.le.acme.email={{ acme_email }}
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+      - --certificatesresolvers.le.acme.tlschallenge=true
+{% endif %}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - /srv/amracare/app/traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
+      - letsencrypt:/letsencrypt
+    networks: [edge, socket, monitoring]
+    healthcheck: { test: ["CMD", "traefik", "healthcheck", "--ping"], interval: 15s, timeout: 5s, retries: 5 }
+
+  web:
+    <<: *defaults
+    image: {{ image_registry }}/amracare-web:{{ image_tag }}
+    container_name: amracare-web
+    environment: { LOGIN_ORIGIN: "https://{{ login_host }}" }
+    read_only: true
+    tmpfs: ["/tmp:uid=101,gid=101", "/var/cache/nginx:uid=101,gid=101", "/etc/nginx/conf.d:uid=101,gid=101"]
+    networks: [edge]
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.web.rule: Host(`{{ web_host }}`)
+      traefik.http.routers.web.entrypoints: websecure
+      {{ tls_labels | format('web') }}
+      traefik.http.routers.web.priority: "1"
+      traefik.http.services.web.loadbalancer.server.port: "8080"
+
+  backend:
+    <<: *defaults
+    image: {{ image_registry }}/amracare-backend:{{ image_tag }}
+    container_name: amracare-backend
+    env_file: [/etc/amracare/env/backend.env]
+    read_only: true
+    tmpfs: [/tmp]
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+      gotenberg: { condition: service_started }
+    networks: [edge, internal, monitoring]
+    labels:
+      traefik.enable: "true"
+      # Staff web app calls /api on its own address; the patient app uses the api address.
+      # Never routed: /internal (Keycloak only), /actuator (port 8081), /v3/api-docs (off in prod anyway).
+      traefik.http.routers.api.rule: (Host(`{{ web_host }}`) || Host(`{{ api_host }}`)) && PathPrefix(`/api/`)
+      traefik.http.routers.api.entrypoints: websecure
+      {{ tls_labels | format('api') }}
+      traefik.http.routers.api.priority: "100"
+      traefik.http.routers.api.middlewares: api-rate@file
+      traefik.http.services.api.loadbalancer.server.port: "8080"
+
+  keycloak:
+    <<: *defaults
+    image: {{ image_registry }}/amracare-keycloak:{{ image_tag }}
+    container_name: amracare-keycloak
+    env_file: [/etc/amracare/env/keycloak.env]
+    volumes: ["/srv/amracare/app/keycloak/amracare-realm.json:/opt/keycloak/data/import/amracare-realm.json:ro"]
+    ports: ["127.0.0.1:8180:8080"]          # admin console through an SSH tunnel only
+    networks: [edge, internal, monitoring]
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
+    labels:
+      traefik.enable: "true"
+      # Public: only the AmraCare realm's login pages and static files. No admin console, no master realm.
+      traefik.http.routers.login.rule: Host(`{{ login_host }}`) && (PathPrefix(`/realms/amracare/`) || PathPrefix(`/resources/`))
+      traefik.http.routers.login.entrypoints: websecure
+      {{ tls_labels | format('login') }}
+      traefik.http.routers.login.middlewares: login-rate@file
+      traefik.http.services.login.loadbalancer.server.port: "8080"
+
+  rabbitmq:
+    <<: *defaults
+    image: rabbitmq:4.4.2-management-alpine
+    container_name: amracare-rabbitmq
+    hostname: rabbitmq
+    env_file: [/etc/amracare/env/rabbitmq.env]
+    volumes: [rabbitmq:/var/lib/rabbitmq]
+    ports: ["127.0.0.1:15672:15672"]        # management screen through an SSH tunnel only
+    networks: [internal, monitoring]
+    healthcheck: { test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"], interval: 15s, timeout: 10s, retries: 10, start_period: 30s }
+
+  gotenberg:               # HTML → PDF; internal only
+    <<: *defaults
+    image: gotenberg/gotenberg:8.40.0
+    container_name: amracare-gotenberg
+    command: ["gotenberg", "--api-timeout=60s", "--libreoffice-disable-routes=true"]
+    networks: [internal]
+
+  prometheus:
+    <<: *defaults
+    image: prom/prometheus:v3.17.0
+    container_name: amracare-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time={{ prometheus_retention }}
+    volumes:
+      - /srv/amracare/app/prometheus:/etc/prometheus:ro
+      - prometheus:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+    networks: [monitoring]
+
+  alertmanager:
+    <<: *defaults
+    image: prom/alertmanager:v0.35.1
+    container_name: amracare-alertmanager
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager"]
+    volumes:
+      - /srv/amracare/app/alertmanager:/etc/alertmanager:ro
+      - alertmanager:/alertmanager
+    ports: ["127.0.0.1:9093:9093"]
+    networks: [monitoring]
+
+  grafana:
+    <<: *defaults
+    image: grafana/grafana:13.3.3
+    container_name: amracare-grafana
+    env_file: [/etc/amracare/env/grafana.env]
+    volumes:
+      - /srv/amracare/app/grafana/datasources.yml:/etc/grafana/provisioning/datasources/amracare.yml:ro
+      - grafana:/var/lib/grafana
+    ports: ["127.0.0.1:3000:3000"]
+    networks: [monitoring]
+
+  node-exporter:
+    <<: *defaults
+    image: prom/node-exporter:v1.13.1
+    container_name: amracare-node-exporter
+    pid: host
+    command: ["--path.rootfs=/host", "--collector.textfile.directory=/host/var/lib/node_exporter/textfile"]
+    volumes: ["/:/host:ro,rslave"]
+    networks: [monitoring]
+
+networks:
+  edge: { name: amracare_edge }
+  internal: { name: amracare_internal, internal: true }
+  monitoring: { name: amracare_monitoring }
+  socket: { name: amracare_socket, internal: true }
+
+volumes:
+  letsencrypt:
+  rabbitmq:
+  prometheus:
+  alertmanager:
+  grafana:

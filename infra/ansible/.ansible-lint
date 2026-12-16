@@ -1,0 +1,7 @@
+# DEV-016
+profile: production
+exclude_paths:
+  - inventories/production/group_vars/all/vault.yml
+skip_list:
+  - var-naming[no-role-prefix]   # shared settings (image_tag, wg_address…) are used by several roles on purpose
+  - name[casing]                 # names start with product and server names as they are spelled (pgBackRest, db-1, wg0)

@@ -1,0 +1,23 @@
+# DEV-016: every secret the servers need. DO NOT fill this file in.
+# Run  scripts/infra/new-secrets.sh  : it writes vault.yml next to this file with random values,
+# then encrypt it:  ansible-vault encrypt inventories/production/group_vars/all/vault.yml
+# Only vault.yml (encrypted) is committed; .gitignore refuses an unencrypted one (see scripts/infra/check-vault.sh).
+vault_postgres_superuser_password: ""      # postgres superuser on db-1 (never used by the apps)
+vault_db_owner_password: ""                # amracare_owner (Flyway migrations)
+vault_db_app_password: ""                  # amracare_app (the running app; no DELETE, row-level security)
+vault_db_keycloak_password: ""
+vault_db_exporter_password: ""             # read-only monitoring user
+vault_rabbit_password: ""
+vault_internal_secret: ""                  # backend <-> Keycloak OTP extension
+vault_keycloak_admin_password: ""          # temporary Keycloak admin (user "bootstrap-admin"); replace after first login
+vault_grafana_admin_password: ""
+vault_pgbackrest_cipher_pass: ""           # encrypts every database backup. Keep a copy OFF the servers.
+vault_restic_password: ""                  # encrypts file backups. Keep a copy OFF the servers.
+vault_registry_password: ""                # GitHub token with read:packages, to pull images from ghcr.io
+vault_offsite_s3_access_key: ""
+vault_offsite_s3_secret_key: ""
+vault_smtp_password: ""
+vault_wa_access_token: "not-set"           # WhatsApp Cloud API
+vault_wa_app_secret: "not-set"
+vault_wa_verify_token: "not-set"
+vault_sms_webhook_secret: ""

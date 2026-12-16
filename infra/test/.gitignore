@@ -1,0 +1,4 @@
+.ssh/
+.s3/
+vps/authorized_keys
+logs/

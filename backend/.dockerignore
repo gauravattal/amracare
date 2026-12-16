@@ -1,0 +1,5 @@
+build/*
+!build/libs/amracare-backend.jar
+.gradle
+keycloak-otp
+src
