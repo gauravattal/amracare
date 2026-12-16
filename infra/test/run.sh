@@ -10,7 +10,9 @@ ansible_dir=$here/../ansible
 inv=$ansible_dir/inventories/test/hosts.yml
 key=$here/.ssh/id_ed25519
 logs=$here/logs; mkdir -p "$logs"
-ssh_opts=(-q -i "$key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5)
+# One reused SSH connection per server: the firewall rate-limits new SSH connections (ufw "limit": 6 in 30 s).
+ssh_opts=(-q -i "$key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5
+          -o ControlMaster=auto -o "ControlPath=/tmp/amracare-test-%r@%h" -o ControlPersist=600)
 on() { local host=$1; shift; ssh "${ssh_opts[@]}" "amracare@$host" "sudo bash -c $(printf '%q' "$*")"; }
 step() { echo; echo "=== $(date +%T) $*"; }
 fail() { echo "FAILED: $*" >&2; exit 1; }
@@ -28,7 +30,8 @@ step "3. site.yml"
 ansible-playbook -i "$inv" site.yml | tee "$logs/site-1.log"
 
 step "4. Root can no longer log in"
-if ssh "${ssh_opts[@]}" "root@$APP" true; then fail "root login still works"; fi
+if ssh -q -i "$key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 "root@$APP" true; then
+  fail "root login still works"; fi
 echo ok
 
 step "5. Smoke test from outside"
@@ -36,9 +39,9 @@ step "5. Smoke test from outside"
 
 step "6. Only the expected ports answer from outside"
 port_open() { timeout 3 bash -c "exec 3<>/dev/tcp/$1/$2" 2>/dev/null; }
-for p in 22 80 443; do port_open $APP $p || fail "app-1 port $p should be open"; done
+for p in 80 443; do port_open $APP $p || fail "app-1 port $p should be open"; done
 for p in 3000 5432 5672 8080 8081 8180 9090 9093 9100 15672; do ! port_open $APP $p || fail "app-1 port $p should be closed"; done
-port_open $DB 22 || fail "db-1 port 22 should be open"
+# (port 22 is shown open by the SSH session itself; probing it would trip the rate limit)
 for p in 5432 9100 9187; do ! port_open $DB $p || fail "db-1 port $p should be closed from outside"; done
 echo ok
 
@@ -79,7 +82,9 @@ done
 echo ok
 
 step "12. Reboot db-1: the disk unlocks itself with the key from app-1, the app reconnects"
+ssh -O exit "${ssh_opts[@]}" "amracare@$DB" 2>/dev/null || true
 docker restart db-1 >/dev/null
+sleep 15
 for _ in $(seq 1 60); do on $DB "docker inspect -f '{{.State.Health.Status}}' amracare-postgres 2>/dev/null | grep -q healthy" && break; sleep 5; done
 on $DB "systemctl is-active amracare-unlock" || fail "unlock service not active after reboot"
 for _ in $(seq 1 30); do

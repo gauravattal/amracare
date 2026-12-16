@@ -6,7 +6,7 @@ The single reference for anyone, person or AI agent, who builds or tests AmraCar
 - **This handbook** says what exists, where it is, how it works and the rules for changing it.
 - **Keep it true.** Any change that adds or alters a class, table, setting, role, permission, profile, environment variable or CI job updates this file in the same commit. Section 15 lists what to update for each kind of change.
 
-Last updated: 16 December 2026, after DEV-015 (patient mobile app: Expo, OTP login, profile picker, en / mr / hi, secure storage; patient tokens and `/api/patient/me`; Android and iOS builds in CI).
+Last updated: 16 December 2026, after DEV-016 (servers: Ansible setup of app-1 and db-1, production images, encrypted database disk, backups, monitoring, fresh-server test).
 
 ---
 
@@ -29,6 +29,7 @@ Last updated: 16 December 2026, after DEV-015 (patient mobile app: Expo, OTP log
 10. [Staff web app](#10-staff-web-app)
 10a. [Patient mobile app](#10a-patient-mobile-app)
 11. [Local services](#11-local-services)
+11a. [Production servers](#11a-production-servers)
 12. [Testing](#12-testing)
 13. [CI pipeline](#13-ci-pipeline)
 14. [Coding rules](#14-coding-rules)
@@ -61,6 +62,8 @@ amracare/
 ├── api/openapi-patient.json       The patient API description, for the mobile app (same test)
 ├── scripts/api-breaking-check.sh  Breaking-change check with oasdiff (section 9e)
 ├── docs/DEVELOPMENT.md            This handbook
+├── docs/RUNBOOK-servers.md        Servers step by step for the founder: buy, set up, run, back up, recover (11a)
+├── scripts/infra/                 new-secrets.sh, check-vault.sh (11a.3)
 ├── .github/workflows/ci.yml       CI pipeline (section 13)
 ├── .github/workflows/mobile-native.yml   Android and iOS builds of the patient app (section 13)
 ├── backend/                       Java / Spring Boot API (Gradle)
@@ -103,9 +106,13 @@ amracare/
 │   ├── src/                       Login, session, screens, languages, storage; src/api/generated made by Orval
 │   └── app.json                   App name, ids (in.amracare.patient), scheme, icons, plugins
 └── infra/
+    ├── ansible/                   Server setup (11a): bootstrap.yml, site.yml, render-check.yml, roles/, inventories/
+    ├── images/                    Dockerfiles: keycloak (with the OTP extension), postgres (+ pgBackRest)
+    ├── scripts/                   build-images.sh, smoke-test.sh
+    ├── test/                      Fresh-server test: vps/Dockerfile, fresh-servers.sh, run.sh
     ├── compose.yaml               Local services (PostgreSQL, Keycloak, RabbitMQ, ...)
     ├── db-init.sql                Creates the database and its two roles
-    └── keycloak/amracare-realm.json   Login server setup, loaded on start
+    └── keycloak/                  amracare-realm.json (login server setup), make-realm.py (server version, 11a.4)
 ```
 
 ---
@@ -137,6 +144,9 @@ Versions are what the build actually resolves today. Change them only on purpose
 | API contract | springdoc-openapi 3.3.0 (OpenAPI 3.1 from the code); Orval 8.53.0 (TypeScript fetch client); oasdiff 1.45.0 (breaking changes, installed with `go install` in CI) | | `backend/build.gradle.kts`, `web/package.json`, `.github/workflows/ci.yml` |
 | Mobile | Expo SDK 58.1.3 (React Native 0.88.2, React 19.3, Hermes), Expo Router 58.1, expo-auth-session 58.0, expo-secure-store 58.0, expo-localization 58.0, TypeScript 6.0 (what Expo 58 expects); tests: jest-expo 58, Jest 30, @testing-library/react-native 14.1.1 | Versions picked by `expo install` (`pnpm exec expo install --check` in CI) | `mobile/package.json` |
 | Native builds | Android: JDK 17, Gradle from the generated project; iOS: Xcode 26 on `macos-26`, CocoaPods | | `.github/workflows/mobile-native.yml` |
+| Servers | Ubuntu 24.04 LTS; Ansible 15.1.0 (ansible-core 2.22), ansible-lint 26.11.1; Docker Engine from Docker's apt repository | | `infra/ansible/requirements.txt` |
+| Server images | eclipse-temurin 25.0.5.1_2-jre-noble (backend), Keycloak 26.4.7, postgres 18.7-trixie + pgBackRest 2.60, nginx-unprivileged 1.31.7-alpine (web), node 22 (web build) | | `backend/Dockerfile`, `infra/images/*/Dockerfile`, `web/Dockerfile` |
+| Server stack | Traefik v3.8.2, docker-socket-proxy 3.4, RabbitMQ 4.4.2, Gotenberg 8.40.0, Prometheus v3.17.0, Alertmanager v0.35.1, Grafana 13.3.3, node-exporter v1.13.1, postgres-exporter v0.21.1, restic (Ubuntu package) | Pinned in the compose templates | `infra/ansible/roles/*/templates/compose.yaml.j2` |
 | Planned, not added yet | Valkey, SeaweedFS, HAPI FHIR, Maestro (mobile end-to-end) | | |
 
 Testcontainers 2.x renamed artifacts: use `org.testcontainers:testcontainers-postgresql` and class `org.testcontainers.postgresql.PostgreSQLContainer`.
@@ -368,7 +378,7 @@ Series names: lower-case word (`bill`, `receipt`, `refund`, `admission`, `claim`
 |---|---|---|
 | `application.yaml` | Always | App name; **default profile `local`**; Jackson time zone `Asia/Kolkata`; Flyway location `classpath:db/migration`; virtual threads on; graceful shutdown; actuator `health` and `info` with probes. Events: `spring.modulith.events.completion-mode: update`, `republish-outstanding-events-on-restart: true`, `jdbc.schema-initialization.enabled: false` (the table comes from Flyway). RabbitMQ listeners: auto acknowledge, prefetch 10, `default-requeue-rejected: false`, retry 5 attempts at 1 s, 2 s, 4 s, 8 s (max interval 30 s), then dead-letter. `amracare.messaging.declare: true`, `amracare.messaging.outbox-retry: PT1M`. `amracare.notifications.whatsapp.provider: fake`, `amracare.notifications.sms.provider: fake`. `amracare.documents.timeout-seconds: 30`. `amracare.internal-secret` is empty unless a profile sets it (then `/internal/**` refuses everything). `springdoc.writer-with-order-by-keys` and `writer-with-default-pretty-printer` true (stable file). Production: `springdoc.api-docs.enabled: false`. |
 | `application-local.yaml` | Profile `local` (default) | Database `jdbc:postgresql://localhost:5432/amracare` as `amracare_app` / `amracare`; Flyway as `amracare_owner` / `amracare`; RabbitMQ `localhost:5672` guest/guest; Gotenberg `http://localhost:3000`; `amracare.internal-secret: local-internal-secret`; issuer `http://localhost:8180/realms/amracare`; `in.amracare` logs at DEBUG. Passwords are for the local containers only. |
-| `application-prod.yaml` | Profile `prod` | Every secret from environment variables (below), no defaults, so a missing one stops startup. Hikari pool 20. WhatsApp provider `meta`; SMS still `fake` until a DLT provider is chosen. `server.forward-headers-strategy: framework` (behind Traefik). Root log level INFO. |
+| `application-prod.yaml` | Profile `prod` | Every secret from environment variables (below), no defaults, so a missing one stops startup. Token keys from `AMRACARE_JWK_SET_URI` (inside app-1), issuer checked against `AMRACARE_ISSUER_URI`. Actuator on port 8081 with Prometheus metrics (`micrometer-registry-prometheus`). Hikari pool 20. WhatsApp provider `meta`; SMS still `fake` until a DLT provider is chosen. `server.forward-headers-strategy: framework` (behind Traefik). Root log level INFO. |
 
 Choose a profile with `SPRING_PROFILES_ACTIVE=prod` (environment) or `--spring.profiles.active=prod`. Tests set their own database through `@DynamicPropertySource`.
 
@@ -376,11 +386,12 @@ Choose a profile with `SPRING_PROFILES_ACTIVE=prod` (environment) or `--spring.p
 
 | Variable | Example | Meaning |
 |---|---|---|
-| `AMRACARE_DB_URL` | `jdbc:postgresql://10.8.0.2:5432/amracare` | db-1 over WireGuard |
+| `AMRACARE_DB_URL` | `jdbc:postgresql://10.70.0.2:5432/amracare` | db-1 over WireGuard |
 | `AMRACARE_DB_PASSWORD` | (secret) | Password of `amracare_app` |
 | `AMRACARE_DB_OWNER_PASSWORD` | (secret) | Password of `amracare_owner`, used only by Flyway at startup |
 | `AMRACARE_ISSUER_URI` | `https://login.amracare.in/realms/amracare` | Keycloak realm URL; tokens must carry this `iss` |
-| `AMRACARE_RABBIT_HOST` | `10.8.0.1` | RabbitMQ host (port 5672) |
+| `AMRACARE_JWK_SET_URI` | `http://keycloak:8080/realms/amracare/protocol/openid-connect/certs` | Where the backend fetches Keycloak's signing keys, inside app-1 (no trip through the internet) |
+| `AMRACARE_RABBIT_HOST` | `rabbitmq` | RabbitMQ host (port 5672), a container on app-1 |
 | `AMRACARE_RABBIT_USER` / `AMRACARE_RABBIT_PASSWORD` | (secret) | RabbitMQ login |
 | `AMRACARE_WA_API_VERSION` | `v23.0` | WhatsApp Cloud API (Graph API) version |
 | `AMRACARE_WA_PHONE_NUMBER_ID` | `1234567890` | The WhatsApp business number's id in Meta |
@@ -391,7 +402,9 @@ Choose a profile with `SPRING_PROFILES_ACTIVE=prod` (environment) or `--spring.p
 | `AMRACARE_GOTENBERG_URL` | `http://gotenberg:3000` | Internal Gotenberg; never exposed to the internet |
 | `AMRACARE_INTERNAL_SECRET` | (secret, 32+ random characters) | Shared by the backend and Keycloak's OTP extension for `/internal/**`. Set the same value in Keycloak's environment |
 
-Secrets never go into the repository. Production values live in the server's environment file managed by Ansible (DEV-016).
+Secrets never go into the repository. On the servers they are in `/etc/amracare/env/backend.env` (root only), written by Ansible from the encrypted vault (section 11a).
+
+Profile `prod` also moves actuator to **port 8081** (`management.server.port`) with `health`, `info` and `prometheus` exposed; Traefik never routes that port, and `SecurityConfig` lets `/actuator/health/**` and `/actuator/prometheus` through without a token.
 
 ### 6.3 Ports (local)
 
@@ -992,6 +1005,88 @@ To try it against a local Keycloak on a phone or emulator, set `EXPO_PUBLIC_OIDC
 Then: `cd backend && ./gradlew bootRun` (profile `local`, migrations run automatically), and `cd web && pnpm dev`.
 
 `GET http://localhost:8080/actuator/health` returns `{"status":"UP"}` without a token; every other path returns 401 without one.
+
+---
+
+## 11a. Production servers
+
+DEV-016. Two Hostinger KVM VPS in Mumbai with Ubuntu 24.04 (the "lean start" of the architecture: `ops-1` jobs run on app-1, backups go straight off-site). Everything is set up by Ansible from `infra/ansible`; the founder's step-by-step is `docs/RUNBOOK-servers.md`.
+
+### 11a.1 Servers and what runs where
+
+| Server | WireGuard | Runs | Reachable from the internet |
+|---|---|---|---|
+| app-1 | 10.70.0.1 | Traefik (TLS, Let's Encrypt TLS-ALPN), docker-socket-proxy, web (nginx), backend, Keycloak, RabbitMQ, Gotenberg, Prometheus, Alertmanager, Grafana, node-exporter; restic; holds db-1's disk key | 80 (redirects), 443, 22 (key only, fail2ban) |
+| db-1 | 10.70.0.2 | PostgreSQL 18 + pgBackRest (host network, listens on 127.0.0.1 and 10.70.0.2 only), postgres-exporter, node-exporter | 22 only |
+
+Routes (Traefik, `compose.yaml.j2` labels): `app.<domain>` → web, except `app.<domain>/api/` → backend; `api.<domain>/api/` → backend (patient app); `login.<domain>` → Keycloak, **only** `/realms/amracare/` and `/resources/` (no admin console, no master realm). Never routed: `/internal/**`, actuator (port 8081), API docs. Every HTTPS answer gets HSTS (1 year), `nosniff`, referrer policy (middleware `secure-headers`); TLS 1.2+ with modern ciphers (`modern`); rate limits `api-rate` (50/s, burst 100) and `login-rate` (10/s, burst 30) per client.
+
+Admin screens listen on app-1's 127.0.0.1 only and are opened with an SSH tunnel: Keycloak admin 8180 (`KC_HOSTNAME_ADMIN=http://localhost:8180`), Grafana 3000, Prometheus 9090, Alertmanager 9093, RabbitMQ 15672.
+
+Docker networks on app-1: `amracare_edge` (Traefik, web, backend, Keycloak; has internet), `amracare_internal` (no internet: backend, Keycloak, RabbitMQ, Gotenberg; Gotenberg cannot call out, which blocks server-side request forgery from documents), `amracare_monitoring`, `amracare_socket` (Traefik ↔ socket proxy only). The backend reaches db-1 through the host and WireGuard (source address 10.70.0.1).
+
+### 11a.2 Playbooks and roles
+
+| File | Runs on | Does |
+|---|---|---|
+| `bootstrap.yml` | both, as root, once | Admin user (`admin_user`, default `amracare`) with `admin_ssh_keys`, passwordless sudo |
+| `site.yml` | both, as admin | The roles below in this order: common, docker, wireguard (all) → db-1 makes its unlock key → luks_keyholder (app-1) → dbserver (db-1) → appserver (app-1). Repeatable; a second run changes nothing (tested). `--tags deploy -e image_tag=<sha>` only pulls and starts a new version |
+| `render-check.yml` | CI machine | Renders every template for an inventory without servers (CI job `infra` validates the results) |
+| role `common` | all | Ubuntu 24.04 check, packages, time zone Asia/Kolkata, chrony, unattended security upgrades (no automatic reboot), admin user, sshd drop-in (no root, keys only, `AllowUsers`), ufw (deny in; SSH limited or `ssh_allowed_from`), fail2ban (sshd, ban 1 h), sysctl network and kernel hardening, journald 180 days / 1 GB, `/etc/amracare`, textfile-metrics folder |
+| role `docker` | all | Docker CE + compose plugin from Docker's repository; `daemon.json`: `local` logs 20 MB × 5, `live-restore`, `userland-proxy: false` (real client addresses), `no-new-privileges`; registry login (`vault_registry_password`) |
+| role `wireguard` | all | Key made on each server, `wg0` with every other server as a peer, ufw opens 51820/udp only to the peers' public addresses |
+| role `luks_keyholder` | app-1 | `/etc/amracare/keys/db-1-data.key` (128 hex characters, made once), user `unlock` whose only SSH permission (`restrict,from="10.70.0.2",command="cat …key"`) is printing that key; ufw lets db-1 reach SSH over wg0 |
+| role `dbserver` | db-1 | `unlock_client.yml`: db-1's own SSH key. `luks.yml`: a LUKS2 container file (`luks_size_gb`, AES-XTS 512, Argon2id) formatted and opened with the key read from app-1 (in memory only), ext4, `amracare-unlock.service` (fetches the key over WireGuard at every boot, retries 10 minutes, then fails closed), Docker made to require it. `postgres.yml`: settings, `pg_hba.conf`, roles and databases (`roles.sql.j2`: `amracare_owner`, `amracare_app`, `keycloak`, `postgres_exporter`; passwords from the vault), ufw opens 5432 / 9100 / 9187 on wg0 to app-1 only. `backups.yml`: stanza, `pgbackrest check`, scripts, timers, first full backup |
+| role `appserver` | app-1 | Realm from `make-realm.py`, per-service env files, Traefik rules, Prometheus and alert rules, Alertmanager, Grafana data source, `compose.yaml`, start and health check, ufw 80/443, restic (`restic.yml`, when off-site storage is set) |
+
+### 11a.3 Settings and secrets
+
+`inventories/production/hosts.yml` (IPs, `wg_address`), `inventories/production/group_vars/all/main.yml` (domain → `web_host`, `api_host`, `login_host`; `acme_email`, `tls_mode`, `admin_ssh_keys`, `ssh_allowed_from`, `image_registry` `ghcr.io/gauravattal`, `image_tag`, `luks_size_gb`, `offsite_s3_*`, `alert_email_to`, `smtp_*`, `wa_*`). Secrets: `vault.yml` next to it, **encrypted with ansible-vault**; the names are in `vault.example.yml`; `scripts/infra/new-secrets.sh` writes one with random values; `scripts/infra/check-vault.sh` (CI) fails if a committed `vault.yml` other than the test one is not encrypted.
+
+On the servers: `/etc/amracare/env/{backend,keycloak,rabbitmq,grafana}.env` (0600 root), `/srv/amracare/db/pgbackrest.conf` and password files (0400, owned by the container user), `/etc/amracare/restic.env` (0600).
+
+### 11a.4 Images
+
+| Image | Built from | Notes |
+|---|---|---|
+| `amracare-backend` | `backend/Dockerfile` (needs `./gradlew bootJar` → `build/libs/amracare-backend.jar`) | Spring Boot layers, user 10001, `SPRING_PROFILES_ACTIVE=prod`, `MaxRAMPercentage=70`, health check on 8081 readiness |
+| `amracare-keycloak` | `infra/images/keycloak/Dockerfile` (context: repository root; needs `:keycloak-otp:jar`) | OTP extension in `providers/`, `kc.sh build` with Postgres, health and metrics; starts `start --optimized --import-realm` |
+| `amracare-postgres` | `infra/images/postgres/Dockerfile` | postgres 18.7 + pgBackRest from the PostgreSQL apt repository |
+| `amracare-web` | `web/Dockerfile` (`--build-arg OIDC_AUTHORITY=…`) | Vite build, then nginx-unprivileged on 8080 with `nginx.conf.template`: SPA fallback, `Cache-Control: no-cache` for pages, service worker and manifest, one year for `/assets/`, and the security headers (Content-Security-Policy with `connect-src 'self' ${LOGIN_ORIGIN}`, `nosniff`, referrer, permissions, COOP) |
+
+`infra/scripts/build-images.sh <registry> <tag> <domain> [extra tags]` builds and pushes all four. Workflow `images.yml` does it on every push to main that touches backend, web or the image files: tags `<commit sha>` and `main` on `ghcr.io/gauravattal/amracare-*`.
+
+`infra/keycloak/make-realm.py --web-host app.<domain>` turns the development realm into the server realm: `amracare-web` only `https://app.<domain>` (redirects, origins, post-logout), `amracare-patient` only `in.amracare.patient:/callback`, **no users** (the demo user is dropped), `sslRequired: all`, brute-force protection on; refuses if `localhost` remains. Tests: `infra/keycloak/test_make_realm.py`. Keycloak imports it on first start only; later realm changes are made in the admin console (or a future realm-as-code tool).
+
+### 11a.5 Database disk encryption
+
+Hostinger's own backups and snapshots are not encrypted, so the database lives on a LUKS2 volume whose key is never on db-1's disk. The key is on app-1; db-1 reads it over WireGuard at boot through the `unlock` account (forced command, source address pinned, host key pinned in `/etc/amracare/unlock/known_hosts`). A Hostinger copy of db-1 alone, or of app-1 alone, does not expose patient data. Postgres's data folder is `/srv/pgdata/db`, which exists only inside the opened volume, and compose refuses to create it (`create_host_path: false`), so PostgreSQL can never start on an unencrypted empty folder. Save the key off the servers (runbook step 5): if app-1 is lost, db-1 cannot open its disk without it (the off-site backups still restore everything).
+
+### 11a.6 Backups and restore
+
+pgBackRest, every backup and archived WAL encrypted (AES-256, `vault_pgbackrest_cipher_pass`), zstd compressed: repo1 on db-1 (`/srv/pgbackrest`, keeps 2 full sets), repo2 off-site S3 (`/amracare/pgbackrest` in `offsite_s3_bucket`, keeps 35 days). `archive_timeout = 60`, so at most about a minute of changes is at risk. Timers: `amracare-db-backup-full.timer` (Sunday 01:30), `amracare-db-backup-diff.timer` (other days 01:30). `/usr/local/sbin/amracare-db-backup full|diff|incr` backs up to each repository and writes `amracare_db_backup_last_success_timestamp_seconds{repo}` for Prometheus. `/usr/local/sbin/amracare-restore-drill [1|2]` restores the latest backup with WAL into a temporary folder, starts a throw-away PostgreSQL there, checks the databases and Flyway history, deletes it, and writes `amracare_db_restore_drill_last_success_timestamp_seconds`.
+
+restic on app-1 (daily 02:30, `/usr/local/sbin/amracare-file-backup`): `/etc/amracare`, `/srv/amracare`, Grafana and certificate volumes, to `…/amracare/restic` in the same bucket, encrypted with `vault_restic_password`; keeps 35 daily and 12 monthly; checks 1% of the data each time.
+
+### 11a.7 Monitoring and alerts
+
+Prometheus (30 days) scrapes both node-exporters, postgres-exporter, backend (`backend:8081/actuator/prometheus`), Keycloak (`:9000/metrics`), RabbitMQ (`:15692`) and Traefik (`:8082`). Alert rules (`alerts.yml.j2`): TargetDown, DiskAlmostFull (< 15%), DiskWillFillIn24h, MemoryLow (< 10%), DatabaseBackupTooOld (> 36 h) and DatabaseBackupMissing, WalArchivingFailing, DatabaseConnectionsHigh (> 80%), ApiErrorsHigh (> 5% 5xx), CertificateExpiresSoon (< 14 days), MessagesPilingUp (> 1000 ready), FileBackupTooOld. Alertmanager e-mails `alert_email_to` through `smtp_*` (receiver `none` when SMTP is not set). Grafana has Prometheus as its data source; no dashboards are provisioned yet. Because these run on app-1, an outside uptime check is part of the runbook.
+
+### 11a.8 Fresh-server test
+
+`.github/workflows/infra-test.yml` (on changes to `infra/**`, the Dockerfiles or `application-prod.yaml`; Wednesdays; by hand). It builds the four images into a local registry, then `infra/test/run.sh`:
+
+1. `infra/test/fresh-servers.sh up`: app-1 (172.30.0.11) and db-1 (172.30.0.12) as privileged systemd containers from `infra/test/vps/Dockerfile` (Ubuntu 24.04, SSH with a root key, like a new VPS), a registry (172.30.0.5:5000) and SeaweedFS with TLS as the off-site S3 (172.30.0.6:8443).
+2. `bootstrap.yml` as root, then `site.yml` with `inventories/test` (domain `amracare.test`, `tls_mode: selfsigned`, throw-away secrets in a plain `vault.yml`, 2 GB encrypted disk).
+3. Root login refused; `infra/scripts/smoke-test.sh amracare.test 172.30.0.11 --insecure` (web, SPA paths, redirect to HTTPS, HSTS, CSP, manifest, API needs a login on both addresses, `/internal` and `/actuator` unreachable, login discovery with the public issuer, login page, no admin console, no master realm, unknown redirect refused, TLS 1.1 refused, 1.2 accepted).
+4. Ports from outside: app-1 only 22, 80, 443; db-1 only 22. WireGuard handshake and app-1 → db-1:5432 through the tunnel.
+5. LUKS2 active, `/srv/pgdata` on it, PostgreSQL's data on it, the key not found anywhere on db-1.
+6. Backups to both repositories, restic snapshot, restore drill from both.
+7. Every Prometheus target up.
+8. `docker restart db-1` (a reboot): disk unlocks with the key from app-1, PostgreSQL healthy, backend healthy again, smoke test again.
+9. `site.yml` again: `changed=0` on both servers.
+
+Logs, journal and container logs are uploaded as `fresh-server-test-logs`. Differences from real servers: the test servers share the runner's kernel, so the clock, hostname and kernel sysctl tasks are skipped there (`ansible_virtualization_type == "docker"`), Docker inside them uses the classic overlay2 storage (`docker_classic_storage: true`), and certificates are Traefik's own instead of Let's Encrypt.
 
 ---
 
