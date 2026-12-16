@@ -1,0 +1,59 @@
+{
+  "expo": {
+    "name": "AmraCare",
+    "slug": "amracare-patient",
+    "description": "Your visits, prescriptions and bills from AmraCare hospitals and clinics.",
+    "version": "0.1.0",
+    "scheme": "in.amracare.patient",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "primaryColor": "#1f2b4d",
+    "ios": {
+      "bundleIdentifier": "in.amracare.patient",
+      "supportsTablet": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "in.amracare.patient",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#1f2b4d"
+      },
+      "allowBackup": false
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-web-browser",
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": true
+        }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "ios": [
+              "en",
+              "mr",
+              "hi"
+            ],
+            "android": [
+              "en",
+              "mr",
+              "hi"
+            ]
+          }
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

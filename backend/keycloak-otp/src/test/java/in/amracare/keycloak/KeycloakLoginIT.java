@@ -95,16 +95,22 @@ class KeycloakLoginIT {
     }
 
     @Test void patientSignInWithOnlyTheirMobileNumber() throws Exception {
+        // Exactly what the mobile app sends (mobile/src/auth.ts): its own redirect URI and offline access.
+        String app = "in.amracare.patient:/callback";
         var b = new Browser();
-        String page = b.start("amracare-patient", "http://localhost:8081/cb");
+        String page = b.start("amracare-patient", app, "openid profile offline_access");
         assertThat(page).contains("kc-phone-form");
         page = b.submit(page, "kc-phone-form", Map.of("phone", "98221 00003"));
         assertThat(page).contains("kc-otp-form");
         var req = sent.get("+919822100003");
         assertThat(req).doesNotContainKey("tenantId");                 // patients: the backend uses the platform tenant
         String location = b.submitExpectRedirect(page, "kc-otp-form", Map.of("otp", req.get("code")));
-        assertThat(location).startsWith("http://localhost:8081/cb").contains("code=");
-        assertThat(b.exchange(location, "amracare-patient", "http://localhost:8081/cb")).contains("patient");
+        assertThat(location).startsWith(app).contains("code=");
+        // What the backend's PatientClaims needs (DEV-015): patient-app client, patient role and the phone number;
+        // offline_access so the app stays signed in for weeks.
+        assertThat(b.exchange(location, "amracare-patient", app))
+            .contains("\"azp\":\"amracare-patient\"", "\"patient\"", "\"phone_number\":\"+919822100003\"", "offline_access")
+            .doesNotContain("tenant_id");
     }
 
     @Test void unknownOrBadNumbersAreRefusedWithoutSendingAnything() throws Exception {
@@ -156,10 +162,12 @@ class KeycloakLoginIT {
             return r;
         }
 
-        String start(String client, String redirect) throws Exception {
+        String start(String client, String redirect) throws Exception { return start(client, redirect, "openid"); }
+
+        String start(String client, String redirect, String scope) throws Exception {
             String challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(
                 MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII)));
-            String url = base + "/realms/amracare/protocol/openid-connect/auth?client_id=" + client + "&response_type=code&scope=openid"
+            String url = base + "/realms/amracare/protocol/openid-connect/auth?client_id=" + client + "&response_type=code&scope=" + enc(scope)
                 + "&redirect_uri=" + enc(redirect) + "&state=s1&code_challenge=" + challenge + "&code_challenge_method=S256";
             var r = send(HttpRequest.newBuilder(URI.create(url)));
             assertThat(r.statusCode()).as(r.body()).isEqualTo(200);

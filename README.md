@@ -9,6 +9,7 @@ Clinic and hospital management system for Amravati. Built from the architecture 
 |---|---|
 | `backend/` | Java 25, Spring Boot 4.2, Spring Modulith modular monolith (Gradle) |
 | `web/` | Staff web app: React 19 + TypeScript + Vite, installable PWA (pnpm) |
+| `mobile/` | Patient app for Android and iOS: React Native with Expo 58 (pnpm) |
 | `infra/` | Docker Compose for local development (PostgreSQL 18, Keycloak, RabbitMQ, Valkey, SeaweedFS, Gotenberg, WireMock) |
 
 ## Start locally
@@ -18,6 +19,7 @@ Clinic and hospital management system for Amravati. Built from the architecture 
 docker compose -f infra/compose.yaml up -d      # DEV-003
 cd backend && ./gradlew bootRun                 # needs JDK 25
 cd web && pnpm install && pnpm dev
+cd mobile && pnpm install && pnpm android      # patient app; needs Android Studio (handbook 10a)
 ```
 
 ## Progress against the delivery plan
@@ -41,4 +43,5 @@ cd web && pnpm install && pnpm dev
 | (extra) Mobile OTP login | Staff: password + code on WhatsApp/SMS; patients: mobile number + code (Keycloak extension) |
 | DEV-013 API contract | api/openapi.json from the code, TypeScript client (Orval), CI blocks breaking API changes |
 | DEV-014 Staff web shell | Keycloak login (PKCE), menu from /api/me, branch switch, English / मराठी / हिंदी, installable app; browser tests with accessibility checks and Lighthouse |
-| DEV-015 to 017 | Not started |
+| DEV-015 Patient mobile app | Expo app: login with mobile number and code, profile picker, English / मराठी / हिंदी, token in the phone's secure storage; Android and iOS builds in CI |
+| DEV-016 to 017 | Not started |

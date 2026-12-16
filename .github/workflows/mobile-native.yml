@@ -1,0 +1,77 @@
+# DEV-015: native builds of the patient app.
+# - Android (Linux runner, cheap): on every push to main that touches the app or its API, weekly, and by hand.
+# - iOS (macOS runner; GitHub bills macOS minutes at 10x for private repositories): weekly and by hand only.
+# Both are unsigned test builds (Android: debug-signed release APK; iOS: simulator app). Store builds need signing
+# keys and come with release work (handbook 16.3).
+name: Mobile native builds
+on:
+  push:
+    branches: [main]
+    paths: ["mobile/**", "api/openapi-patient.json", ".github/workflows/mobile-native.yml"]
+  schedule:
+    - cron: "17 2 * * 1"   # Mondays 02:17 UTC (07:47 IST)
+  workflow_dispatch:
+    inputs:
+      ios:
+        description: "Also build iOS (macOS minutes cost 10x)"
+        type: boolean
+        default: true
+permissions: { contents: read }
+concurrency: { group: "mobile-native-${{ github.ref }}", cancel-in-progress: true }
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm, cache-dependency-path: mobile/pnpm-lock.yaml }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: pnpm install --frozen-lockfile
+      - name: Generate the Android project
+        run: pnpm exec expo prebuild --platform android --no-install
+        env: { CI: "1" }
+      - name: Build the release APK
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --console=plain -PreactNativeArchitectures=arm64-v8a,x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amracare-patient-android
+          path: mobile/android/app/build/outputs/apk/release/*.apk
+          retention-days: 14
+
+  ios:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.ios)
+    runs-on: macos-15
+    timeout-minutes: 90
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm, cache-dependency-path: mobile/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - name: Generate the iOS project (runs CocoaPods)
+        run: pnpm exec expo prebuild --platform ios
+        env: { CI: "1" }
+      - name: Build for the iOS simulator (no signing)
+        working-directory: mobile/ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace AmraCare.xcworkspace -scheme AmraCare -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 200
+      - name: Pack the app
+        run: cd ios/build/Build/Products/Release-iphonesimulator && zip -qr "$GITHUB_WORKSPACE/AmraCare-simulator.zip" AmraCare.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amracare-patient-ios-simulator
+          path: AmraCare-simulator.zip
+          retention-days: 14

@@ -6,13 +6,15 @@ import java.util.*;
  * Turns access-token claims into a CurrentUser. Fails closed: a token without a valid
  * tenant, without a facility or without any known role is refused, never given defaults.
  * Claims (set by mappers in infra/keycloak/amracare-realm.json):
- *   sub, tenant_id, facility_ids (list), realm_access.roles (list)
+ *   sub, tenant_id, facility_ids (list), realm_access.roles (list); azp must not be the patient app
  */
 public final class TokenClaims {
     private TokenClaims() {}
 
     public static CurrentUser toUser(Map<String, Object> claims) {
         String sub = str(claims.get("sub")).orElseThrow(() -> refuse("no subject"));
+        // Patient-app tokens never open staff endpoints, even if a patient account were given hospital attributes.
+        if (PatientClaims.CLIENT.equals(claims.get("azp"))) throw refuse("patient-app token");
         UUID tenant = str(claims.get("tenant_id")).flatMap(TokenClaims::uuid).orElseThrow(() -> refuse("no valid tenant_id"));
         Set<UUID> facilities = new HashSet<>();
         for (Object f : list(claims.get("facility_ids")))

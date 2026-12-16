@@ -19,8 +19,8 @@ jobs:
       - name: API description is committed and current
         working-directory: .
         run: |
-          git diff --exit-code -- api/openapi.json || {
-            echo "::error file=api/openapi.json::The API description is out of date. Run './gradlew test' in backend (OpenApiSpecIT rewrites api/openapi.json), then 'pnpm generate:api' in web, and commit both."
+          git diff --exit-code -- api/openapi.json api/openapi-patient.json || {
+            echo "::error file=api/openapi.json::An API description is out of date. Run './gradlew test' in backend (OpenApiSpecIT rewrites api/openapi.json and api/openapi-patient.json), then 'pnpm generate:api' in web and mobile, and commit them."
             exit 1; }
       - if: failure()
         uses: actions/upload-artifact@v4
@@ -68,6 +68,31 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  mobile:
+    # DEV-015: patient app (Expo). Native Android and iOS builds are in mobile-native.yml.
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm, cache-dependency-path: mobile/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - name: Generated API client is current
+        run: |
+          pnpm generate:api
+          git diff --exit-code -- src/api/generated || {
+            echo "::error::mobile/src/api/generated does not match api/openapi-patient.json. Run 'pnpm generate:api' in mobile and commit it."
+            exit 1; }
+      - run: pnpm typecheck
+      - run: pnpm test --ci
+      - name: JavaScript bundles for Android and iOS
+        run: pnpm bundle
+      - name: Expo checks the project (versions match the SDK, config is valid)
+        run: pnpm exec expo install --check
+      - run: pnpm audit --audit-level=critical
+
   database:
     runs-on: ubuntu-latest
     services:
@@ -103,10 +128,15 @@ jobs:
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           if [ -n "$BASE_REF" ]; then base="origin/$BASE_REF"; else base="$BEFORE"; fi
-          git show "$base:api/openapi.json" > /tmp/base.json 2>/dev/null || : > /tmp/base.json
           allow=""
           if echo "$LABELS" | grep -q "breaking-api-approved" || echo "$MESSAGE" | grep -q "\[breaking-api\]"; then allow=allow; fi
-          scripts/api-breaking-check.sh /tmp/base.json api/openapi.json $allow
+          status=0
+          for spec in api/openapi.json api/openapi-patient.json; do   # staff API (web app), patient API (mobile app)
+            echo "== $spec"
+            git show "$base:$spec" > /tmp/base.json 2>/dev/null || : > /tmp/base.json
+            scripts/api-breaking-check.sh /tmp/base.json "$spec" $allow || status=1
+          done
+          exit $status
 
   dependencies:
     if: github.event_name == 'pull_request'
