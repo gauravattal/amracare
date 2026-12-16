@@ -1,4 +1,10 @@
 # DEV-016: Docker Engine from Docker's own apt repository, with the compose plugin.
+- name: Folder for apt keys
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
 - name: Docker apt key
   ansible.builtin.get_url:
     url: https://download.docker.com/linux/ubuntu/gpg

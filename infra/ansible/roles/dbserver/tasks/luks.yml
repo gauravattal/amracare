@@ -36,6 +36,12 @@
       WantedBy=multi-user.target
   notify: Reload systemd
 
+- name: Docker service settings folder
+  ansible.builtin.file:
+    path: /etc/systemd/system/docker.service.d
+    state: directory
+    mode: "0755"
+
 - name: Docker on db-1 starts only after the disk is unlocked (no database on an unencrypted disk, ever)
   ansible.builtin.copy:
     dest: /etc/systemd/system/docker.service.d/10-amracare-unlock.conf

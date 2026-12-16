@@ -181,6 +181,12 @@
   loop: "{{ {'kernel.kptr_restrict': '2', 'kernel.dmesg_restrict': '1', 'fs.protected_hardlinks': '1', 'fs.protected_symlinks': '1'} | dict2items }}"
   when: ansible_virtualization_type != "docker"
 
+- name: Journal settings folder
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    mode: "0755"
+
 - name: Journal keeps 180 days, at most {{ journal_max_use }}
   ansible.builtin.copy:
     dest: /etc/systemd/journald.conf.d/amracare.conf
