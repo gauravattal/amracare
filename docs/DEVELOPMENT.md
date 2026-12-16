@@ -136,7 +136,7 @@ Versions are what the build actually resolves today. Change them only on purpose
 | Browser tests | Playwright 1.63.0 (Chromium), @axe-core/playwright 4.14.1, @lhci/cli 0.17.0 (Lighthouse 13.8) | | `web/package.json`, `web/playwright.config.ts`, `web/lighthouserc.cjs` |
 | API contract | springdoc-openapi 3.3.0 (OpenAPI 3.1 from the code); Orval 8.53.0 (TypeScript fetch client); oasdiff 1.45.0 (breaking changes, installed with `go install` in CI) | | `backend/build.gradle.kts`, `web/package.json`, `.github/workflows/ci.yml` |
 | Mobile | Expo SDK 58.1.3 (React Native 0.88.2, React 19.3, Hermes), Expo Router 58.1, expo-auth-session 58.0, expo-secure-store 58.0, expo-localization 58.0, TypeScript 6.0 (what Expo 58 expects); tests: jest-expo 58, Jest 30, @testing-library/react-native 14.1.1 | Versions picked by `expo install` (`pnpm exec expo install --check` in CI) | `mobile/package.json` |
-| Native builds | Android: JDK 17, Gradle from the generated project; iOS: Xcode on `macos-15`, CocoaPods | | `.github/workflows/mobile-native.yml` |
+| Native builds | Android: JDK 17, Gradle from the generated project; iOS: Xcode 26 on `macos-26`, CocoaPods | | `.github/workflows/mobile-native.yml` |
 | Planned, not added yet | Valkey, SeaweedFS, HAPI FHIR, Maestro (mobile end-to-end) | | |
 
 Testcontainers 2.x renamed artifacts: use `org.testcontainers:testcontainers-postgresql` and class `org.testcontainers.postgresql.PostgreSQLContainer`.
@@ -1123,7 +1123,7 @@ Not covered yet: running the app on an emulator end to end (Maestro, against sta
 | Job | Runs when | Does |
 |---|---|---|
 | `android` | Push to `main` touching `mobile/**`, `api/openapi-patient.json` or the workflow; Mondays 02:17 UTC; by hand | JDK 17, `expo prebuild --platform android`, `./gradlew assembleRelease` (arm64-v8a and x86_64, debug-signed); uploads the APK as `amracare-patient-android` (14 days) |
-| `ios` | Mondays and by hand only (macOS minutes are billed at 10x for private repositories) | `macos-15`, `expo prebuild --platform ios` (CocoaPods), `xcodebuild` Release for the simulator without signing; uploads `amracare-patient-ios-simulator` |
+| `ios` | Mondays and by hand only (macOS minutes are billed at 10x for private repositories) | `macos-26` (Xcode 26 / Swift 6.2: Expo 58's Swift packages do not build with the Swift 6.1 of `macos-15`), `expo prebuild --platform ios` (CocoaPods), `xcodebuild` Release for the simulator without signing; uploads `amracare-patient-ios-simulator` |
 
 Run it by hand: GitHub → Actions → Mobile native builds → Run workflow (tick or untick iOS), or `gh workflow run mobile-native.yml`.
 

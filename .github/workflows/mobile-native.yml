@@ -17,7 +17,7 @@ on:
         type: boolean
         default: true
 permissions: { contents: read }
-concurrency: { group: "mobile-native-${{ github.ref }}", cancel-in-progress: true }
+concurrency: { group: "mobile-native-${{ github.ref }}-${{ github.event_name }}", cancel-in-progress: true }
 
 jobs:
   android:
@@ -48,7 +48,7 @@ jobs:
 
   ios:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.ios)
-    runs-on: macos-15
+    runs-on: macos-26   # Xcode 26 (Swift 6.2), which Expo SDK 58 needs; macos-15 has Swift 6.1
     timeout-minutes: 90
     defaults: { run: { working-directory: mobile } }
     steps:
@@ -64,10 +64,10 @@ jobs:
       - name: Build for the iOS simulator (no signing)
         working-directory: mobile/ios
         run: |
-          set -o pipefail
-          xcodebuild -workspace AmraCare.xcworkspace -scheme AmraCare -configuration Release \
+          xcodebuild -version
+          xcodebuild -quiet -workspace AmraCare.xcworkspace -scheme AmraCare -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO build | tail -n 200
+            CODE_SIGNING_ALLOWED=NO build
       - name: Pack the app
         run: cd ios/build/Build/Products/Release-iphonesimulator && zip -qr "$GITHUB_WORKSPACE/AmraCare-simulator.zip" AmraCare.app
       - uses: actions/upload-artifact@v4
