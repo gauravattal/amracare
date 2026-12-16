@@ -9,7 +9,7 @@
 - name: Hostname
   ansible.builtin.hostname:
     name: "{{ inventory_hostname }}"
-  when: ansible_virtualization_type != "docker"   # the test "servers" get their name from Docker
+  when: not (test_container | default(false))   # the test "servers" get their name from Docker
 
 - name: Settings folder for needrestart
   ansible.builtin.file:
@@ -46,7 +46,7 @@
   ansible.builtin.apt:
     name: [chrony]
     state: present
-  when: ansible_virtualization_type != "docker"
+  when: not (test_container | default(false))
 
 - name: Time zone India
   community.general.timezone:
@@ -57,7 +57,7 @@
     name: chrony
     state: started
     enabled: true
-  when: ansible_virtualization_type != "docker"   # a container cannot set the clock
+  when: not (test_container | default(false))   # a container cannot set the clock
 
 - name: Security updates install themselves (no automatic reboot; db-1 needs app-1 to unlock its disk)
   ansible.builtin.copy:
@@ -170,7 +170,7 @@
       net.ipv4.tcp_syncookies: "1"
       net.ipv4.icmp_echo_ignore_broadcasts: "1"
       net.ipv6.conf.all.accept_redirects: "0"
-  when: ansible_virtualization_type != "docker"   # the test containers share the runner's kernel
+  when: not (test_container | default(false))   # the test containers share the runner's kernel
 
 - name: Kernel hardening (host only)
   ansible.posix.sysctl:
@@ -179,7 +179,7 @@
     sysctl_file: /etc/sysctl.d/61-amracare-kernel.conf
     reload: true
   loop: "{{ {'kernel.kptr_restrict': '2', 'kernel.dmesg_restrict': '1', 'fs.protected_hardlinks': '1', 'fs.protected_symlinks': '1'} | dict2items }}"
-  when: ansible_virtualization_type != "docker"
+  when: not (test_container | default(false))
 
 - name: Journal settings folder
   ansible.builtin.file:

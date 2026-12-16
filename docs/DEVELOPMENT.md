@@ -1086,7 +1086,7 @@ Prometheus (30 days) scrapes both node-exporters, postgres-exporter, backend (`b
 8. `docker restart db-1` (a reboot): disk unlocks with the key from app-1, PostgreSQL healthy, backend healthy again, smoke test again.
 9. `site.yml` again: `changed=0` on both servers.
 
-Logs, journal and container logs are uploaded as `fresh-server-test-logs`. Differences from real servers: the test servers share the runner's kernel, so the clock, hostname and kernel sysctl tasks are skipped there (`ansible_virtualization_type == "docker"`), Docker inside them uses the classic overlay2 storage (`docker_classic_storage: true`), and certificates are Traefik's own instead of Let's Encrypt.
+Logs, journal and container logs are uploaded as `fresh-server-test-logs`. Differences from real servers: the test servers share the runner's kernel, so the clock, hostname and kernel sysctl tasks are skipped there (`test_container: true` in the test inventory), Docker inside them uses the classic overlay2 storage (`docker_classic_storage: true`), and certificates are Traefik's own instead of Let's Encrypt.
 
 ---
 
@@ -1209,9 +1209,14 @@ Not covered yet: running the app on an emulator end to end (Maestro, against sta
 | `backend` | Java 25 (Temurin), `./gradlew build`: the backend and the `keycloak-otp` extension, all their tests; then checks `api/openapi.json` is unchanged | Compile error, test failure, module boundary broken, app does not start, API description not committed |
 | `web` | Node 22, pnpm 10: install (frozen lockfile), `pnpm generate:api` + check unchanged, `pnpm test`, `pnpm build`, `pnpm audit --audit-level=critical`, then `playwright install --with-deps chromium`, `pnpm build:e2e && pnpm e2e`, `pnpm lighthouse` | Generated client out of date, test or type error, a critical vulnerability, a browser test (including any axe accessibility problem or Chrome installability error), or Lighthouse accessibility < 0.95 / best practices < 0.9 |
 | `api-contract` | Go 1.24, oasdiff 1.45.0: self-test (a removed field must be caught), then `scripts/api-breaking-check.sh` for `api/openapi.json` and `api/openapi-patient.json` against the base branch or previous commit | A breaking API change without approval |
+| `infra` | Python 3.13: `scripts/infra/check-vault.sh`, realm generator tests, shellcheck, `ansible-lint` (production profile), playbook syntax for both inventories, `render-check.yml` for both inventories then `docker compose config`, `promtool check rules`, `amtool check-config` | An unencrypted production vault, a lint or syntax error, a template that does not render, or an invalid compose, alert or Alertmanager file |
 | `mobile` | Node 22, pnpm 10 in `mobile/`: install, `pnpm generate:api` + check unchanged, `pnpm typecheck`, `pnpm test`, `pnpm bundle` (Android and iOS JavaScript bundles), `expo install --check`, `pnpm audit --audit-level=critical` | Generated client out of date, type or test error, a bundle does not build, a library version Expo 58 does not expect, or a critical vulnerability |
 | `database` | PostgreSQL 18 service, `run_rls_check.sh` | Any tenant isolation or audit check fails |
 | `dependencies` | Pull requests only: `dependency-review-action`, `fail-on-severity: critical` | A new dependency with a critical vulnerability |
+
+**`images.yml`** (DEV-016): on pushes to main touching `backend/`, `web/` or `infra/images/`, and by hand: builds the jars and the four images, pushes `ghcr.io/gauravattal/amracare-*:<sha>` and `:main` (repository variable `AMRACARE_DOMAIN` sets the web app's login address; default `amracare.in`).
+
+**`infra-test.yml`** (DEV-016): the fresh-server test of section 11a.8; about 25 minutes.
 
 **`mobile-native.yml`** (separate workflow, DEV-015): native builds of the patient app.
 
@@ -1315,6 +1320,14 @@ Create `in/amracare/<name>/package-info.java` with `@org.springframework.modulit
 3. Words in `mobile/src/i18n.ts` in en, mr and hi; UI from `src/ui.tsx` (roles and labels for screen readers, ≥ 48 dp targets); call the API only through the generated client.
 4. Tests: an `*IT` for the endpoint (patient token `"<user>.patient"` from `TestTokens`, plus a staff token that must be refused) and a screen test in `mobile/src/screens/`.
 
+### 15.10 A server setting, secret or new service
+
+1. Settings go in `inventories/*/group_vars/all/main.yml` (both production and test) with a default in the role's `defaults/main.yml`; secrets go in `vault.example.yml` (name only), the test `vault.yml` (throw-away value), `scripts/infra/new-secrets.sh`, and the production vault (`ansible-vault edit`).
+2. A new container: add it to the role's `compose.yaml.j2` with a pinned tag, the `x-defaults` block, the smallest set of networks, no public port (admin screens on `127.0.0.1` only), and a Prometheus job if it has metrics. A new public route needs a Traefik rule that matches only the paths it must serve, and a line in `infra/scripts/smoke-test.sh`.
+3. A new backend environment variable: `application-prod.yaml`, `templates/env/backend.env.j2`, table 6.2.
+4. Run `ansible-lint` and `render-check.yml` (section 13, job `infra`), then let the fresh-server test pass; it fails if a second run changes anything, so every task must be idempotent.
+5. Update section 11a and, if the founder has to do something, `docs/RUNBOOK-servers.md`.
+
 ---
 
 ## 16. Task status and known gaps
@@ -1339,12 +1352,13 @@ Create `in/amracare/<name>/package-info.java` with `@org.springframework.modulit
 | DEV-012 | Documents: Thymeleaf templates, en / mr / hi labels, embedded Noto fonts, Gotenberg; Marathi prescription v1 with approved-sample check |
 | DEV-011 | Notifications: templates en / mr / hi, Meta WhatsApp + fake gateways, SMS fallback, STOP, throttling, webhooks (V6) |
 | (extra) | `api` module: request ids and RFC 9457 errors |
+| DEV-016 | Servers: Ansible (`bootstrap.yml`, `site.yml`, roles common, docker, wireguard, luks_keyholder, dbserver, appserver), production images and `images.yml`, server realm generator, LUKS2 database disk unlocked over WireGuard, pgBackRest local + off-site, restic, restore drill, Prometheus + alerts + Alertmanager + Grafana, Traefik TLS with security headers and CSP, fresh-server test in CI, runbook |
 | DEV-015 | Patient mobile app (Expo 58): Keycloak OTP login with PKCE and offline token, refresh token in Keychain / Keystore, profile picker, en / mr / hi, home placeholders; backend patient tokens (`PatientClaims`) and `GET /api/patient/me`, patient API description; mobile CI job; Android and iOS builds (`mobile-native.yml`) |
 | DEV-014 | Staff web shell: Keycloak login (code + PKCE, refresh, logout), menu from `/api/me` (now with branch names), branch switch, en / mr / hi, design system, installable app with offline start; unit, browser (axe) and Lighthouse checks |
 
 ### 16.2 Next, in order
 
-DEV-016 server setup scripts → DEV-017 test environment and seed data. Then the OPD, pharmacy and billing features.
+DEV-017 test environment and seed data. Then the OPD, pharmacy and billing features.
 
 ### 16.3 Known gaps (each needs a task)
 
@@ -1361,16 +1375,22 @@ DEV-016 server setup scripts → DEV-017 test environment and seed data. Then th
 | WhatsApp templates not yet approved | Meta must approve each `whatsappName` in en / mr / hi before real sends | Submit in WhatsApp Manager once the business is verified |
 | Only the prescription template exists | Bills, receipts and discharge summaries have no PDF yet | Add each template (with labels and an approved sample) together with its module |
 | PDFs are not stored | `Documents` returns bytes only | Store in SeaweedFS (S3) with the hash and version, with the OPD and billing modules |
-| Gotenberg image follows the `8` tag | A Chromium update could shift pixels and fail the sample check | Pin an exact `gotenberg/gotenberg:8.x.y` tag in compose and tests |
+| Gotenberg tag differs by place | Servers run `8.40.0`; local compose and the tests follow `8`, so a Chromium update could shift pixels between test and production | Pin `8.40.0` in `infra/compose.yaml` and the tests too |
 | Marketing consent not checked | `send` trusts the caller | Patient module stores consent; marketing sends check it |
 | Keycloak login pages in Marathi and Hindi | `ui_locales=mr` / `hi` is sent, but Keycloak has no Marathi or Hindi wording, so its pages show English | AmraCare login theme with `messages_mr.properties` and `messages_hi.properties` |
 | `X-Facility-Id` not read | The web app sends the chosen branch; no endpoint uses it yet | Read and check it against the token's `facility_ids` with the first branch-specific endpoint (OPD) |
-| Production web settings | `.env.production` has a placeholder login address; realm allows only localhost redirects | Real addresses, redirect URIs and a Content-Security-Policy on the web host in DEV-016 |
 | Phone menu | On phones the web menu is a scrolling row with no hint that more items exist | Revisit with real screens |
 | Mobile login not yet tried against staging | Login is tested in pieces (app code with stubs; Keycloak flow with the app's redirect in `KeycloakLoginIT`), not end to end on a phone | Staging (DEV-017), then Maestro tests on an emulator in CI |
 | Store releases | CI makes unsigned test builds only | Play Console and App Store accounts, signing keys (EAS or our own keystore), store listings in en / mr / hi, privacy labels |
 | Push notifications | None in the app | Later; WhatsApp and SMS carry messages today |
 | Patient app screens | Visits, prescriptions, bills and reports are placeholders | With the OPD, pharmacy and billing modules (patient endpoints under `/api/patient/**`) |
+| Not yet run on real servers | The scripts are proven on stand-in servers in CI; Let's Encrypt, Hostinger's network and alert e-mail are only exercised on the real servers | First run by the founder (runbook); then keep the fresh-server test green |
+| Deploys stop the app briefly | `--tags deploy` recreates the backend container (about 30 s of 502s); the architecture asks for side-by-side start and switch | Blue-green release with Traefik weights, in the release task |
+| Realm changes after the first start | Keycloak imports the realm file only once; later changes in `amracare-realm.json` do not reach the servers | Realm-as-code (e.g. keycloak-config-cli) run by `site.yml` |
+| No Grafana dashboards | Metrics are collected and alerted on, but only Grafana's explore view shows them | Provision dashboards for servers, PostgreSQL, backend and Traefik |
+| Monitoring lives on app-1 | If app-1 is down, nothing on it can alert | Outside uptime check (runbook step 5); later ops-1 |
+| 401 without a token has an empty body | Spring Security's default answer (`WWW-Authenticate: Bearer`), not RFC 9457 JSON like other errors | Problem-JSON authentication entry point |
+| Keycloak 26.4.7 | 26.8 is out | Upgrade the extension and image together, with the Keycloak tests |
 | Tenant onboarding | New hospitals need a manual owner-role insert | Tenant admin module |
 | Java 25 locally | This build machine has JDK 21; CI uses 25 | Install JDK 25 where possible |
 

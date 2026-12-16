@@ -6,6 +6,8 @@ api_host: "api.{{ amracare_domain }}"
 login_host: "login.{{ amracare_domain }}"
 acme_email: test@example.com
 tls_mode: selfsigned
+# The test servers are containers sharing the CI machine's kernel: skip clock, hostname and kernel-setting tasks.
+test_container: true
 
 admin_user: amracare
 admin_ssh_keys:

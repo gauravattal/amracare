@@ -44,4 +44,5 @@ cd mobile && pnpm install && pnpm android      # patient app; needs Android Stud
 | DEV-013 API contract | api/openapi.json from the code, TypeScript client (Orval), CI blocks breaking API changes |
 | DEV-014 Staff web shell | Keycloak login (PKCE), menu from /api/me, branch switch, English / मराठी / हिंदी, installable app; browser tests with accessibility checks and Lighthouse |
 | DEV-015 Patient mobile app | Expo app: login with mobile number and code, profile picker, English / मराठी / हिंदी, token in the phone's secure storage; Android and iOS builds in CI |
-| DEV-016 to 017 | Not started |
+| DEV-016 Servers | Scripts that turn two fresh Hostinger servers into running AmraCare: hardened Ubuntu, private tunnel, encrypted database disk, HTTPS, encrypted backups on the server and off-site, restore drill, monitoring and e-mail alerts. Proven on stand-in servers in CI. Steps: `docs/RUNBOOK-servers.md` |
+| DEV-017 | Not started |

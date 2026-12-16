@@ -121,6 +121,12 @@
   changed_when: false
   failed_when: luks_name not in pg_mounted.stdout
 
+- name: Encrypted disk's top folder is root-only
+  ansible.builtin.file:
+    path: "{{ pg_mount }}"
+    state: directory
+    mode: "0700"
+
 - name: Database folder exists only inside the encrypted disk
   ansible.builtin.file:
     path: "{{ pg_mount }}/db"
