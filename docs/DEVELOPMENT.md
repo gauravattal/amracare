@@ -6,7 +6,7 @@ The single reference for anyone, person or AI agent, who builds or tests AmraCar
 - **This handbook** says what exists, where it is, how it works and the rules for changing it.
 - **Keep it true.** Any change that adds or alters a class, table, setting, role, permission, profile, environment variable or CI job updates this file in the same commit. Section 15 lists what to update for each kind of change.
 
-Last updated: 16 December 2026, after DEV-016 (servers: Ansible setup of app-1 and db-1, production images, encrypted database disk, backups, monitoring, fresh-server test).
+Last updated: 16 December 2026, after DEV-017 (CI test environment from the production images, synthetic demo hospital, end-to-end tests that gate publishing).
 
 ---
 
@@ -184,6 +184,7 @@ One deployable Spring Boot application, split into **modules** enforced by Sprin
 | `claims` | MJPJAY / PM-JAY / TPA claims | Empty | |
 | `payroll` | Attendance and payouts | Empty | |
 | `documents` | Printable PDFs: versioned HTML templates, labels in en / mr / hi, Gotenberg | Built (DEV-012) | `shared` |
+| `devdata` | Synthetic data for local and CI only: demo hospital, 5,000 made-up patients, demo logins (section 12.5) | Built (DEV-017); off unless `amracare.seed.enabled` | `tenancy`, `numbering`, `shared` |
 | `notification` | WhatsApp and SMS in en / mr / hi: templates, delivery, SMS fallback, STOP, throttling, webhooks | Built (DEV-011) | `tenancy`, `shared` |
 
 ### 4.3 How a request flows (target design; parts marked ✱ are not built yet)
@@ -377,7 +378,8 @@ Series names: lower-case word (`bill`, `receipt`, `refund`, `admission`, `claim`
 | File | Used when | Contents |
 |---|---|---|
 | `application.yaml` | Always | App name; **default profile `local`**; Jackson time zone `Asia/Kolkata`; Flyway location `classpath:db/migration`; virtual threads on; graceful shutdown; actuator `health` and `info` with probes. Events: `spring.modulith.events.completion-mode: update`, `republish-outstanding-events-on-restart: true`, `jdbc.schema-initialization.enabled: false` (the table comes from Flyway). RabbitMQ listeners: auto acknowledge, prefetch 10, `default-requeue-rejected: false`, retry 5 attempts at 1 s, 2 s, 4 s, 8 s (max interval 30 s), then dead-letter. `amracare.messaging.declare: true`, `amracare.messaging.outbox-retry: PT1M`. `amracare.notifications.whatsapp.provider: fake`, `amracare.notifications.sms.provider: fake`. `amracare.documents.timeout-seconds: 30`. `amracare.internal-secret` is empty unless a profile sets it (then `/internal/**` refuses everything). `springdoc.writer-with-order-by-keys` and `writer-with-default-pretty-printer` true (stable file). Production: `springdoc.api-docs.enabled: false`. |
-| `application-local.yaml` | Profile `local` (default) | Database `jdbc:postgresql://localhost:5432/amracare` as `amracare_app` / `amracare`; Flyway as `amracare_owner` / `amracare`; RabbitMQ `localhost:5672` guest/guest; Gotenberg `http://localhost:3000`; `amracare.internal-secret: local-internal-secret`; issuer `http://localhost:8180/realms/amracare`; `in.amracare` logs at DEBUG. Passwords are for the local containers only. |
+| `application-local.yaml` | Profile `local` (default) | Database `jdbc:postgresql://localhost:5432/amracare` as `amracare_app` / `amracare`; Flyway as `amracare_owner` / `amracare`; RabbitMQ `localhost:5672` guest/guest; Gotenberg `http://localhost:3000`; `amracare.internal-secret: local-internal-secret`; issuer `http://localhost:8180/realms/amracare`; `in.amracare` logs at DEBUG. Seed on (`amracare.seed.enabled`, staff password `change-me-local-only`, Keycloak `localhost:8180` admin/admin). Passwords are for the local containers only. |
+| `application-ci.yaml` | Profiles `prod,ci` together, CI test environment only (12.5) | WhatsApp and SMS `fake`; `amracare.test-endpoints.enabled: true` (`/api/test/messages`); seed on (`AMRACARE_SEED_STAFF_PASSWORD`, `AMRACARE_SEED_KEYCLOAK_URL` default `http://keycloak:8080`, `AMRACARE_SEED_KEYCLOAK_ADMIN` default `bootstrap-admin`, `AMRACARE_SEED_KEYCLOAK_PASSWORD`, `AMRACARE_SEED_EXPORT`). **Never on a real server** (Ansible sets `prod` only). |
 | `application-prod.yaml` | Profile `prod` | Every secret from environment variables (below), no defaults, so a missing one stops startup. Token keys from `AMRACARE_JWK_SET_URI` (inside app-1), issuer checked against `AMRACARE_ISSUER_URI`. Actuator on port 8081 with Prometheus metrics (`micrometer-registry-prometheus`). Hikari pool 20. WhatsApp provider `meta`; SMS still `fake` until a DLT provider is chosen. `server.forward-headers-strategy: framework` (behind Traefik). Root log level INFO. |
 
 Choose a profile with `SPRING_PROFILES_ACTIVE=prod` (environment) or `--spring.profiles.active=prod`. Tests set their own database through `@DynamicPropertySource`.
@@ -1124,7 +1126,7 @@ Logs, journal and container logs are uploaded as `fresh-server-test-logs`. Diffe
 | `numbering.NumberSeriesIT` | 100 parallel bills get exactly 1 to 100; a rolled-back bill gives its number back; new financial year restarts at 1; offline counter series; every `UserError` rule; another hospital can't use this hospital's series |
 | `AppStartupIT` | Starts the whole app on PostgreSQL 18 and checks migrations and grants (6 tables visible to the app role) |
 
-Total today: 89 Java tests that run anywhere, plus 46 `*IT` tests that need Docker or outside services (40 a database, 4 of those also RabbitMQ; 2 Gotenberg; 4 Keycloak), plus 24 web unit tests, 12 browser tests run at two screen sizes (section 12.3) and 38 mobile tests (12.4). All run in CI (`./gradlew build` runs the backend and `keycloak-otp` projects).
+Total today: 94 Java tests that run anywhere, plus 48 `*IT` tests that need Docker or outside services (42 a database, 4 of those also RabbitMQ; 2 Gotenberg; 4 Keycloak), plus 25 web unit tests, 12 browser tests run at two screen sizes (section 12.3), 38 mobile tests (12.4) and 8 end-to-end tests against the whole system (12.5). All run in CI (`./gradlew build` runs the backend and `keycloak-otp` projects).
 
 **Where the `*IT` tests get their database and RabbitMQ** (`src/test/java/in/amracare/support/`):
 
@@ -1198,6 +1200,37 @@ On this build machine Playwright cannot download browsers; use the ones present:
 
 Not covered yet: running the app on an emulator end to end (Maestro, against staging in DEV-017).
 
+### 12.5 Synthetic data and the CI test environment (DEV-017)
+
+**Generator** (module `devdata`, package `in.amracare.devdata`, off unless `amracare.seed.enabled=true`):
+
+| Class | What it does |
+|---|---|
+| `SyntheticPeople` | `generate(count, seed, today)`: the same people for the same seed; a bigger count only adds people at the end. Families: single adult 45%, couple 20%, parents with 1–3 children 30% (children share a parent's phone), elders without a phone 5%; 1% "Unknown male/female, about NN" emergency patients without name or phone. Communities (`NamePools`): Marathi 60%, Hindi-speaking 20%, Muslim 20%; 30% of names written in Devanagari; preferred language `mr` / `hi`; allergies at real-world rates (penicillin 4%, NSAIDs 2%…). Phones are made-up `+91 70000 xxxxx` numbers, unique per family. |
+| `NamePools` | Common given names and surnames of the three communities, each in English letters and Devanagari |
+| `DemoHospital` | Fixed ids: tenant `0193b7a0-0000-7000-8000-0000000d0001` "Shree Sai Hospital (demo)", branches "Main hospital, Rajapeth" (`…0d00f1`, 60 beds) and "Badnera clinic" (`…0d00f2`); MRN series `mrn` with prefix `SSH1` at the main branch; staff roles and their phones `+917000100001…7` |
+| `Seeder` | `seed()`: refuses unless WhatsApp and SMS are `fake`; the tenant row as the owner role (Flyway credentials; the app role may not insert tenants), branches, MRN series (kept if it exists), then patients in batches of 500 with real MRNs from `NumberSeries` (adds only what is missing, so it can be run again); Keycloak (if `amracare.seed.keycloak.url`): `demo.<role>` for reception, doctor, nurse, pharmacist, billing, admin, owner (both branches, password `amracare.seed.staff-password`) and `patient.<number>` patient-app logins for 5 adults whose number nobody else shares; optional JSON export (`amracare.seed.export-path`) of every person and the logins |
+| `SeedRunner` | With `amracare.seed.run=true`: seeds, then exits (0 or 1). Locally: `./gradlew bootRun --args='--amracare.seed.run=true --server.port=0'` |
+| `KeycloakAdmin` | Admin REST: master-realm token (`admin-cli`), find-or-create user with attributes, password and realm role |
+
+The patient table has only `mrn`, `full_name`, `phone`, `health_card`, `abha_number`, `allergies` today; birth date, sex, language, family and the unknown flag are generated and exported, and are written to the database when the patient module adds those columns. Medicines with batches near expiry wait for the pharmacy module.
+
+Tests: `SyntheticPeopleTest` (counts, same output for the same seed, valid phones, families never share across, minors always share an adult's phone, mix of communities, scripts, unknown patients, elders, allergies, made-up block only), `SeederIT` (300 patients, branches, unique MRNs starting `SSH1/…/000001`, Devanagari names, a second run adds nothing, another hospital sees none of them; refuses with real messaging).
+
+**Test-only endpoint**: `notification.TestMessagesController`, `GET /api/test/messages?to=+91…` with header `X-Internal-Secret` → what the fake WhatsApp and SMS gateways were asked to send to that number, newest first (`channel`, `template`, `params`, `text`). Exists only when `amracare.test-endpoints.enabled=true` (profile `ci`); answers 404 without the right secret.
+
+**Environment** (`infra/ci-env`): `compose.yaml` runs the four images being tested (`IMAGE_REGISTRY`/`IMAGE_TAG`, default `localhost/…:ci`) with RabbitMQ 4.4.2 and Gotenberg 8.40.0 behind Traefik with the **same route labels and `traefik-dynamic.yml.j2` rules as production**, Keycloak in production mode with the realm from `make-realm.py`, the backend with profiles `prod,ci`, and throw-away secrets. Differences from the servers: one Docker network instead of WireGuard, Traefik's own certificate, backend ports 18080/18081 on 127.0.0.1 for the tests. `run.sh`: `hosts` (adds `app.`, `api.`, `login.<DOMAIN>` → 127.0.0.1 to `/etc/hosts`), `up`, `seed` (one-off backend container with `AMRACARE_SEED_RUN=true`, then checks 5,000 patients), `check` (`infra/scripts/smoke-test.sh` exactly as for the servers), `test`, `logs`, `down`, `all`. `DOMAIN` defaults to `amracare.in`, so the web image tested is the very one published.
+
+**End-to-end tests** (`qa/e2e`, Playwright 1.63, own `package.json`; written from the requirements, independent of the code under test):
+
+| File | Checks |
+|---|---|
+| `tests/staff.spec.ts` | Reception signs in through the real Keycloak (password, then the WhatsApp code read from `/api/test/messages`), sees Home, Reception, Billing, both seeded branches and its name; `/api/me` with the real token returns the demo hospital, role and branch names; sign out ends the Keycloak session (password asked again). Doctor sees Home and OPD only. Owner sees Reports, Audit log, Staff & roles. A wrong password never reaches the code step. A deep link (`/pharmacy`) survives the login. |
+| `tests/patient.spec.ts` | The patient app's login over HTTP exactly as `mobile/src/auth.ts` does it (PKCE, `in.amracare.patient:/callback`, `offline_access`, `ui_locales`): mobile number, WhatsApp code, 302 to the app with the state, code exchange, `/api/patient/me` (phone, one `self` profile), a patient token refused at `/api/me`, refresh works, revoke ends it. A request without a code challenge is refused. |
+| `tests/seed.spec.ts` | The export: 5,000 people, 2 branches, the 7 staff logins, families sharing phones, minors, unknown patients, Devanagari names, made-up numbers only |
+
+Run locally: build the images (`PUSH=0 infra/scripts/build-images.sh localhost ci amracare.in` after `./gradlew bootJar :keycloak-otp:jar`), `cd qa/e2e && pnpm install`, then `infra/ci-env/run.sh all` (uses sudo once for `/etc/hosts`). Behind a proxy, unset `HTTPS_PROXY` for the browser.
+
 ---
 
 ## 13. CI pipeline
@@ -1214,7 +1247,7 @@ Not covered yet: running the app on an emulator end to end (Maestro, against sta
 | `database` | PostgreSQL 18 service, `run_rls_check.sh` | Any tenant isolation or audit check fails |
 | `dependencies` | Pull requests only: `dependency-review-action`, `fail-on-severity: critical` | A new dependency with a critical vulnerability |
 
-**`images.yml`** (DEV-016): on pushes to main touching `backend/`, `web/` or `infra/images/`, and by hand: builds the jars and the four images, pushes `ghcr.io/gauravattal/amracare-*:<sha>` and `:main` (repository variable `AMRACARE_DOMAIN` sets the web app's login address; default `amracare.in`).
+**`images.yml`, "Images and end-to-end"** (DEV-016/017): on every push to main, every pull request and by hand (20-minute limit; the target is under 15): jars → the four images, built but not pushed → `infra/ci-env/run.sh` up, seed, smoke, end-to-end (12.5) → only on main and only if everything passed, `infra/scripts/push-images.sh` publishes `ghcr.io/gauravattal/amracare-*:<sha>` and `:main`. So a server can only deploy images that passed the end-to-end tests. Repository variable `AMRACARE_DOMAIN` sets the addresses (default `amracare.in`). On failure the Playwright report, traces and container logs are uploaded as `e2e-reports`.
 
 **`infra-test.yml`** (DEV-016): the fresh-server test of section 11a.8; about 25 minutes.
 
@@ -1352,13 +1385,14 @@ Create `in/amracare/<name>/package-info.java` with `@org.springframework.modulit
 | DEV-012 | Documents: Thymeleaf templates, en / mr / hi labels, embedded Noto fonts, Gotenberg; Marathi prescription v1 with approved-sample check |
 | DEV-011 | Notifications: templates en / mr / hi, Meta WhatsApp + fake gateways, SMS fallback, STOP, throttling, webhooks (V6) |
 | (extra) | `api` module: request ids and RFC 9457 errors |
+| DEV-017 | CI test environment from the production images (`infra/ci-env`), synthetic demo hospital with 5,000 patients and demo logins (`devdata`), CI-only message endpoint, end-to-end tests (`qa/e2e`) that gate image publishing; web menu: each role sees only its own desks |
 | DEV-016 | Servers: Ansible (`bootstrap.yml`, `site.yml`, roles common, docker, wireguard, luks_keyholder, dbserver, appserver), production images and `images.yml`, server realm generator, LUKS2 database disk unlocked over WireGuard, pgBackRest local + off-site, restic, restore drill, Prometheus + alerts + Alertmanager + Grafana, Traefik TLS with security headers and CSP, fresh-server test in CI, runbook |
 | DEV-015 | Patient mobile app (Expo 58): Keycloak OTP login with PKCE and offline token, refresh token in Keychain / Keystore, profile picker, en / mr / hi, home placeholders; backend patient tokens (`PatientClaims`) and `GET /api/patient/me`, patient API description; mobile CI job; Android and iOS builds (`mobile-native.yml`) |
 | DEV-014 | Staff web shell: Keycloak login (code + PKCE, refresh, logout), menu from `/api/me` (now with branch names), branch switch, en / mr / hi, design system, installable app with offline start; unit, browser (axe) and Lighthouse checks |
 
 ### 16.2 Next, in order
 
-DEV-017 test environment and seed data. Then the OPD, pharmacy and billing features.
+The OPD, pharmacy and billing features (DEV-018 onward), each with end-to-end tests added to `qa/e2e`.
 
 ### 16.3 Known gaps (each needs a task)
 
@@ -1380,7 +1414,7 @@ DEV-017 test environment and seed data. Then the OPD, pharmacy and billing featu
 | Keycloak login pages in Marathi and Hindi | `ui_locales=mr` / `hi` is sent, but Keycloak has no Marathi or Hindi wording, so its pages show English | AmraCare login theme with `messages_mr.properties` and `messages_hi.properties` |
 | `X-Facility-Id` not read | The web app sends the chosen branch; no endpoint uses it yet | Read and check it against the token's `facility_ids` with the first branch-specific endpoint (OPD) |
 | Phone menu | On phones the web menu is a scrolling row with no hint that more items exist | Revisit with real screens |
-| Mobile login not yet tried against staging | Login is tested in pieces (app code with stubs; Keycloak flow with the app's redirect in `KeycloakLoginIT`), not end to end on a phone | Staging (DEV-017), then Maestro tests on an emulator in CI |
+| Mobile app not run end to end | The patient login is tested end to end over HTTP (`qa/e2e/tests/patient.spec.ts`) and the app's code with stubs, but not the app itself on a phone or emulator | Maestro tests on an Android emulator against the CI environment |
 | Store releases | CI makes unsigned test builds only | Play Console and App Store accounts, signing keys (EAS or our own keystore), store listings in en / mr / hi, privacy labels |
 | Push notifications | None in the app | Later; WhatsApp and SMS carry messages today |
 | Patient app screens | Visits, prescriptions, bills and reports are placeholders | With the OPD, pharmacy and billing modules (patient endpoints under `/api/patient/**`) |
@@ -1391,6 +1425,9 @@ DEV-017 test environment and seed data. Then the OPD, pharmacy and billing featu
 | Monitoring lives on app-1 | If app-1 is down, nothing on it can alert | Outside uptime check (runbook step 5); later ops-1 |
 | 401 without a token has an empty body | Spring Security's default answer (`WWW-Authenticate: Bearer`), not RFC 9457 JSON like other errors | Problem-JSON authentication entry point |
 | Keycloak 26.4.7 | 26.8 is out | Upgrade the extension and image together, with the Keycloak tests |
+| Seed writes only today's patient columns | Birth date, sex, language, family and the unknown flag are in the export, not the database | Written by the seed as soon as the patient module adds the columns |
+| No medicines in the seed | QA-002 asks for batches near expiry | With the pharmacy module |
+| No staging server | Lean start: the CI environment stands in; the mobile app's default addresses (`login.staging…`) point at nothing yet | A staging server from about 20 clinics (architecture); until then the app is built against production |
 | Tenant onboarding | New hospitals need a manual owner-role insert | Tenant admin module |
 | Java 25 locally | This build machine has JDK 21; CI uses 25 | Install JDK 25 where possible |
 

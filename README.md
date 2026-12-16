@@ -45,4 +45,4 @@ cd mobile && pnpm install && pnpm android      # patient app; needs Android Stud
 | DEV-014 Staff web shell | Keycloak login (PKCE), menu from /api/me, branch switch, English / मराठी / हिंदी, installable app; browser tests with accessibility checks and Lighthouse |
 | DEV-015 Patient mobile app | Expo app: login with mobile number and code, profile picker, English / मराठी / हिंदी, token in the phone's secure storage; Android and iOS builds in CI |
 | DEV-016 Servers | Scripts that turn two fresh Hostinger servers into running AmraCare: hardened Ubuntu, private tunnel, encrypted database disk, HTTPS, encrypted backups on the server and off-site, restore drill, monitoring and e-mail alerts. Proven on stand-in servers in CI. Steps: `docs/RUNBOOK-servers.md` |
-| DEV-017 | Not started |
+| DEV-017 Test environment | Every change builds the server images, runs the whole system from them on the CI machine, fills it with a made-up hospital (5,000 patients, demo staff and patient logins) and runs end-to-end tests; images are published only when all pass |
