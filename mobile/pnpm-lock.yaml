@@ -73,7 +73,7 @@ importers:
         specifier: 8.53.0
         version: 8.53.0(zod@4.6.7)
       typescript:
-        specifier: ^6.0.3
+        specifier: ~6.0.3
         version: 6.0.3
 
 packages:
