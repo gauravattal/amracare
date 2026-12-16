@@ -6,7 +6,13 @@
  * OpenAPI spec version: v1
  */
 import { apiFetch } from '../client';
+export interface Branch {
+  id: string;
+  name: string;
+}
+
 export interface MeResponse {
+  facilities: Branch[];
   facilityIds: string[];
   permissions: string[];
   roles: string[];

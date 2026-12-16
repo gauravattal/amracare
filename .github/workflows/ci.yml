@@ -48,6 +48,25 @@ jobs:
       - run: pnpm test
       - run: pnpm build                              # includes the TypeScript type check
       - run: pnpm audit --audit-level=critical       # a critical vulnerability fails the job
+      # DEV-014 browser checks: login flow, menu, branch, languages and axe accessibility on desktop and phone sizes,
+      # Chrome's installability check and offline start (e2e/), then Lighthouse on the sign-in page.
+      - name: Install Chromium for Playwright
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Browser tests (Playwright + axe)
+        run: pnpm build:e2e && pnpm e2e
+      - name: Lighthouse (accessibility ≥ 0.95, best practices ≥ 0.9)
+        run: pnpm lighthouse
+      - name: Keep the browser test report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-browser-reports
+          path: |
+            web/playwright-report
+            web/test-results
+            web/.lighthouseci
+          if-no-files-found: ignore
+          retention-days: 14
 
   database:
     runs-on: ubuntu-latest

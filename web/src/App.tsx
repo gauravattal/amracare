@@ -1,34 +1,281 @@
-import { useState } from 'react';
-import { t, type Lang, type Key } from './i18n';
+// DEV-014: staff web app shell. Sign-in page → Keycloak → /callback → shell with the menu from GET /api/me.
+// Screens behind the menu are placeholders until their tasks (OPD, pharmacy, billing…) are built.
+import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import type { User } from 'oidc-client-ts';
+import { ApiProblem, setAccessToken, setFacilityId } from './api/client';
+import { getMe, type Branch, type MeResponse } from './api/generated/amracare';
+import { auth, currentUser, displayName, finishSignIn, returnPath, signIn, signOut } from './auth';
+import { pickBranch, saveBranch } from './branch';
+import { LANG_NAMES, LANGS, saveLang, savedLang, t, type Key, type Lang } from './i18n';
+import { menuFor, screenFor, type MenuItem } from './menu';
 
-// DEV-014 shell. Sign-in is a stand-in until Keycloak OTP login lands (DEV-007);
-// the menu already follows the role that the token will carry.
-const roles: Key[] = ['reception', 'doctor', 'nurse', 'pharmacy', 'billing', 'admin'];
+type Phase =
+  | { kind: 'starting' }
+  | { kind: 'signedOut'; notice?: Key }
+  | { kind: 'loading'; user: User }
+  | { kind: 'failed'; user: User }
+  | { kind: 'ready'; user: User; me: MeResponse };
+
+function usePath(): [string, (p: string) => void] {
+  const [path, setPath] = useState(() => window.location.pathname);
+  useEffect(() => {
+    const onPop = () => setPath(window.location.pathname);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  const go = useCallback((p: string) => {
+    if (p !== window.location.pathname) window.history.pushState(null, '', p);
+    setPath(p);
+  }, []);
+  return [path, go];
+}
+
+function useOnline(): boolean {
+  const [online, setOnline] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const on = () => setOnline(true), off = () => setOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  }, []);
+  return online;
+}
 
 export default function App() {
-  const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('lang') as Lang) || 'en');
-  const [role, setRole] = useState<Key | null>(null);
-  const switchLang = () => { const n = lang === 'en' ? 'mr' : 'en'; setLang(n); localStorage.setItem('lang', n); document.documentElement.lang = n; };
+  const [lang, setLangState] = useState<Lang>(savedLang);
+  const [phase, setPhase] = useState<Phase>({ kind: 'starting' });
+  const [path, go] = usePath();
+  const online = useOnline();
+
+  const setLang = (l: Lang) => { saveLang(l); setLangState(l); };
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+
+  const loadMe = useCallback(async (user: User) => {
+    setAccessToken(user.access_token);
+    setPhase({ kind: 'loading', user });
+    try {
+      const r = await getMe();
+      if (r.status !== 200) throw new Error(`unexpected ${r.status}`);
+      setPhase({ kind: 'ready', user, me: r.data });
+    } catch (e) {
+      if (e instanceof ApiProblem && e.status === 401) {
+        await auth().removeUser();
+        setAccessToken(null);
+        setPhase({ kind: 'signedOut', notice: 'sessionEnded' });
+      } else {
+        setPhase({ kind: 'failed', user });
+      }
+    }
+  }, []);
+
+  // Start: finish a login coming back from Keycloak, or pick up a session still in this tab.
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      if (window.location.pathname === '/callback') {
+        try {
+          const u = await finishSignIn();
+          if (!live) return;
+          const to = returnPath(u);
+          window.history.replaceState(null, '', to);
+          go(to);
+          await loadMe(u);
+        } catch {
+          window.history.replaceState(null, '', '/');
+          go('/');
+          if (live) setPhase({ kind: 'signedOut', notice: 'signInFailed' });
+        }
+        return;
+      }
+      const u = await currentUser();
+      if (!live) return;
+      if (u) await loadMe(u); else setPhase({ kind: 'signedOut' });
+    })();
+    return () => { live = false; };
+  }, [go, loadMe]);
+
+  // Keep the API client's token fresh; end the session if the background renew fails.
+  useEffect(() => {
+    const m = auth();
+    const loaded = (u: User) => setAccessToken(u.access_token);
+    const ended = () => {
+      setAccessToken(null);
+      void m.removeUser();
+      setPhase({ kind: 'signedOut', notice: 'sessionEnded' });
+    };
+    m.events.addUserLoaded(loaded);
+    m.events.addAccessTokenExpired(ended);
+    m.events.addSilentRenewError(ended);
+    return () => {
+      m.events.removeUserLoaded(loaded);
+      m.events.removeAccessTokenExpired(ended);
+      m.events.removeSilentRenewError(ended);
+    };
+  }, []);
+
+  const offline = online ? null : <p className="banner" role="status">{t('offline', lang)}</p>;
+
+  switch (phase.kind) {
+    case 'starting':
+    case 'loading':
+      return <Centered lang={lang} setLang={setLang}>{offline}<p role="status" className="muted">{t(path === '/callback' || phase.kind === 'loading' ? 'signingIn' : 'loading', lang)}</p></Centered>;
+    case 'signedOut':
+      return <SignIn lang={lang} setLang={setLang} notice={phase.notice} offline={offline} returnTo={path} />;
+    case 'failed':
+      return (
+        <Centered lang={lang} setLang={setLang}>
+          {offline}
+          <p role="alert" className="notice">{t('loadFailed', lang)}</p>
+          <button className="btn primary" onClick={() => void loadMe(phase.user)}>{t('tryAgain', lang)}</button>
+        </Centered>
+      );
+    case 'ready':
+      return <Shell lang={lang} setLang={setLang} user={phase.user} me={phase.me} path={path} go={go} offline={offline} />;
+  }
+}
+
+function LangSelect({ lang, setLang, id }: { lang: Lang; setLang: (l: Lang) => void; id: string }) {
+  return (
+    <div className="field inline">
+      <label htmlFor={id}>{t('language', lang)}</label>
+      <select id={id} value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+        {LANGS.map((l) => <option key={l} value={l} lang={l}>{LANG_NAMES[l]}</option>)}
+      </select>
+    </div>
+  );
+}
+
+function Logo() {
+  return (
+    <svg className="logo" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <rect width="32" height="32" rx="7" fill="#1f2b4d" />
+      <path d="M8 20a8 8 0 0 1 16 0" fill="none" stroke="#f7941d" strokeWidth="3.6" strokeLinecap="round" />
+      <circle cx="16" cy="22" r="2.2" fill="#fff" />
+    </svg>
+  );
+}
+
+function Centered({ lang, setLang, children }: { lang: Lang; setLang: (l: Lang) => void; children: React.ReactNode }) {
+  return (
+    <main id="main" className="centered">
+      <div className="card">
+        <h1 className="brand"><Logo /><span>{t('appName', lang)}</span></h1>
+        {children}
+        <LangSelect lang={lang} setLang={setLang} id="lang-c" />
+      </div>
+    </main>
+  );
+}
+
+function SignIn({ lang, setLang, notice, offline, returnTo }: {
+  lang: Lang; setLang: (l: Lang) => void; notice?: Key; offline: React.ReactNode; returnTo: string;
+}) {
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try { await signIn(lang, returnTo === '/callback' ? '/' : returnTo); } catch { setBusy(false); }
+  };
+  return (
+    <main id="main" className="centered">
+      <form className="card" onSubmit={submit}>
+        <div className="brand"><Logo /><span>{t('appName', lang)}</span></div>
+        <h1>{t('signInTitle', lang)}</h1>
+        {offline}
+        {notice && <p role="alert" className="notice">{t(notice, lang)}</p>}
+        <p className="muted">{t('signInLead', lang)}</p>
+        <button className="btn primary wide" type="submit" disabled={busy}>{t(busy ? 'signingIn' : 'signIn', lang)}</button>
+        <LangSelect lang={lang} setLang={setLang} id="lang-s" />
+      </form>
+    </main>
+  );
+}
+
+function Shell({ lang, setLang, user, me, path, go, offline }: {
+  lang: Lang; setLang: (l: Lang) => void; user: User; me: MeResponse; path: string; go: (p: string) => void; offline: React.ReactNode;
+}) {
+  const items = menuFor(me.permissions);
+  const [branch, setBranch] = useState<Branch | null>(() => pickBranch(me.userId, me.facilities));
+  useEffect(() => { setFacilityId(branch?.id ?? null); }, [branch]);
+  const screen = screenFor(path, me.permissions);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const first = useRef(true);
+
+  // After moving to another screen, put keyboard and screen-reader focus on its heading.
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    heading.current?.focus();
+  }, [path]);
+
+  const title = screen === 'home' ? t('home', lang) : screen === 'denied' ? t('notAllowed', lang) : t(screen.label, lang);
+  useEffect(() => { document.title = `${title} · AmraCare`; }, [title]);
+
+  const link = (to: string) => (e: MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    go(to);
+  };
+
+  const chooseBranch = (id: string) => {
+    const b = me.facilities.find((f) => f.id === id) ?? null;
+    if (b) { saveBranch(me.userId, b.id); setBranch(b); }
+  };
 
   return (
     <div className="shell">
-      <header className="bar">
-        <strong>{t('appName', lang)}</strong>
-        <button className="link" onClick={switchLang}>{lang === 'en' ? 'मराठी' : 'English'}</button>
-        {role && <button className="link" onClick={() => setRole(null)}>{t('signOut', lang)}</button>}
+      <a className="skip" href="#main">{t('skip', lang)}</a>
+      <header className="top">
+        <a className="brand" href="/" onClick={link('/')}><Logo /><span>{t('appName', lang)}</span></a>
+        <div className="top-tools">
+          {me.facilities.length > 0 && (
+            <div className="field inline">
+              <label htmlFor="branch">{t('branch', lang)}</label>
+              <select id="branch" value={branch?.id ?? ''} onChange={(e) => chooseBranch(e.target.value)}>
+                {me.facilities.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+              </select>
+            </div>
+          )}
+          <LangSelect lang={lang} setLang={setLang} id="lang" />
+          <span className="who"><span className="sr-only">{t('signedInAs', lang)} </span>{displayName(user)}</span>
+          <button className="btn ghost" onClick={() => void signOut()}>{t('signOut', lang)}</button>
+        </div>
       </header>
-      {!role ? (
-        <main className="card">
-          <h1>{t('signIn', lang)}</h1>
-          <label>{t('phone', lang)}<input inputMode="numeric" autoComplete="tel" /></label>
-          <p className="label">{t('role', lang)}</p>
-          <div className="grid">
-            {roles.map((r) => <button key={r} className="tile" onClick={() => setRole(r)}>{t(r, lang)}</button>)}
-          </div>
-        </main>
-      ) : (
-        <main className="card"><h1>{t(role, lang)}</h1><p>{t('comingSoon', lang)}</p></main>
-      )}
+      <nav className="side" aria-label={t('menu', lang)}>
+        <ul>
+          <li><a href="/" onClick={link('/')} aria-current={screen === 'home' ? 'page' : undefined}>{t('home', lang)}</a></li>
+          {items.map((m) => (
+            <li key={m.id}>
+              <a href={m.path} onClick={link(m.path)} aria-current={screen !== 'home' && screen !== 'denied' && screen.id === m.id ? 'page' : undefined}>
+                {t(m.label, lang)}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <main id="main" className="content" tabIndex={-1}>
+        {offline}
+        <h1 ref={heading} tabIndex={-1}>{title}</h1>
+        {branch && <p className="muted branch-now">{t('branch', lang)}: {branch.name}</p>}
+        {me.facilities.length === 0 && <p role="alert" className="notice">{t('noBranch', lang)}</p>}
+        <ScreenBody screen={screen} lang={lang} items={items} link={link} />
+      </main>
     </div>
   );
+}
+
+function ScreenBody({ screen, lang, items, link }: {
+  screen: MenuItem | 'home' | 'denied'; lang: Lang; items: MenuItem[]; link: (to: string) => (e: MouseEvent<HTMLAnchorElement>) => void;
+}) {
+  if (screen === 'denied') return null;
+  if (screen === 'home') {
+    return (
+      <>
+        <p className="muted">{t('homeLead', lang)}</p>
+        <ul className="tiles">
+          {items.map((m) => <li key={m.id}><a className="tile" href={m.path} onClick={link(m.path)}>{t(m.label, lang)}</a></li>)}
+        </ul>
+      </>
+    );
+  }
+  return <p className="placeholder">{t('comingSoon', lang)}</p>;
 }

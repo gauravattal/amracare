@@ -27,10 +27,12 @@ class MeEndpointIT extends DatabaseIT {
     }
 
     @Test void tellsTheAppWhoIsSignedIn() throws Exception {
+        TestData.ensureSeeded();
         var r = me("rita.reception");
         assertThat(r.statusCode()).isEqualTo(200);
         assertThat(r.body()).contains("\"userId\":\"rita\"", "\"tenantId\":\"" + TestData.TENANT_A + "\"", TestData.FACILITY_A.toString(),
-            "\"roles\":[\"reception\"]", "PATIENT_REGISTER", "PAYMENT_COLLECT").doesNotContain("PRESCRIPTION_WRITE");
+            "\"roles\":[\"reception\"]", "PATIENT_REGISTER", "PAYMENT_COLLECT",
+            "\"facilities\":[{\"id\":\"" + TestData.FACILITY_A + "\",\"name\":\"Main\"}]").doesNotContain("PRESCRIPTION_WRITE");
     }
 
     @Test void needsAToken() throws Exception {

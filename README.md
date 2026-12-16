@@ -40,4 +40,5 @@ cd web && pnpm install && pnpm dev
 | DEV-012 Documents | PDFs through Gotenberg with Marathi/Hindi fonts; Marathi prescription matches its approved sample |
 | (extra) Mobile OTP login | Staff: password + code on WhatsApp/SMS; patients: mobile number + code (Keycloak extension) |
 | DEV-013 API contract | api/openapi.json from the code, TypeScript client (Orval), CI blocks breaking API changes |
-| DEV-014 to 017 | Not started |
+| DEV-014 Staff web shell | Keycloak login (PKCE), menu from /api/me, branch switch, English / मराठी / हिंदी, installable app; browser tests with accessibility checks and Lighthouse |
+| DEV-015 to 017 | Not started |

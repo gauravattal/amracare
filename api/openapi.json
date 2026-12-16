@@ -88,9 +88,28 @@
   },
   "components" : {
     "schemas" : {
+      "Branch" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name" ]
+      },
       "MeResponse" : {
         "type" : "object",
         "properties" : {
+          "facilities" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Branch"
+            }
+          },
           "facilityIds" : {
             "type" : "array",
             "items" : {
@@ -118,7 +137,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "facilityIds", "permissions", "roles", "tenantId", "userId" ]
+        "required" : [ "facilities", "facilityIds", "permissions", "roles", "tenantId", "userId" ]
       },
       "ProblemDetail" : {
         "type" : "object",

@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiProblem, apiFetch, setAccessToken, setApiBaseUrl } from './client';
+import { ApiProblem, apiFetch, setAccessToken, setApiBaseUrl, setFacilityId } from './client';
 import { getMe, type MeResponse } from './generated/amracare';
 
 const me: MeResponse = {
   userId: 'rita', tenantId: '0193b7a0-0000-7000-8000-00000000000a',
   facilityIds: ['0193b7a0-0000-7000-8000-0000000000f1'], roles: ['reception'], permissions: ['PATIENT_REGISTER'],
+  facilities: [{ id: '0193b7a0-0000-7000-8000-0000000000f1', name: 'Main' }],
 };
 
 function answer(status: number, body: unknown) {
@@ -12,7 +13,7 @@ function answer(status: number, body: unknown) {
     new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
 }
 
-afterEach(() => { vi.unstubAllGlobals(); setAccessToken(null); setApiBaseUrl(''); });
+afterEach(() => { vi.unstubAllGlobals(); setAccessToken(null); setApiBaseUrl(''); setFacilityId(null); });
 
 describe('generated API client', () => {
   it('calls /api/me with the access token and returns typed data', async () => {
@@ -47,5 +48,16 @@ describe('generated API client', () => {
     expect(key(0)).toMatch(/^[0-9a-f-]{36}$/);
     expect(key(1)).toBe('retry-key-1');
     expect(key(2)).toBeNull();
+  });
+
+  it('sends the chosen branch, unless the caller set one', async () => {
+    const fetchMock = answer(200, {});
+    vi.stubGlobal('fetch', fetchMock);
+    await apiFetch('/api/x');
+    setFacilityId('f1');
+    await apiFetch('/api/x');
+    await apiFetch('/api/x', { headers: { 'X-Facility-Id': 'f2' } });
+    const branch = (i: number) => new Headers(fetchMock.mock.calls[i][1]?.headers).get('X-Facility-Id');
+    expect([branch(0), branch(1), branch(2)]).toEqual([null, 'f1', 'f2']);
   });
 });

@@ -1,0 +1,32 @@
+// DEV-014: the staff menu. An item shows when the user has ANY of its permissions (from GET /api/me, which the
+// server works out from Keycloak roles: docs/DEVELOPMENT.md 8.3). Hiding an item is only a convenience: every API
+// call is still checked on the server.
+import type { Key } from './i18n';
+
+export interface MenuItem { id: string; path: string; label: Key; anyOf: readonly string[] }
+
+export const MENU: readonly MenuItem[] = [
+  { id: 'reception', path: '/reception', label: 'reception', anyOf: ['PATIENT_REGISTER', 'QUEUE_MANAGE'] },
+  { id: 'opd', path: '/opd', label: 'opd', anyOf: ['CONSULT_WRITE', 'PRESCRIPTION_WRITE'] },
+  { id: 'ward', path: '/ward', label: 'ward', anyOf: ['BED_MANAGE', 'VITALS_WRITE'] },
+  { id: 'pharmacy', path: '/pharmacy', label: 'pharmacy', anyOf: ['DISPENSE', 'STOCK_READ'] },
+  { id: 'billing', path: '/billing', label: 'billing', anyOf: ['BILL_CREATE', 'PAYMENT_COLLECT'] },
+  { id: 'claims', path: '/claims', label: 'claims', anyOf: ['CLAIM_MANAGE'] },
+  { id: 'payroll', path: '/payroll', label: 'payroll', anyOf: ['PAYROLL_VIEW'] },
+  { id: 'reports', path: '/reports', label: 'reports', anyOf: ['REPORTS_VIEW'] },
+  { id: 'audit', path: '/audit', label: 'audit', anyOf: ['AUDIT_VIEW'] },
+  { id: 'staff', path: '/staff', label: 'staff', anyOf: ['STAFF_MANAGE'] },
+  { id: 'ops', path: '/ops', label: 'ops', anyOf: ['OPS_MANAGE'] },
+];
+
+export function menuFor(permissions: readonly string[]): MenuItem[] {
+  const have = new Set(permissions);
+  return MENU.filter((m) => m.anyOf.some((p) => have.has(p)));
+}
+
+/** What to show at a path: the item, 'home', 'denied' (a real screen the user may not open) or home for unknown paths. */
+export function screenFor(path: string, permissions: readonly string[]): MenuItem | 'home' | 'denied' {
+  const item = MENU.find((m) => m.path === path);
+  if (!item) return 'home';
+  return menuFor(permissions).includes(item) ? item : 'denied';
+}
