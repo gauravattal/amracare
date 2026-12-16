@@ -92,6 +92,13 @@ for _ in $(seq 1 30); do
   [[ $health == *'"status":"UP"'* ]] && break
   sleep 5
 done
+# Keycloak reconnects to its database by itself; give it up to two minutes.
+for _ in $(seq 1 24); do
+  page=$(curl -sk --max-time 10 --resolve login.amracare.test:443:$APP \
+    "https://login.amracare.test/realms/amracare/protocol/openid-connect/auth?client_id=amracare-web&response_type=code&scope=openid&redirect_uri=https://app.amracare.test/callback&code_challenge=x0123456789012345678901234567890123456789ab&code_challenge_method=S256" || true)
+  [[ $page == *"<form"* ]] && break
+  sleep 5
+done
 "$here/../scripts/smoke-test.sh" amracare.test "$APP" --insecure
 
 step "13. A second run changes nothing"

@@ -20,7 +20,7 @@ docker run --rm --name amracare-restore-drill --network "$net" -u postgres \
     pg_ctl -D /restore/data -w -t 600 -o "-c port=55432 -c listen_addresses= -c archive_mode=off -c unix_socket_directories=/restore -c hba_file=/restore/data/pg_hba.conf -c config_file=/restore/data/postgresql.conf -c shared_preload_libraries=" start >/dev/null
     for i in $(seq 1 120); do
       [ "$(psql -h /restore -p 55432 -Atqc "select pg_is_in_recovery()")" = f ] && break; sleep 2; done
-    echo "databases: $(psql -h /restore -p 55432 -Atqc "select string_agg(datname, \",\" order by datname) from pg_database where not datistemplate")"
+    echo "databases: $(psql -h /restore -p 55432 -Atqc "select string_agg(datname, chr(44) order by datname) from pg_database where not datistemplate")"
     echo "amracare migrations applied: $(psql -h /restore -p 55432 -d amracare -Atqc "select count(*) from flyway_schema_history where success" 2>/dev/null || echo 0)"
     pg_ctl -D /restore/data -m fast stop >/dev/null'
 echo "restore drill from repo $repo OK in $(( $(date +%s) - start )) s"
