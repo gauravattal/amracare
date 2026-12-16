@@ -1,0 +1,197 @@
+package in.amracare.devdata;
+
+import in.amracare.numbering.NumberSeries;
+import in.amracare.shared.Ids;
+import in.amracare.shared.UserError;
+import in.amracare.tenancy.TenantScope;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.core.env.Environment;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.client.RestClient;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.*;
+
+/**
+ * Builds the demo hospital (DEV-017). Safe to run again: what exists is kept, what is missing is added.
+ * The made-up people are the same for the same seed number, so patient n is always the same person.
+ */
+@Service
+@ConditionalOnProperty(name = "amracare.seed.enabled", havingValue = "true")
+@EnableConfigurationProperties(SeedProperties.class)
+public class Seeder {
+    private static final Logger log = LoggerFactory.getLogger(Seeder.class);
+    private static final int BATCH = 500;
+
+    public record Summary(boolean tenantCreated, int patientsBefore, int patientsAdded, int staffLoginsCreated,
+                          List<String> patientLoginPhones) {}
+
+    private final JdbcClient jdbc;
+    private final TransactionTemplate tx;
+    private final NumberSeries numbers;
+    private final SeedProperties props;
+    private final Environment env;
+    private final RestClient.Builder http;
+    private final JsonMapper json;
+
+    Seeder(JdbcClient jdbc, PlatformTransactionManager txManager, NumberSeries numbers, SeedProperties props,
+           Environment env, RestClient.Builder http, JsonMapper json) {
+        this.jdbc = jdbc;
+        this.tx = new TransactionTemplate(txManager);
+        this.numbers = numbers;
+        this.props = props;
+        this.env = env;
+        this.http = http;
+        this.json = json;
+    }
+
+    public Summary seed() {
+        refuseUnlessMessagesAreFake();
+        boolean created = ensureTenant();
+        ensureBranches();
+        ensureMrnSeries();
+        int before = patientCount();
+        List<SyntheticPeople.Person> people =
+            SyntheticPeople.generate(props.patientCount(), props.seed(), LocalDate.of(2026, 12, 1));
+        int added = addPatients(people, before);
+        int staff = 0;
+        List<String> patientPhones = List.of();
+        if (props.keycloakSet()) {
+            var kc = new KeycloakAdmin(http, props.keycloak(), props.realm());
+            staff = ensureStaffLogins(kc);
+            patientPhones = ensurePatientLogins(kc, people);
+        }
+        export(people, patientPhones);
+        var s = new Summary(created, before, added, staff, patientPhones);
+        log.info("seed done: {}", s);
+        return s;
+    }
+
+    /** The seed writes thousands of made-up mobile numbers: never let a real gateway near them. */
+    void refuseUnlessMessagesAreFake() {
+        String wa = env.getProperty("amracare.notifications.whatsapp.provider", "fake");
+        String sms = env.getProperty("amracare.notifications.sms.provider", "fake");
+        if (!"fake".equals(wa) || !"fake".equals(sms))
+            throw new IllegalStateException("seed refused: WhatsApp (" + wa + ") and SMS (" + sms + ") must both be 'fake'");
+    }
+
+    /** New hospitals can only be added by the owner role (the app role may not insert tenants). */
+    private boolean ensureTenant() {
+        var owner = new DriverManagerDataSource(env.getRequiredProperty("spring.datasource.url"),
+            env.getRequiredProperty("spring.flyway.user"), env.getRequiredProperty("spring.flyway.password"));
+        var ownerJdbc = JdbcClient.create(owner);
+        Boolean done = new TransactionTemplate(new DataSourceTransactionManager(owner)).execute(st -> {
+            TenantScope.apply(ownerJdbc, DemoHospital.TENANT);
+            return ownerJdbc.sql("INSERT INTO tenant (id, name, city) VALUES (?, ?, 'Amravati') ON CONFLICT (id) DO NOTHING")
+                .params(DemoHospital.TENANT, DemoHospital.TENANT_NAME).update() == 1;
+        });
+        return Boolean.TRUE.equals(done);
+    }
+
+    private void ensureBranches() {
+        tx.executeWithoutResult(st -> {
+            TenantScope.apply(jdbc, DemoHospital.TENANT);
+            for (var b : DemoHospital.BRANCHES)
+                jdbc.sql("INSERT INTO facility (id, tenant_id, name, beds) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO NOTHING")
+                    .params(b.id(), DemoHospital.TENANT, b.name(), b.beds()).update();
+        });
+    }
+
+    private void ensureMrnSeries() {
+        try {
+            numbers.configure(DemoHospital.TENANT, DemoHospital.MAIN, DemoHospital.MRN_SERIES, DemoHospital.MRN_PREFIX);
+        } catch (UserError e) {
+            if (!"series-exists".equals(e.code())) throw e;
+        }
+    }
+
+    private int patientCount() {
+        Integer n = tx.execute(st -> {
+            TenantScope.apply(jdbc, DemoHospital.TENANT);
+            return jdbc.sql("SELECT count(*) FROM patient").query(Integer.class).single();
+        });
+        return n == null ? 0 : n;
+    }
+
+    /** Patients are added in order, so a second run with a bigger count adds only the new ones. */
+    private int addPatients(List<SyntheticPeople.Person> people, int already) {
+        int added = 0;
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
+        for (int from = already; from < people.size(); from += BATCH) {
+            var batch = people.subList(from, Math.min(from + BATCH, people.size()));
+            tx.executeWithoutResult(st -> {
+                TenantScope.apply(jdbc, DemoHospital.TENANT);
+                for (var p : batch) {
+                    String mrn = numbers.next(DemoHospital.TENANT, DemoHospital.MAIN, DemoHospital.MRN_SERIES, today).toString();
+                    jdbc.sql("INSERT INTO patient (id, tenant_id, mrn, full_name, phone, allergies) VALUES (?, ?, ?, ?, ?, ?)")
+                        .params(Ids.newId(), DemoHospital.TENANT, mrn, p.fullName(), p.phone(), p.allergies().toArray(String[]::new))
+                        .update();
+                }
+            });
+            added += batch.size();
+        }
+        return added;
+    }
+
+    private int ensureStaffLogins(KeycloakAdmin kc) {
+        if (props.staffPassword() == null || props.staffPassword().isBlank())
+            throw new IllegalStateException("amracare.seed.staff-password must be set to create staff logins");
+        int created = 0;
+        var branches = DemoHospital.BRANCHES.stream().map(b -> b.id().toString()).toList();
+        for (int i = 0; i < DemoHospital.STAFF_ROLES.size(); i++) {
+            String role = DemoHospital.STAFF_ROLES.get(i);
+            var attrs = Map.of("tenant_id", List.of(DemoHospital.TENANT.toString()), "facility_ids", branches,
+                "phone_number", List.of(DemoHospital.staffPhone(i)));
+            if (kc.ensureUser("demo." + role, "Demo", Character.toUpperCase(role.charAt(0)) + role.substring(1), attrs,
+                props.staffPassword(), role)) created++;
+        }
+        return created;
+    }
+
+    /** Patient-app logins for a few adults with their own number (Keycloak refuses numbers shared by two logins). */
+    private List<String> ensurePatientLogins(KeycloakAdmin kc, List<SyntheticPeople.Person> people) {
+        Map<String, Long> perPhone = new HashMap<>();
+        people.stream().filter(p -> p.phone() != null).forEach(p -> perPhone.merge(p.phone(), 1L, Long::sum));
+        List<String> phones = new ArrayList<>();
+        for (var p : people) {
+            if (phones.size() >= props.patientLoginCount()) break;
+            if (p.minor() || p.unknown() || p.phone() == null || p.script() != SyntheticPeople.Script.LATIN
+                || perPhone.get(p.phone()) != 1) continue;
+            String[] parts = p.fullName().split(" ", 2);
+            kc.ensureUser("patient." + p.phone().substring(1), parts[0], parts[1],
+                Map.of("phone_number", List.of(p.phone())), null, "patient");
+            phones.add(p.phone());
+        }
+        return phones;
+    }
+
+    private void export(List<SyntheticPeople.Person> people, List<String> patientPhones) {
+        if (props.exportPath() == null || props.exportPath().isBlank()) return;
+        try {
+            Path path = Path.of(props.exportPath());
+            if (path.getParent() != null) Files.createDirectories(path.getParent());
+            var doc = new LinkedHashMap<String, Object>();
+            doc.put("tenantId", DemoHospital.TENANT);
+            doc.put("branches", DemoHospital.BRANCHES);
+            doc.put("staffLogins", DemoHospital.STAFF_ROLES.stream().map(r -> "demo." + r).toList());
+            doc.put("staffPhones", java.util.stream.IntStream.range(0, DemoHospital.STAFF_ROLES.size()).mapToObj(DemoHospital::staffPhone).toList());
+            doc.put("patientLoginPhones", patientPhones);
+            doc.put("people", people);
+            Files.writeString(path, json.writerWithDefaultPrettyPrinter().writeValueAsString(doc));
+            log.info("seed: wrote {} people to {}", people.size(), path);
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("could not write the seed export", e);
+        }
+    }
+}

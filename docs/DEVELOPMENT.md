@@ -932,14 +932,14 @@ Adding a field, an optional parameter or an endpoint is fine. To replace somethi
 
 Commands: `pnpm install`, `pnpm dev` (port 5173), `pnpm test`, `pnpm build` (runs `tsc -b` first), `pnpm build:e2e` (build with `.env.e2e`), `pnpm preview` (port 4173), `pnpm e2e`, `pnpm lighthouse`, `pnpm generate:api`.
 
-Menu (an item shows if the user has **any** of its permissions):
+Menu (an item shows if the user has **any** of its permissions; chosen so each role sees its own desks: a doctor's `QUEUE_MANAGE` and `STOCK_READ` are used inside OPD, so they do not add Reception or Pharmacy, which the end-to-end test with the real roles checks):
 
 | Item | Path | Permissions |
 |---|---|---|
-| Reception | `/reception` | `PATIENT_REGISTER`, `QUEUE_MANAGE` |
+| Reception | `/reception` | `PATIENT_REGISTER` |
 | OPD / Doctor | `/opd` | `CONSULT_WRITE`, `PRESCRIPTION_WRITE` |
 | Ward & nursing | `/ward` | `BED_MANAGE`, `VITALS_WRITE` |
-| Pharmacy & store | `/pharmacy` | `DISPENSE`, `STOCK_READ` |
+| Pharmacy & store | `/pharmacy` | `DISPENSE`, `STOCK_ADJUST` |
 | Billing | `/billing` | `BILL_CREATE`, `PAYMENT_COLLECT` |
 | Insurance claims | `/claims` | `CLAIM_MANAGE` |
 | Payroll | `/payroll` | `PAYROLL_VIEW` |

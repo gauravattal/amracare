@@ -1,15 +1,16 @@
 // DEV-014: the staff menu. An item shows when the user has ANY of its permissions (from GET /api/me, which the
-// server works out from Keycloak roles: docs/DEVELOPMENT.md 8.3). Hiding an item is only a convenience: every API
+// server works out from Keycloak roles: docs/DEVELOPMENT.md 8.3). A desk shows for the permissions that do that
+// desk's work: a doctor manages the OPD queue and looks up stock, but neither makes Reception or Pharmacy their desk. Hiding an item is only a convenience: every API
 // call is still checked on the server.
 import type { Key } from './i18n';
 
 export interface MenuItem { id: string; path: string; label: Key; anyOf: readonly string[] }
 
 export const MENU: readonly MenuItem[] = [
-  { id: 'reception', path: '/reception', label: 'reception', anyOf: ['PATIENT_REGISTER', 'QUEUE_MANAGE'] },
+  { id: 'reception', path: '/reception', label: 'reception', anyOf: ['PATIENT_REGISTER'] },
   { id: 'opd', path: '/opd', label: 'opd', anyOf: ['CONSULT_WRITE', 'PRESCRIPTION_WRITE'] },
   { id: 'ward', path: '/ward', label: 'ward', anyOf: ['BED_MANAGE', 'VITALS_WRITE'] },
-  { id: 'pharmacy', path: '/pharmacy', label: 'pharmacy', anyOf: ['DISPENSE', 'STOCK_READ'] },
+  { id: 'pharmacy', path: '/pharmacy', label: 'pharmacy', anyOf: ['DISPENSE', 'STOCK_ADJUST'] },
   { id: 'billing', path: '/billing', label: 'billing', anyOf: ['BILL_CREATE', 'PAYMENT_COLLECT'] },
   { id: 'claims', path: '/claims', label: 'claims', anyOf: ['CLAIM_MANAGE'] },
   { id: 'payroll', path: '/payroll', label: 'payroll', anyOf: ['PAYROLL_VIEW'] },

@@ -106,7 +106,7 @@ jobs:
       - name: Realm generator tests
         run: python3 -m unittest discover -s infra/keycloak -v
       - name: Shell scripts
-        run: shellcheck -S warning infra/scripts/*.sh infra/test/*.sh scripts/infra/*.sh
+        run: shellcheck -S warning infra/scripts/*.sh infra/test/*.sh infra/ci-env/*.sh scripts/infra/*.sh
       - name: ansible-lint (production profile)
         working-directory: infra/ansible
         run: ansible-lint

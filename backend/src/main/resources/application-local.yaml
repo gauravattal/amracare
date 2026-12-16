@@ -12,3 +12,8 @@ spring:
 logging.level.in.amracare: DEBUG
 amracare.documents.gotenberg-url: http://localhost:3000
 amracare.internal-secret: local-internal-secret   # shared with Keycloak (AMRACARE_INTERNAL_SECRET there)
+# DEV-017 synthetic data: ./gradlew bootRun --args='--amracare.seed.run=true --server.port=0'
+amracare.seed:
+  enabled: true
+  staff-password: change-me-local-only
+  keycloak: { url: "http://localhost:8180", admin-user: admin, admin-password: admin }

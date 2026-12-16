@@ -1,0 +1,16 @@
+# DEV-017: the CI test environment (infra/ci-env), used together with prod: SPRING_PROFILES_ACTIVE=prod,ci.
+# Same settings as production except: messages go to the fake gateways, tests may read them, and the seed exists.
+# NEVER add "ci" to a real server's profiles (Ansible sets prod only).
+amracare:
+  notifications:
+    whatsapp.provider: fake
+    sms.provider: fake
+  test-endpoints.enabled: true
+  seed:
+    enabled: true
+    staff-password: ${AMRACARE_SEED_STAFF_PASSWORD}
+    export-path: ${AMRACARE_SEED_EXPORT:}
+    keycloak:
+      url: ${AMRACARE_SEED_KEYCLOAK_URL:http://keycloak:8080}
+      admin-user: ${AMRACARE_SEED_KEYCLOAK_ADMIN:bootstrap-admin}
+      admin-password: ${AMRACARE_SEED_KEYCLOAK_PASSWORD}

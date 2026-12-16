@@ -22,6 +22,7 @@ class SecurityConfig {
                 .requestMatchers("/api/webhooks/**").permitAll()
                 // Service-to-service calls (Keycloak → backend) with a shared secret; never routed from the internet.
                 .requestMatchers("/internal/**").permitAll()
+                .requestMatchers("/api/test/**").permitAll()   // DEV-017: exists only in the CI test environment; checks the internal secret itself
                 // API description (switched off in production by springdoc.api-docs.enabled=false).
                 .requestMatchers("/v3/api-docs/**").permitAll()
                 .anyRequest().authenticated())

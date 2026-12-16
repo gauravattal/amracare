@@ -1,0 +1,14 @@
+{
+  "name": "@amracare/qa-e2e",
+  "private": true,
+  "description": "DEV-017 end-to-end tests against the full stack (infra/ci-env)",
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.20.8",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,60 @@
+// The patient app's login, exactly as mobile/src/auth.ts does it (PKCE, the app's redirect, offline access),
+// driven over HTTP because a browser cannot open the app's in.amracare.patient: address.
+import { expect, test } from '@playwright/test';
+import { API, codeCount, formAction, LOGIN, nextCode, pkce, seed, WEB } from './env';
+
+const REDIRECT = 'in.amracare.patient:/callback';
+
+test('patient: mobile number + WhatsApp code → tokens → /api/patient/me; refresh; sign out revokes', async ({ playwright }) => {
+  const http = await playwright.request.newContext({ ignoreHTTPSErrors: true, maxRedirects: 0 });
+  const phone = seed().patientLoginPhones[0];
+  expect(phone, 'seed made patient logins').toBeTruthy();
+  const { verifier, challenge } = pkce();
+  const auth = new URL(`${LOGIN}/protocol/openid-connect/auth`);
+  Object.entries({ client_id: 'amracare-patient', response_type: 'code', scope: 'openid profile offline_access',
+    redirect_uri: REDIRECT, code_challenge: challenge, code_challenge_method: 'S256', state: 's1', ui_locales: 'mr' })
+    .forEach(([k, v]) => auth.searchParams.set(k, v));
+
+  let page = await (await http.get(auth.toString())).text();
+  const before = await codeCount(http, phone);
+  page = await (await http.post(formAction(page, 'kc-phone-form'), { form: { phone: phone.slice(3, 8) + ' ' + phone.slice(8) } })).text();
+  expect(page).toContain('kc-otp-form');
+  const done = await http.post(formAction(page, 'kc-otp-form'), { form: { otp: await nextCode(http, phone, before) } });
+  expect(done.status()).toBe(302);
+  const back = new URL(done.headers()['location']);
+  expect(`${back.protocol}${back.pathname}`).toBe(REDIRECT);
+  expect(back.searchParams.get('state')).toBe('s1');
+
+  const tokens = await (await http.post(`${LOGIN}/protocol/openid-connect/token`, { form: {
+    grant_type: 'authorization_code', client_id: 'amracare-patient', code: back.searchParams.get('code')!,
+    redirect_uri: REDIRECT, code_verifier: verifier } })).json();
+  expect(tokens.scope).toContain('offline_access');
+
+  const me = await http.get(`${API}/api/patient/me`, { headers: { Authorization: `Bearer ${tokens.access_token}` } });
+  expect(me.status()).toBe(200);
+  const body = await me.json();
+  expect(body.phone).toBe(phone);
+  expect(body.profiles).toEqual([expect.objectContaining({ self: true })]);
+  // A patient token never opens staff endpoints.
+  expect((await http.get(`${WEB}/api/me`, { headers: { Authorization: `Bearer ${tokens.access_token}` } })).status()).toBe(401);
+
+  const renewed = await http.post(`${LOGIN}/protocol/openid-connect/token`, { form: {
+    grant_type: 'refresh_token', client_id: 'amracare-patient', refresh_token: tokens.refresh_token } });
+  expect(renewed.status()).toBe(200);
+  const { refresh_token } = await renewed.json();
+
+  const revoke = await http.post(`${LOGIN}/protocol/openid-connect/revoke`, { form: {
+    client_id: 'amracare-patient', token: refresh_token, token_type_hint: 'refresh_token' } });
+  expect(revoke.status()).toBe(200);
+  const after = await http.post(`${LOGIN}/protocol/openid-connect/token`, { form: {
+    grant_type: 'refresh_token', client_id: 'amracare-patient', refresh_token } });
+  expect(after.status()).toBe(400);
+  await http.dispose();
+});
+
+test('the PKCE verifier is required', async ({ playwright }) => {
+  const http = await playwright.request.newContext({ ignoreHTTPSErrors: true, maxRedirects: 0 });
+  const r = await http.get(`${LOGIN}/protocol/openid-connect/auth?client_id=amracare-patient&response_type=code&scope=openid&redirect_uri=${encodeURIComponent(REDIRECT)}`);
+  expect(await r.text()).not.toContain('kc-phone-form');   // Keycloak refuses a request without a code challenge
+  await http.dispose();
+});

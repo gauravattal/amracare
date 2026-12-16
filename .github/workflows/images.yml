@@ -1,34 +1,66 @@
-# DEV-016: builds the four server images and pushes them to GitHub's registry (ghcr.io/gauravattal/amracare-*),
-# tagged with the commit id and "main". Servers pull a tag: ansible-playbook site.yml --tags deploy -e image_tag=<sha>
-name: Images
+# DEV-016/017: on every change, build the four server images, run the whole stack from them in a test
+# environment on the CI machine (infra/ci-env), seed it, and run the end-to-end tests (qa/e2e).
+# Only if everything passes on main are the images published to ghcr.io (tags <commit sha> and "main"),
+# so the servers can only ever deploy images that passed: ansible-playbook site.yml --tags deploy -e image_tag=<sha>
+name: Images and end-to-end
 on:
   push:
     branches: [main]
-    paths: ["backend/**", "web/**", "infra/images/**", ".github/workflows/images.yml"]
+  pull_request:
   workflow_dispatch:
 permissions: { contents: read, packages: write }
-concurrency: { group: images, cancel-in-progress: false }
+concurrency: { group: "images-${{ github.ref }}", cancel-in-progress: true }
 env:
   DOMAIN: ${{ vars.AMRACARE_DOMAIN || 'amracare.in' }}
 jobs:
-  build:
+  build-test-publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "25" }
       - uses: gradle/actions/setup-gradle@v4
-      - name: Backend and Keycloak extension jars (tests run in the CI workflow)
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm, cache-dependency-path: qa/e2e/pnpm-lock.yaml }
+      - name: Jars
         working-directory: backend
         run: ./gradlew bootJar :keycloak-otp:jar --console=plain
-      - uses: docker/login-action@v3
-        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
-      - name: Build and push
-        run: infra/scripts/build-images.sh ghcr.io/${{ github.repository_owner }} ${{ github.sha }} "$DOMAIN" main
-      - name: Summary
+      - name: Build the images (not published yet)
+        run: PUSH=0 infra/scripts/build-images.sh localhost ci "$DOMAIN"
+      - name: Test tools
         run: |
+          (cd qa/e2e && pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium)
+          infra/ci-env/run.sh hosts
+      - name: Start the stack
+        run: infra/ci-env/run.sh up
+      - name: Seed 5000 made-up patients and the demo logins
+        run: infra/ci-env/run.sh seed
+      - name: Smoke test (same as for the servers)
+        run: infra/ci-env/run.sh check
+      - name: End-to-end tests
+        run: infra/ci-env/run.sh test
+        env: { CI: "1" }
+      - name: Collect logs
+        if: failure()
+        run: infra/ci-env/run.sh logs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-reports
+          path: |
+            qa/e2e/playwright-report
+            qa/e2e/test-results
+            infra/ci-env/.work/logs
+          retention-days: 14
+      - name: Publish the images (main only, after everything passed)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          infra/scripts/push-images.sh localhost ci "ghcr.io/${{ github.repository_owner }}" "${{ github.sha }}" main
           {
-            echo "### Images for ${GITHUB_SHA::7}"
+            echo "### Images for ${GITHUB_SHA::7} passed end-to-end and are published"
             echo "Deploy: \`ansible-playbook site.yml --tags deploy -e image_tag=${GITHUB_SHA}\`"
           } >> "$GITHUB_STEP_SUMMARY"
