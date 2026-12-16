@@ -1,6 +1,7 @@
 # DEV-015: native builds of the patient app.
 # - Android (Linux runner, cheap): on every push to main that touches the app or its API, weekly, and by hand.
-# - iOS (macOS runner; GitHub bills macOS minutes at 10x for private repositories): weekly and by hand only.
+# - iOS (macOS runner; GitHub bills macOS minutes at 10x for private repositories, and one build takes about
+#   30 minutes, so about 300 billed minutes): on the 1st of each month and by hand only.
 # Both are unsigned test builds (Android: debug-signed release APK; iOS: simulator app). Store builds need signing
 # keys and come with release work (handbook 16.3).
 name: Mobile native builds
@@ -9,7 +10,8 @@ on:
     branches: [main]
     paths: ["mobile/**", "api/openapi-patient.json", ".github/workflows/mobile-native.yml"]
   schedule:
-    - cron: "17 2 * * 1"   # Mondays 02:17 UTC (07:47 IST)
+    - cron: "17 2 * * 1"   # Android: Mondays 02:17 UTC (07:47 IST)
+    - cron: "47 2 1 * *"   # iOS (and Android): 1st of the month 02:47 UTC
   workflow_dispatch:
     inputs:
       ios:
@@ -47,7 +49,7 @@ jobs:
           retention-days: 14
 
   ios:
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.ios)
+    if: (github.event_name == 'schedule' && github.event.schedule == '47 2 1 * *') || (github.event_name == 'workflow_dispatch' && inputs.ios)
     runs-on: macos-26   # Xcode 26 (Swift 6.2), which Expo SDK 58 needs; macos-15 has Swift 6.1
     timeout-minutes: 90
     defaults: { run: { working-directory: mobile } }

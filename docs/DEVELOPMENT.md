@@ -1123,7 +1123,7 @@ Not covered yet: running the app on an emulator end to end (Maestro, against sta
 | Job | Runs when | Does |
 |---|---|---|
 | `android` | Push to `main` touching `mobile/**`, `api/openapi-patient.json` or the workflow; Mondays 02:17 UTC; by hand | JDK 17, `expo prebuild --platform android`, `./gradlew assembleRelease` (arm64-v8a and x86_64, debug-signed); uploads the APK as `amracare-patient-android` (14 days) |
-| `ios` | Mondays and by hand only (macOS minutes are billed at 10x for private repositories) | `macos-26` (Xcode 26 / Swift 6.2: Expo 58's Swift packages do not build with the Swift 6.1 of `macos-15`), `expo prebuild --platform ios` (CocoaPods), `xcodebuild` Release for the simulator without signing; uploads `amracare-patient-ios-simulator` |
+| `ios` | 1st of each month and by hand only. One build takes about 30 minutes (24 of them `xcodebuild`), which GitHub bills as about 300 minutes for a private repository (macOS at 10x). Mac runners can queue for a long time when GitHub is short of them; a job not picked up in time shows as cancelled, so just run it again | `macos-26` (Xcode 26 / Swift 6.2: Expo 58's Swift packages do not build with the Swift 6.1 of `macos-15`), `expo prebuild --platform ios` (CocoaPods), `xcodebuild` Release for the simulator without signing; uploads `amracare-patient-ios-simulator` |
 
 Run it by hand: GitHub → Actions → Mobile native builds → Run workflow (tick or untick iOS), or `gh workflow run mobile-native.yml`.
 
