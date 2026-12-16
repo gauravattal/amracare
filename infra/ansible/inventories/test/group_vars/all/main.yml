@@ -18,6 +18,7 @@ registry_login_host: ""
 registry_username: ""
 docker_registry_mirrors: ["https://mirror.gcr.io"]
 docker_insecure_registries: ["172.30.0.5:5000"]
+docker_classic_storage: true          # nested Docker: see roles/docker/defaults
 
 luks_size_gb: 2
 pg_shared_buffers_mb: 256

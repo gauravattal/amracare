@@ -2,3 +2,6 @@ docker_registry_mirrors: []          # test only: e.g. ["https://mirror.gcr.io"]
 docker_insecure_registries: []       # test only: the local image registry
 registry_login_host: ""
 registry_username: ""
+# Test only: Docker inside the test "servers" (containers) cannot unpack image whiteouts with the default
+# containerd image store; the classic overlay2 driver can. Production keeps Docker's default.
+docker_classic_storage: false
