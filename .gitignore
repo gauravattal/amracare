@@ -8,3 +8,5 @@ build/
 
 # DEV-016: an unencrypted production vault must never be committed (scripts/infra/check-vault.sh)
 infra/ansible/inventories/production/group_vars/all/vault.yml.plain
+__pycache__/
+*.pyc

@@ -2,7 +2,7 @@
 #   docker build --build-arg OIDC_AUTHORITY=https://login.amracare.in/realms/amracare -t amracare-web web
 FROM node:22-bookworm-slim AS build
 WORKDIR /web
-RUN corepack enable
+RUN npm install -g pnpm@10.34.10 --silent
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
