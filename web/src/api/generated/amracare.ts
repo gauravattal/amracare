@@ -11,6 +11,19 @@ export interface Branch {
   name: string;
 }
 
+export type ConsentRecordMethod = typeof ConsentRecordMethod[keyof typeof ConsentRecordMethod];
+
+
+export const ConsentRecordMethod = {
+  SIGNED_FORM: 'SIGNED_FORM',
+  VERBAL_WITNESSED: 'VERBAL_WITNESSED',
+} as const;
+
+export interface ConsentRecord {
+  identityChecked: boolean;
+  method: ConsentRecordMethod;
+}
+
 export type DuplicateQuerySex = typeof DuplicateQuerySex[keyof typeof DuplicateQuerySex];
 
 
@@ -41,6 +54,14 @@ export interface DuplicateQuery {
   sex?: DuplicateQuerySex;
 }
 
+export interface EndLink {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+}
+
 export interface MeResponse {
   facilities: Branch[];
   facilityIds: string[];
@@ -57,6 +78,56 @@ export interface MergeRequest {
      * @maxLength 300
      */
   reason: string;
+}
+
+export type NewLinkConsentMethod = typeof NewLinkConsentMethod[keyof typeof NewLinkConsentMethod];
+
+
+export const NewLinkConsentMethod = {
+  SIGNED_FORM: 'SIGNED_FORM',
+  VERBAL_WITNESSED: 'VERBAL_WITNESSED',
+} as const;
+
+export type NewLinkRelation = typeof NewLinkRelation[keyof typeof NewLinkRelation];
+
+
+export const NewLinkRelation = {
+  MOTHER: 'MOTHER',
+  FATHER: 'FATHER',
+  PARENT: 'PARENT',
+  SPOUSE: 'SPOUSE',
+  CHILD: 'CHILD',
+  SIBLING: 'SIBLING',
+  GRANDPARENT: 'GRANDPARENT',
+  GRANDCHILD: 'GRANDCHILD',
+  LEGAL_GUARDIAN: 'LEGAL_GUARDIAN',
+  CAREGIVER: 'CAREGIVER',
+  RELATIVE: 'RELATIVE',
+  OTHER: 'OTHER',
+} as const;
+
+export interface NewLink {
+  consentMethod?: NewLinkConsentMethod;
+  guardian?: boolean;
+  /** Staff saw an identity document showing the guardian is an adult */
+  identityChecked?: boolean;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  name?: string;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  note?: string;
+  /**
+     * @minLength 0
+     * @maxLength 20
+     */
+  phone?: string;
+  relatedPatientId?: string;
+  relation: NewLinkRelation;
 }
 
 export type NewPatientPhoneRelation = typeof NewPatientPhoneRelation[keyof typeof NewPatientPhoneRelation];
@@ -103,6 +174,11 @@ export interface NewPatient {
      * @items.maxLength 60
      */
   allergies?: string[];
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  capacityNote?: string;
   /** true when staff saw the possible duplicates and this is still a new person (EC-02) */
   confirmedNew?: boolean;
   dateOfBirth?: string;
@@ -111,6 +187,10 @@ export interface NewPatient {
      * @maxLength 120
      */
   fullName?: string;
+  /** A guardian to link at once, for a child or a patient who cannot decide (EC-07) */
+  guardian?: NewLink;
+  /** The patient cannot make decisions (EC-07); needs capacityNote */
+  lacksCapacity?: boolean;
   /**
      * @minLength 0
      * @maxLength 80
@@ -164,10 +244,18 @@ export interface PatientDetail {
   allergies: string[];
   birthDate?: string;
   birthDateEstimated: boolean;
+  capacityNote?: string;
   fullName: string;
+  /** needsGuardian and no guardian linked */
+  guardianMissing?: boolean;
   id: string;
+  lacksCapacity?: boolean;
   locality?: string;
   mergedIntoId?: string;
+  /** Under 18 (by the recorded or estimated birth date) */
+  minor?: boolean;
+  /** Decisions and consent go through a guardian: a child, or lacksCapacity */
+  needsGuardian?: boolean;
   newbornOfId?: string;
   number: string;
   phone?: string;
@@ -176,6 +264,53 @@ export interface PatientDetail {
   registeredAt: string;
   sex?: PatientDetailSex;
   unknown: boolean;
+  version: number;
+}
+
+export type PatientLinkConsentMethod = typeof PatientLinkConsentMethod[keyof typeof PatientLinkConsentMethod];
+
+
+export const PatientLinkConsentMethod = {
+  SIGNED_FORM: 'SIGNED_FORM',
+  VERBAL_WITNESSED: 'VERBAL_WITNESSED',
+} as const;
+
+export type PatientLinkRelation = typeof PatientLinkRelation[keyof typeof PatientLinkRelation];
+
+
+export const PatientLinkRelation = {
+  MOTHER: 'MOTHER',
+  FATHER: 'FATHER',
+  PARENT: 'PARENT',
+  SPOUSE: 'SPOUSE',
+  CHILD: 'CHILD',
+  SIBLING: 'SIBLING',
+  GRANDPARENT: 'GRANDPARENT',
+  GRANDCHILD: 'GRANDCHILD',
+  LEGAL_GUARDIAN: 'LEGAL_GUARDIAN',
+  CAREGIVER: 'CAREGIVER',
+  RELATIVE: 'RELATIVE',
+  OTHER: 'OTHER',
+} as const;
+
+export interface PatientLink {
+  appAccess: boolean;
+  consentAt?: string;
+  consentMethod?: PatientLinkConsentMethod;
+  createdAt: string;
+  endReason?: string;
+  endedAt?: string;
+  guardian: boolean;
+  id: string;
+  identityChecked: boolean;
+  name: string;
+  note?: string;
+  patientId: string;
+  phone?: string;
+  relatedNumber?: string;
+  relatedPatientId?: string;
+  relation: PatientLinkRelation;
+  reverse: boolean;
   version: number;
 }
 
@@ -193,6 +328,8 @@ export interface PatientSummary {
   ageEstimated: boolean;
   ageYears?: number;
   fullName: string;
+  /** A child or a patient who cannot decide, with no guardian linked yet (EC-07) */
+  guardianMissing?: boolean;
   id: string;
   locality?: string;
   newborn: boolean;
@@ -247,12 +384,19 @@ export interface PatientUpdate {
      * @items.maxLength 60
      */
   allergies?: string[];
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  capacityNote?: string;
   dateOfBirth?: string;
   /**
      * @minLength 0
      * @maxLength 120
      */
   fullName: string;
+  /** Left out: unchanged */
+  lacksCapacity?: boolean;
   /**
      * @minLength 0
      * @maxLength 80
@@ -305,6 +449,10 @@ export interface UnmergeRequest {
 export type SearchPatientsParams = {
   q: string;
   limit?: number;
+};
+
+export type ListPatientLinksParams = {
+  includeEnded?: boolean;
 };
 
 const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
@@ -708,6 +856,268 @@ export const updatePatient = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('PUT', patientUpdate, options?.headers)
+  }
+);}
+
+
+
+export type listPatientLinksResponse200 = {
+  data: PatientLink[]
+  status: 200
+}
+
+export type listPatientLinksResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listPatientLinksResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listPatientLinksResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listPatientLinksResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listPatientLinksResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listPatientLinksResponseSuccess = (listPatientLinksResponse200) & {
+  headers: Headers;
+};
+export type listPatientLinksResponseError = (listPatientLinksResponse400 | listPatientLinksResponse401 | listPatientLinksResponse403 | listPatientLinksResponse422 | listPatientLinksResponse500) & {
+  headers: Headers;
+};
+
+export type listPatientLinksResponse = (listPatientLinksResponseSuccess | listPatientLinksResponseError)
+
+export const getListPatientLinksUrl = (id: string,
+    params?: ListPatientLinksParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/patients/${id}/links?${stringifiedParams}` : `/api/patients/${id}/links`
+}
+
+/**
+ * @summary Family members and guardians of a patient (also links made on their records)
+ */
+export const listPatientLinks = async (id: string,
+    params?: ListPatientLinksParams, options?: Parameters<typeof apiFetch>[1]): Promise<listPatientLinksResponse> => {
+
+  return apiFetch<listPatientLinksResponse>(getListPatientLinksUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addPatientLinkResponse201 = {
+  data: PatientLink
+  status: 201
+}
+
+export type addPatientLinkResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addPatientLinkResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addPatientLinkResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addPatientLinkResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addPatientLinkResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addPatientLinkResponseSuccess = (addPatientLinkResponse201) & {
+  headers: Headers;
+};
+export type addPatientLinkResponseError = (addPatientLinkResponse400 | addPatientLinkResponse401 | addPatientLinkResponse403 | addPatientLinkResponse422 | addPatientLinkResponse500) & {
+  headers: Headers;
+};
+
+export type addPatientLinkResponse = (addPatientLinkResponseSuccess | addPatientLinkResponseError)
+
+export const getAddPatientLinkUrl = (id: string,) => {
+
+
+
+
+  return `/api/patients/${id}/links`
+}
+
+/**
+ * @summary Link a family member or a guardian (EC-07)
+ */
+export const addPatientLink = async (id: string,
+    newLink: NewLink, options?: Parameters<typeof apiFetch>[1]): Promise<addPatientLinkResponse> => {
+
+  return apiFetch<addPatientLinkResponse>(getAddPatientLinkUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newLink, options?.headers)
+  }
+);}
+
+
+
+export type recordGuardianConsentResponse200 = {
+  data: PatientLink
+  status: 200
+}
+
+export type recordGuardianConsentResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type recordGuardianConsentResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type recordGuardianConsentResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type recordGuardianConsentResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type recordGuardianConsentResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type recordGuardianConsentResponseSuccess = (recordGuardianConsentResponse200) & {
+  headers: Headers;
+};
+export type recordGuardianConsentResponseError = (recordGuardianConsentResponse400 | recordGuardianConsentResponse401 | recordGuardianConsentResponse403 | recordGuardianConsentResponse422 | recordGuardianConsentResponse500) & {
+  headers: Headers;
+};
+
+export type recordGuardianConsentResponse = (recordGuardianConsentResponseSuccess | recordGuardianConsentResponseError)
+
+export const getRecordGuardianConsentUrl = (id: string,
+    linkId: string,) => {
+
+
+
+
+  return `/api/patients/${id}/links/${linkId}/consent`
+}
+
+/**
+ * @summary Record a guardian's consent after checking their identity
+ */
+export const recordGuardianConsent = async (id: string,
+    linkId: string,
+    consentRecord: ConsentRecord, options?: Parameters<typeof apiFetch>[1]): Promise<recordGuardianConsentResponse> => {
+
+  return apiFetch<recordGuardianConsentResponse>(getRecordGuardianConsentUrl(id,linkId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', consentRecord, options?.headers)
+  }
+);}
+
+
+
+export type endPatientLinkResponse200 = {
+  data: PatientLink
+  status: 200
+}
+
+export type endPatientLinkResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type endPatientLinkResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type endPatientLinkResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type endPatientLinkResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type endPatientLinkResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type endPatientLinkResponseSuccess = (endPatientLinkResponse200) & {
+  headers: Headers;
+};
+export type endPatientLinkResponseError = (endPatientLinkResponse400 | endPatientLinkResponse401 | endPatientLinkResponse403 | endPatientLinkResponse422 | endPatientLinkResponse500) & {
+  headers: Headers;
+};
+
+export type endPatientLinkResponse = (endPatientLinkResponseSuccess | endPatientLinkResponseError)
+
+export const getEndPatientLinkUrl = (id: string,
+    linkId: string,) => {
+
+
+
+
+  return `/api/patients/${id}/links/${linkId}/end`
+}
+
+/**
+ * @summary End a link (it stays in the history)
+ */
+export const endPatientLink = async (id: string,
+    linkId: string,
+    endLink: EndLink, options?: Parameters<typeof apiFetch>[1]): Promise<endPatientLinkResponse> => {
+
+  return apiFetch<endPatientLinkResponse>(getEndPatientLinkUrl(id,linkId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', endLink, options?.headers)
   }
 );}
 

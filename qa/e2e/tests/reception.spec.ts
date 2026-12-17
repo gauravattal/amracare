@@ -1,6 +1,6 @@
 // DEV-022 on the real stack: Reception finds a family by mobile (EC-01), registers a Marathi-named patient, finds her
 // again typed in English letters, is warned before registering her twice (EC-02), and registers an unknown
-// emergency patient with a temporary number (EC-04). Data comes from the synthetic seed (backend devdata).
+// emergency patient with a temporary number (EC-04), and registers a child with the guardian present (EC-07, DEV-023). Data comes from the synthetic seed (backend devdata).
 // The tests share one sign-in: each staff number may get only 5 login codes an hour (notification throttling), and
 // staff.spec.ts signs in as reception too.
 import { expect, test, type Page } from '@playwright/test';
@@ -76,4 +76,28 @@ test('EC-04: an unknown emergency patient gets a temporary number', async () => 
   await page.getByRole('button', { name: 'Register', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Unknown male, about 40' })).toBeVisible();
   await expect(page.locator('.facts')).toContainText(/TMP[12]\//);
+});
+
+test('EC-07: a child registered with the guardian present; the guardian can use the app for her', async () => {
+  await openReception(page);
+  await page.getByRole('button', { name: 'Register new patient' }).click();
+  await page.getByLabel('Full name').fill('Siya Bhuyar');
+  await page.getByRole('radio', { name: 'Female' }).check();
+  await page.getByLabel('Date of birth').fill('2019-03-02');
+  await page.getByLabel('Mobile number (optional)').fill('98001 00001');
+  await page.getByLabel('Whose number is it?').selectOption('PARENT');
+  const g = page.getByRole('group', { name: 'Guardian' });
+  await g.getByLabel("Guardian's name").fill('Rekha Bhuyar');
+  await g.getByRole('radio', { name: 'Signed the consent form' }).check();
+  await g.getByRole('checkbox', { name: /I saw an identity document/ }).check();
+  const confirm = page.getByRole('checkbox', { name: /I checked: this is a different, new patient/ });
+  await page.waitForTimeout(1200);
+  if (await confirm.count()) await confirm.check();
+  await page.getByRole('button', { name: 'Register', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Siya Bhuyar' })).toBeVisible();
+  await expect(page.getByText('Child: a guardian decides')).toBeVisible();
+  const row = page.getByRole('region', { name: 'Family and guardians' }).locator('li').filter({ hasText: 'Rekha Bhuyar' });
+  await expect(row).toContainText('Mother');
+  await expect(row).toContainText('Can use the app for them');
+  await expect(page.getByRole('note')).toHaveCount(0);   // no "no guardian" warning
 });

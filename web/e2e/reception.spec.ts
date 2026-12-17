@@ -160,3 +160,99 @@ test('an admin merges a duplicate and can undo it; reception cannot', async ({ p
   await page.getByRole('button', { name: 'Undo the merge' }).click();
   await expect(page.getByText('Merge undone.')).toBeVisible();
 });
+
+// ------------------------------------------------------------------ DEV-023 guardians (EC-07)
+
+test('EC-07: a child without a guardian is flagged; linking the father with consent gives app access', async ({ page }) => {
+  const reg = await openReception(page);
+  await page.getByRole('searchbox', { name: 'Find a patient' }).fill('Aarav');
+  await expect(page.locator('.results li').filter({ hasText: 'Aarav Gulhane' })).toContainText('No guardian');
+  await page.getByRole('button', { name: 'Open Aarav Gulhane' }).click();
+  await expect(page.getByText('Child: a guardian decides')).toBeVisible();
+  await expect(page.getByRole('note')).toContainText('No guardian is linked yet');
+  const family = page.getByRole('region', { name: 'Family and guardians' });
+  await expect(family).toContainText('No one linked yet.');
+
+  await family.getByRole('button', { name: 'Link a family member or guardian' }).click();
+  await family.getByRole('searchbox', { name: 'Find the person' }).fill('Prakash');
+  await family.getByRole('button', { name: 'Choose Prakash Gulhane' }).click();
+  await family.getByLabel("This person is the patient's").selectOption('FATHER');
+  await expect(family.getByRole('checkbox', { name: /Guardian: may give consent/ })).toBeChecked();
+  await family.getByRole('radio', { name: 'Signed the consent form' }).check();
+  await expectAccessible(page, 'link a guardian');
+  await family.getByRole('button', { name: 'Link', exact: true }).click();
+  await expect(family.getByRole('alert')).toContainText("Tick that you saw the guardian's identity document");
+  await family.getByLabel('I saw an identity document showing the guardian is an adult').check();
+  await family.getByRole('button', { name: 'Link', exact: true }).click();
+
+  await expect(page.getByText('Linked.')).toBeVisible();
+  const row = page.getByRole('region', { name: 'Family and guardians' }).locator('li').filter({ hasText: 'Prakash Gulhane' });
+  await expect(row).toContainText('Father');
+  await expect(row).toContainText('Can use the app for them');
+  await expect(page.getByRole('note')).toHaveCount(0);
+  const post = reg.requests.find((r) => r.method() === 'POST' && r.url().endsWith('/api/patients/p-3/links'))!;
+  expect(post.postDataJSON()).toEqual({ relatedPatientId: 'p-1', relation: 'FATHER', guardian: true, consentMethod: 'SIGNED_FORM', identityChecked: true });
+
+  // the father's record shows the same link turned round
+  await row.getByRole('button', { name: 'Open Prakash Gulhane' }).click();
+  await expect(page.getByRole('heading', { name: 'Prakash Gulhane' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Family and guardians' })).toContainText('Aarav Gulhane · Guardian of this person');
+  // an adult who decides for themselves cannot be given a guardian
+  await page.getByRole('button', { name: 'Link a family member or guardian' }).click();
+  await expect(page.getByRole('checkbox', { name: /Guardian: may give consent/ })).toHaveCount(0);
+});
+
+test('EC-07: registering a child asks for the guardian; consent recorded later; the link can end', async ({ page }) => {
+  const reg = await openReception(page);
+  await page.getByRole('button', { name: 'Register new patient' }).click();
+  await page.getByLabel('Full name').fill('Siya Bhuyar');
+  await page.getByRole('radio', { name: 'Female' }).check();
+  await expect(page.getByRole('group', { name: 'Guardian' })).toHaveCount(0);
+  await page.getByLabel('Date of birth').fill('2019-03-02');
+  await page.getByLabel('Mobile number (optional)').fill('98001 00001');
+  await page.getByLabel('Whose number is it?').selectOption('PARENT');
+  const g = page.getByRole('group', { name: 'Guardian' });
+  await expect(g).toBeVisible();
+  await g.getByLabel("Guardian's name").fill('Rekha Bhuyar');
+  await expect(g.getByLabel("This person is the patient's")).toHaveValue('MOTHER');
+  await expectAccessible(page, 'registration with guardian');
+  await page.getByRole('button', { name: 'Register', exact: true }).click();
+
+  await expect(page.getByRole('heading', { name: 'Siya Bhuyar' })).toBeVisible();
+  const body = reg.requests.find((r) => r.method() === 'POST' && new URL(r.url()).pathname === '/api/patients')!.postDataJSON();
+  expect(body.guardian).toEqual({ name: 'Rekha Bhuyar', phone: '98001 00001', relation: 'MOTHER', guardian: true });
+
+  const row = page.getByRole('region', { name: 'Family and guardians' }).locator('li').filter({ hasText: 'Rekha Bhuyar' });
+  await expect(row).toContainText('Consent not recorded');
+  await row.getByRole('button', { name: 'Record consent Rekha Bhuyar' }).click();
+  await row.getByRole('radio', { name: 'Said yes in front of staff' }).check();
+  await row.getByLabel('I saw an identity document showing the guardian is an adult').check();
+  await row.getByRole('button', { name: 'Record consent', exact: true }).click();
+  await expect(page.getByText('Consent recorded.')).toBeVisible();
+  const again = page.getByRole('region', { name: 'Family and guardians' }).locator('li').filter({ hasText: 'Rekha Bhuyar' });
+  await expect(again).toContainText('Can use the app for them');
+
+  await again.getByRole('button', { name: 'End this link Rekha Bhuyar' }).click();
+  await again.getByLabel(/^Why is it ending/).fill('test: guardian changed');
+  await again.getByRole('button', { name: 'Yes, end it' }).click();
+  await expect(page.getByText('Link ended.')).toBeVisible();
+  await expect(page.getByRole('note')).toContainText('No guardian is linked yet');
+});
+
+test('EC-07: an adult who cannot decide needs a reason and then a guardian', async ({ page }) => {
+  await openReception(page);
+  await page.getByRole('searchbox', { name: 'Find a patient' }).fill('Vandana');
+  await page.getByRole('button', { name: 'Open Vandana Gulhane' }).click();
+  await page.getByRole('button', { name: 'Edit details' }).click();
+  await page.getByRole('checkbox', { name: /Cannot decide for themselves/ }).check();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('alert')).toContainText('Say why the patient cannot decide');
+  await page.getByLabel(/^Why, and who assessed it/).fill('Stroke, unconscious since 10 Dec; Dr. Kale');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Changes saved.')).toBeVisible();
+  await expect(page.locator('.pill').filter({ hasText: 'Cannot decide for themselves' })).toBeVisible();
+  await expect(page.locator('.facts')).toContainText('Stroke, unconscious since 10 Dec');
+  await expect(page.getByRole('note')).toContainText('No guardian is linked yet');
+  await page.getByRole('button', { name: 'Link a family member or guardian' }).click();
+  await expect(page.getByRole('checkbox', { name: /Guardian: may give consent/ })).toBeChecked();
+});

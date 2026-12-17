@@ -16,18 +16,19 @@ import java.util.UUID;
 
 /**
  * DEV-022 staff endpoints. Permissions are checked at the branch the request is made at (WorkingBranch):
- * reading and searching PATIENT_READ, registering and changing PATIENT_REGISTER, merging PATIENT_MERGE.
+ * reading and searching PATIENT_READ, registering and changing PATIENT_REGISTER (also links, DEV-023), merging PATIENT_MERGE.
  */
 @RestController
 @Tag(name = "patients", description = "Patient register: search, registration, duplicates, merging")
 @RequestMapping(value = "/api/patients", produces = MediaType.APPLICATION_JSON_VALUE)
 class PatientController {
     private final PatientRegistry registry;
+    private final PatientLinks links;
     private final CurrentUserProvider users;
     private final WorkingBranch branch;
 
-    PatientController(PatientRegistry registry, CurrentUserProvider users, WorkingBranch branch) {
-        this.registry = registry; this.users = users; this.branch = branch;
+    PatientController(PatientRegistry registry, PatientLinks links, CurrentUserProvider users, WorkingBranch branch) {
+        this.registry = registry; this.links = links; this.users = users; this.branch = branch;
     }
 
     private record Caller(CurrentUser user, UUID facility) {}
@@ -83,6 +84,40 @@ class PatientController {
     PatientDetail merge(@PathVariable UUID id, @Valid @RequestBody MergeRequest in) {
         Caller c = require(Permission.PATIENT_MERGE);
         return registry.merge(c.user(), c.facility(), id, in);
+    }
+
+    // ---------------------------------------------------------------- DEV-023 guardian and family links
+
+    @GetMapping("/{id}/links")
+    @Operation(operationId = "listPatientLinks", summary = "Family members and guardians of a patient (also links made on their records)")
+    List<PatientLink> links(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean includeEnded) {
+        Caller c = require(Permission.PATIENT_READ);
+        return links.list(c.user(), id, includeEnded);
+    }
+
+    @PostMapping(value = "/{id}/links", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    @Idempotent
+    @Operation(operationId = "addPatientLink", summary = "Link a family member or a guardian (EC-07)")
+    PatientLink addLink(@PathVariable UUID id, @Valid @RequestBody NewLink in) {
+        Caller c = require(Permission.PATIENT_REGISTER);
+        return links.add(c.user(), c.facility(), id, in);
+    }
+
+    @PostMapping(value = "/{id}/links/{linkId}/consent", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Idempotent
+    @Operation(operationId = "recordGuardianConsent", summary = "Record a guardian's consent after checking their identity")
+    PatientLink consent(@PathVariable UUID id, @PathVariable UUID linkId, @Valid @RequestBody ConsentRecord in) {
+        Caller c = require(Permission.PATIENT_REGISTER);
+        return links.recordConsent(c.user(), c.facility(), id, linkId, in);
+    }
+
+    @PostMapping(value = "/{id}/links/{linkId}/end", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Idempotent
+    @Operation(operationId = "endPatientLink", summary = "End a link (it stays in the history)")
+    PatientLink endLink(@PathVariable UUID id, @PathVariable UUID linkId, @Valid @RequestBody EndLink in) {
+        Caller c = require(Permission.PATIENT_REGISTER);
+        return links.end(c.user(), c.facility(), id, linkId, in);
     }
 
     @PostMapping(value = "/{id}/unmerge", consumes = MediaType.APPLICATION_JSON_VALUE)

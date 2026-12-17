@@ -41,6 +41,7 @@ const words = {
     hi: 'इस मोबाइल नंबर वाले परिवार के सदस्य यहाँ दिखते हैं।',
   },
   you: { en: 'You', mr: 'तुम्ही', hi: 'आप' },
+  asGuardian: { en: 'You are the guardian', mr: 'तुम्ही पालक आहात', hi: 'आप अभिभावक हैं' },
   noName: { en: 'Name not added yet', mr: 'नाव अजून जोडलेले नाही', hi: 'नाम अभी नहीं जोड़ा गया' },
   switchPerson: { en: 'Switch person', mr: 'व्यक्ती बदला', hi: 'व्यक्ति बदलें' },
   hello: { en: 'Hello', mr: 'नमस्कार', hi: 'नमस्ते' },

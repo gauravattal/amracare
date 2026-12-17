@@ -500,6 +500,373 @@
         "tags" : [ "patients" ]
       }
     },
+    "/api/patients/{id}/links" : {
+      "get" : {
+        "operationId" : "listPatientLinks",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "includeEnded",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PatientLink"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Family members and guardians of a patient (also links made on their records)",
+        "tags" : [ "patients" ]
+      },
+      "post" : {
+        "operationId" : "addPatientLink",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewLink"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PatientLink"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Link a family member or a guardian (EC-07)",
+        "tags" : [ "patients" ]
+      }
+    },
+    "/api/patients/{id}/links/{linkId}/consent" : {
+      "post" : {
+        "operationId" : "recordGuardianConsent",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "linkId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConsentRecord"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PatientLink"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Record a guardian's consent after checking their identity",
+        "tags" : [ "patients" ]
+      }
+    },
+    "/api/patients/{id}/links/{linkId}/end" : {
+      "post" : {
+        "operationId" : "endPatientLink",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "linkId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EndLink"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PatientLink"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "End a link (it stays in the history)",
+        "tags" : [ "patients" ]
+      }
+    },
     "/api/patients/{id}/merge" : {
       "post" : {
         "operationId" : "mergePatient",
@@ -692,6 +1059,19 @@
         },
         "required" : [ "id", "name" ]
       },
+      "ConsentRecord" : {
+        "type" : "object",
+        "properties" : {
+          "identityChecked" : {
+            "type" : "boolean"
+          },
+          "method" : {
+            "type" : "string",
+            "enum" : [ "SIGNED_FORM", "VERBAL_WITNESSED" ]
+          }
+        },
+        "required" : [ "identityChecked", "method" ]
+      },
       "DuplicateQuery" : {
         "type" : "object",
         "properties" : {
@@ -720,6 +1100,17 @@
             "enum" : [ "MALE", "FEMALE", "OTHER", "UNKNOWN" ]
           }
         }
+      },
+      "EndLink" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "reason" ]
       },
       "MeResponse" : {
         "type" : "object",
@@ -774,6 +1165,46 @@
         },
         "required" : [ "intoId", "reason" ]
       },
+      "NewLink" : {
+        "type" : "object",
+        "properties" : {
+          "consentMethod" : {
+            "type" : "string",
+            "enum" : [ "SIGNED_FORM", "VERBAL_WITNESSED" ]
+          },
+          "guardian" : {
+            "type" : "boolean"
+          },
+          "identityChecked" : {
+            "type" : "boolean",
+            "description" : "Staff saw an identity document showing the guardian is an adult"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "phone" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0
+          },
+          "relatedPatientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "relation" : {
+            "type" : "string",
+            "enum" : [ "MOTHER", "FATHER", "PARENT", "SPOUSE", "CHILD", "SIBLING", "GRANDPARENT", "GRANDCHILD", "LEGAL_GUARDIAN", "CAREGIVER", "RELATIVE", "OTHER" ]
+          }
+        },
+        "required" : [ "relation" ]
+      },
       "NewPatient" : {
         "type" : "object",
         "properties" : {
@@ -793,6 +1224,11 @@
             "maxItems" : 20,
             "minItems" : 0
           },
+          "capacityNote" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
           "confirmedNew" : {
             "type" : "boolean",
             "description" : "true when staff saw the possible duplicates and this is still a new person (EC-02)"
@@ -805,6 +1241,14 @@
             "type" : "string",
             "maxLength" : 120,
             "minLength" : 0
+          },
+          "guardian" : {
+            "$ref" : "#/components/schemas/NewLink",
+            "description" : "A guardian to link at once, for a child or a patient who cannot decide (EC-07)"
+          },
+          "lacksCapacity" : {
+            "type" : "boolean",
+            "description" : "The patient cannot make decisions (EC-07); needs capacityNote"
           },
           "locality" : {
             "type" : "string",
@@ -858,12 +1302,22 @@
           "birthDateEstimated" : {
             "type" : "boolean"
           },
+          "capacityNote" : {
+            "type" : "string"
+          },
           "fullName" : {
             "type" : "string"
+          },
+          "guardianMissing" : {
+            "type" : "boolean",
+            "description" : "needsGuardian and no guardian linked"
           },
           "id" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "lacksCapacity" : {
+            "type" : "boolean"
           },
           "locality" : {
             "type" : "string"
@@ -871,6 +1325,14 @@
           "mergedIntoId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "minor" : {
+            "type" : "boolean",
+            "description" : "Under 18 (by the recorded or estimated birth date)"
+          },
+          "needsGuardian" : {
+            "type" : "boolean",
+            "description" : "Decisions and consent go through a guardian: a child, or lacksCapacity"
           },
           "newbornOfId" : {
             "type" : "string",
@@ -908,6 +1370,75 @@
         },
         "required" : [ "allergies", "birthDateEstimated", "fullName", "id", "number", "preferredLanguage", "registeredAt", "unknown", "version" ]
       },
+      "PatientLink" : {
+        "type" : "object",
+        "properties" : {
+          "appAccess" : {
+            "type" : "boolean"
+          },
+          "consentAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "consentMethod" : {
+            "type" : "string",
+            "enum" : [ "SIGNED_FORM", "VERBAL_WITNESSED" ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "endReason" : {
+            "type" : "string"
+          },
+          "endedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "guardian" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "identityChecked" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "patientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "relatedNumber" : {
+            "type" : "string"
+          },
+          "relatedPatientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "relation" : {
+            "type" : "string",
+            "enum" : [ "MOTHER", "FATHER", "PARENT", "SPOUSE", "CHILD", "SIBLING", "GRANDPARENT", "GRANDCHILD", "LEGAL_GUARDIAN", "CAREGIVER", "RELATIVE", "OTHER" ]
+          },
+          "reverse" : {
+            "type" : "boolean"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "appAccess", "createdAt", "guardian", "id", "identityChecked", "name", "patientId", "relation", "reverse", "version" ]
+      },
       "PatientSummary" : {
         "type" : "object",
         "properties" : {
@@ -920,6 +1451,10 @@
           },
           "fullName" : {
             "type" : "string"
+          },
+          "guardianMissing" : {
+            "type" : "boolean",
+            "description" : "A child or a patient who cannot decide, with no guardian linked yet (EC-07)"
           },
           "id" : {
             "type" : "string",
@@ -972,6 +1507,11 @@
             "maxItems" : 20,
             "minItems" : 0
           },
+          "capacityNote" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
           "dateOfBirth" : {
             "type" : "string",
             "format" : "date"
@@ -980,6 +1520,10 @@
             "type" : "string",
             "maxLength" : 120,
             "minLength" : 0
+          },
+          "lacksCapacity" : {
+            "type" : "boolean",
+            "description" : "Left out: unchanged"
           },
           "locality" : {
             "type" : "string",

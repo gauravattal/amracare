@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiProblem } from '../api/client';
-import { ageText, duplicateCheckReady, emptyForm, formError, formFrom, localMobile, problemText, reasonText,
-  splitAllergies, toNewPatient, toUpdate, validMobile } from './patients';
+import { ageText, duplicateCheckReady, emptyForm, formAge, formError, formFrom, formNeedsGuardian, guardianFrom, localMobile,
+  problemText, reasonText, splitAllergies, toNewPatient, toUpdate, validMobile } from './patients';
 
 const form = (o: Partial<ReturnType<typeof emptyForm>> = {}) => ({ ...emptyForm(), ...o });
 
@@ -79,5 +79,58 @@ describe('reception form rules', () => {
     expect(problemText(new ApiProblem(422, { code: 'mother-merged', detail: 'Use the other one.' }), 'en')).toBe('Use the other one.');
     expect(problemText(new ApiProblem(422, { code: 'mother-merged', detail: 'Use the other one.' }), 'mr')).toContain('इंटरनेट');
     expect(problemText(new TypeError('fetch failed'), 'en')).toContain('internet');
+  });
+});
+
+describe('EC-07 guardians on the registration form (DEV-023)', () => {
+  const today = new Date(2026, 11, 17);   // 17 Dec 2026
+  const kid = (o: Partial<ReturnType<typeof emptyForm>> = {}) =>
+    form({ fullName: 'Siya Bhuyar', sex: 'FEMALE', dateOfBirth: '2019-03-02', phone: '9800100001', phoneRelation: 'PARENT', ...o });
+
+  it('works out the age from the birth date or the age box', () => {
+    expect(formAge(form({ dateOfBirth: '2008-12-17' }), today)).toBe(18);
+    expect(formAge(form({ dateOfBirth: '2008-12-18' }), today)).toBe(17);
+    expect(formAge(form({ onlyAge: true, age: '9' }), today)).toBe(9);
+    expect(formAge(form(), today)).toBeNull();
+    expect(formAge(form({ mode: 'newborn' }), today)).toBe(0);
+  });
+
+  it('asks for a guardian for children and patients who cannot decide, never for unknown patients', () => {
+    expect(formNeedsGuardian(kid(), today)).toBe(true);
+    expect(formNeedsGuardian(form({ dateOfBirth: '2008-12-17' }), today)).toBe(false);
+    expect(formNeedsGuardian(form({ dateOfBirth: '1940-01-01', lacksCapacity: true }), today)).toBe(true);
+    expect(formNeedsGuardian(form({ mode: 'unknown', age: '10' }), today)).toBe(false);
+  });
+
+  it('sends the guardian with the registration, using the mobile above when none is given', () => {
+    expect(guardianFrom(kid(), today)).toBeUndefined();                     // no name: guardian not here
+    expect(guardianFrom(kid({ guardianName: ' Rekha Bhuyar ', consent: 'SIGNED_FORM', idChecked: true }), today)).toEqual({
+      name: 'Rekha Bhuyar', phone: '9800100001', relation: 'MOTHER', guardian: true, consentMethod: 'SIGNED_FORM', identityChecked: true });
+    expect(guardianFrom(kid({ guardianName: 'Sunil', guardianKin: 'FATHER', guardianPhone: '9800200002' }), today))
+      .toEqual({ name: 'Sunil', phone: '9800200002', relation: 'FATHER', guardian: true });
+    expect(guardianFrom(form({ fullName: 'Adult', sex: 'MALE', dateOfBirth: '1980-01-01', guardianName: 'X' }), today)).toBeUndefined();
+  });
+
+  it('newborn: the mother becomes guardian with consent only when she is an adult', () => {
+    const mother = { id: 'm1', fullName: 'Pooja Tidke', number: 'X', ageYears: 26, ageEstimated: false, newborn: false, unknown: false };
+    expect(guardianFrom(form({ mode: 'newborn', mother }), today)).toBeUndefined();     // server links her without consent
+    expect(guardianFrom(form({ mode: 'newborn', mother, consent: 'VERBAL_WITNESSED', idChecked: true }), today))
+      .toEqual({ relatedPatientId: 'm1', relation: 'MOTHER', guardian: true, consentMethod: 'VERBAL_WITNESSED', identityChecked: true });
+    expect(guardianFrom(form({ mode: 'newborn', mother: { ...mother, ageYears: 16 }, consent: 'SIGNED_FORM', idChecked: true }), today)).toBeUndefined();
+  });
+
+  it('checks capacity note, guardian mobile and the ID tick', () => {
+    const adult = form({ fullName: 'Gangabai Raut', sex: 'FEMALE', onlyAge: true, age: '84' });
+    expect(formError({ ...adult, lacksCapacity: true }, false)).toBe('errCapacityNote');
+    expect(formError({ ...adult, lacksCapacity: true, capacityNote: 'dementia', guardianName: 'V', guardianPhone: '123' }, false)).toBe('errPhone');
+    expect(formError({ ...adult, lacksCapacity: true, capacityNote: 'dementia', guardianName: 'V', consent: 'SIGNED_FORM' }, false)).toBe('errIdCheck');
+    const p = toNewPatient({ ...adult, lacksCapacity: true, capacityNote: ' dementia ', guardianName: 'Vilas', guardianKin: 'CHILD' });
+    expect(p).toMatchObject({ lacksCapacity: true, capacityNote: 'dementia', guardian: { name: 'Vilas', relation: 'CHILD', guardian: true } });
+    expect(toUpdate({ ...adult, lacksCapacity: false, capacityNote: 'old' }, 2)).toMatchObject({ lacksCapacity: false, capacityNote: undefined });
+  });
+
+  it('translates the guardian errors', () => {
+    expect(problemText(new ApiProblem(422, { code: 'guardian-must-be-adult' }), 'en')).toContain('adult');
+    expect(problemText(new ApiProblem(422, { code: 'identity-not-checked' }), 'mr')).toContain('ओळखपत्र');
   });
 });

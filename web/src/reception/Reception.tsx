@@ -3,13 +3,15 @@
 // Every rule is checked again on the server; patients.ts holds the form rules.
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
-  findPossibleDuplicates, getPatient, mergePatient, registerPatient, searchPatients, unmergePatient, updatePatient,
-  type PatientDetail, type PatientSummary,
+  addPatientLink, endPatientLink, findPossibleDuplicates, getPatient, listPatientLinks, mergePatient, recordGuardianConsent,
+  registerPatient, searchPatients, unmergePatient, updatePatient,
+  type NewLink, type PatientDetail, type PatientLink, type PatientSummary,
 } from '../api/generated/amracare';
 import { LANG_NAMES, LANGS, t, type Key, type Lang } from '../i18n';
 import {
-  ageText, duplicateCheckReady, emptyForm, formError, formFrom, localMobile, problemText, reasonText, RELATIONS, SEXES,
-  sexText, toNewPatient, toUpdate, type Mode, type PatientForm,
+  ADULT_AGE, ageText, CONSENTS, duplicateCheckReady, emptyForm, formError, formFrom, formNeedsGuardian, KINS, localMobile,
+  problemText, reasonText, RELATIONS, SEXES, sexText, toNewPatient, toUpdate, validMobile, type Consent, type Kin, type Mode,
+  type PatientForm,
 } from './patients';
 
 type View =
@@ -134,6 +136,7 @@ function PatientList({ lang, list, action, showReasons }: {
             <strong>{p.fullName}</strong>
             {p.unknown && <span className="pill warn">{t('tagUnknown', lang)}</span>}
             {p.newborn && <span className="pill">{t('tagNewborn', lang)}</span>}
+            {p.guardianMissing && <span className="pill warn">{t('tagNoGuardian', lang)}</span>}
             <div className="muted small">
               {[p.number, sexText(p.sex, lang), ageText(p, lang), p.phone ? localMobile(p.phone) : t('noPhone', lang), p.locality]
                 .filter(Boolean).join(' · ')}
@@ -233,6 +236,15 @@ function RegisterForm({ lang, mother, onOpen, onCancel, onDone }: {
       {f.mode === 'regular' && <BirthFields lang={lang} f={f} set={set} />}
 
       {f.mode !== 'unknown' && <ContactFields lang={lang} f={f} set={set} newborn={f.mode === 'newborn'} />}
+      {f.mode === 'regular' && <CapacityFields lang={lang} f={f} set={set} />}
+      {f.mode === 'regular' && formNeedsGuardian(f) && <GuardianFields lang={lang} f={f} set={set} />}
+      {f.mode === 'newborn' && f.mother && (f.mother.ageYears ?? ADULT_AGE) >= ADULT_AGE && (
+        <fieldset className="group">
+          <legend>{t('motherConsent', lang)}</legend>
+          <ConsentFields lang={lang} consent={f.consent} idChecked={f.idChecked} name="newborn-consent"
+            onConsent={(consent) => set({ consent })} onIdChecked={(idChecked) => set({ idChecked })} />
+        </fieldset>
+      )}
 
       {needsConfirm && (
         <div className="dupes" role="region" aria-labelledby="dupes-h">
@@ -327,6 +339,73 @@ function ContactFields({ lang, f, set, newborn }: { lang: Lang; f: PatientForm; 
   );
 }
 
+function CapacityFields({ lang, f, set }: { lang: Lang; f: PatientForm; set: (p: Partial<PatientForm>) => void }) {
+  return (
+    <>
+      <label className="choice">
+        <input type="checkbox" checked={f.lacksCapacity} onChange={(e) => set({ lacksCapacity: e.target.checked })} /> {t('lacksCapacity', lang)}
+      </label>
+      {f.lacksCapacity && (
+        <Text id="capacity-note" label={t('capacityNote', lang)} value={f.capacityNote} onChange={(v) => set({ capacityNote: v })} required lang={lang} />
+      )}
+    </>
+  );
+}
+
+function ConsentFields({ lang, consent, idChecked, onConsent, onIdChecked, name }: {
+  lang: Lang; consent: Consent; idChecked: boolean; onConsent: (c: Consent) => void; onIdChecked: (b: boolean) => void; name: string;
+}) {
+  return (
+    <>
+      <fieldset className="choices">
+        <legend>{t('consentHow', lang)}</legend>
+        {CONSENTS.map((c) => (
+          <label key={c || 'none'} className="choice">
+            <input type="radio" name={name} value={c} checked={consent === c} onChange={() => onConsent(c)} />{' '}
+            {t(c ? (`consent${c}` as Key) : 'consentNone', lang)}
+          </label>
+        ))}
+      </fieldset>
+      {consent && (
+        <label className="choice">
+          <input type="checkbox" checked={idChecked} onChange={(e) => onIdChecked(e.target.checked)} /> {t('idChecked', lang)}
+        </label>
+      )}
+    </>
+  );
+}
+
+function KinSelect({ lang, id, value, onChange }: { lang: Lang; id: string; value: Kin; onChange: (k: Kin) => void }) {
+  return (
+    <div className="field">
+      <label htmlFor={id}>{t('relationIs', lang)}</label>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value as Kin)}>
+        {KINS.map((k) => <option key={k} value={k}>{t(`kin${k}` as Key, lang)}</option>)}
+      </select>
+    </div>
+  );
+}
+
+/** EC-07 on the registration form: the guardian of a child or of a patient who cannot decide. */
+function GuardianFields({ lang, f, set }: { lang: Lang; f: PatientForm; set: (p: Partial<PatientForm>) => void }) {
+  return (
+    <fieldset className="group">
+      <legend>{t('guardianSection', lang)}</legend>
+      <p className="hint">{t('guardianLead', lang)}</p>
+      <Text id="guardian-name" label={t('guardianName', lang)} value={f.guardianName} onChange={(v) => set({ guardianName: v })} lang={lang} autoComplete="off" />
+      {f.guardianName.trim() && (
+        <>
+          <KinSelect lang={lang} id="guardian-kin" value={f.guardianKin} onChange={(guardianKin) => set({ guardianKin })} />
+          <Text id="guardian-phone" label={t('guardianPhone', lang)} hint={f.phone.trim() ? t('guardianPhoneHint', lang) : undefined}
+            type="tel" inputMode="tel" value={f.guardianPhone} onChange={(v) => set({ guardianPhone: v })} lang={lang} autoComplete="off" />
+          <ConsentFields lang={lang} consent={f.consent} idChecked={f.idChecked} name="guardian-consent"
+            onConsent={(consent) => set({ consent })} onIdChecked={(idChecked) => set({ idChecked })} />
+        </>
+      )}
+    </fieldset>
+  );
+}
+
 // ------------------------------------------------------------------ one patient
 
 function PatientView({ lang, id, notice, headingRef, back, canRegister, canMerge, onOpen, onEdit, onRegisterBaby }: {
@@ -360,7 +439,10 @@ function PatientView({ lang, id, notice, headingRef, back, canRegister, canMerge
         {p.unknown && <span className="pill warn">{t('tagUnknown', lang)}</span>}
         {p.newbornOfId && <span className="pill">{t('tagNewborn', lang)}</span>}
         {merged && <span className="pill warn">{t('tagMerged', lang)}</span>}
+        {p.minor && p.needsGuardian && !p.lacksCapacity && <span className="pill">{t('tagChild', lang)}</span>}
+        {p.lacksCapacity && <span className="pill warn">{t('tagNoCapacity', lang)}</span>}
       </p>
+      {p.guardianMissing && !merged && <p className="notice" role="note">{t('guardianMissingWarn', lang)}</p>}
       <dl className="facts">
         <dt>{t('patientNumber', lang)}</dt><dd className="mono">{p.number}</dd>
         <dt>{t('sex', lang)}</dt><dd>{sexText(p.sex, lang)}</dd>
@@ -370,6 +452,7 @@ function PatientView({ lang, id, notice, headingRef, back, canRegister, canMerge
         <dt>{t('locality', lang)}</dt><dd>{p.locality || '—'}</dd>
         <dt>{t('preferredLanguage', lang)}</dt><dd>{LANG_NAMES[p.preferredLanguage]}</dd>
         <dt>{t('allergies', lang)}</dt><dd>{p.allergies.length ? p.allergies.join(', ') : t('none', lang)}</dd>
+        {p.lacksCapacity && <><dt>{t('capacityNote', lang)}</dt><dd>{p.capacityNote}</dd></>}
         <dt>{t('registeredOn', lang)}</dt><dd>{new Date(p.registeredAt).toLocaleDateString(lang === 'en' ? 'en-IN' : `${lang}-IN`)}</dd>
       </dl>
       {p.newbornOfId && <p><button type="button" className="btn ghost" onClick={() => onOpen(p.newbornOfId!)}>{t('mother', lang)}</button></p>}
@@ -383,8 +466,175 @@ function PatientView({ lang, id, notice, headingRef, back, canRegister, canMerge
         </div>
       )}
       {merged && <p><button type="button" className="btn" onClick={() => onOpen(p.mergedIntoId!)}>{t('openSurvivor', lang)}</button></p>}
+      {!merged && <FamilyPanel lang={lang} p={p} canChange={canRegister} onOpen={onOpen} onChanged={(n) => onOpen(p.id, n)} />}
       {canMerge && <MergePanel lang={lang} p={p} onChanged={(n) => onOpen(p.id, n)} />}
     </>
+  );
+}
+
+// ------------------------------------------------------------------ family and guardians (DEV-023)
+
+function FamilyPanel({ lang, p, canChange, onOpen, onChanged }: {
+  lang: Lang; p: PatientDetail; canChange: boolean; onOpen: (id: string) => void; onChanged: (notice: string) => void;
+}) {
+  const [links, setLinks] = useState<PatientLink[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  useEffect(() => {
+    let live = true;
+    listPatientLinks(p.id).then((r) => { if (live) setLinks(r.data as PatientLink[]); }).catch((e) => { if (live) setError(problemText(e, lang)); });
+    return () => { live = false; };
+  }, [p.id, lang]);
+
+  return (
+    <section className="panel" aria-labelledby="family-h">
+      <h3 id="family-h" className="plain">{t('familyTitle', lang)}</h3>
+      {error && <p role="alert" className="notice">{error}</p>}
+      {links && links.length === 0 && <p className="muted">{t('noLinks', lang)}</p>}
+      {links && links.length > 0 && (
+        <ul className="results">
+          {links.map((l) => (
+            <LinkRow key={l.id} lang={lang} patientId={p.id} l={l} canChange={canChange} onOpen={onOpen} onChanged={onChanged} />
+          ))}
+        </ul>
+      )}
+      {canChange && !adding && (
+        <button type="button" className="btn" onClick={() => setAdding(true)}>{t('addLink', lang)}</button>
+      )}
+      {canChange && adding && (
+        <AddLinkForm lang={lang} p={p} onCancel={() => setAdding(false)} onDone={() => onChanged(t('linkAdded', lang))} />
+      )}
+    </section>
+  );
+}
+
+function LinkRow({ lang, patientId, l, canChange, onOpen, onChanged }: {
+  lang: Lang; patientId: string; l: PatientLink; canChange: boolean; onOpen: (id: string) => void; onChanged: (n: string) => void;
+}) {
+  const [mode, setMode] = useState<'none' | 'consent' | 'end'>('none');
+  const [consent, setConsent] = useState<Consent>('SIGNED_FORM');
+  const [idChecked, setIdChecked] = useState(false);
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async (fn: () => Promise<unknown>, notice: string) => {
+    setBusy(true); setError(null);
+    try { await fn(); onChanged(notice); } catch (e) { setError(problemText(e, lang)); setBusy(false); }
+  };
+  const who = l.reverse && l.guardian ? t('guardianOf', lang) : t(`kin${l.relation}` as Key, lang);
+  return (
+    <li className="stack">
+      <div className="row-between">
+        <div>
+          <strong>{l.name}</strong> · {who}
+          {l.guardian && !l.reverse && <span className="pill">{t('tagGuardian', lang)}</span>}
+          {l.appAccess && <span className="pill">{t('tagAppAccess', lang)}</span>}
+          {l.guardian && !l.reverse && !l.consentMethod && <span className="pill warn">{t('tagConsentMissing', lang)}</span>}
+          <div className="muted small">
+            {[l.relatedNumber, l.phone ? localMobile(l.phone) : '', l.consentMethod ? t(`consent${l.consentMethod}` as Key, lang) : '']
+              .filter(Boolean).join(' · ')}
+          </div>
+        </div>
+        <div className="actions">
+          {l.relatedPatientId && l.relatedPatientId !== patientId && (
+            <button type="button" className="btn ghost" onClick={() => onOpen(l.relatedPatientId!)}>{t('openRecord', lang)}<span className="sr-only"> {l.name}</span></button>
+          )}
+          {canChange && l.guardian && !l.reverse && !l.consentMethod && mode === 'none' && (
+            <button type="button" className="btn" onClick={() => setMode('consent')}>{t('recordConsent', lang)}<span className="sr-only"> {l.name}</span></button>
+          )}
+          {canChange && mode === 'none' && (
+            <button type="button" className="btn ghost" onClick={() => setMode('end')}>{t('endLink', lang)}<span className="sr-only"> {l.name}</span></button>
+          )}
+        </div>
+      </div>
+      {mode === 'consent' && (
+        <div className="form">
+          <ConsentFields lang={lang} consent={consent} idChecked={idChecked} name={`consent-${l.id}`} onConsent={setConsent} onIdChecked={setIdChecked} />
+          {error && <p role="alert" className="notice">{error}</p>}
+          <div className="actions">
+            <button type="button" className="btn primary" disabled={busy || !consent}
+              onClick={() => {
+                if (!idChecked) { setError(t('errIdCheck', lang)); return; }
+                void run(() => recordGuardianConsent(patientId, l.id, { method: consent as 'SIGNED_FORM', identityChecked: true }), t('consentSaved', lang));
+              }}>{t('recordConsent', lang)}</button>
+            <button type="button" className="btn ghost" onClick={() => setMode('none')}>{t('cancel', lang)}</button>
+          </div>
+        </div>
+      )}
+      {mode === 'end' && (
+        <div className="form">
+          <Text id={`end-${l.id}`} label={t('endReason', lang)} value={reason} onChange={setReason} required lang={lang} />
+          {error && <p role="alert" className="notice">{error}</p>}
+          <div className="actions">
+            <button type="button" className="btn primary" disabled={busy || !reason.trim()}
+              onClick={() => void run(() => endPatientLink(patientId, l.id, { reason: reason.trim() }), t('linkEnded', lang))}>{t('confirmEnd', lang)}</button>
+            <button type="button" className="btn ghost" onClick={() => setMode('none')}>{t('cancel', lang)}</button>
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function AddLinkForm({ lang, p, onCancel, onDone }: { lang: Lang; p: PatientDetail; onCancel: () => void; onDone: () => void }) {
+  const [byName, setByName] = useState(false);
+  const [query, setQuery] = useState('');
+  const [person, setPerson] = useState<PatientSummary | null>(null);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [kin, setKin] = useState<Kin>(p.minor ? 'MOTHER' : 'RELATIVE');
+  const [guardian, setGuardian] = useState(!!p.guardianMissing);
+  const [consent, setConsent] = useState<Consent>('');
+  const [idChecked, setIdChecked] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (byName ? !name.trim() : !person) { setError(t('errLinkPerson', lang)); return; }
+    if (phone.trim() && !validMobile(phone)) { setError(t('errPhone', lang)); return; }
+    const withConsent = guardian && consent;
+    if (withConsent && !idChecked) { setError(t('errIdCheck', lang)); return; }
+    const body: NewLink = {
+      ...(byName ? { name: name.trim() } : { relatedPatientId: person!.id }),
+      phone: phone.trim() || undefined, relation: kin, guardian,
+      ...(withConsent ? { consentMethod: consent, identityChecked: true } : {}),
+    };
+    setBusy(true); setError(null);
+    try { await addPatientLink(p.id, body); onDone(); } catch (err) { setError(problemText(err, lang)); setBusy(false); }
+  };
+
+  return (
+    <form className="form" onSubmit={submit} noValidate aria-label={t('addLink', lang)}>
+      <fieldset className="choices">
+        <legend>{t('linkWho', lang)}</legend>
+        <label className="choice"><input type="radio" name="link-who" checked={!byName} onChange={() => setByName(false)} /> {t('linkExisting', lang)}</label>
+        <label className="choice"><input type="radio" name="link-who" checked={byName} onChange={() => setByName(true)} /> {t('linkByName', lang)}</label>
+      </fieldset>
+      {!byName && (person ? (
+        <div className="picked">
+          <span><strong>{person.fullName}</strong> · {person.number}</span>
+          <button type="button" className="btn ghost" onClick={() => setPerson(null)}>{t('change', lang)}</button>
+        </div>
+      ) : (
+        <PatientSearch lang={lang} query={query} setQuery={setQuery} label={t('findPerson', lang)} filter={(x) => x.id !== p.id && !x.unknown}
+          action={(x) => <button type="button" className="btn" onClick={() => setPerson(x)}>{t('chooseThis', lang)}<span className="sr-only"> {x.fullName}</span></button>} />
+      ))}
+      {byName && <Text id="link-name" label={t('personName', lang)} value={name} onChange={setName} required lang={lang} autoComplete="off" />}
+      <Text id="link-phone" label={t('personMobile', lang)} type="tel" inputMode="tel" value={phone} onChange={setPhone} lang={lang} autoComplete="off" />
+      <KinSelect lang={lang} id="link-kin" value={kin} onChange={setKin} />
+      {p.needsGuardian && (
+        <label className="choice">
+          <input type="checkbox" checked={guardian} onChange={(e) => setGuardian(e.target.checked)} /> {t('isGuardian', lang)}
+        </label>
+      )}
+      {guardian && <ConsentFields lang={lang} consent={consent} idChecked={idChecked} name="link-consent" onConsent={setConsent} onIdChecked={setIdChecked} />}
+      {error && <p role="alert" className="notice">{error}</p>}
+      <div className="actions">
+        <button className="btn primary" type="submit" disabled={busy}>{t(busy ? 'saving' : 'saveLink', lang)}</button>
+        <button className="btn ghost" type="button" onClick={onCancel}>{t('cancel', lang)}</button>
+      </div>
+    </form>
   );
 }
 
@@ -470,6 +720,7 @@ function EditForm({ lang, patient, onCancel, onDone, onReload }: {
       <SexChoice lang={lang} value={f.sex} onChange={(sex) => set({ sex })} />
       <BirthFields lang={lang} f={f} set={set} />
       <ContactFields lang={lang} f={f} set={set} />
+      <CapacityFields lang={lang} f={f} set={set} />
       {error && <p role="alert" className="notice" tabIndex={-1} ref={errorRef}>{error}</p>}
       <div className="actions">
         <button className="btn primary" type="submit" disabled={busy}>{t(busy ? 'saving' : 'save', lang)}</button>

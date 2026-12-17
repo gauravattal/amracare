@@ -4,6 +4,7 @@
 #   DEV-008 audit logs are append-only, partitioned and tenant-isolated
 #   every later tenant table (notifications, idempotency keys, number series) is tenant-isolated
 #   DEV-022 a verified phone (app.patient_phone) reads only its own records, and never writes
+#   DEV-023 a child's record is read only through a consented guardian link, never by the phone it carries
 # Needs PGHOST/PGPORT and a superuser in PGUSER; the roles from infra/db-init.sql use password "amracare".
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -47,3 +48,7 @@ got=$(app -At -f patient_phone_check.sql | grep -E '^[0-9]+$' | tr '\n' ' ')
 app -c "BEGIN; SET LOCAL app.patient_phone='+919800000001'; INSERT INTO patient(id,tenant_id,mrn,full_name,phone) VALUES (gen_random_uuid(),'00000000-0000-7000-8000-00000000000a','X-2','x','+919800000001'); COMMIT;" 2>/dev/null \
   && fail "a verified phone could insert a patient"
 echo "ok  patient-app phone access reads only matching rows, never writes (DEV-022)"
+
+got=$(app -At -f guardian_check.sql | grep -E '^[0-9]+$' | tr '\n' ' ')
+[ "$got" = "2 1 1 1 0 0 " ] || fail "guardian proxy access: $got (want 2 1 1 1 0 0)"
+echo "ok  children are read in the app only through consented guardian links (DEV-023)"

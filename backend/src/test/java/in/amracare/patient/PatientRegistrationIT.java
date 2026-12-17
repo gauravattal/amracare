@@ -129,6 +129,9 @@ class PatientRegistrationIT extends DatabaseIT {
         var mother = person("Vandana Gulhane", "FEMALE", 41, "+91 98000 22001"); mother.put("phoneRelation", "SPOUSE");
         var m = registered(mother);
         var child = person("Aarav Gulhane", "MALE", 9, "9800022001"); child.put("phoneRelation", "PARENT");
+        // since DEV-023 a child appears in the app only through a guardian link (EC-07)
+        child.put("guardian", Map.of("relatedPatientId", father.get("id").asString(), "relation", "FATHER", "guardian", true,
+            "consentMethod", "SIGNED_FORM", "identityChecked", true));
         var c = registered(child);
         assertThat(Set.of(father.get("number").asString(), m.get("number").asString(), c.get("number").asString())).hasSize(3);
 

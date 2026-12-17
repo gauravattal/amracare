@@ -35,9 +35,16 @@ test('patient: mobile number + WhatsApp code → tokens → /api/patient/me; ref
   const body = await me.json();
   expect(body.phone).toBe(phone);
   // EC-01 (DEV-022): every seeded record on this number is a profile, with its hospital and patient number.
-  const family = seed().people.filter((p) => p.phone === phone).map((p) => p.fullName).sort();
-  expect(family.length).toBeGreaterThan(0);
-  expect(body.profiles.map((p: { name: string }) => p.name).sort()).toEqual(family);
+  // EC-07 (DEV-023): children appear through the guardian link the seed gives them to the adult owning the number.
+  const today = new Date();
+  const child = (birth: string | number[]) => {   // the export writes "2019-03-02" (or [2019, 3, 2])
+    const [y, m, d] = Array.isArray(birth) ? birth : birth.split('-').map(Number);
+    return new Date(y + 18, m - 1, d) > today;
+  };
+  const onPhone = seed().people.filter((p) => p.phone === phone && !p.unknown);
+  const expected = Object.fromEntries(onPhone.map((p) => [p.fullName, child(p.birthDate) ? 'GUARDIAN' : 'SELF']));
+  expect(Object.values(expected)).toContain('SELF');
+  expect(Object.fromEntries(body.profiles.map((p: { name: string; access: string }) => [p.name, p.access]))).toEqual(expected);
   for (const p of body.profiles) expect(p).toMatchObject({ self: false, hospital: 'Shree Sai Hospital (demo)', number: expect.stringMatching(/^SSH1\//) });
   // A patient token never opens staff endpoints.
   expect((await http.get(`${WEB}/api/me`, { headers: { Authorization: `Bearer ${tokens.access_token}` } })).status()).toBe(401);

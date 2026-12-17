@@ -65,6 +65,8 @@ public class Seeder {
         List<SyntheticPeople.Person> people =
             SyntheticPeople.generate(props.patientCount(), props.seed(), LocalDate.of(2026, 12, 1));
         int added = addPatients(people, before);
+        int links = addGuardianLinks();
+        log.info("seed: {} guardian links added", links);
         int staff = 0;
         List<String> patientPhones = List.of();
         if (props.keycloakSet()) {
@@ -154,6 +156,31 @@ public class Seeder {
             added += batch.size();
         }
         return added;
+    }
+
+    /**
+     * DEV-023 (EC-07): every child with a phone gets a guardian link, with consent recorded, to the adult who owns that
+     * number (phone_relation SELF), so the parent's patient-app login shows the children. Plain SQL over what is in
+     * the database, so it also works on a database seeded before links existed, and is safe to run again.
+     */
+    private int addGuardianLinks() {
+        return tx.execute(st -> {
+            TenantScope.apply(jdbc, DemoHospital.TENANT);
+            return jdbc.sql("""
+                INSERT INTO patient_link (id, tenant_id, patient_id, related_patient_id, name, phone, relation, guardian,
+                                          consent_method, identity_checked, consent_at, consent_by, created_by)
+                SELECT gen_random_uuid(), c.tenant_id, c.id, g.id, g.full_name, g.phone,
+                       CASE g.sex WHEN 'FEMALE' THEN 'MOTHER' WHEN 'MALE' THEN 'FATHER' ELSE 'PARENT' END,
+                       true, 'SIGNED_FORM', true, now(), 'seed', 'seed'
+                  FROM patient c
+                  JOIN LATERAL (SELECT g.* FROM patient g
+                                 WHERE g.phone = c.phone AND g.phone_relation = 'SELF' AND NOT g.unknown
+                                   AND g.birth_date <= current_date - interval '18 years'
+                                 ORDER BY g.mrn LIMIT 1) g ON true
+                 WHERE c.phone IS NOT NULL AND NOT c.unknown AND c.birth_date > current_date - interval '18 years'
+                   AND NOT EXISTS (SELECT 1 FROM patient_link l WHERE l.patient_id = c.id AND l.guardian)""")
+                .update();
+        });
     }
 
     /** First adult with a number owns it; children's phone is a parent's; other adults share a spouse's. */

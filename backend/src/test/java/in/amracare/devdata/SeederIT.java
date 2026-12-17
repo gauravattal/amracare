@@ -48,6 +48,14 @@ class SeederIT extends DatabaseIT {
         assertThat(inDemo(() -> jdbc.sql("SELECT count(*) FROM patient WHERE unknown AND mrn NOT LIKE 'TMP1/%'").query(Integer.class).single())).isZero();
         assertThat(inDemo(() -> jdbc.sql("SELECT count(*) FROM patient WHERE phone IS NOT NULL AND phone_relation IS NULL").query(Integer.class).single())).isZero();
         assertThat(inDemo(() -> jdbc.sql("SELECT count(*) FROM number_series_config").query(Integer.class).single())).isEqualTo(4);
+        // DEV-023: every child with a phone has a consented guardian link to the adult who owns the number.
+        assertThat(inDemo(() -> jdbc.sql("""
+            SELECT count(*) FROM patient c WHERE c.phone IS NOT NULL AND NOT c.unknown
+               AND c.birth_date > current_date - interval '18 years'
+               AND NOT EXISTS (SELECT 1 FROM patient_link l WHERE l.patient_id = c.id AND l.guardian AND l.consent_method IS NOT NULL)
+               AND EXISTS (SELECT 1 FROM patient g WHERE g.phone = c.phone AND g.phone_relation = 'SELF'
+                             AND g.birth_date <= current_date - interval '18 years')""").query(Integer.class).single())).isZero();
+        assertThat(this.<Integer>inDemo(() -> jdbc.sql("SELECT count(*) FROM patient_link WHERE guardian").query(Integer.class).single())).isPositive();
         // Row-level security still holds: another hospital sees none of them.
         Integer seenByOther = new TransactionTemplate(txm).execute(s -> {
             TenantScope.apply(jdbc, in.amracare.support.TestData.TENANT_A);

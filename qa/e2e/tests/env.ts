@@ -20,7 +20,7 @@ export interface SeedExport {
   staffLogins: string[];
   staffPhones: string[];
   patientLoginPhones: string[];
-  people: { fullName: string; phone: string | null; minor: boolean; unknown: boolean; script: string }[];
+  people: { fullName: string; phone: string | null; minor: boolean; unknown: boolean; script: string; birthDate: string | number[] }[];
 }
 export const seed = (): SeedExport =>
   JSON.parse(readFileSync(process.env.SEED_EXPORT ?? '../../infra/ci-env/.work/seed.json', 'utf8'));

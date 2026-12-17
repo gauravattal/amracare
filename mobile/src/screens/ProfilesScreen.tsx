@@ -21,7 +21,8 @@ export function ProfilesScreen({ me }: { me: PatientMeResponse }) {
             <Pressable
               key={p.id}
               accessibilityRole="button"
-              accessibilityLabel={[name, p.self ? t('you', lang) : '', detail].filter(Boolean).join(', ')}
+              accessibilityLabel={[name, p.self ? t('you', lang) : '', p.access === 'GUARDIAN' ? t('asGuardian', lang) : '', detail]
+                .filter(Boolean).join(', ')}
               onPress={() => void chooseProfile(p.id)}
               style={({ pressed }) => [s.row, pressed && s.pressed]}
             >
@@ -29,6 +30,7 @@ export function ProfilesScreen({ me }: { me: PatientMeResponse }) {
               <View style={s.rowText}>
                 <Text style={s.name}>{name}</Text>
                 {p.self && <Text style={s.tag}>{t('you', lang)}</Text>}
+                {p.access === 'GUARDIAN' && <Text style={s.tag}>{t('asGuardian', lang)}</Text>}
                 {detail !== '' && <Text style={s.tag}>{detail}</Text>}
               </View>
             </Pressable>

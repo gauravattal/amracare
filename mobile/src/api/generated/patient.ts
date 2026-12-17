@@ -6,7 +6,16 @@
  * OpenAPI spec version: v1
  */
 import { apiFetch } from '../client';
+export type ProfileAccess = typeof ProfileAccess[keyof typeof ProfileAccess];
+
+
+export const ProfileAccess = {
+  SELF: 'SELF',
+  GUARDIAN: 'GUARDIAN',
+} as const;
+
 export interface Profile {
+  access?: ProfileAccess;
   hospital?: string;
   id: string;
   name?: string;

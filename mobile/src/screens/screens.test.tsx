@@ -69,6 +69,14 @@ describe('profile picker', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Aarav Gulhane, Shree Sai Hospital · SSH1/2627/000013' }));
     expect(s.chooseProfile).toHaveBeenCalledWith('p-3');
   });
+  it('EC-07: a child reached as guardian says so (DEV-023)', async () => {
+    const kid = { id: 'p-3', name: 'Aarav Gulhane', self: false, hospital: 'Shree Sai Hospital', number: 'SSH1/2627/000013', access: 'GUARDIAN' as const };
+    const dad = { id: 'p-1', name: 'Prakash Gulhane', self: false, hospital: 'Shree Sai Hospital', number: 'SSH1/2627/000011', access: 'SELF' as const };
+    const s = session({ kind: 'ready', me: me([dad, kid]), profile: null });
+    await show(s, <ProfilesScreen me={me([dad, kid])} />);
+    expect(screen.getByRole('button', { name: 'Aarav Gulhane, You are the guardian, Shree Sai Hospital · SSH1/2627/000013' })).toBeOnTheScreen();
+    expect(screen.getAllByText('You are the guardian')).toHaveLength(1);
+  });
   it('a profile without a name still shows', async () => {
     const nameless = { id: 'u1', self: true };
     await show(session({ kind: 'ready', me: me([nameless]), profile: null }), <ProfilesScreen me={me([nameless])} />);

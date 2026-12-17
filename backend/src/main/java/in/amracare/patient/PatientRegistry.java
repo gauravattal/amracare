@@ -34,10 +34,15 @@ public class PatientRegistry {
     private final JdbcClient jdbc;
     private final NumberSeries numbers;
     private final AuditLog audit;
+    private final PatientLinks links;
 
-    PatientRegistry(JdbcClient jdbc, NumberSeries numbers, AuditLog audit) {
-        this.jdbc = jdbc; this.numbers = numbers; this.audit = audit;
+    PatientRegistry(JdbcClient jdbc, NumberSeries numbers, AuditLog audit, PatientLinks links) {
+        this.jdbc = jdbc; this.numbers = numbers; this.audit = audit; this.links = links;
     }
+
+    /** Every read of patient rows: the row plus whether it has an active guardian link (DEV-023). */
+    private static final String ROW =
+        "p.*, EXISTS (SELECT 1 FROM patient_link gl WHERE gl.patient_id = p.id AND gl.guardian AND gl.ended_at IS NULL) AS has_guardian";
 
     // ---------------------------------------------------------------- register
 
@@ -69,6 +74,9 @@ public class PatientRegistry {
         if (phone != null && relation == null) relation = PhoneRelation.SELF;
         if (phone == null) relation = null;
 
+        boolean lacksCapacity = PatientDtos.yes(in.lacksCapacity()) && !unknown;
+        String capacityNote = capacityNote(lacksCapacity, in.capacityNote());
+
         if (!unknown && mother == null && !PatientDtos.yes(in.confirmedNew())) {
             var dupes = duplicatesInScope(name, in.sex(), birth, phone);
             if (!dupes.isEmpty())
@@ -80,9 +88,10 @@ public class PatientRegistry {
         UUID id = Ids.newId();
         jdbc.sql("""
             INSERT INTO patient (id, tenant_id, mrn, full_name, sex, birth_date, birth_date_estimated, phone, phone_relation,
-                                 locality, preferred_language, allergies, unknown, newborn_of, registered_facility_id)
+                                 locality, preferred_language, allergies, unknown, newborn_of, registered_facility_id,
+                                 lacks_capacity, capacity_note)
             VALUES (:id, :tenant, :mrn, :name, :sex, :birth, :estimated, :phone, :relation, :locality, :lang, :allergies,
-                    :unknown, :mother, :facility)""")
+                    :unknown, :mother, :facility, :lacks, :note)""")
             .param("id", id).param("tenant", user.tenantId()).param("mrn", number).param("name", name)
             .param("sex", in.sex().name()).param("birth", birth.date()).param("estimated", birth.estimated())
             .param("phone", phone).param("relation", relation == null ? null : relation.name())
@@ -90,9 +99,17 @@ public class PatientRegistry {
             .param("lang", (in.preferredLanguage() == null ? Language.mr : in.preferredLanguage()).name())
             .param("allergies", allergies(in.allergies())).param("unknown", unknown)
             .param("mother", mother == null ? null : mother.id()).param("facility", facility)
+            .param("lacks", lacksCapacity).param("note", capacityNote)
             .update();
         audit.record("patient.registered", "patient", id, facility,
-            Map.of("number", number, "unknown", unknown, "newborn", mother != null, "confirmedNew", PatientDtos.yes(in.confirmedNew())));
+            Map.of("number", number, "unknown", unknown, "newborn", mother != null, "confirmedNew", PatientDtos.yes(in.confirmedNew()),
+                "lacksCapacity", lacksCapacity));
+        // EC-07: the guardian given on the form, or for a newborn the mother (her consent can be recorded later).
+        NewLink guardian = in.guardian();
+        if (guardian == null && mother != null)
+            guardian = new NewLink(mother.id(), null, null, Relation.MOTHER, !mother.needsGuardian(today), null, null, null);
+        // (a mother who is herself a child is linked as family; her own guardian then decides)
+        if (guardian != null && !unknown) links.addInScope(user, facility, id, guardian);
         return detail(row(id).orElseThrow(), today);
     }
 
@@ -110,8 +127,8 @@ public class PatientRegistry {
 
     private List<PatientSummary> duplicatesInScope(String name, Sex sex, Birth birth, String phone) {
         LocalDate today = LocalDate.now(IST);
-        var rows = jdbc.sql("""
-            SELECT p.*, similarity(p.name_key, amracare_name_key(:name)) AS score
+        var rows = jdbc.sql("SELECT " + ROW + """
+            , similarity(p.name_key, amracare_name_key(:name)) AS score
               FROM patient p
              WHERE p.merged_into IS NULL AND NOT p.unknown
                AND (p.name_key % amracare_name_key(:name) OR (CAST(:phone AS text) IS NOT NULL AND p.phone = :phone))
@@ -151,14 +168,14 @@ public class PatientRegistry {
         String digits = q.replaceAll("[\\s\\-+()]", "");
         List<Row> rows;
         if (digits.matches("\\d{10,12}") && IndianMobile.parse(q).isPresent()) {
-            rows = jdbc.sql("SELECT * FROM patient WHERE phone = ? AND merged_into IS NULL ORDER BY birth_date NULLS LAST, full_name LIMIT ?")
+            rows = jdbc.sql("SELECT " + ROW + " FROM patient p WHERE phone = ? AND merged_into IS NULL ORDER BY birth_date NULLS LAST, full_name LIMIT ?")
                 .params(IndianMobile.parse(q).get().e164(), max).query((rs, n) -> Row.of(rs)).list();
         } else if (q.contains("/") || q.matches("(?i)[a-z]{1,4}\\d.*")) {
-            rows = jdbc.sql("SELECT * FROM patient WHERE upper(mrn) LIKE upper(?) || '%' AND merged_into IS NULL ORDER BY mrn LIMIT ?")
+            rows = jdbc.sql("SELECT " + ROW + " FROM patient p WHERE upper(mrn) LIKE upper(?) || '%' AND merged_into IS NULL ORDER BY mrn LIMIT ?")
                 .params(q, max).query((rs, n) -> Row.of(rs)).list();
         } else {
-            rows = jdbc.sql("""
-                SELECT p.*, greatest(similarity(p.name_key, k.k), word_similarity(k.k, p.name_key),
+            rows = jdbc.sql("SELECT " + ROW + """
+                , greatest(similarity(p.name_key, k.k), word_similarity(k.k, p.name_key),
                                      CASE WHEN p.full_name ILIKE '%' || :q || '%' THEN 1 ELSE 0 END) AS score
                   FROM patient p, (SELECT amracare_name_key(:q) AS k) k
                  WHERE p.merged_into IS NULL
@@ -190,19 +207,27 @@ public class PatientRegistry {
         String phone = phone(in.phone());
         PhoneRelation relation = phone == null ? null : in.phoneRelation() == null ? PhoneRelation.SELF : in.phoneRelation();
         String name = clean(in.fullName());
+        boolean lacksCapacity = in.lacksCapacity() == null ? before.lacksCapacity() : in.lacksCapacity();
+        String capacityNote = in.lacksCapacity() == null && in.capacityNote() == null ? before.capacityNote()
+            : capacityNote(lacksCapacity, in.capacityNote() == null ? before.capacityNote() : in.capacityNote());
         int n = jdbc.sql("""
             UPDATE patient SET full_name = :name, sex = :sex, birth_date = :birth, birth_date_estimated = :estimated,
                    phone = :phone, phone_relation = :relation, locality = :locality, preferred_language = :lang,
-                   allergies = :allergies, unknown = false, updated_at = now(), version = version + 1
+                   allergies = :allergies, unknown = false, lacks_capacity = :lacks, capacity_note = :note,
+                   updated_at = now(), version = version + 1
              WHERE id = :id AND version = :version""")
             .param("name", name).param("sex", in.sex().name()).param("birth", birth.date()).param("estimated", birth.estimated())
             .param("phone", phone).param("relation", relation == null ? null : relation.name())
             .param("locality", blank(in.locality()) ? null : clean(in.locality())).param("lang", in.preferredLanguage().name())
-            .param("allergies", allergies(in.allergies())).param("id", id).param("version", in.version()).update();
+            .param("allergies", allergies(in.allergies())).param("lacks", lacksCapacity).param("note", capacityNote)
+            .param("id", id).param("version", in.version()).update();
         if (n == 0) throw stale();
         Row after = row(id).orElseThrow();
         audit.record(before.unknown() ? "patient.identified" : "patient.updated", "patient", id, facility,
             Map.of("changed", changed(before, after)));
+        if (before.lacksCapacity() != after.lacksCapacity())
+            audit.record("patient.capacity.changed", "patient", id, facility,
+                Map.of("lacksCapacity", after.lacksCapacity(), "note", Objects.toString(after.capacityNote(), "")));
         return detail(after, today);
     }
 
@@ -257,7 +282,10 @@ public class PatientRegistry {
 
     record Row(UUID id, String mrn, String fullName, Sex sex, LocalDate birthDate, boolean estimated, String phone,
                PhoneRelation relation, String locality, Language language, List<String> allergies, boolean unknown,
-               UUID newbornOf, UUID mergedInto, Instant createdAt, int version) {
+               UUID newbornOf, UUID mergedInto, Instant createdAt, int version, boolean lacksCapacity,
+               String capacityNote, boolean hasGuardian) {
+        boolean minor(LocalDate today) { return birthDate != null && birthDate.isAfter(today.minusYears(PatientLinks.ADULT_AGE)); }
+        boolean needsGuardian(LocalDate today) { return !unknown && (lacksCapacity || minor(today)); }
         static Row of(ResultSet rs) throws SQLException {
             String sex = rs.getString("sex"), rel = rs.getString("phone_relation");
             java.sql.Array a = rs.getArray("allergies");
@@ -267,12 +295,13 @@ public class PatientRegistry {
                 rs.getString("locality"), Language.valueOf(rs.getString("preferred_language")),
                 a == null ? List.of() : List.of((String[]) a.getArray()), rs.getBoolean("unknown"),
                 rs.getObject("newborn_of", UUID.class), rs.getObject("merged_into", UUID.class),
-                rs.getTimestamp("created_at").toInstant(), rs.getInt("version"));
+                rs.getTimestamp("created_at").toInstant(), rs.getInt("version"), rs.getBoolean("lacks_capacity"),
+                rs.getString("capacity_note"), rs.getBoolean("has_guardian"));
         }
     }
 
     private Optional<Row> row(UUID id) {
-        return jdbc.sql("SELECT * FROM patient WHERE id = ?").param(id).query((rs, n) -> Row.of(rs)).optional();
+        return jdbc.sql("SELECT " + ROW + " FROM patient p WHERE id = ?").param(id).query((rs, n) -> Row.of(rs)).optional();
     }
 
     static Integer age(LocalDate birth, LocalDate today) {
@@ -281,13 +310,14 @@ public class PatientRegistry {
 
     private static PatientSummary summary(Row r, LocalDate today, List<String> reasons) {
         return new PatientSummary(r.id(), r.mrn(), r.fullName(), r.sex(), age(r.birthDate(), today), r.estimated(),
-            r.phone(), r.locality(), r.unknown(), r.newbornOf() != null, reasons);
+            r.phone(), r.locality(), r.unknown(), r.newbornOf() != null, reasons, r.needsGuardian(today) && !r.hasGuardian());
     }
 
     private static PatientDetail detail(Row r, LocalDate today) {
         return new PatientDetail(r.id(), r.mrn(), r.fullName(), r.sex(), r.birthDate(), r.estimated(), age(r.birthDate(), today),
             r.phone(), r.relation(), r.locality(), r.language(), r.allergies(), r.unknown(), r.newbornOf(), r.mergedInto(),
-            r.createdAt(), r.version());
+            r.createdAt(), r.version(), r.minor(today), r.lacksCapacity(), r.capacityNote(), r.needsGuardian(today),
+            r.needsGuardian(today) && !r.hasGuardian());
     }
 
     /** EC-05: an age alone becomes 1 January of the estimated birth year, marked estimated. */
@@ -299,6 +329,13 @@ public class PatientRegistry {
         }
         if (age != null) return new Birth(LocalDate.of(today.getYear() - age, 1, 1), true);
         throw new UserError("birth-required", "Enter the date of birth, or the age if the date is not known.");
+    }
+
+    /** EC-07: marking a patient as unable to decide needs a short reason (who said so, why). */
+    static String capacityNote(boolean lacks, String note) {
+        if (!lacks) return null;
+        if (blank(note)) throw new UserError("capacity-note-required", "Say briefly why the patient cannot decide (and who assessed it).");
+        return clean(note);
     }
 
     static String unknownName(Sex sex, int age) {

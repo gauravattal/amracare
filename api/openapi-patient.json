@@ -153,6 +153,10 @@
       "Profile" : {
         "type" : "object",
         "properties" : {
+          "access" : {
+            "type" : "string",
+            "enum" : [ "SELF", "GUARDIAN" ]
+          },
           "hospital" : {
             "type" : "string"
           },

@@ -118,6 +118,12 @@ input[type="text"], input[type="search"], input[type="tel"], input[type="date"],
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; }
 .panel { margin-top: 1.25rem; padding: 1rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); display: grid; gap: 0.75rem; max-width: 46rem; }
+.group { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem 1rem 1rem; display: grid; gap: 0.75rem; margin: 0; }
+.group legend { font-weight: 600; padding: 0 0.25rem; }
+h3.plain { color: var(--navy); }
+.results li.stack { display: grid; gap: 0.5rem; }
+.results li.stack .row-between { margin: 0; }
+.results li .actions { flex-wrap: wrap; justify-content: flex-end; }
 .panel summary { cursor: pointer; font-weight: 600; min-height: var(--tap); display: flex; align-items: center; }
 
 @media (max-width: 760px) {

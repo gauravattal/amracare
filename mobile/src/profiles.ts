@@ -1,6 +1,7 @@
 // DEV-015: the profile picker. One mobile number can hold several people (a parent and children, say). Since DEV-022
 // the server returns every hospital record carrying the verified number (EC-01), each with its hospital and patient
-// number; with no record yet, only the account holder (self).
+// number; with no record yet, only the account holder (self). Since DEV-023 children and patients who cannot decide
+// appear only through a guardian link with this number (access GUARDIAN, shown as "You are the guardian").
 import type { Profile } from './api/generated/patient';
 import { KEYS, storage } from './storage';
 

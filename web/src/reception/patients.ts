@@ -1,7 +1,7 @@
 // DEV-022 Reception: the form rules, kept apart from the screen so they are easy to test (patients.test.ts).
 // The server checks everything again; these only give the receptionist a quick, translated answer.
 import { ApiProblem } from '../api/client';
-import type { NewPatient, PatientDetail, PatientSummary, PatientUpdate } from '../api/generated/amracare';
+import type { NewLink, NewPatient, PatientDetail, PatientSummary, PatientUpdate } from '../api/generated/amracare';
 import type { Key, Lang } from '../i18n';
 import { t } from '../i18n';
 
@@ -10,6 +10,13 @@ export type Sex = 'MALE' | 'FEMALE' | 'OTHER' | 'UNKNOWN';
 export type Relation = 'SELF' | 'PARENT' | 'SPOUSE' | 'CHILD' | 'RELATIVE' | 'OTHER';
 export const SEXES: readonly Sex[] = ['FEMALE', 'MALE', 'OTHER', 'UNKNOWN'];
 export const RELATIONS: readonly Relation[] = ['SELF', 'PARENT', 'SPOUSE', 'CHILD', 'RELATIVE', 'OTHER'];
+/** DEV-023: "<person> is the patient's <kin>" (server enum Relation). */
+export type Kin = NewLink['relation'];
+export const KINS: readonly Kin[] = ['MOTHER', 'FATHER', 'PARENT', 'SPOUSE', 'CHILD', 'SIBLING', 'GRANDPARENT', 'GRANDCHILD',
+  'LEGAL_GUARDIAN', 'CAREGIVER', 'RELATIVE', 'OTHER'];
+export type Consent = '' | 'SIGNED_FORM' | 'VERBAL_WITNESSED';
+export const CONSENTS: readonly Consent[] = ['', 'SIGNED_FORM', 'VERBAL_WITNESSED'];
+export const ADULT_AGE = 18;
 
 export interface PatientForm {
   mode: Mode;
@@ -25,11 +32,20 @@ export interface PatientForm {
   allergies: string;     // comma separated
   mother: PatientSummary | null;
   confirmedNew: boolean;
+  // DEV-023 (EC-07)
+  lacksCapacity: boolean;
+  capacityNote: string;
+  guardianName: string;
+  guardianPhone: string;
+  guardianKin: Kin;
+  consent: Consent;
+  idChecked: boolean;
 }
 
 export const emptyForm = (language: Lang = 'mr'): PatientForm => ({
   mode: 'regular', fullName: '', sex: '', onlyAge: false, dateOfBirth: '', age: '', phone: '', phoneRelation: 'SELF',
   locality: '', language, allergies: '', mother: null, confirmedNew: false,
+  lacksCapacity: false, capacityNote: '', guardianName: '', guardianPhone: '', guardianKin: 'MOTHER', consent: '', idChecked: false,
 });
 
 export function formFrom(p: PatientDetail): PatientForm {
@@ -44,7 +60,40 @@ export function formFrom(p: PatientDetail): PatientForm {
     phoneRelation: (p.phoneRelation ?? 'SELF') as Relation,
     locality: p.locality ?? '',
     allergies: (p.allergies ?? []).join(', '),
+    lacksCapacity: !!p.lacksCapacity,
+    capacityNote: p.capacityNote ?? '',
   };
+}
+
+/** Age in whole years from the form (date of birth or age), or null when neither is filled in. */
+export function formAge(f: PatientForm, today = new Date()): number | null {
+  if (f.mode === 'newborn') return 0;
+  if (f.mode === 'unknown' || f.onlyAge) return f.age.trim() === '' || Number.isNaN(Number(f.age)) ? null : Number(f.age);
+  if (!f.dateOfBirth) return null;
+  const [y, m, d] = f.dateOfBirth.split('-').map(Number);
+  let age = today.getFullYear() - y;
+  if (today.getMonth() + 1 < m || (today.getMonth() + 1 === m && today.getDate() < d)) age--;
+  return age;
+}
+
+/** EC-07: a child or a patient who cannot decide gets the guardian section on the form. Unknown patients do not. */
+export function formNeedsGuardian(f: PatientForm, today = new Date()): boolean {
+  if (f.mode === 'unknown') return false;
+  if (f.lacksCapacity) return true;
+  const age = formAge(f, today);
+  return age != null && age < ADULT_AGE;
+}
+
+/** The guardian link sent with a registration, or undefined (none given; for a newborn the server links the mother). */
+export function guardianFrom(f: PatientForm, today = new Date()): NewLink | undefined {
+  const consent = f.consent ? { consentMethod: f.consent, identityChecked: f.idChecked } : {};
+  if (f.mode === 'newborn') {
+    if (!f.mother || !f.consent || (f.mother.ageYears ?? ADULT_AGE) < ADULT_AGE) return undefined;
+    return { relatedPatientId: f.mother.id, relation: 'MOTHER', guardian: true, ...consent };
+  }
+  if (!formNeedsGuardian(f, today) || !f.guardianName.trim()) return undefined;
+  const phone = f.guardianPhone.trim() || (f.phoneRelation !== 'SELF' ? f.phone.trim() : '');
+  return { name: f.guardianName.trim(), phone: phone || undefined, relation: f.guardianKin, guardian: true, ...consent };
 }
 
 /** +919800011001 → 98000 11001, the way it is said and written at the counter. */
@@ -71,6 +120,9 @@ export function formError(f: PatientForm, needsConfirm: boolean): Key | null {
   if (f.mode === 'unknown' && !ageOk) return 'errAgeRequired';
   if (f.mode === 'regular' && (f.onlyAge ? !ageOk : !f.dateOfBirth)) return 'errBirthRequired';
   if (f.mode !== 'unknown' && f.phone.trim() && !validMobile(f.phone)) return 'errPhone';
+  if (f.mode !== 'unknown' && f.lacksCapacity && !f.capacityNote.trim()) return 'errCapacityNote';
+  if (f.guardianPhone.trim() && !validMobile(f.guardianPhone)) return 'errPhone';
+  if (f.consent && !f.idChecked) return 'errIdCheck';
   if (needsConfirm && !f.confirmedNew) return 'errDuplicates';
   return null;
 }
@@ -87,11 +139,14 @@ export function toNewPatient(f: PatientForm): NewPatient {
     preferredLanguage: f.language,
     allergies: splitAllergies(f.allergies),
   };
-  if (f.mode === 'newborn') return { ...base, newbornOfId: f.mother?.id, phoneRelation: f.phone.trim() ? f.phoneRelation : undefined };
+  const guardian = guardianFrom(f);
+  if (f.mode === 'newborn') return { ...base, newbornOfId: f.mother?.id, phoneRelation: f.phone.trim() ? f.phoneRelation : undefined, guardian };
   return {
     ...base,
     ...(f.onlyAge ? { ageYears: Number(f.age) } : { dateOfBirth: f.dateOfBirth }),
     confirmedNew: f.confirmedNew || undefined,
+    ...(f.lacksCapacity ? { lacksCapacity: true, capacityNote: f.capacityNote.trim() } : {}),
+    guardian,
   };
 }
 
@@ -106,6 +161,8 @@ export function toUpdate(f: PatientForm, version: number): PatientUpdate {
     preferredLanguage: f.language,
     allergies: splitAllergies(f.allergies),
     version,
+    lacksCapacity: f.lacksCapacity,
+    capacityNote: f.lacksCapacity ? f.capacityNote.trim() : undefined,
   };
 }
 
@@ -137,6 +194,12 @@ const CODES: Record<string, Key> = {
   'changed-by-someone-else': 'errStale',
   'series-not-set-up': 'errSeries',
   forbidden: 'errForbidden',
+  'capacity-note-required': 'errCapacityNote',
+  'identity-not-checked': 'errIdCheck',
+  'link-person-required': 'errLinkPerson',
+  'guardian-not-needed': 'errGuardianNotNeeded',
+  'guardian-must-be-adult': 'errGuardianAdult',
+  'already-linked': 'errAlreadyLinked',
 };
 
 /** A translated message for an API error. The server's own English detail is used for codes we do not know. */
