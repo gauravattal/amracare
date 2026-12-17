@@ -1,0 +1,78 @@
+// DEV-027 on the real stack: an admin adds a one-off session for a new doctor covering the current time; the doctor's
+// login gives two demo patients tokens, calls the first, and the screen follows live (server-sent events through
+// Traefik) when another desk calls the next one over the API; a missed turn is put back and a call undone.
+import { expect, test } from '@playwright/test';
+import { seed, signIn, staffToken, WEB } from './env';
+
+/** India's date and time now plus some minutes, as "2027-01-04" and "21:05" (minutes floored to 5). */
+function ist(plusMinutes: number) {
+  const d = new Date(Date.now() + 5.5 * 3600_000 + plusMinutes * 60_000);
+  const iso = d.toISOString();
+  const m = Math.floor(d.getUTCMinutes() / 5) * 5;
+  return { date: iso.slice(0, 10), time: `${iso.slice(11, 13)}:${String(m).padStart(2, '0')}` };
+}
+
+test('the doctor runs a queue that updates live; another desk calling next shows at once', async ({ page }) => {
+  const s = seed();
+  const loginPhones = new Set(s.patientLoginPhones);
+  const [p1, p2] = s.people.filter((p) => p.phone && !p.minor && !p.unknown && p.script === 'LATIN' && !loginPhones.has(p.phone))
+    .filter((p, i, all) => all.findIndex((q) => q.phone === p.phone) === i).slice(10, 12);
+  const doctorName = `Dr. Queue E2E ${Date.now().toString(36)}`;
+
+  // admin: a new doctor and a one-off session from half an hour ago for three hours
+  await signIn(page, 'admin');
+  const admin = await staffToken(page);
+  const me = await (await page.request.get(`${WEB}/api/me`, { headers: { Authorization: `Bearer ${admin}` } })).json();
+  const branch = (me.facilities as { id: string; name: string }[]).find((f) => f.name === 'Main hospital, Rajapeth')!.id;
+  const h = { Authorization: `Bearer ${admin}`, 'X-Facility-Id': branch, 'Idempotency-Key': `e2e-${Date.now()}` };
+  const doc = await page.request.post(`${WEB}/api/doctors`, { headers: h, data: { fullName: doctorName, specialty: 'General Medicine' } });
+  expect(doc.status(), await doc.text()).toBe(201);
+  const nowIst = ist(0);
+  let from = ist(-30);
+  if (from.date !== nowIst.date) from = { date: nowIst.date, time: '00:00' };   // just after midnight: start today
+  const to = ist(150);
+  const extra = await page.request.post(`${WEB}/api/sessions/extra`, { headers: { ...h, 'Idempotency-Key': `e2e-x-${Date.now()}` },
+    data: { doctorId: (await doc.json()).id, facilityId: branch, date: from.date, start: from.time, end: to.time, slotMinutes: 10,
+      room: 'OPD 9', reason: 'e2e queue test' } });
+  expect(extra.status(), await extra.text()).toBe(201);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { name: 'Staff sign in' })).toBeVisible();
+
+  // doctor: the queue screen
+  await signIn(page, 'doctor');
+  await page.getByRole('navigation', { name: 'Menu' }).getByRole('link', { name: 'OPD queue' }).click();
+  await page.getByLabel('Branch', { exact: true }).selectOption({ label: 'Main hospital, Rajapeth' });
+  await page.getByRole('radio', { name: new RegExp(doctorName) }).check();
+  const now = page.locator('.now-serving');
+  await expect(now).toContainText('Nobody has been called yet.');
+  for (const p of [p1, p2]) {
+    const form = page.getByRole('form', { name: 'Give a token' });
+    await form.getByRole('searchbox', { name: 'Find the patient' }).fill(p.phone!.replace(/^\+91/, ''));
+    await form.getByRole('button', { name: `Choose ${p.fullName}` }).first().click();
+    await form.getByRole('button', { name: 'Give token' }).click();
+    await expect(page.getByRole('status').filter({ hasText: /^Token \d+ given\.$/ })).toBeVisible();
+  }
+  const waiting = page.getByRole('list', { name: /^Waiting/ });
+  await expect(waiting.locator(':scope > li')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Call next' }).click();
+  await expect(now).toContainText(p1.fullName);
+
+  // another desk calls the next patient through the API: the screen follows without a reload
+  const doctor = await staffToken(page);
+  const sessionKey = await (async () => {
+    const r = await page.request.get(`${WEB}/api/sessions?from=${from.date}&days=1`, { headers: { Authorization: `Bearer ${doctor}`, 'X-Facility-Id': branch } });
+    return ((await r.json()) as { key: string; doctorName: string }[]).find((x) => x.doctorName === doctorName)!.key;
+  })();
+  const q = await (await page.request.get(`${WEB}/api/queue?sessionKey=${encodeURIComponent(sessionKey)}`,
+    { headers: { Authorization: `Bearer ${doctor}`, 'X-Facility-Id': branch } })).json();
+  const other = await page.request.post(`${WEB}/api/queue/next`, { headers: { Authorization: `Bearer ${doctor}`, 'X-Facility-Id': branch,
+    'Idempotency-Key': `e2e-n-${Date.now()}` }, data: { sessionKey, version: q.version } });
+  expect(other.status(), await other.text()).toBe(200);
+  await expect(now).toContainText(p2.fullName, { timeout: 10_000 });   // live event, well before the 30-second reload
+
+  // missed turn: back in line; then undo brings the first patient back
+  await page.getByRole('button', { name: 'Patient not here' }).click();
+  await expect(waiting).toContainText('Missed turn, put back');
+  await page.getByRole('button', { name: 'Back: undo last call' }).click();
+  await expect(now).toContainText(p1.fullName);
+});

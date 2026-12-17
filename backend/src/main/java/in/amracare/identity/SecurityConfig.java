@@ -1,5 +1,6 @@
 package in.amracare.identity;
 
+import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -17,6 +18,8 @@ class SecurityConfig {
     SecurityFilterChain api(HttpSecurity http) throws Exception {
         return http
             .authorizeHttpRequests(a -> a
+                // DEV-027: a server-sent event stream finishes on an async dispatch; the request was checked on the way in.
+                .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                 .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/prometheus").permitAll()   // prod: only on port 8081, never routed by Traefik
                 // Provider webhooks (WhatsApp, SMS) carry no user token; each controller checks the provider's signature or secret.
                 .requestMatchers("/api/webhooks/**").permitAll()

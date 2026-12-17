@@ -10,6 +10,7 @@ import { pickBranch, saveBranch } from './branch';
 import { LANG_NAMES, LANGS, saveLang, savedLang, t, type Key, type Lang } from './i18n';
 import { menuFor, screenFor, type MenuItem } from './menu';
 import { Settings } from './settings/Settings';
+import { Queue } from './queue/Queue';
 import { Appointments } from './appointments/Appointments';
 import { Reception } from './reception/Reception';
 import { Schedules } from './schedules/Schedules';
@@ -201,7 +202,9 @@ function Shell({ lang, setLang, user, me, path, go, offline }: {
 }) {
   const items = menuFor(me.permissions);
   const [branch, setBranch] = useState<Branch | null>(() => pickBranch(me.userId, me.facilities));
-  useEffect(() => { setFacilityId(branch?.id ?? null); }, [branch]);
+  // Set while rendering, not in an effect: a screen's own effects run before this component's, and their first API
+  // call must already carry the newly chosen branch (DEV-027 found the old one being sent after a switch).
+  setFacilityId(branch?.id ?? null);
   const screen = screenFor(path, me.permissions);
   const heading = useRef<HTMLHeadingElement>(null);
   const first = useRef(true);
@@ -288,6 +291,7 @@ function ScreenBody({ screen, lang, items, link, permissions, branchId, branches
   if (screen.id === 'reception') return <Reception key={branchId ?? ''} lang={lang} permissions={permissions} />;
   if (screen.id === 'appointments') return <Appointments key={branchId ?? ''} lang={lang} branchId={branchId} />;
   if (screen.id === 'settings') return <Settings lang={lang} />;
+  if (screen.id === 'queue') return <Queue key={branchId ?? ''} lang={lang} branchId={branchId} />;
   if (screen.id === 'schedules') return <Schedules key={branchId ?? ''} lang={lang} permissions={permissions} branches={branches} branchId={branchId} />;
   return <p className="placeholder">{t('comingSoon', lang)}</p>;
 }

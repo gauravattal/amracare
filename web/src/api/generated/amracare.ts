@@ -25,6 +25,7 @@ export const AppointmentSource = {
   PHONE: 'PHONE',
   WAITLIST: 'WAITLIST',
   DOCTOR: 'DOCTOR',
+  MOVED: 'MOVED',
 } as const;
 
 export type AppointmentStatus = typeof AppointmentStatus[keyof typeof AppointmentStatus];
@@ -59,6 +60,8 @@ export interface Appointment {
   slotStart: string;
   source: AppointmentSource;
   status: AppointmentStatus;
+  /** DEV-027: the queue token given at check-in, if any */
+  tokenNumber?: number;
   version: number;
 }
 
@@ -75,6 +78,14 @@ export interface CancelAppointment {
   reason: string;
   /** Send the patient a message (app first, then the hospital's choice). Default true */
   tellPatient?: boolean;
+}
+
+export interface CancelToken {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
 }
 
 export type ConsentRecordMethod = typeof ConsentRecordMethod[keyof typeof ConsentRecordMethod];
@@ -100,6 +111,21 @@ export interface Doctor {
   slotMinutes: number;
   specialty: string;
   version: number;
+}
+
+export interface DoctorLate {
+  /**
+     * @minimum 5
+     * @maximum 240
+     */
+  minutes: number;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  sessionKey: string;
+  /** Tell waiting and booked patients once. Default true */
+  tellPatients?: boolean;
 }
 
 export interface DoctorUpdate {
@@ -198,6 +224,132 @@ export interface ExtraSession {
   start: string;
 }
 
+export interface JumpTo {
+  /**
+     * @minimum 1
+     * @maximum 9999
+     */
+  number: number;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  sessionKey: string;
+  version: number;
+}
+
+export type TokenKind = typeof TokenKind[keyof typeof TokenKind];
+
+
+export const TokenKind = {
+  WALK_IN: 'WALK_IN',
+  BOOKED: 'BOOKED',
+  EMERGENCY: 'EMERGENCY',
+} as const;
+
+export type TokenStatus = typeof TokenStatus[keyof typeof TokenStatus];
+
+
+export const TokenStatus = {
+  WAITING: 'WAITING',
+  CALLED: 'CALLED',
+  DONE: 'DONE',
+  SKIPPED: 'SKIPPED',
+  NO_SHOW: 'NO_SHOW',
+  CANCELLED: 'CANCELLED',
+  MOVED: 'MOVED',
+} as const;
+
+export interface Token {
+  /** WAITING only: patients before this one in line */
+  ahead?: number;
+  appointmentId?: string;
+  calledAt?: string;
+  cancelReason?: string;
+  finishedAt?: string;
+  id: string;
+  issuedAt: string;
+  kind: TokenKind;
+  /** MOVED: the token number in the other doctor's queue */
+  movedToNumber?: number;
+  note?: string;
+  number: number;
+  patientId: string;
+  patientName: string;
+  patientNumber: string;
+  /** EC-13: missed once and put back in line */
+  recalled: boolean;
+  /** BOOKED: the appointment's slot */
+  slotStart?: string;
+  status: TokenStatus;
+  version: number;
+}
+
+export type SessionStatus = typeof SessionStatus[keyof typeof SessionStatus];
+
+
+export const SessionStatus = {
+  OPEN: 'OPEN',
+  CANCELLED: 'CANCELLED',
+  ON_LEAVE: 'ON_LEAVE',
+} as const;
+
+export interface Session {
+  /** Other hours than the timetable today */
+  changed: boolean;
+  date: string;
+  doctorId: string;
+  doctorName: string;
+  end: string;
+  exceptionId?: string;
+  extra: boolean;
+  facilityId: string;
+  facilityName: string;
+  key: string;
+  maxPatients?: number;
+  /** Why it is off or changed, or why the extra session was added */
+  reason?: string;
+  room?: string;
+  ruleId?: string;
+  slotMinutes: number;
+  /** Slot start times; empty unless the session is open */
+  slots: string[];
+  specialty: string;
+  start: string;
+  status: SessionStatus;
+}
+
+export interface QueueView {
+  acceptingTokens: boolean;
+  /** Why tokens cannot be issued: session-closed, not-yet-open, session-ended, queue-moved */
+  closedReason?: string;
+  doneCount: number;
+  /** Done, no-show, cancelled and moved, newest first (at most 50) */
+  finished: Token[];
+  /** EC-11: the doctor is running this many minutes late */
+  lateMinutes?: number;
+  moveReason?: string;
+  /** EC-11: the queue was moved to this session */
+  movedTo?: string;
+  movedToDoctor?: string;
+  /** The number the next token gets */
+  nextNumber: number;
+  /** The token with the doctor now */
+  nowServing?: Token;
+  session: Session;
+  /** Missed twice; can be put back in line until the session ends */
+  skipped: Token[];
+  /** Changes on every queue change; send it back with next, back, jump and restart-numbering */
+  version: number;
+  /** In order: the first is called next */
+  waiting: Token[];
+}
+
+export interface LateResult {
+  patientsTold: number;
+  queue: QueueView;
+}
+
 export interface Leave {
   /** Only this branch; left out = every branch */
   facilityId?: string;
@@ -228,8 +380,47 @@ export interface MergeRequest {
   reason: string;
 }
 
+export interface MoveResult {
+  appointmentsMoved: number;
+  patientsTold: number;
+  queue: QueueView;
+  tokensMoved: number;
+  /** Booked patients with no free slot, put on the other doctor's waitlist */
+  waitlisted: number;
+}
+
+export interface MoveSession {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  sessionKey: string;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  toSessionKey: string;
+}
+
+export type MoveTokenDirection = typeof MoveTokenDirection[keyof typeof MoveTokenDirection];
+
+
+export const MoveTokenDirection = {
+  UP: 'UP',
+  DOWN: 'DOWN',
+} as const;
+
+export interface MoveToken {
+  direction: MoveTokenDirection;
+}
+
 /**
- * Default DESK. WAITLIST is set by accepting an offer, not here
+ * Default DESK. WAITLIST is set by accepting an offer and MOVED by moving a queue, not here
  */
 export type NewAppointmentSource = typeof NewAppointmentSource[keyof typeof NewAppointmentSource];
 
@@ -239,6 +430,7 @@ export const NewAppointmentSource = {
   PHONE: 'PHONE',
   WAITLIST: 'WAITLIST',
   DOCTOR: 'DOCTOR',
+  MOVED: 'MOVED',
 } as const;
 
 export interface NewAppointment {
@@ -254,7 +446,7 @@ export interface NewAppointment {
      */
   sessionKey: string;
   slotStart: string;
-  /** Default DESK. WAITLIST is set by accepting an offer, not here */
+  /** Default DESK. WAITLIST is set by accepting an offer and MOVED by moving a queue, not here */
   source?: NewAppointmentSource;
   /** Send the patient a message (app first, then the hospital's choice). Default: false for DESK, true otherwise */
   tellPatient?: boolean;
@@ -447,6 +639,24 @@ export interface NewRule {
      * @maximum 7
      */
   weekday: number;
+}
+
+export interface NewToken {
+  /** EC-12: goes to the front of the line, after other emergencies */
+  emergency?: boolean;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  note?: string;
+  patientId: string;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  sessionKey: string;
+  /** Send the token message (app first, then the hospital's choice). Default true */
+  tellPatient?: boolean;
 }
 
 export interface NewWaitlistEntry {
@@ -693,12 +903,36 @@ export interface ProblemDetail {
   [key: string]: unknown;
  }
 
+export interface QueueAction {
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  sessionKey: string;
+  version: number;
+}
+
 export interface RemoveWaitlistEntry {
   /**
      * @minLength 0
      * @maxLength 300
      */
   reason: string;
+}
+
+export interface RestartNumbering {
+  /**
+     * The next token gets this number (must not be used yet in this session)
+     * @minimum 1
+     * @maximum 9999
+     */
+  from: number;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  sessionKey: string;
+  version: number;
 }
 
 export interface Rule {
@@ -774,40 +1008,6 @@ export interface ScheduleException {
   toDate: string;
   undoReason?: string;
   undoneAt?: string;
-}
-
-export type SessionStatus = typeof SessionStatus[keyof typeof SessionStatus];
-
-
-export const SessionStatus = {
-  OPEN: 'OPEN',
-  CANCELLED: 'CANCELLED',
-  ON_LEAVE: 'ON_LEAVE',
-} as const;
-
-export interface Session {
-  /** Other hours than the timetable today */
-  changed: boolean;
-  date: string;
-  doctorId: string;
-  doctorName: string;
-  end: string;
-  exceptionId?: string;
-  extra: boolean;
-  facilityId: string;
-  facilityName: string;
-  key: string;
-  maxPatients?: number;
-  /** Why it is off or changed, or why the extra session was added */
-  reason?: string;
-  room?: string;
-  ruleId?: string;
-  slotMinutes: number;
-  /** Slot start times; empty unless the session is open */
-  slots: string[];
-  specialty: string;
-  start: string;
-  status: SessionStatus;
 }
 
 export type SlotState = typeof SlotState[keyof typeof SlotState];
@@ -972,6 +1172,10 @@ export type ListPatientAppointmentsParams = {
 
 export type ListPatientLinksParams = {
   includeEnded?: boolean;
+};
+
+export type GetQueueParams = {
+  sessionKey: string;
 };
 
 export type GetSessionBookParams = {
@@ -2421,6 +2625,753 @@ export const unmergePatient = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('POST', unmergeRequest, options?.headers)
+  }
+);}
+
+
+
+export type getQueueResponse200 = {
+  data: QueueView
+  status: 200
+}
+
+export type getQueueResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getQueueResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getQueueResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getQueueResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getQueueResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getQueueResponseSuccess = (getQueueResponse200) & {
+  headers: Headers;
+};
+export type getQueueResponseError = (getQueueResponse400 | getQueueResponse401 | getQueueResponse403 | getQueueResponse422 | getQueueResponse500) & {
+  headers: Headers;
+};
+
+export type getQueueResponse = (getQueueResponseSuccess | getQueueResponseError)
+
+export const getGetQueueUrl = (params: GetQueueParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/queue?${stringifiedParams}` : `/api/queue`
+}
+
+/**
+ * @summary A session's queue: now serving, waiting in order, skipped, finished
+ */
+export const getQueue = async (params: GetQueueParams, options?: Parameters<typeof apiFetch>[1]): Promise<getQueueResponse> => {
+
+  return apiFetch<getQueueResponse>(getGetQueueUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type undoLastCallResponse200 = {
+  data: QueueView
+  status: 200
+}
+
+export type undoLastCallResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type undoLastCallResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type undoLastCallResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type undoLastCallResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type undoLastCallResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type undoLastCallResponseSuccess = (undoLastCallResponse200) & {
+  headers: Headers;
+};
+export type undoLastCallResponseError = (undoLastCallResponse400 | undoLastCallResponse401 | undoLastCallResponse403 | undoLastCallResponse422 | undoLastCallResponse500) & {
+  headers: Headers;
+};
+
+export type undoLastCallResponse = (undoLastCallResponseSuccess | undoLastCallResponseError)
+
+export const getUndoLastCallUrl = () => {
+
+
+
+
+  return `/api/queue/back`
+}
+
+/**
+ * @summary Back: undo the last call
+ */
+export const undoLastCall = async (queueAction: QueueAction, options?: Parameters<typeof apiFetch>[1]): Promise<undoLastCallResponse> => {
+
+  return apiFetch<undoLastCallResponse>(getUndoLastCallUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', queueAction, options?.headers)
+  }
+);}
+
+
+
+export type jumpToTokenResponse200 = {
+  data: QueueView
+  status: 200
+}
+
+export type jumpToTokenResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type jumpToTokenResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type jumpToTokenResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type jumpToTokenResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type jumpToTokenResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type jumpToTokenResponseSuccess = (jumpToTokenResponse200) & {
+  headers: Headers;
+};
+export type jumpToTokenResponseError = (jumpToTokenResponse400 | jumpToTokenResponse401 | jumpToTokenResponse403 | jumpToTokenResponse422 | jumpToTokenResponse500) & {
+  headers: Headers;
+};
+
+export type jumpToTokenResponse = (jumpToTokenResponseSuccess | jumpToTokenResponseError)
+
+export const getJumpToTokenUrl = () => {
+
+
+
+
+  return `/api/queue/jump`
+}
+
+/**
+ * @summary Call a token by its number
+ */
+export const jumpToToken = async (jumpTo: JumpTo, options?: Parameters<typeof apiFetch>[1]): Promise<jumpToTokenResponse> => {
+
+  return apiFetch<jumpToTokenResponse>(getJumpToTokenUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', jumpTo, options?.headers)
+  }
+);}
+
+
+
+export type doctorLateResponse200 = {
+  data: LateResult
+  status: 200
+}
+
+export type doctorLateResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type doctorLateResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type doctorLateResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type doctorLateResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type doctorLateResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type doctorLateResponseSuccess = (doctorLateResponse200) & {
+  headers: Headers;
+};
+export type doctorLateResponseError = (doctorLateResponse400 | doctorLateResponse401 | doctorLateResponse403 | doctorLateResponse422 | doctorLateResponse500) & {
+  headers: Headers;
+};
+
+export type doctorLateResponse = (doctorLateResponseSuccess | doctorLateResponseError)
+
+export const getDoctorLateUrl = () => {
+
+
+
+
+  return `/api/queue/late`
+}
+
+/**
+ * @summary EC-11: the doctor is running late; waiting and booked patients are told once
+ */
+export const doctorLate = async (doctorLateBody: DoctorLate, options?: Parameters<typeof apiFetch>[1]): Promise<doctorLateResponse> => {
+
+  return apiFetch<doctorLateResponse>(getDoctorLateUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', doctorLateBody, options?.headers)
+  }
+);}
+
+
+
+export type moveSessionPatientsResponse200 = {
+  data: MoveResult
+  status: 200
+}
+
+export type moveSessionPatientsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type moveSessionPatientsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type moveSessionPatientsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type moveSessionPatientsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type moveSessionPatientsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type moveSessionPatientsResponseSuccess = (moveSessionPatientsResponse200) & {
+  headers: Headers;
+};
+export type moveSessionPatientsResponseError = (moveSessionPatientsResponse400 | moveSessionPatientsResponse401 | moveSessionPatientsResponse403 | moveSessionPatientsResponse422 | moveSessionPatientsResponse500) & {
+  headers: Headers;
+};
+
+export type moveSessionPatientsResponse = (moveSessionPatientsResponseSuccess | moveSessionPatientsResponseError)
+
+export const getMoveSessionPatientsUrl = () => {
+
+
+
+
+  return `/api/queue/move-session`
+}
+
+/**
+ * @summary EC-11: the doctor is absent; move the line and the appointments to another doctor's session
+ */
+export const moveSessionPatients = async (moveSession: MoveSession, options?: Parameters<typeof apiFetch>[1]): Promise<moveSessionPatientsResponse> => {
+
+  return apiFetch<moveSessionPatientsResponse>(getMoveSessionPatientsUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', moveSession, options?.headers)
+  }
+);}
+
+
+
+export type callNextTokenResponse200 = {
+  data: QueueView
+  status: 200
+}
+
+export type callNextTokenResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type callNextTokenResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type callNextTokenResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type callNextTokenResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type callNextTokenResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type callNextTokenResponseSuccess = (callNextTokenResponse200) & {
+  headers: Headers;
+};
+export type callNextTokenResponseError = (callNextTokenResponse400 | callNextTokenResponse401 | callNextTokenResponse403 | callNextTokenResponse422 | callNextTokenResponse500) & {
+  headers: Headers;
+};
+
+export type callNextTokenResponse = (callNextTokenResponseSuccess | callNextTokenResponseError)
+
+export const getCallNextTokenUrl = () => {
+
+
+
+
+  return `/api/queue/next`
+}
+
+/**
+ * @summary Forward: the patient with the doctor is done, the next is called
+ */
+export const callNextToken = async (queueAction: QueueAction, options?: Parameters<typeof apiFetch>[1]): Promise<callNextTokenResponse> => {
+
+  return apiFetch<callNextTokenResponse>(getCallNextTokenUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', queueAction, options?.headers)
+  }
+);}
+
+
+
+export type restartTokenNumberingResponse200 = {
+  data: QueueView
+  status: 200
+}
+
+export type restartTokenNumberingResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type restartTokenNumberingResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type restartTokenNumberingResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type restartTokenNumberingResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type restartTokenNumberingResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type restartTokenNumberingResponseSuccess = (restartTokenNumberingResponse200) & {
+  headers: Headers;
+};
+export type restartTokenNumberingResponseError = (restartTokenNumberingResponse400 | restartTokenNumberingResponse401 | restartTokenNumberingResponse403 | restartTokenNumberingResponse422 | restartTokenNumberingResponse500) & {
+  headers: Headers;
+};
+
+export type restartTokenNumberingResponse = (restartTokenNumberingResponseSuccess | restartTokenNumberingResponseError)
+
+export const getRestartTokenNumberingUrl = () => {
+
+
+
+
+  return `/api/queue/restart-numbering`
+}
+
+/**
+ * @summary The next token gets this number; later ones count up from it
+ */
+export const restartTokenNumbering = async (restartNumbering: RestartNumbering, options?: Parameters<typeof apiFetch>[1]): Promise<restartTokenNumberingResponse> => {
+
+  return apiFetch<restartTokenNumberingResponse>(getRestartTokenNumberingUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', restartNumbering, options?.headers)
+  }
+);}
+
+
+
+export type issueTokenResponse201 = {
+  data: Token
+  status: 201
+}
+
+export type issueTokenResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type issueTokenResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type issueTokenResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type issueTokenResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type issueTokenResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type issueTokenResponseSuccess = (issueTokenResponse201) & {
+  headers: Headers;
+};
+export type issueTokenResponseError = (issueTokenResponse400 | issueTokenResponse401 | issueTokenResponse403 | issueTokenResponse422 | issueTokenResponse500) & {
+  headers: Headers;
+};
+
+export type issueTokenResponse = (issueTokenResponseSuccess | issueTokenResponseError)
+
+export const getIssueTokenUrl = () => {
+
+
+
+
+  return `/api/queue/tokens`
+}
+
+/**
+ * @summary Give a patient a token (EC-10); an emergency goes to the front (EC-12)
+ */
+export const issueToken = async (newToken: NewToken, options?: Parameters<typeof apiFetch>[1]): Promise<issueTokenResponse> => {
+
+  return apiFetch<issueTokenResponse>(getIssueTokenUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newToken, options?.headers)
+  }
+);}
+
+
+
+export type cancelTokenResponse200 = {
+  data: QueueView
+  status: 200
+}
+
+export type cancelTokenResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type cancelTokenResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type cancelTokenResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type cancelTokenResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type cancelTokenResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type cancelTokenResponseSuccess = (cancelTokenResponse200) & {
+  headers: Headers;
+};
+export type cancelTokenResponseError = (cancelTokenResponse400 | cancelTokenResponse401 | cancelTokenResponse403 | cancelTokenResponse422 | cancelTokenResponse500) & {
+  headers: Headers;
+};
+
+export type cancelTokenResponse = (cancelTokenResponseSuccess | cancelTokenResponseError)
+
+export const getCancelTokenUrl = (id: string,) => {
+
+
+
+
+  return `/api/queue/tokens/${id}/cancel`
+}
+
+/**
+ * @summary The patient left; the token ends with a reason
+ */
+export const cancelToken = async (id: string,
+    cancelTokenBody: CancelToken, options?: Parameters<typeof apiFetch>[1]): Promise<cancelTokenResponse> => {
+
+  return apiFetch<cancelTokenResponse>(getCancelTokenUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', cancelTokenBody, options?.headers)
+  }
+);}
+
+
+
+export type moveTokenResponse200 = {
+  data: QueueView
+  status: 200
+}
+
+export type moveTokenResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type moveTokenResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type moveTokenResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type moveTokenResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type moveTokenResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type moveTokenResponseSuccess = (moveTokenResponse200) & {
+  headers: Headers;
+};
+export type moveTokenResponseError = (moveTokenResponse400 | moveTokenResponse401 | moveTokenResponse403 | moveTokenResponse422 | moveTokenResponse500) & {
+  headers: Headers;
+};
+
+export type moveTokenResponse = (moveTokenResponseSuccess | moveTokenResponseError)
+
+export const getMoveTokenUrl = (id: string,) => {
+
+
+
+
+  return `/api/queue/tokens/${id}/move`
+}
+
+/**
+ * @summary One place up or down in line
+ */
+export const moveToken = async (id: string,
+    moveTokenBody: MoveToken, options?: Parameters<typeof apiFetch>[1]): Promise<moveTokenResponse> => {
+
+  return apiFetch<moveTokenResponse>(getMoveTokenUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', moveTokenBody, options?.headers)
+  }
+);}
+
+
+
+export type putTokenBackResponse200 = {
+  data: QueueView
+  status: 200
+}
+
+export type putTokenBackResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type putTokenBackResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type putTokenBackResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type putTokenBackResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type putTokenBackResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type putTokenBackResponseSuccess = (putTokenBackResponse200) & {
+  headers: Headers;
+};
+export type putTokenBackResponseError = (putTokenBackResponse400 | putTokenBackResponse401 | putTokenBackResponse403 | putTokenBackResponse422 | putTokenBackResponse500) & {
+  headers: Headers;
+};
+
+export type putTokenBackResponse = (putTokenBackResponseSuccess | putTokenBackResponseError)
+
+export const getPutTokenBackUrl = (id: string,) => {
+
+
+
+
+  return `/api/queue/tokens/${id}/put-back`
+}
+
+/**
+ * @summary A skipped patient is here: back in line after the next tokens
+ */
+export const putTokenBack = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<putTokenBackResponse> => {
+
+  return apiFetch<putTokenBackResponse>(getPutTokenBackUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type skipTokenResponse200 = {
+  data: QueueView
+  status: 200
+}
+
+export type skipTokenResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type skipTokenResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type skipTokenResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type skipTokenResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type skipTokenResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type skipTokenResponseSuccess = (skipTokenResponse200) & {
+  headers: Headers;
+};
+export type skipTokenResponseError = (skipTokenResponse400 | skipTokenResponse401 | skipTokenResponse403 | skipTokenResponse422 | skipTokenResponse500) & {
+  headers: Headers;
+};
+
+export type skipTokenResponse = (skipTokenResponseSuccess | skipTokenResponseError)
+
+export const getSkipTokenUrl = (id: string,) => {
+
+
+
+
+  return `/api/queue/tokens/${id}/skip`
+}
+
+/**
+ * @summary EC-13: the called patient is not here; put back after the next tokens (missed twice: skipped)
+ */
+export const skipToken = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<skipTokenResponse> => {
+
+  return apiFetch<skipTokenResponse>(getSkipTokenUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
   }
 );}
 

@@ -7,6 +7,7 @@
 #   DEV-023 a child's record is read only through a consented guardian link, never by the phone it carries
 #   DEV-025 doctors, timetable and exceptions are tenant-isolated and never deleted
 #   DEV-026 appointments and the waitlist likewise ("delete" at the desk is a cancel)
+#   DEV-027 the token queue is tenant-isolated, never deletes, and never repeats a number in a session
 #   DEV-026A the app inbox opens only to its own verified phone (read, mark read); the message setting is tenant-isolated
 # Needs PGHOST/PGPORT and a superuser in PGUSER; the roles from infra/db-init.sql use password "amracare".
 set -euo pipefail
@@ -74,3 +75,13 @@ app -c "BEGIN; SET LOCAL app.patient_phone='+919811100001'; INSERT INTO app_mess
   && fail "a verified phone could add a message"
 app -c "DELETE FROM patient_device" 2>/dev/null && fail "the app role could delete a device (they are turned off)"
 echo "ok  app inbox: own phone reads and marks read only; message setting tenant-isolated (DEV-026A)"
+
+got=$(app -At -f queue_check.sql | grep -E '^[0-9]+$' | tr '\n' ' ')
+[ "$got" = "1 1 0 0 " ] || fail "token queue isolation: $got (want 1 1 0 0)"
+A="SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000a'"
+app -c "BEGIN; $A; INSERT INTO queue_token (id, tenant_id, facility_id, doctor_id, session_key, session_date, number, patient_id, kind, sort_key, issued_at, issued_by) SELECT gen_random_uuid(), tenant_id, '00000000-0000-7000-8000-0000000000fa', '00000000-0000-7000-8000-0000000000d1', 'R:q:2027-01-04', '2027-01-04', 1, id, 'WALK_IN', 2, now(), 'check' FROM patient WHERE mrn = 'A-2'; COMMIT;" 2>/dev/null \
+  && fail "token number 1 was given twice in one session (EC-10)"
+app -c "BEGIN; $A; DELETE FROM queue_token; COMMIT;" 2>/dev/null && fail "the app role could delete a token"
+app -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; UPDATE queue_session SET next_number = 5; COMMIT;" >/dev/null 2>&1
+[ "$(own -At -c "BEGIN; $A; SELECT next_number FROM queue_session; COMMIT;" | grep -E '^[0-9]+$')" = "1" ] || fail "hospital B changed hospital A's token counter"
+echo "ok  queue_session and queue_token tenant-isolated, numbers unique per session, no DELETE (DEV-027)"

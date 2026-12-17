@@ -40,3 +40,50 @@ export async function apiFetch<T>(url: string, options: RequestInit = {}): Promi
   if (!res.ok) throw new ApiProblem(res.status, (body ?? {}) as Problem);
   return { data: body, status: res.status, headers: res.headers } as T;
 }
+
+/**
+ * DEV-027: reads a server-sent event stream with fetch, so the access token and branch go in headers (EventSource
+ * cannot send them). Calls onEvent for every complete event; resolves when the server ends the stream; rejects on
+ * a network error or an error answer (ApiProblem). Abort with the signal.
+ */
+export async function streamEvents(url: string, onEvent: (event: string, data: string) => void, signal: AbortSignal): Promise<void> {
+  const headers = new Headers({ Accept: 'text/event-stream' });
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+  if (facilityId) headers.set('X-Facility-Id', facilityId);
+  const res = await fetch(baseUrl + url, { headers, signal, cache: 'no-store' });
+  if (!res.ok || !res.body) {
+    const text = await res.text().catch(() => '');
+    throw new ApiProblem(res.status, (text ? JSON.parse(text) : {}) as Problem);
+  }
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  const parser = sseParser(onEvent);
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    parser(value);
+  }
+}
+
+/** Splits a text stream into server-sent events (event and data fields; comments and ids ignored). */
+export function sseParser(onEvent: (event: string, data: string) => void): (chunk: string) => void {
+  let buffer = '';
+  return (chunk) => {
+    buffer += chunk.replace(/\r\n?/g, '\n');
+    let end: number;
+    while ((end = buffer.indexOf('\n\n')) >= 0) {
+      const block = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      let event = 'message';
+      const data: string[] = [];
+      for (const line of block.split('\n')) {
+        if (line.startsWith(':')) continue;
+        const i = line.indexOf(':');
+        const field = i < 0 ? line : line.slice(0, i);
+        const value = i < 0 ? '' : line.slice(i + 1).replace(/^ /, '');
+        if (field === 'event') event = value;
+        else if (field === 'data') data.push(value);
+      }
+      if (data.length) onEvent(event, data.join('\n'));
+    }
+  };
+}

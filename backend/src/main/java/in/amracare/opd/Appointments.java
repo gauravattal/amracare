@@ -13,6 +13,7 @@ import in.amracare.shared.IstClock;
 import in.amracare.shared.Lang;
 import in.amracare.shared.UserError;
 import in.amracare.tenancy.TenantScope;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -52,11 +53,12 @@ public class Appointments {
     private final AuditLog audit;
     private final OpdProperties props;
     private final Clock clock;
+    private final ObjectProvider<TokenQueue> queue;            // DEV-027: check-in issues a token (TokenQueue also uses Appointments)
 
     Appointments(JdbcClient jdbc, Schedules schedules, PatientRegistry patients, Notifications notifications, AuditLog audit,
-                 OpdProperties props, Clock clock) {
+                 OpdProperties props, Clock clock, ObjectProvider<TokenQueue> queue) {
         this.jdbc = jdbc; this.schedules = schedules; this.patients = patients; this.notifications = notifications;
-        this.audit = audit; this.props = props; this.clock = clock;
+        this.audit = audit; this.props = props; this.clock = clock; this.queue = queue;
     }
 
     private LocalDateTime now() { return new IstClock(clock).now(); }
@@ -175,6 +177,8 @@ public class Appointments {
         jdbc.sql("UPDATE appointment SET status = 'ARRIVED', arrived_at = ?, arrived_on_time = ?, version = version + 1 WHERE id = ?")
             .params(Timestamp.from(clock.instant()), onTime, id).update();
         audit.record("appointment.arrived", "appointment", id, a.facilityId(), Map.of("onTime", onTime));
+        queue.getObject().issueForArrival(user, id, a.sessionKey(), a.patientId(), a.slotStart(), onTime);   // DEV-027
+        TenantScope.apply(jdbc, user.tenantId());
         return appointment(id);
     }
 
@@ -342,6 +346,94 @@ public class Appointments {
         jdbc.sql("UPDATE waitlist_offer_timer SET done = true WHERE entry_id = ?").param(entryId).update();
     }
 
+    // ================================================================ EC-11: moving to another doctor (DEV-027)
+
+    record MoveCounts(int moved, int waitlisted) {}
+
+    /**
+     * Called by TokenQueue.moveSession in its transaction. Each BOOKED appointment of {@code from} is re-booked in
+     * {@code to} (source MOVED): the same time if that slot is free, else the next free slot after it (never earlier:
+     * the patient planned for their time); with none, the patient joins {@code to}'s waitlist. The old appointment is cancelled with the reason. The
+     * waitlist of {@code from} joins {@code to}'s, after them. Each patient is told once ({@code told} is shared with
+     * the token moves).
+     */
+    MoveCounts moveBookedInScope(CurrentUser user, ScheduleDtos.Session from, ScheduleDtos.Session to, String reason, Set<UUID> told) {
+        TenantScope.apply(jdbc, user.tenantId());
+        sweepInScope(user.tenantId());
+        String why = "Moved to " + to.doctorName() + ": " + reason;
+        if (why.length() > 300) why = why.substring(0, 300);
+        int moved = 0, waitlisted = 0;
+        List<Appointment> booked = jdbc.sql(SELECT + " WHERE a.session_key = ? AND a.status = 'BOOKED' ORDER BY a.slot_start")
+            .param(from.key()).query((rs, n) -> appointment(rs, rs.getString("doctor_name"))).list();
+        for (var a : booked) {
+            TenantScope.apply(jdbc, user.tenantId());
+            jdbc.sql("""
+                UPDATE appointment SET status = 'CANCELLED', cancelled_at = ?, cancelled_by = ?, cancel_reason = ?, version = version + 1
+                 WHERE id = ?""").params(Timestamp.from(clock.instant()), user.userId(), why, a.id()).update();
+            LocalDateTime slot = freeSlot(user.tenantId(), to, a.slotStart());
+            UUID newId = null;
+            if (slot != null) {
+                try { newId = bookInScope(user, to, slot, a.patientId(), Source.MOVED, a.note(), null, false); }
+                catch (UserError e) { if (!e.code().equals("already-booked")) throw e; }
+            }
+            TenantScope.apply(jdbc, user.tenantId());
+            audit.record("appointment.moved", "appointment", a.id(), from.facilityId(),
+                Map.of("to", to.key(), "slot", slot == null ? "" : slot.toString(), "newAppointment", newId == null ? "" : newId.toString()));
+            var p = patients.contact(user.tenantId(), a.patientId()).orElse(null);
+            if (newId != null) {
+                moved++;
+                if (p != null && p.phone() != null && told.add(a.patientId()))
+                    message(user.tenantId(), p, "opd.appointment_moved", to.doctorName(), slot, Map.of(), "moved:" + from.key() + ":" + a.patientId());
+            } else if (slot == null) {
+                if (toWaitlist(user, to, a.patientId(), "Moved from " + from.doctorName())) waitlisted++;
+                if (p != null && p.phone() != null && told.add(a.patientId()))
+                    message(user.tenantId(), p, "opd.moved_waitlist", to.doctorName(), to.start(), Map.of(), "moved:" + from.key() + ":" + a.patientId());
+            }
+        }
+        TenantScope.apply(jdbc, user.tenantId());
+        for (var w : waitlist(from.key())) {
+            if (w.status() != WaitStatus.WAITING && w.status() != WaitStatus.OFFERED) continue;
+            resolve(w.id(), "REMOVED", user.userId(), why, null);
+            if (toWaitlist(user, to, w.patientId(), "Moved from " + from.doctorName())) {
+                var p = patients.contact(user.tenantId(), w.patientId()).orElse(null);
+                if (p != null && p.phone() != null && told.add(w.patientId()))
+                    message(user.tenantId(), p, "opd.moved_waitlist", to.doctorName(), to.start(), Map.of(), "moved:" + from.key() + ":" + w.patientId());
+            }
+            TenantScope.apply(jdbc, user.tenantId());
+        }
+        return new MoveCounts(moved, waitlisted);
+    }
+
+    /** The same time if free, else the next free future slot after it; null when none. */
+    private LocalDateTime freeSlot(UUID tenantId, ScheduleDtos.Session to, LocalDateTime wanted) {
+        TenantScope.apply(jdbc, tenantId);
+        if (to.status() != SessionCalendar.Status.OPEN) return null;
+        int booked = jdbc.sql("SELECT count(*) FROM appointment WHERE session_key = ? AND status <> 'CANCELLED'").param(to.key())
+            .query(Integer.class).single();
+        if (to.maxPatients() != null && booked >= to.maxPatients()) return null;
+        Set<LocalDateTime> taken = new HashSet<>(jdbc.sql("SELECT slot_start FROM appointment WHERE session_key = ? AND status <> 'CANCELLED'")
+            .param(to.key()).query(LocalDateTime.class).list());
+        taken.addAll(jdbc.sql("SELECT offer_slot_start FROM waitlist_entry WHERE session_key = ? AND status = 'OFFERED'")
+            .param(to.key()).query(LocalDateTime.class).list());
+        LocalDateTime now = now();
+        List<LocalDateTime> free = to.slots().stream().filter(t -> !t.isBefore(now) && !taken.contains(t)).toList();
+        return free.stream().filter(t -> !t.isBefore(wanted)).findFirst().orElse(null);
+    }
+
+    private boolean toWaitlist(CurrentUser user, ScheduleDtos.Session to, UUID patientId, String note) {
+        TenantScope.apply(jdbc, user.tenantId());
+        try {
+            jdbc.sql("""
+                INSERT INTO waitlist_entry (id, tenant_id, facility_id, doctor_id, patient_id, session_key, session_date, note, created_at, created_by)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")
+                .params(Ids.newId(), user.tenantId(), to.facilityId(), to.doctorId(), patientId, to.key(), to.date(), note,
+                    Timestamp.from(clock.instant()), user.userId()).update();
+            return true;
+        } catch (DuplicateKeyException e) {
+            return false;                                                   // already waiting there
+        }
+    }
+
     // ================================================================ helpers
 
     private ScheduleDtos.Session session(CurrentUser user, String key) {
@@ -365,7 +457,9 @@ public class Appointments {
     }
 
     private static final String SELECT = """
-        SELECT a.*, p.full_name AS patient_name, p.mrn AS patient_number, p.phone AS patient_phone, d.full_name AS doctor_name
+        SELECT a.*, p.full_name AS patient_name, p.mrn AS patient_number, p.phone AS patient_phone, d.full_name AS doctor_name,
+               (SELECT t.number FROM queue_token t WHERE t.appointment_id = a.id AND t.session_key = a.session_key
+                 ORDER BY t.issued_at DESC LIMIT 1) AS token_number
           FROM appointment a JOIN patient p ON p.id = a.patient_id JOIN doctor d ON d.id = a.doctor_id""";
 
     private Appointment appointment(UUID id) {
@@ -382,7 +476,7 @@ public class Appointments {
             rs.getString("patient_number"), rs.getString("patient_phone"), Source.valueOf(rs.getString("source")), status,
             rs.getString("note"), rs.getTimestamp("booked_at").toInstant(), instant(rs, "arrived_at"), onTime,
             onTime == null ? null : onTime ? JoinsAs.BOOKED : JoinsAs.WALK_IN, instant(rs, "cancelled_at"),
-            rs.getString("cancel_reason"), rs.getInt("version"));
+            rs.getString("cancel_reason"), rs.getInt("version"), (Integer) rs.getObject("token_number"));
     }
 
     private List<WaitlistEntry> waitlist(String key) {

@@ -105,3 +105,11 @@ async function signInLocked(page: Page, role: string, phone: string) {
   await page.locator('#kc-otp-form #kc-login').click();
   await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
 }
+
+/** The signed-in staff user's access token, read from the web app's session storage (DEV-027). */
+export async function staffToken(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const key = Object.keys(sessionStorage).find((k) => k.startsWith('oidc.user:'))!;
+    return JSON.parse(sessionStorage.getItem(key)!).access_token as string;
+  });
+}

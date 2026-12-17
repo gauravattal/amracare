@@ -5,14 +5,14 @@ const ids = (perms: string[]) => menuFor(perms).map((m) => m.id);
 
 describe('menu', () => {
   it('shows nothing without permissions', () => expect(ids([])).toEqual([]));
-  it('reception sees reception and billing (same permissions as the server gives the role)', () =>
-    expect(ids(['PATIENT_REGISTER', 'PATIENT_READ', 'QUEUE_MANAGE', 'PAYMENT_COLLECT'])).toEqual(['reception', 'billing']));
-  it('a doctor sees OPD only (queue and stock look-ups happen inside OPD)', () =>
-    expect(ids(['PATIENT_READ', 'PATIENT_READ_CLINICAL', 'QUEUE_MANAGE', 'CONSULT_WRITE', 'PRESCRIPTION_WRITE', 'DISCHARGE_SIGN', 'STOCK_READ'])).toEqual(['opd']));
+  it('reception sees reception, the OPD queue and billing (same permissions as the server gives the role)', () =>
+    expect(ids(['PATIENT_REGISTER', 'PATIENT_READ', 'QUEUE_MANAGE', 'PAYMENT_COLLECT'])).toEqual(['reception', 'queue', 'billing']));
+  it('a doctor sees the OPD queue and OPD (stock look-ups happen inside OPD)', () =>
+    expect(ids(['PATIENT_READ', 'PATIENT_READ_CLINICAL', 'QUEUE_MANAGE', 'CONSULT_WRITE', 'PRESCRIPTION_WRITE', 'DISCHARGE_SIGN', 'STOCK_READ'])).toEqual(['queue', 'opd']));
   it('an admin sees Reception to merge duplicate records (DEV-022)', () =>
     expect(ids(['PATIENT_READ', 'PATIENT_MERGE', 'REPORTS_VIEW', 'AUDIT_VIEW', 'STAFF_MANAGE'])).toEqual(['reception', 'reports', 'audit', 'staff']));
   it('Doctor schedules for anyone who reads or manages them (DEV-025)', () => {
-    expect(ids(['PATIENT_REGISTER', 'PATIENT_READ', 'QUEUE_MANAGE', 'SCHEDULE_READ'])).toEqual(['reception', 'schedules']);
+    expect(ids(['PATIENT_REGISTER', 'PATIENT_READ', 'QUEUE_MANAGE', 'SCHEDULE_READ'])).toEqual(['reception', 'queue', 'schedules']);
     expect(ids(['PATIENT_REGISTER', 'APPOINTMENT_MANAGE', 'SCHEDULE_READ'])).toEqual(['reception', 'appointments', 'schedules']);
     expect(ids(['SCHEDULE_MANAGE'])).toEqual(['schedules']);
     expect(ids(['DISPENSE', 'STOCK_ADJUST', 'PATIENT_READ'])).not.toContain('schedules');

@@ -150,3 +150,14 @@ h3.plain { color: var(--navy); }
 @media (prefers-reduced-motion: no-preference) {
   .btn, .side a, .tile { transition: background-color 0.15s, border-color 0.15s; }
 }
+
+/* DEV-027 OPD queue */
+.now-serving { padding: 0.75rem 1rem; border-radius: var(--radius); background: #eef1f7; border-left: 4px solid var(--orange); display: grid; gap: 0.5rem; }
+.now-serving h4 { margin: 0; }
+.now-serving p { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+.token-big { font-size: 2.25rem; font-weight: 700; color: var(--navy); line-height: 1; min-width: 3ch; }
+.token { display: inline-block; min-width: 3ch; font-weight: 700; color: var(--navy); }
+.more { border-top: 1px solid var(--line); padding-top: 0.5rem; }
+.more summary { cursor: pointer; font-weight: 600; min-height: var(--tap); display: flex; align-items: center; }
+.mini-form { display: grid; gap: 0.5rem; margin: 0.75rem 0; max-width: 32rem; }
+.mini-form h4 { margin: 0.5rem 0 0; }

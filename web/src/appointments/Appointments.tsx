@@ -209,6 +209,7 @@ function ApptRow({ lang, a, onDone }: { lang: Lang; a: Appointment; onDone: (n: 
         <div>
           <span className="mono"><strong>{time}</strong></span> · <strong>{a.patientName}</strong> · {a.patientNumber}
           <span className={`pill${a.status === 'ARRIVED' && !a.arrivedOnTime ? ' warn' : ''}`}>{t(appointmentState(a), lang)}</span>
+          {a.tokenNumber != null && <span className="pill">{fill(t('tokenNo', lang), { n: a.tokenNumber })}</span>}
           <div className="muted small">{[t(`source${a.source}` as Key, lang), a.note].filter(Boolean).join(' · ')}</div>
         </div>
         {mode === 'none' && (

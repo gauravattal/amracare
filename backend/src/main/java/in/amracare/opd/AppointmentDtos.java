@@ -13,7 +13,8 @@ import java.util.UUID;
 public final class AppointmentDtos {
     private AppointmentDtos() {}
 
-    public enum Source { DESK, PHONE, WAITLIST, DOCTOR }
+    /** MOVED: re-booked with another doctor because this one was absent (EC-11, DEV-027). */
+    public enum Source { DESK, PHONE, WAITLIST, DOCTOR, MOVED }
     public enum Status { BOOKED, ARRIVED, CANCELLED }
     /** EC-14: an on-time booked patient keeps the slot's place; a late one joins the walk-in queue. */
     public enum JoinsAs { BOOKED, WALK_IN }
@@ -24,7 +25,7 @@ public final class AppointmentDtos {
         @NotBlank @Size(max = 120) String sessionKey,
         @NotNull LocalDateTime slotStart,
         @NotNull UUID patientId,
-        @Schema(description = "Default DESK. WAITLIST is set by accepting an offer, not here") Source source,
+        @Schema(description = "Default DESK. WAITLIST is set by accepting an offer and MOVED by moving a queue, not here") Source source,
         @Size(max = 300) String note,
         @Schema(description = "Send the patient a message (app first, then the hospital's choice). Default: false for DESK, true otherwise") Boolean tellPatient) {}
 
@@ -39,7 +40,8 @@ public final class AppointmentDtos {
         @NotNull Source source, @NotNull Status status, String note, @NotNull Instant bookedAt, Instant arrivedAt,
         Boolean arrivedOnTime,
         @Schema(description = "After check-in: BOOKED keeps the slot's place, WALK_IN joins the walk-in queue (EC-14)") JoinsAs joinsAs,
-        Instant cancelledAt, String cancelReason, @NotNull Integer version) {}
+        Instant cancelledAt, String cancelReason, @NotNull Integer version,
+        @Schema(description = "DEV-027: the queue token given at check-in, if any") Integer tokenNumber) {}
 
     public record NewWaitlistEntry(@NotBlank @Size(max = 120) String sessionKey, @NotNull UUID patientId, @Size(max = 300) String note) {}
 

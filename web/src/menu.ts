@@ -9,6 +9,7 @@ export interface MenuItem { id: string; path: string; label: Key; anyOf: readonl
 export const MENU: readonly MenuItem[] = [
   { id: 'reception', path: '/reception', label: 'reception', anyOf: ['PATIENT_REGISTER', 'PATIENT_MERGE'] }, // admins merge duplicates here
   { id: 'appointments', path: '/appointments', label: 'appointments', anyOf: ['APPOINTMENT_MANAGE'] },   // DEV-026
+  { id: 'queue', path: '/queue', label: 'queue', anyOf: ['QUEUE_MANAGE'] },   // DEV-027
   { id: 'opd', path: '/opd', label: 'opd', anyOf: ['CONSULT_WRITE', 'PRESCRIPTION_WRITE'] },
   { id: 'schedules', path: '/schedules', label: 'schedules', anyOf: ['SCHEDULE_READ', 'SCHEDULE_MANAGE'] },   // DEV-025
   { id: 'ward', path: '/ward', label: 'ward', anyOf: ['BED_MANAGE', 'VITALS_WRITE'] },

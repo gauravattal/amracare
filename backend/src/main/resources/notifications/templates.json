@@ -147,6 +147,88 @@
         "mr": "{{hospital}} येथे {{date}} रोजी मोफत आरोग्य तपासणी शिबिर. हे संदेश थांबवण्यासाठी STOP पाठवा.",
         "hi": "{{hospital}} में {{date}} को मुफ़्त स्वास्थ्य जाँच शिविर। ये संदेश बंद करने के लिए STOP भेजें।"
       }
+    },
+    {
+      "code": "opd.queue_position",
+      "category": "service",
+      "whatsappName": "amracare_queue_position",
+      "whatsappParams": [
+        "hospital",
+        "token",
+        "ahead"
+      ],
+      "smsDltTemplateId": "TBD-queue-position",
+      "text": {
+        "en": "{{hospital}}: token {{token}}, the queue changed. {{ahead}} patients are now ahead of you.",
+        "mr": "{{hospital}}: टोकन {{token}}, रांग बदलली. आता तुमच्या आधी {{ahead}} रुग्ण आहेत.",
+        "hi": "{{hospital}}: टोकन {{token}}, कतार बदल गई। अब आपसे पहले {{ahead}} मरीज़ हैं।"
+      }
+    },
+    {
+      "code": "opd.doctor_late",
+      "category": "service",
+      "whatsappName": "amracare_doctor_late",
+      "whatsappParams": [
+        "hospital",
+        "doctor",
+        "minutes"
+      ],
+      "smsDltTemplateId": "TBD-doctor-late",
+      "text": {
+        "en": "{{hospital}}: {{doctor}} is running about {{minutes}} minutes late today. Sorry for the wait.",
+        "mr": "{{hospital}}: {{doctor}} आज सुमारे {{minutes}} मिनिटे उशिरा आहेत. थांबावे लागत असल्याबद्दल क्षमस्व.",
+        "hi": "{{hospital}}: {{doctor}} आज लगभग {{minutes}} मिनट देर से हैं। इंतज़ार के लिए क्षमा करें।"
+      }
+    },
+    {
+      "code": "opd.token_moved",
+      "category": "service",
+      "whatsappName": "amracare_token_moved",
+      "whatsappParams": [
+        "hospital",
+        "doctor",
+        "token"
+      ],
+      "smsDltTemplateId": "TBD-token-moved",
+      "text": {
+        "en": "{{hospital}}: your doctor is not available today. {{doctor}} will see you instead. Your new token is {{token}}.",
+        "mr": "{{hospital}}: तुमचे डॉक्टर आज उपलब्ध नाहीत. त्याऐवजी {{doctor}} तुम्हाला तपासतील. तुमचा नवीन टोकन {{token}} आहे.",
+        "hi": "{{hospital}}: आपके डॉक्टर आज उपलब्ध नहीं हैं। उनकी जगह {{doctor}} आपको देखेंगे। आपका नया टोकन {{token}} है।"
+      }
+    },
+    {
+      "code": "opd.appointment_moved",
+      "category": "service",
+      "whatsappName": "amracare_appointment_moved",
+      "whatsappParams": [
+        "hospital",
+        "doctor",
+        "date",
+        "time"
+      ],
+      "smsDltTemplateId": "TBD-appointment-moved",
+      "text": {
+        "en": "{{hospital}}: your doctor is not available. Your appointment is now with {{doctor}} on {{date}} at {{time}}.",
+        "mr": "{{hospital}}: तुमचे डॉक्टर उपलब्ध नाहीत. तुमची भेट आता {{doctor}} यांच्याकडे {{date}} रोजी {{time}} वाजता आहे.",
+        "hi": "{{hospital}}: आपके डॉक्टर उपलब्ध नहीं हैं। आपकी मुलाकात अब {{doctor}} के साथ {{date}} को {{time}} बजे है।"
+      }
+    },
+    {
+      "code": "opd.moved_waitlist",
+      "category": "service",
+      "whatsappName": "amracare_moved_waitlist",
+      "whatsappParams": [
+        "hospital",
+        "doctor",
+        "date",
+        "time"
+      ],
+      "smsDltTemplateId": "TBD-moved-waitlist",
+      "text": {
+        "en": "{{hospital}}: your doctor is not available. You are on the waiting list for {{doctor}} on {{date}} from {{time}}; we will message you when a time is free.",
+        "mr": "{{hospital}}: तुमचे डॉक्टर उपलब्ध नाहीत. {{date}} रोजी {{time}} पासून {{doctor}} यांच्या प्रतीक्षा यादीत तुमचे नाव आहे; वेळ मोकळी झाल्यावर आम्ही संदेश पाठवू.",
+        "hi": "{{hospital}}: आपके डॉक्टर उपलब्ध नहीं हैं। {{date}} को {{time}} से {{doctor}} की प्रतीक्षा सूची में आपका नाम है; समय खाली होने पर हम संदेश भेजेंगे।"
+      }
     }
   ]
 }
