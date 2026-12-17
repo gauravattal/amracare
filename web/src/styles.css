@@ -118,6 +118,10 @@ input[type="text"], input[type="search"], input[type="tel"], input[type="date"],
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; }
 .panel { margin-top: 1.25rem; padding: 1rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); display: grid; gap: 0.75rem; max-width: 46rem; }
+.sessions { flex-direction: column; }
+.session-choice { align-items: center; }
+h4 { margin: 0.75rem 0 0.25rem; color: var(--navy); font-size: 1rem; }
+.stack-gap { display: grid; gap: 0.5rem; }
 .slots { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .slots li { padding: 0.2rem 0.5rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
 .day-title { margin: 0; font-size: 1.05rem; }

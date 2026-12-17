@@ -1,6 +1,6 @@
 // DEV-014: staff web app shell. Sign-in page → Keycloak → /callback → shell with the menu from GET /api/me.
-// Reception (DEV-022, src/reception) and Doctor schedules (DEV-025, src/schedules) are real; the other screens are
-// placeholders until their tasks are built.
+// Reception (DEV-022, src/reception), Doctor schedules (DEV-025, src/schedules) and Appointments (DEV-026,
+// src/appointments) are real; the other screens are placeholders until their tasks are built.
 import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import type { User } from 'oidc-client-ts';
 import { ApiProblem, setAccessToken, setFacilityId } from './api/client';
@@ -9,6 +9,7 @@ import { auth, currentUser, displayName, finishSignIn, returnPath, signIn, signO
 import { pickBranch, saveBranch } from './branch';
 import { LANG_NAMES, LANGS, saveLang, savedLang, t, type Key, type Lang } from './i18n';
 import { menuFor, screenFor, type MenuItem } from './menu';
+import { Appointments } from './appointments/Appointments';
 import { Reception } from './reception/Reception';
 import { Schedules } from './schedules/Schedules';
 
@@ -284,6 +285,7 @@ function ScreenBody({ screen, lang, items, link, permissions, branchId, branches
   }
   // key: a branch switch starts the screen afresh, so nothing from the other branch stays on it.
   if (screen.id === 'reception') return <Reception key={branchId ?? ''} lang={lang} permissions={permissions} />;
+  if (screen.id === 'appointments') return <Appointments key={branchId ?? ''} lang={lang} branchId={branchId} />;
   if (screen.id === 'schedules') return <Schedules key={branchId ?? ''} lang={lang} permissions={permissions} branches={branches} branchId={branchId} />;
   return <p className="placeholder">{t('comingSoon', lang)}</p>;
 }

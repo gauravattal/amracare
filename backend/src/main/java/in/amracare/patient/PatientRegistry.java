@@ -261,6 +261,18 @@ public class PatientRegistry {
         return detail(row(id).orElseThrow(), LocalDate.now(IST));
     }
 
+    /** For other modules (appointments, messages): who the patient is and how to reach them. Empty if not found. */
+    public record Contact(UUID id, String fullName, String number, String phone, Language language, boolean unknown,
+                          UUID mergedInto, Integer ageYears) {}
+
+    @Transactional(readOnly = true)
+    public Optional<Contact> contact(UUID tenantId, UUID id) {
+        TenantScope.apply(jdbc, tenantId);
+        LocalDate today = LocalDate.now(IST);
+        return row(id).map(r -> new Contact(r.id(), r.fullName(), r.mrn(), r.phone(), r.language(), r.unknown(), r.mergedInto(),
+            age(r.birthDate(), today)));
+    }
+
     /** For other modules: the record a patient id stands for today, following merges. */
     @Transactional(readOnly = true)
     public UUID survivor(UUID tenantId, UUID id) {

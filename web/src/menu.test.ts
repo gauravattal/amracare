@@ -13,6 +13,7 @@ describe('menu', () => {
     expect(ids(['PATIENT_READ', 'PATIENT_MERGE', 'REPORTS_VIEW', 'AUDIT_VIEW', 'STAFF_MANAGE'])).toEqual(['reception', 'reports', 'audit', 'staff']));
   it('Doctor schedules for anyone who reads or manages them (DEV-025)', () => {
     expect(ids(['PATIENT_REGISTER', 'PATIENT_READ', 'QUEUE_MANAGE', 'SCHEDULE_READ'])).toEqual(['reception', 'schedules']);
+    expect(ids(['PATIENT_REGISTER', 'APPOINTMENT_MANAGE', 'SCHEDULE_READ'])).toEqual(['reception', 'appointments', 'schedules']);
     expect(ids(['SCHEDULE_MANAGE'])).toEqual(['schedules']);
     expect(ids(['DISPENSE', 'STOCK_ADJUST', 'PATIENT_READ'])).not.toContain('schedules');
   });

@@ -38,7 +38,7 @@ test('reception signs in and sees only their desks', async ({ page }) => {
   expect(kc.meRequests[0].headers()['authorization']).toMatch(/^Bearer ey/);
 
   const menu = page.getByRole('navigation', { name: 'Menu' });
-  await expect(menu.getByRole('link')).toHaveText(['Home', 'Reception', 'Doctor schedules', 'Billing']);
+  await expect(menu.getByRole('link')).toHaveText(['Home', 'Reception', 'Appointments', 'Doctor schedules', 'Billing']);
   await expect(page.getByText('Rita Wankhede')).toBeVisible();
   await expect(page.getByLabel('Branch')).toHaveValue(BRANCH_MAIN.id);
   await expectAccessible(page, 'home (reception)');
@@ -86,7 +86,7 @@ test('language switch inside the app (Hindi) and the login page gets the languag
   await expect(page.getByRole('heading', { name: 'मुख्यपृष्ठ' })).toBeVisible();
   expect(kc.authorizeUrls[0].searchParams.get('ui_locales')).toBe('mr');
   await page.getByLabel('भाषा').selectOption('hi');
-  await expect(page.getByRole('navigation', { name: 'मेनू' }).getByRole('link')).toHaveText(['होम', 'रिसेप्शन', 'डॉक्टरों की समय-सारणी', 'बिलिंग']);
+  await expect(page.getByRole('navigation', { name: 'मेनू' }).getByRole('link')).toHaveText(['होम', 'रिसेप्शन', 'अपॉइंटमेंट', 'डॉक्टरों की समय-सारणी', 'बिलिंग']);
   await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
   await expectAccessible(page, 'home (Hindi)');
 });

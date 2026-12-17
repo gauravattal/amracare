@@ -69,6 +69,8 @@ public class Seeder {
         log.info("seed: {} guardian links added", links);
         int doctors = addDoctorsAndTimetable();
         log.info("seed: {} doctors added", doctors);
+        int appointments = addAppointments();
+        log.info("seed: {} appointments added", appointments);
         int staff = 0;
         List<String> patientPhones = List.of();
         if (props.keycloakSet()) {
@@ -216,6 +218,50 @@ public class Seeder {
                 }
             }
             return DemoHospital.DOCTORS.size();
+        });
+    }
+
+    /**
+     * DEV-026: every third slot of the open sessions in the next three days is booked for an adult patient with a
+     * phone, so the Appointments screen has something to show. Added once (skipped when any appointment exists); no
+     * messages are sent.
+     */
+    private int addAppointments() {
+        return tx.execute(st -> {
+            TenantScope.apply(jdbc, DemoHospital.TENANT);
+            if (jdbc.sql("SELECT count(*) FROM appointment").query(Integer.class).single() > 0) return 0;
+            LocalDate from = LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
+            var rules = jdbc.sql("SELECT * FROM schedule_rule").query((rs, n) -> new in.amracare.opd.SessionCalendar.Rule(
+                rs.getObject("id", UUID.class), rs.getObject("doctor_id", UUID.class), rs.getObject("facility_id", UUID.class),
+                rs.getInt("weekday"), rs.getObject("start_time", java.time.LocalTime.class), rs.getObject("end_time", java.time.LocalTime.class),
+                rs.getInt("slot_minutes"), (Integer) rs.getObject("max_patients"), rs.getString("room"),
+                rs.getObject("valid_from", LocalDate.class), rs.getObject("valid_to", LocalDate.class))).list();
+            var leave = jdbc.sql("SELECT * FROM schedule_exception WHERE kind = 'LEAVE' AND undone_at IS NULL").query((rs, n) ->
+                new in.amracare.opd.SessionCalendar.Exception(rs.getObject("id", UUID.class), rs.getObject("doctor_id", UUID.class),
+                    in.amracare.opd.SessionCalendar.Kind.LEAVE, rs.getObject("facility_id", UUID.class), null,
+                    rs.getObject("from_date", LocalDate.class), rs.getObject("to_date", LocalDate.class), null, null, null, null, null,
+                    rs.getString("reason"))).list();
+            List<UUID> people = jdbc.sql("""
+                SELECT id FROM patient WHERE phone IS NOT NULL AND NOT unknown AND birth_date <= current_date - interval '18 years'
+                 ORDER BY mrn LIMIT 400""").query(UUID.class).list();
+            var now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"));
+            int n = 0, next = 0;
+            for (var session : in.amracare.opd.SessionCalendar.expand(rules, leave, from, from.plusDays(2))) {
+                if (session.status() != in.amracare.opd.SessionCalendar.Status.OPEN) continue;
+                var slots = in.amracare.opd.SessionCalendar.slots(session);
+                for (int i = 0; i < slots.size() && next < people.size(); i += 3) {
+                    if (slots.get(i).isBefore(now)) continue;
+                    jdbc.sql("""
+                        INSERT INTO appointment (id, tenant_id, facility_id, doctor_id, patient_id, session_key, session_date, slot_start,
+                                                 slot_minutes, source, booked_at, booked_by)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now(), 'seed')""")
+                        .params(Ids.newId(), DemoHospital.TENANT, session.facilityId(), session.doctorId(), people.get(next++),
+                            session.key(), session.date(), slots.get(i), session.slotMinutes(), i % 2 == 0 ? "DESK" : "PHONE")
+                        .update();
+                    n++;
+                }
+            }
+            return n;
         });
     }
 

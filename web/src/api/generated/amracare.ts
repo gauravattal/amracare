@@ -6,9 +6,75 @@
  * OpenAPI spec version: v1
  */
 import { apiFetch } from '../client';
+/**
+ * After check-in: BOOKED keeps the slot's place, WALK_IN joins the walk-in queue (EC-14)
+ */
+export type AppointmentJoinsAs = typeof AppointmentJoinsAs[keyof typeof AppointmentJoinsAs];
+
+
+export const AppointmentJoinsAs = {
+  BOOKED: 'BOOKED',
+  WALK_IN: 'WALK_IN',
+} as const;
+
+export type AppointmentSource = typeof AppointmentSource[keyof typeof AppointmentSource];
+
+
+export const AppointmentSource = {
+  DESK: 'DESK',
+  PHONE: 'PHONE',
+  WAITLIST: 'WAITLIST',
+  DOCTOR: 'DOCTOR',
+} as const;
+
+export type AppointmentStatus = typeof AppointmentStatus[keyof typeof AppointmentStatus];
+
+
+export const AppointmentStatus = {
+  BOOKED: 'BOOKED',
+  ARRIVED: 'ARRIVED',
+  CANCELLED: 'CANCELLED',
+} as const;
+
+export interface Appointment {
+  arrivedAt?: string;
+  arrivedOnTime?: boolean;
+  bookedAt: string;
+  cancelReason?: string;
+  cancelledAt?: string;
+  doctorId: string;
+  doctorName: string;
+  facilityId: string;
+  id: string;
+  /** After check-in: BOOKED keeps the slot's place, WALK_IN joins the walk-in queue (EC-14) */
+  joinsAs?: AppointmentJoinsAs;
+  note?: string;
+  patientId: string;
+  patientName: string;
+  patientNumber: string;
+  patientPhone?: string;
+  sessionDate: string;
+  sessionKey: string;
+  slotMinutes: number;
+  slotStart: string;
+  source: AppointmentSource;
+  status: AppointmentStatus;
+  version: number;
+}
+
 export interface Branch {
   id: string;
   name: string;
+}
+
+export interface CancelAppointment {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+  /** Tell the patient (default true) */
+  tellPatient?: boolean;
 }
 
 export type ConsentRecordMethod = typeof ConsentRecordMethod[keyof typeof ConsentRecordMethod];
@@ -160,6 +226,38 @@ export interface MergeRequest {
      * @maxLength 300
      */
   reason: string;
+}
+
+/**
+ * Default DESK. WAITLIST is set by accepting an offer, not here
+ */
+export type NewAppointmentSource = typeof NewAppointmentSource[keyof typeof NewAppointmentSource];
+
+
+export const NewAppointmentSource = {
+  DESK: 'DESK',
+  PHONE: 'PHONE',
+  WAITLIST: 'WAITLIST',
+  DOCTOR: 'DOCTOR',
+} as const;
+
+export interface NewAppointment {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  note?: string;
+  patientId: string;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  sessionKey: string;
+  slotStart: string;
+  /** Default DESK. WAITLIST is set by accepting an offer, not here */
+  source?: NewAppointmentSource;
+  /** Send the patient a WhatsApp/SMS (default true) */
+  tellPatient?: boolean;
 }
 
 export interface NewDoctor {
@@ -349,6 +447,20 @@ export interface NewRule {
      * @maximum 7
      */
   weekday: number;
+}
+
+export interface NewWaitlistEntry {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  note?: string;
+  patientId: string;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  sessionKey: string;
 }
 
 export type PatientDetailPhoneRelation = typeof PatientDetailPhoneRelation[keyof typeof PatientDetailPhoneRelation];
@@ -581,6 +693,14 @@ export interface ProblemDetail {
   [key: string]: unknown;
  }
 
+export interface RemoveWaitlistEntry {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+}
+
 export interface Rule {
   current: boolean;
   doctorId: string;
@@ -690,6 +810,67 @@ export interface Session {
   status: SessionStatus;
 }
 
+export type SlotState = typeof SlotState[keyof typeof SlotState];
+
+
+export const SlotState = {
+  FREE: 'FREE',
+  BOOKED: 'BOOKED',
+  HELD: 'HELD',
+  PAST: 'PAST',
+} as const;
+
+export interface Slot {
+  appointmentId?: string;
+  /** The waitlist entry holding an offer for this slot */
+  heldBy?: string;
+  start: string;
+  state: SlotState;
+}
+
+export type WaitlistEntryStatus = typeof WaitlistEntryStatus[keyof typeof WaitlistEntryStatus];
+
+
+export const WaitlistEntryStatus = {
+  WAITING: 'WAITING',
+  OFFERED: 'OFFERED',
+  BOOKED: 'BOOKED',
+  DECLINED: 'DECLINED',
+  EXPIRED: 'EXPIRED',
+  REMOVED: 'REMOVED',
+} as const;
+
+export interface WaitlistEntry {
+  appointmentId?: string;
+  createdAt: string;
+  id: string;
+  note?: string;
+  offerExpiresAt?: string;
+  offerSlotStart?: string;
+  patientId: string;
+  patientName: string;
+  patientNumber: string;
+  patientPhone?: string;
+  /** Place among those still waiting, from 1 */
+  position?: number;
+  resolveReason?: string;
+  sessionKey: string;
+  status: WaitlistEntryStatus;
+}
+
+export interface SessionBook {
+  appointments: Appointment[];
+  booked: number;
+  free: number;
+  /** No slot can be booked: add to the waitlist */
+  full: boolean;
+  graceMinutes: number;
+  offerMinutes: number;
+  session: Session;
+  slots: Slot[];
+  waitlist: WaitlistEntry[];
+}
+
 export interface SessionHours {
   date: string;
   end: string;
@@ -757,8 +938,17 @@ export type SearchPatientsParams = {
   limit?: number;
 };
 
+export type ListPatientAppointmentsParams = {
+  daysBack?: number;
+};
+
 export type ListPatientLinksParams = {
   includeEnded?: boolean;
+};
+
+export type GetSessionBookParams = {
+  key: string;
+  includeCancelled?: boolean;
 };
 
 export type ListSessionsParams = {
@@ -793,6 +983,192 @@ const jsonRequestOptions = <Method extends string>(method: Method, body: unknown
   headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
   body: JSON.stringify(body),
 });
+
+export type bookAppointmentResponse201 = {
+  data: Appointment
+  status: 201
+}
+
+export type bookAppointmentResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type bookAppointmentResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type bookAppointmentResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type bookAppointmentResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type bookAppointmentResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type bookAppointmentResponseSuccess = (bookAppointmentResponse201) & {
+  headers: Headers;
+};
+export type bookAppointmentResponseError = (bookAppointmentResponse400 | bookAppointmentResponse401 | bookAppointmentResponse403 | bookAppointmentResponse422 | bookAppointmentResponse500) & {
+  headers: Headers;
+};
+
+export type bookAppointmentResponse = (bookAppointmentResponseSuccess | bookAppointmentResponseError)
+
+export const getBookAppointmentUrl = () => {
+
+
+
+
+  return `/api/appointments`
+}
+
+/**
+ * @summary Book a slot for a patient
+ */
+export const bookAppointment = async (newAppointment: NewAppointment, options?: Parameters<typeof apiFetch>[1]): Promise<bookAppointmentResponse> => {
+
+  return apiFetch<bookAppointmentResponse>(getBookAppointmentUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newAppointment, options?.headers)
+  }
+);}
+
+
+
+export type cancelAppointmentResponse200 = {
+  data: Appointment
+  status: 200
+}
+
+export type cancelAppointmentResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type cancelAppointmentResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type cancelAppointmentResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type cancelAppointmentResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type cancelAppointmentResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type cancelAppointmentResponseSuccess = (cancelAppointmentResponse200) & {
+  headers: Headers;
+};
+export type cancelAppointmentResponseError = (cancelAppointmentResponse400 | cancelAppointmentResponse401 | cancelAppointmentResponse403 | cancelAppointmentResponse422 | cancelAppointmentResponse500) & {
+  headers: Headers;
+};
+
+export type cancelAppointmentResponse = (cancelAppointmentResponseSuccess | cancelAppointmentResponseError)
+
+export const getCancelAppointmentUrl = (id: string,) => {
+
+
+
+
+  return `/api/appointments/${id}/cancel`
+}
+
+/**
+ * @summary Cancel (delete) an appointment with a reason; it leaves the lists but stays in the history
+ */
+export const cancelAppointment = async (id: string,
+    cancelAppointmentBody: CancelAppointment, options?: Parameters<typeof apiFetch>[1]): Promise<cancelAppointmentResponse> => {
+
+  return apiFetch<cancelAppointmentResponse>(getCancelAppointmentUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', cancelAppointmentBody, options?.headers)
+  }
+);}
+
+
+
+export type checkInAppointmentResponse200 = {
+  data: Appointment
+  status: 200
+}
+
+export type checkInAppointmentResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type checkInAppointmentResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type checkInAppointmentResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type checkInAppointmentResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type checkInAppointmentResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type checkInAppointmentResponseSuccess = (checkInAppointmentResponse200) & {
+  headers: Headers;
+};
+export type checkInAppointmentResponseError = (checkInAppointmentResponse400 | checkInAppointmentResponse401 | checkInAppointmentResponse403 | checkInAppointmentResponse422 | checkInAppointmentResponse500) & {
+  headers: Headers;
+};
+
+export type checkInAppointmentResponse = (checkInAppointmentResponseSuccess | checkInAppointmentResponseError)
+
+export const getCheckInAppointmentUrl = (id: string,) => {
+
+
+
+
+  return `/api/appointments/${id}/check-in`
+}
+
+/**
+ * @summary The patient has arrived (EC-14: on time keeps the slot's place)
+ */
+export const checkInAppointment = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<checkInAppointmentResponse> => {
+
+  return apiFetch<checkInAppointmentResponse>(getCheckInAppointmentUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
 
 export type listDoctorsResponse200 = {
   data: Doctor[]
@@ -1564,6 +1940,78 @@ export const updatePatient = async (id: string,
 
 
 
+export type listPatientAppointmentsResponse200 = {
+  data: Appointment[]
+  status: 200
+}
+
+export type listPatientAppointmentsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listPatientAppointmentsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listPatientAppointmentsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listPatientAppointmentsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listPatientAppointmentsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listPatientAppointmentsResponseSuccess = (listPatientAppointmentsResponse200) & {
+  headers: Headers;
+};
+export type listPatientAppointmentsResponseError = (listPatientAppointmentsResponse400 | listPatientAppointmentsResponse401 | listPatientAppointmentsResponse403 | listPatientAppointmentsResponse422 | listPatientAppointmentsResponse500) & {
+  headers: Headers;
+};
+
+export type listPatientAppointmentsResponse = (listPatientAppointmentsResponseSuccess | listPatientAppointmentsResponseError)
+
+export const getListPatientAppointmentsUrl = (id: string,
+    params?: ListPatientAppointmentsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/patients/${id}/appointments?${stringifiedParams}` : `/api/patients/${id}/appointments`
+}
+
+/**
+ * @summary A patient's appointments from some days ago on (default 30)
+ */
+export const listPatientAppointments = async (id: string,
+    params?: ListPatientAppointmentsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listPatientAppointmentsResponse> => {
+
+  return apiFetch<listPatientAppointmentsResponse>(getListPatientAppointmentsUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type listPatientLinksResponse200 = {
   data: PatientLink[]
   status: 200
@@ -2197,6 +2645,76 @@ export const endScheduleRule = async (id: string,
 
 
 
+export type getSessionBookResponse200 = {
+  data: SessionBook
+  status: 200
+}
+
+export type getSessionBookResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getSessionBookResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getSessionBookResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getSessionBookResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getSessionBookResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getSessionBookResponseSuccess = (getSessionBookResponse200) & {
+  headers: Headers;
+};
+export type getSessionBookResponseError = (getSessionBookResponse400 | getSessionBookResponse401 | getSessionBookResponse403 | getSessionBookResponse422 | getSessionBookResponse500) & {
+  headers: Headers;
+};
+
+export type getSessionBookResponse = (getSessionBookResponseSuccess | getSessionBookResponseError)
+
+export const getGetSessionBookUrl = (params: GetSessionBookParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/session-book?${stringifiedParams}` : `/api/session-book`
+}
+
+/**
+ * @summary One session's slots, appointments and waitlist
+ */
+export const getSessionBook = async (params: GetSessionBookParams, options?: Parameters<typeof apiFetch>[1]): Promise<getSessionBookResponse> => {
+
+  return apiFetch<getSessionBookResponse>(getGetSessionBookUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type listSessionsResponse200 = {
   data: Session[]
   status: 200
@@ -2445,5 +2963,254 @@ export const addExtraSession = async (extraSession: ExtraSession, options?: Para
   {
     ...options,
     ...jsonRequestOptions('POST', extraSession, options?.headers)
+  }
+);}
+
+
+
+export type joinWaitlistResponse201 = {
+  data: WaitlistEntry
+  status: 201
+}
+
+export type joinWaitlistResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type joinWaitlistResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type joinWaitlistResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type joinWaitlistResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type joinWaitlistResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type joinWaitlistResponseSuccess = (joinWaitlistResponse201) & {
+  headers: Headers;
+};
+export type joinWaitlistResponseError = (joinWaitlistResponse400 | joinWaitlistResponse401 | joinWaitlistResponse403 | joinWaitlistResponse422 | joinWaitlistResponse500) & {
+  headers: Headers;
+};
+
+export type joinWaitlistResponse = (joinWaitlistResponseSuccess | joinWaitlistResponseError)
+
+export const getJoinWaitlistUrl = () => {
+
+
+
+
+  return `/api/waitlist`
+}
+
+/**
+ * @summary Put a patient on a full session's waitlist
+ */
+export const joinWaitlist = async (newWaitlistEntry: NewWaitlistEntry, options?: Parameters<typeof apiFetch>[1]): Promise<joinWaitlistResponse> => {
+
+  return apiFetch<joinWaitlistResponse>(getJoinWaitlistUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newWaitlistEntry, options?.headers)
+  }
+);}
+
+
+
+export type acceptWaitlistOfferResponse200 = {
+  data: WaitlistEntry
+  status: 200
+}
+
+export type acceptWaitlistOfferResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type acceptWaitlistOfferResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type acceptWaitlistOfferResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type acceptWaitlistOfferResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type acceptWaitlistOfferResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type acceptWaitlistOfferResponseSuccess = (acceptWaitlistOfferResponse200) & {
+  headers: Headers;
+};
+export type acceptWaitlistOfferResponseError = (acceptWaitlistOfferResponse400 | acceptWaitlistOfferResponse401 | acceptWaitlistOfferResponse403 | acceptWaitlistOfferResponse422 | acceptWaitlistOfferResponse500) & {
+  headers: Headers;
+};
+
+export type acceptWaitlistOfferResponse = (acceptWaitlistOfferResponseSuccess | acceptWaitlistOfferResponseError)
+
+export const getAcceptWaitlistOfferUrl = (id: string,) => {
+
+
+
+
+  return `/api/waitlist/${id}/accept`
+}
+
+/**
+ * @summary The patient takes the offered slot (EC-15)
+ */
+export const acceptWaitlistOffer = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<acceptWaitlistOfferResponse> => {
+
+  return apiFetch<acceptWaitlistOfferResponse>(getAcceptWaitlistOfferUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type declineWaitlistOfferResponse200 = {
+  data: WaitlistEntry
+  status: 200
+}
+
+export type declineWaitlistOfferResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type declineWaitlistOfferResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type declineWaitlistOfferResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type declineWaitlistOfferResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type declineWaitlistOfferResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type declineWaitlistOfferResponseSuccess = (declineWaitlistOfferResponse200) & {
+  headers: Headers;
+};
+export type declineWaitlistOfferResponseError = (declineWaitlistOfferResponse400 | declineWaitlistOfferResponse401 | declineWaitlistOfferResponse403 | declineWaitlistOfferResponse422 | declineWaitlistOfferResponse500) & {
+  headers: Headers;
+};
+
+export type declineWaitlistOfferResponse = (declineWaitlistOfferResponseSuccess | declineWaitlistOfferResponseError)
+
+export const getDeclineWaitlistOfferUrl = (id: string,) => {
+
+
+
+
+  return `/api/waitlist/${id}/decline`
+}
+
+/**
+ * @summary The patient does not want the offered slot; it goes to the next
+ */
+export const declineWaitlistOffer = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<declineWaitlistOfferResponse> => {
+
+  return apiFetch<declineWaitlistOfferResponse>(getDeclineWaitlistOfferUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type removeFromWaitlistResponse200 = {
+  data: WaitlistEntry
+  status: 200
+}
+
+export type removeFromWaitlistResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type removeFromWaitlistResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type removeFromWaitlistResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type removeFromWaitlistResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type removeFromWaitlistResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type removeFromWaitlistResponseSuccess = (removeFromWaitlistResponse200) & {
+  headers: Headers;
+};
+export type removeFromWaitlistResponseError = (removeFromWaitlistResponse400 | removeFromWaitlistResponse401 | removeFromWaitlistResponse403 | removeFromWaitlistResponse422 | removeFromWaitlistResponse500) & {
+  headers: Headers;
+};
+
+export type removeFromWaitlistResponse = (removeFromWaitlistResponseSuccess | removeFromWaitlistResponseError)
+
+export const getRemoveFromWaitlistUrl = (id: string,) => {
+
+
+
+
+  return `/api/waitlist/${id}/remove`
+}
+
+/**
+ * @summary Take a patient off the waitlist
+ */
+export const removeFromWaitlist = async (id: string,
+    removeWaitlistEntry: RemoveWaitlistEntry, options?: Parameters<typeof apiFetch>[1]): Promise<removeFromWaitlistResponse> => {
+
+  return apiFetch<removeFromWaitlistResponse>(getRemoveFromWaitlistUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', removeWaitlistEntry, options?.headers)
   }
 );}

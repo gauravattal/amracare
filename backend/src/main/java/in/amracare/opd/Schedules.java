@@ -302,6 +302,45 @@ public class Schedules {
             }).toList();
     }
 
+    /**
+     * One session by its key ("R:<rule>:<date>" or "X:<exception>"), with names and slots, as it stands now; empty
+     * when no such session exists (a rule not on that day, an undone extra session). For appointments (DEV-026).
+     * Does not check permissions: callers do.
+     */
+    @Transactional(readOnly = true)
+    public Optional<ScheduleDtos.Session> sessionByKey(UUID tenantId, String key) {
+        TenantScope.apply(jdbc, tenantId);
+        UUID doctorId;
+        LocalDate date;
+        try {
+            if (key.startsWith("R:")) {
+                String[] p = key.split(":");
+                if (p.length != 3) return Optional.empty();
+                var r = jdbc.sql("SELECT * FROM schedule_rule WHERE id = ?").param(UUID.fromString(p[1]))
+                    .query((rs, n) -> calendarRule(rs)).optional();
+                if (r.isEmpty()) return Optional.empty();
+                doctorId = r.get().doctorId();
+                date = LocalDate.parse(p[2]);
+            } else if (key.startsWith("X:")) {
+                var x = jdbc.sql("SELECT * FROM schedule_exception WHERE id = ? AND kind = 'EXTRA'").param(UUID.fromString(key.substring(2)))
+                    .query((rs, n) -> calendarException(rs)).optional();
+                if (x.isEmpty()) return Optional.empty();
+                doctorId = x.get().doctorId();
+                date = x.get().from();
+            } else return Optional.empty();
+        } catch (IllegalArgumentException | java.time.format.DateTimeParseException e) {
+            return Optional.empty();
+        }
+        var found = sessionsOf(doctorId, date, date).stream().filter(s -> s.key().equals(key)).findFirst();
+        if (found.isEmpty()) return Optional.empty();
+        var s = found.get();
+        Doctor d = doctor(doctorId);
+        return Optional.of(new ScheduleDtos.Session(s.key(), s.date(), d.id(), d.fullName(), d.specialty(), s.facilityId(),
+            facilityNames().getOrDefault(s.facilityId(), ""), s.start(), s.end(), s.slotMinutes(), s.maxPatients(), s.room(),
+            s.ruleId(), s.exceptionId(), s.status(), s.changed(), s.reason(), s.ruleId() == null,
+            s.status() == Status.OPEN ? SessionCalendar.slots(s) : List.of()));
+    }
+
     // ================================================================ helpers
 
     private void checkRuleFits(SessionCalendar.Rule candidate, UUID replacing) {

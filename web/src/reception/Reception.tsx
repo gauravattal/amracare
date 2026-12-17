@@ -100,7 +100,7 @@ function usePatientSearch(query: string, lang: Lang): Found {
   return found;
 }
 
-function PatientSearch({ lang, query, setQuery, label, hint, action, filter }: {
+export function PatientSearch({ lang, query, setQuery, label, hint, action, filter }: {
   lang: Lang; query: string; setQuery: (q: string) => void; label: string; hint?: string;
   action: (p: PatientSummary) => ReactNode; filter?: (p: PatientSummary) => boolean;
 }) {

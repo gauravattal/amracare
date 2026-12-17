@@ -6,6 +6,7 @@
 #   DEV-022 a verified phone (app.patient_phone) reads only its own records, and never writes
 #   DEV-023 a child's record is read only through a consented guardian link, never by the phone it carries
 #   DEV-025 doctors, timetable and exceptions are tenant-isolated and never deleted
+#   DEV-026 appointments and the waitlist likewise ("delete" at the desk is a cancel)
 # Needs PGHOST/PGPORT and a superuser in PGUSER; the roles from infra/db-init.sql use password "amracare".
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -55,9 +56,11 @@ got=$(app -At -f guardian_check.sql | grep -E '^[0-9]+$' | tr '\n' ' ')
 echo "ok  children are read in the app only through consented guardian links (DEV-023)"
 
 got=$(app -At -f schedule_check.sql | grep -E '^[0-9]+$' | tr '\n' ' ')
-[ "$got" = "1 1 1 0 0 0 " ] || fail "schedule tables isolation: $got (want 1 1 1 0 0 0)"
+[ "$got" = "1 1 1 1 1 0 0 0 0 0 " ] || fail "schedule and appointment tables isolation: $got (want 1 1 1 1 1 0 0 0 0 0)"
 app -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000a'; DELETE FROM schedule_rule; COMMIT;" 2>/dev/null \
   && fail "the app role could delete a timetable row"
+app -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000a'; DELETE FROM appointment; COMMIT;" 2>/dev/null \
+  && fail "the app role could delete an appointment (they are cancelled, never deleted)"
 app -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; INSERT INTO doctor (id, tenant_id, full_name, specialty) VALUES (gen_random_uuid(), '00000000-0000-7000-8000-00000000000a', 'X', 'Y'); COMMIT;" 2>/dev/null \
   && fail "hospital B could add a doctor to hospital A"
-echo "ok  doctor, schedule_rule, schedule_exception tenant-isolated, no DELETE (DEV-025)"
+echo "ok  doctor, schedule_rule, schedule_exception, appointment, waitlist_entry tenant-isolated, no DELETE (DEV-025, DEV-026)"

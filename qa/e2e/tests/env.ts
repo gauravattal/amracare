@@ -35,7 +35,16 @@ async function codes(request: APIRequestContext, phone: string): Promise<string[
   const r = await request.get(`${BACKEND}/api/test/messages?to=${encodeURIComponent(phone)}`, { headers: { 'X-Internal-Secret': SECRET } });
   expect(r.status(), 'test message endpoint').toBe(200);
   const list = (await r.json()) as { channel: string; template: string | null; params: string[]; text: string | null }[];
-  return list.map((m) => (m.channel === 'whatsapp' ? m.params[0] : (m.text?.match(/\d{6}/)?.[0] ?? ''))).filter(Boolean);
+  return list.filter((m) => m.template === null || m.template === 'amracare_otp_login')   // only login codes (DEV-026 sends others)
+    .map((m) => (m.channel === 'whatsapp' ? m.params[0] : (m.text?.match(/\d{6}/)?.[0] ?? ''))).filter(Boolean);
+}
+
+/** The WhatsApp template names (or SMS texts) sent to a number so far, newest first (DEV-026). */
+export async function messagesTo(request: APIRequestContext, phone: string): Promise<string[]> {
+  const r = await request.get(`${BACKEND}/api/test/messages?to=${encodeURIComponent(phone)}`, { headers: { 'X-Internal-Secret': SECRET } });
+  expect(r.status(), 'test message endpoint').toBe(200);
+  const list = (await r.json()) as { channel: string; template: string | null; text: string | null }[];
+  return list.map((m) => m.template ?? m.text ?? '');
 }
 
 export async function codeCount(request: APIRequestContext, phone: string): Promise<number> {

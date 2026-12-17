@@ -60,6 +60,8 @@ class SeederIT extends DatabaseIT {
         assertThat(inDemo(() -> jdbc.sql("SELECT count(*) FROM doctor").query(Integer.class).single())).isEqualTo(DemoHospital.DOCTORS.size());
         assertThat(inDemo(() -> jdbc.sql("SELECT count(DISTINCT facility_id) FROM schedule_rule").query(Integer.class).single())).isEqualTo(2);
         assertThat(inDemo(() -> jdbc.sql("SELECT count(*) FROM schedule_exception WHERE kind = 'LEAVE'").query(Integer.class).single())).isEqualTo(1);
+        // DEV-026: demo appointments in the next days.
+        assertThat(this.<Integer>inDemo(() -> jdbc.sql("SELECT count(*) FROM appointment").query(Integer.class).single())).isPositive();
         // Row-level security still holds: another hospital sees none of them.
         Integer seenByOther = new TransactionTemplate(txm).execute(s -> {
             TenantScope.apply(jdbc, in.amracare.support.TestData.TENANT_A);
