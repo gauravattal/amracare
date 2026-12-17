@@ -45,7 +45,7 @@ class NotificationsIT extends DatabaseIT {
     @LocalServerPort int port;
     final HttpClient http = HttpClient.newHttpClient();
 
-    @BeforeEach void seed() { TestData.ensureSeeded(); }
+    @BeforeEach void seed() { TestData.ensureSeeded(); TestData.messageFallback(tx, jdbc, A, "WHATSAPP_SMS"); }   // no app: the DEV-011 paid order
 
     /** A fresh number per test, so opt-outs and throttling never leak between tests. */
     static String phone() { return "+9198" + String.format("%08d", next.incrementAndGet()); }

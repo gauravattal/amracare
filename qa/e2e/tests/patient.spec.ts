@@ -46,6 +46,17 @@ test('patient: mobile number + WhatsApp code → tokens → /api/patient/me; ref
   expect(Object.values(expected)).toContain('SELF');
   expect(Object.fromEntries(body.profiles.map((p: { name: string; access: string }) => [p.name, p.access]))).toEqual(expected);
   for (const p of body.profiles) expect(p).toMatchObject({ self: false, hospital: 'Shree Sai Hospital (demo)', number: expect.stringMatching(/^SSH1\//) });
+  // DEV-026A: the phone registers for notifications, reads its Messages, and signs the phone out again.
+  const bearer = { Authorization: `Bearer ${tokens.access_token}` };
+  const pushToken = `ExponentPushToken[e2e-${phone.slice(3)}]`;
+  expect((await http.post(`${API}/api/patient/devices`, { headers: bearer, data: { pushToken, platform: 'android' } })).status()).toBe(204);
+  const inbox = await http.get(`${API}/api/patient/messages`, { headers: bearer });
+  expect(inbox.status()).toBe(200);
+  expect(await inbox.json()).toMatchObject({ messages: expect.any(Array), unread: expect.any(Number) });
+  expect((await http.post(`${API}/api/patient/messages/read-all`, { headers: bearer })).status()).toBe(200);
+  expect((await (await http.get(`${API}/api/patient/messages`, { headers: bearer })).json()).unread).toBe(0);
+  expect((await http.post(`${API}/api/patient/devices/unregister`, { headers: bearer, data: { pushToken } })).status()).toBe(204);
+  expect((await http.get(`${WEB}/api/settings/notifications`, { headers: bearer })).status()).toBe(401);   // not for patients
   // A patient token never opens staff endpoints.
   expect((await http.get(`${WEB}/api/me`, { headers: { Authorization: `Bearer ${tokens.access_token}` } })).status()).toBe(401);
 

@@ -6,6 +6,42 @@
  * OpenAPI spec version: v1
  */
 import { apiFetch } from '../client';
+export interface DeviceRequest {
+  /**
+     * @minLength 0
+     * @maxLength 10
+     */
+  platform: string;
+  /**
+     * @minLength 0
+     * @maxLength 250
+     */
+  pushToken: string;
+}
+
+export interface DeviceSignOut {
+  /**
+     * @minLength 0
+     * @maxLength 250
+     */
+  pushToken: string;
+}
+
+export interface Message {
+  body: string;
+  createdAt: string;
+  hospital: string;
+  id: string;
+  /** null while unread */
+  readAt?: string;
+  templateCode: string;
+}
+
+export interface Inbox {
+  messages: Message[];
+  unread?: number;
+}
+
 export type ProfileAccess = typeof ProfileAccess[keyof typeof ProfileAccess];
 
 
@@ -54,6 +90,162 @@ export interface ProblemDetail {
   type: string;
   [key: string]: unknown;
  }
+
+export interface ReadResult {
+  marked?: number;
+}
+
+export type GetPatientMessagesParams = {
+  limit?: number;
+};
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
+export type registerPatientDeviceResponse204 = {
+  data: void
+  status: 204
+}
+
+export type registerPatientDeviceResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type registerPatientDeviceResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type registerPatientDeviceResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type registerPatientDeviceResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type registerPatientDeviceResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type registerPatientDeviceResponseSuccess = (registerPatientDeviceResponse204) & {
+  headers: Headers;
+};
+export type registerPatientDeviceResponseError = (registerPatientDeviceResponse400 | registerPatientDeviceResponse401 | registerPatientDeviceResponse403 | registerPatientDeviceResponse422 | registerPatientDeviceResponse500) & {
+  headers: Headers;
+};
+
+export type registerPatientDeviceResponse = (registerPatientDeviceResponseSuccess | registerPatientDeviceResponseError)
+
+export const getRegisterPatientDeviceUrl = () => {
+
+
+
+
+  return `/api/patient/devices`
+}
+
+/**
+ * @summary Send this phone's notifications here (Expo push token); repeating it is harmless
+ */
+export const registerPatientDevice = async (deviceRequest: DeviceRequest, options?: Parameters<typeof apiFetch>[1]): Promise<registerPatientDeviceResponse> => {
+
+  return apiFetch<registerPatientDeviceResponse>(getRegisterPatientDeviceUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', deviceRequest, options?.headers)
+  }
+);}
+
+
+
+export type unregisterPatientDeviceResponse204 = {
+  data: void
+  status: 204
+}
+
+export type unregisterPatientDeviceResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type unregisterPatientDeviceResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type unregisterPatientDeviceResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type unregisterPatientDeviceResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type unregisterPatientDeviceResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type unregisterPatientDeviceResponseSuccess = (unregisterPatientDeviceResponse204) & {
+  headers: Headers;
+};
+export type unregisterPatientDeviceResponseError = (unregisterPatientDeviceResponse400 | unregisterPatientDeviceResponse401 | unregisterPatientDeviceResponse403 | unregisterPatientDeviceResponse422 | unregisterPatientDeviceResponse500) & {
+  headers: Headers;
+};
+
+export type unregisterPatientDeviceResponse = (unregisterPatientDeviceResponseSuccess | unregisterPatientDeviceResponseError)
+
+export const getUnregisterPatientDeviceUrl = () => {
+
+
+
+
+  return `/api/patient/devices/unregister`
+}
+
+/**
+ * @summary Stop notifications to this phone (sign-out)
+ */
+export const unregisterPatientDevice = async (deviceSignOut: DeviceSignOut, options?: Parameters<typeof apiFetch>[1]): Promise<unregisterPatientDeviceResponse> => {
+
+  return apiFetch<unregisterPatientDeviceResponse>(getUnregisterPatientDeviceUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', deviceSignOut, options?.headers)
+  }
+);}
+
+
 
 export type getPatientMeResponse200 = {
   data: PatientMeResponse
@@ -111,6 +303,202 @@ export const getPatientMe = async ( options?: Parameters<typeof apiFetch>[1]): P
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getPatientMessagesResponse200 = {
+  data: Inbox
+  status: 200
+}
+
+export type getPatientMessagesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getPatientMessagesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getPatientMessagesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getPatientMessagesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getPatientMessagesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getPatientMessagesResponseSuccess = (getPatientMessagesResponse200) & {
+  headers: Headers;
+};
+export type getPatientMessagesResponseError = (getPatientMessagesResponse400 | getPatientMessagesResponse401 | getPatientMessagesResponse403 | getPatientMessagesResponse422 | getPatientMessagesResponse500) & {
+  headers: Headers;
+};
+
+export type getPatientMessagesResponse = (getPatientMessagesResponseSuccess | getPatientMessagesResponseError)
+
+export const getGetPatientMessagesUrl = (params?: GetPatientMessagesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/patient/messages?${stringifiedParams}` : `/api/patient/messages`
+}
+
+/**
+ * @summary Messages from hospitals to the signed-in number, newest first, and how many are unread
+ */
+export const getPatientMessages = async (params?: GetPatientMessagesParams, options?: Parameters<typeof apiFetch>[1]): Promise<getPatientMessagesResponse> => {
+
+  return apiFetch<getPatientMessagesResponse>(getGetPatientMessagesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type markAllPatientMessagesReadResponse200 = {
+  data: ReadResult
+  status: 200
+}
+
+export type markAllPatientMessagesReadResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type markAllPatientMessagesReadResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type markAllPatientMessagesReadResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type markAllPatientMessagesReadResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type markAllPatientMessagesReadResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type markAllPatientMessagesReadResponseSuccess = (markAllPatientMessagesReadResponse200) & {
+  headers: Headers;
+};
+export type markAllPatientMessagesReadResponseError = (markAllPatientMessagesReadResponse400 | markAllPatientMessagesReadResponse401 | markAllPatientMessagesReadResponse403 | markAllPatientMessagesReadResponse422 | markAllPatientMessagesReadResponse500) & {
+  headers: Headers;
+};
+
+export type markAllPatientMessagesReadResponse = (markAllPatientMessagesReadResponseSuccess | markAllPatientMessagesReadResponseError)
+
+export const getMarkAllPatientMessagesReadUrl = () => {
+
+
+
+
+  return `/api/patient/messages/read-all`
+}
+
+/**
+ * @summary Mark every message read
+ */
+export const markAllPatientMessagesRead = async ( options?: Parameters<typeof apiFetch>[1]): Promise<markAllPatientMessagesReadResponse> => {
+
+  return apiFetch<markAllPatientMessagesReadResponse>(getMarkAllPatientMessagesReadUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type markPatientMessageReadResponse200 = {
+  data: ReadResult
+  status: 200
+}
+
+export type markPatientMessageReadResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type markPatientMessageReadResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type markPatientMessageReadResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type markPatientMessageReadResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type markPatientMessageReadResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type markPatientMessageReadResponseSuccess = (markPatientMessageReadResponse200) & {
+  headers: Headers;
+};
+export type markPatientMessageReadResponseError = (markPatientMessageReadResponse400 | markPatientMessageReadResponse401 | markPatientMessageReadResponse403 | markPatientMessageReadResponse422 | markPatientMessageReadResponse500) & {
+  headers: Headers;
+};
+
+export type markPatientMessageReadResponse = (markPatientMessageReadResponseSuccess | markPatientMessageReadResponseError)
+
+export const getMarkPatientMessageReadUrl = (id: string,) => {
+
+
+
+
+  return `/api/patient/messages/${id}/read`
+}
+
+/**
+ * @summary Mark one message read
+ */
+export const markPatientMessageRead = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<markPatientMessageReadResponse> => {
+
+  return apiFetch<markPatientMessageReadResponse>(getMarkPatientMessageReadUrl(id),
+  {
+    ...options,
+    method: 'POST'
 
 
   }

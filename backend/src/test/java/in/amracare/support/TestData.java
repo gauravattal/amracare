@@ -31,4 +31,17 @@ public final class TestData {
         owner.sql("ALTER TABLE facility FORCE ROW LEVEL SECURITY").update();
         done = true;
     }
+
+    /**
+     * DEV-026A: what this hospital sends to patients without the app (NONE, SMS, WHATSAPP_SMS). Tests that expect
+     * WhatsApp or SMS set it, because the default (no row) is NONE.
+     */
+    public static void messageFallback(org.springframework.transaction.support.TransactionTemplate tx, JdbcClient jdbc, UUID tenant, String fallback) {
+        tx.executeWithoutResult(s -> {
+            jdbc.sql("SELECT set_config('app.tenant_id', ?, true)").param(tenant.toString()).query(String.class).single();
+            jdbc.sql("""
+                INSERT INTO notification_setting (tenant_id, fallback, updated_by) VALUES (?, ?, 'test')
+                ON CONFLICT (tenant_id) DO UPDATE SET fallback = excluded.fallback""").params(tenant, fallback).update();
+        });
+    }
 }

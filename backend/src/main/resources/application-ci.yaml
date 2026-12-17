@@ -5,6 +5,7 @@ amracare:
   notifications:
     whatsapp.provider: fake
     sms.provider: fake
+    push.provider: fake
   test-endpoints.enabled: true
   seed:
     enabled: true

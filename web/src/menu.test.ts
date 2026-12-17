@@ -21,6 +21,10 @@ describe('menu', () => {
   it('looking up stock alone is not a pharmacy desk', () => expect(ids(['STOCK_READ'])).toEqual([]));
   it('keeps menu order whatever the permission order', () =>
     expect(ids(['AUDIT_VIEW', 'DISPENSE', 'PATIENT_REGISTER'])).toEqual(['reception', 'pharmacy', 'audit']));
+  it('Settings for admins and owners (SETTINGS_MANAGE, DEV-026A)', () => {
+    expect(ids(['PATIENT_READ', 'PATIENT_MERGE', 'SETTINGS_MANAGE', 'STAFF_MANAGE'])).toEqual(['reception', 'staff', 'settings']);
+    expect(ids(['PATIENT_REGISTER', 'APPOINTMENT_MANAGE'])).not.toContain('settings');
+  });
   it('platform operations only with OPS_MANAGE', () => {
     expect(ids(MENU.flatMap((m) => m.anyOf).filter((p) => p !== 'OPS_MANAGE'))).not.toContain('ops');
     expect(ids(['OPS_MANAGE'])).toEqual(['ops']);

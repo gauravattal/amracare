@@ -1,7 +1,7 @@
 package in.amracare.notification;
 
-/** WhatsApp is tried first; SMS is the fallback (EC-63). */
+/** APP (free) first when the patient has the app (DEV-026A); then, as the hospital chooses, WhatsApp and SMS (EC-63). */
 enum Channel {
-    WHATSAPP, SMS;
+    WHATSAPP, SMS, APP;
     String code() { return name().toLowerCase(); }
 }

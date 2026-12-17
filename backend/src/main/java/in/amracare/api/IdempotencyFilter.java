@@ -60,7 +60,9 @@ public class IdempotencyFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest req) {
-        return req.getHeader(HEADER) == null || !SAVING.contains(req.getMethod());
+        // Patient-app endpoints (/api/patient/**) have no hospital to keep keys under and are safe to repeat by design
+        // (DEV-026A), so a key sent there is ignored rather than failing on a patient token.
+        return req.getHeader(HEADER) == null || !SAVING.contains(req.getMethod()) || req.getRequestURI().startsWith("/api/patient/");
     }
 
     @Override

@@ -1,5 +1,6 @@
 package in.amracare.notification;
 
+import in.amracare.shared.Ids;
 import in.amracare.shared.Lang;
 import in.amracare.shared.IndianMobile;
 import in.amracare.tenancy.TenantScope;
@@ -18,8 +19,14 @@ import java.util.UUID;
  * Delivers queued messages after the sender's transaction commits (Modulith listener: asynchronous, own transaction,
  * retried from the outbox if a gateway throws).
  *
- * Order: WhatsApp, then SMS.
- *   - MARKETING to a number that said STOP on any channel is not sent at all (EC-64)
+ * App first (DEV-026A, free): if the number has the patient app signed in (PatientDevices), SERVICE and MARKETING
+ * messages go only to the app: a row in app_message (the Messages screen) and a phone notification (PushGateway);
+ * status sent, channel app. Without the app, the hospital's NotificationSettings decide: NONE → skipped_no_app,
+ * SMS → SMS only, WHATSAPP_SMS → the paid order below. OTP always takes the paid order (a login code cannot wait for
+ * a login); REQUIRED takes the paid order and is also put in the app.
+ *
+ * Paid order: WhatsApp, then SMS.
+ *   - MARKETING to a number that said STOP on any channel is not sent at all, not even to the app (EC-64)
  *   - a channel the number has opted out of is skipped for SERVICE messages (EC-64)
  *   - NotDeliverable on WhatsApp falls through to SMS, recording why (EC-63)
  *   - Rejected stops: status failed
@@ -28,24 +35,31 @@ import java.util.UUID;
 @Component
 class Delivery {
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final List<Channel> PAID = List.of(Channel.WHATSAPP, Channel.SMS);
     private final JdbcClient jdbc;
     private final TemplateCatalog templates;
     private final OptOuts optOuts;
     private final WhatsAppGateway whatsapp;
     private final SmsGateway sms;
+    private final PatientDevices devices;
+    private final PushGateway push;
+    private final NotificationSettings settings;
 
-    Delivery(JdbcClient jdbc, TemplateCatalog templates, OptOuts optOuts, WhatsAppGateway whatsapp, SmsGateway sms) {
+    Delivery(JdbcClient jdbc, TemplateCatalog templates, OptOuts optOuts, WhatsAppGateway whatsapp, SmsGateway sms,
+             PatientDevices devices, PushGateway push, NotificationSettings settings) {
         this.jdbc = jdbc; this.templates = templates; this.optOuts = optOuts; this.whatsapp = whatsapp; this.sms = sms;
+        this.devices = devices; this.push = push; this.settings = settings;
     }
 
     @ApplicationModuleListener
     void on(NotificationQueued e) { deliver(e.tenantId(), e.messageId()); }
 
-    record Row(UUID id, IndianMobile phone, Template template, Lang lang, Map<String, String> params, String status, String channel) {}
+    record Row(UUID id, UUID patientId, IndianMobile phone, Template template, Lang lang, Map<String, String> params,
+               String status, String channel) {}
 
     Row load(UUID messageId) {
         return jdbc.sql("SELECT * FROM notification_message WHERE id = ? FOR UPDATE").param(messageId).query((rs, n) -> new Row(
-                rs.getObject("id", UUID.class), new IndianMobile(rs.getString("phone")),
+                rs.getObject("id", UUID.class), rs.getObject("patient_id", UUID.class), new IndianMobile(rs.getString("phone")),
                 templates.find(rs.getString("template_code")).orElseThrow(), Lang.of(rs.getString("language")),
                 JSON.readValue(rs.getString("params"), new TypeReference<Map<String, String>>() {}),
                 rs.getString("status"), rs.getString("channel")))
@@ -57,7 +71,61 @@ class Delivery {
         TenantScope.apply(jdbc, tenantId);
         Row m = load(messageId);
         if (!m.status().equals("queued")) return;                 // already handled (retry after success)
-        send(tenantId, m, List.of(Channel.WHATSAPP, Channel.SMS), null);
+        Category cat = m.template().category();
+        if (cat == Category.OTP) { send(tenantId, m, PAID, null); return; }
+        if (cat == Category.MARKETING && optOuts.optedOutAnywhere(m.phone())) {
+            update(m.id(), "skipped_opt_out", null, null, null, null);
+            return;
+        }
+        List<PatientDevices.Device> phones = devices.active(m.phone());
+        if (!phones.isEmpty()) {
+            UUID inboxId = toApp(tenantId, m, phones);
+            if (cat != Category.REQUIRED) { update(m.id(), "sent", Channel.APP, inboxId.toString(), null, null); return; }
+        }
+        if (cat == Category.REQUIRED) { send(tenantId, m, PAID, null); return; }
+        switch (settings.fallback(tenantId)) {
+            case NONE -> update(m.id(), "skipped_no_app", null, null, "no-app", null);
+            case SMS -> send(tenantId, m, List.of(Channel.SMS), "no-app");
+            case WHATSAPP_SMS -> send(tenantId, m, PAID, null);
+        }
+    }
+
+    /**
+     * Puts the message in the app inbox and sends a phone notification to each signed-in phone. A push that fails is
+     * only noted (push_status): the message is already in the inbox. An uninstalled app turns its device off.
+     */
+    private UUID toApp(UUID tenantId, Row m, List<PatientDevices.Device> phones) {
+        String named = m.params().get("hospital");
+        String hospital = named != null && !named.isBlank() ? named
+            : jdbc.sql("SELECT name FROM tenant WHERE id = ?").param(tenantId).query(String.class).single();
+        String body = m.template().render(m.lang(), m.params());
+        UUID id = jdbc.sql("""
+                INSERT INTO app_message (id, tenant_id, notification_id, patient_id, phone, hospital, template_code, category, body)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (notification_id) DO NOTHING RETURNING id""")
+            .params(Ids.newId(), tenantId, m.id(), m.patientId(), m.phone().e164(), hospital, m.template().code(),
+                m.template().category().name().toLowerCase(), body)
+            .query(UUID.class).optional()
+            .orElseGet(() -> jdbc.sql("SELECT id FROM app_message WHERE notification_id = ?").param(m.id()).query(UUID.class).single());
+        String pushStatus;
+        try {
+            List<PushGateway.Push> pushes = phones.stream().map(d -> new PushGateway.Push(d.pushToken(), m.phone().e164(),
+                hospital, body, Map.of("type", "message", "id", id.toString()))).toList();
+            List<PushGateway.Result> results = push.send(pushes);
+            int ok = 0;
+            for (int i = 0; i < results.size(); i++) {
+                switch (results.get(i)) {
+                    case PushGateway.Result.Ok o -> ok++;
+                    case PushGateway.Result.Gone g -> devices.disable(pushes.get(i).token(), g.reason());
+                    case PushGateway.Result.Failed f -> { }
+                }
+            }
+            pushStatus = ok > 0 ? "sent" : "not-sent";
+        } catch (RuntimeException e) {
+            pushStatus = "error";                                 // network or Expo down: the inbox still has it
+        }
+        jdbc.sql("UPDATE app_message SET push_status = ? WHERE id = ?").params(pushStatus, id).update();
+        return id;
     }
 
     /** Called by the WhatsApp webhook when a message WhatsApp accepted later fails as undeliverable (EC-63). */
@@ -82,6 +150,7 @@ class Delivery {
                 case WHATSAPP -> whatsapp.sendTemplate(m.phone(), m.template().whatsappName(), m.lang(),
                         m.template().whatsappParams().stream().map(m.params()::get).toList());
                 case SMS -> sms.send(m.phone(), m.template().render(m.lang(), m.params()), m.template().smsDltTemplateId(), m.lang() != Lang.EN);
+                case APP -> throw new IllegalArgumentException("the app is not a paid channel");
             };
             switch (r) {
                 case SendResult.Accepted a -> {

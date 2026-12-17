@@ -25,12 +25,14 @@ class TestMessagesController {
 
     private final ObjectProvider<FakeWhatsAppGateway> whatsapp;
     private final ObjectProvider<FakeSmsGateway> sms;
+    private final ObjectProvider<FakePushGateway> push;
     private final byte[] secret;
 
-    TestMessagesController(ObjectProvider<FakeWhatsAppGateway> whatsapp, ObjectProvider<FakeSmsGateway> sms,
+    TestMessagesController(ObjectProvider<FakeWhatsAppGateway> whatsapp, ObjectProvider<FakeSmsGateway> sms, ObjectProvider<FakePushGateway> push,
                            @Value("${amracare.internal-secret:}") String secret) {
         this.whatsapp = whatsapp;
         this.sms = sms;
+        this.push = push;
         this.secret = secret.getBytes(StandardCharsets.UTF_8);
     }
 
@@ -43,6 +45,8 @@ class TestMessagesController {
             .forEach(s -> out.add(new Message("whatsapp", s.to(), s.template(), s.params(), null))));
         sms.ifAvailable(g -> g.sent().stream().filter(s -> s.to().equals(to))
             .forEach(s -> out.add(new Message("sms", s.to(), null, List.of(), s.text()))));
+        push.ifAvailable(g -> g.sent().stream().filter(s -> s.phone().equals(to))     // DEV-026A phone notifications
+            .forEach(s -> out.add(new Message("push", s.phone(), null, List.of(), s.title() + ": " + s.body()))));
         Collections.reverse(out);
         return out;
     }

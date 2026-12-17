@@ -11,7 +11,11 @@ jest.mock('./auth', () => ({
   restore: jest.fn(), signIn: jest.fn(), signOut: jest.fn(async () => {}), accessToken: jest.fn(async () => 'tok'),
   isRefused: jest.fn(() => false),
 }));
-jest.mock('./api/generated/patient', () => ({ getPatientMe: jest.fn() }));
+jest.mock('./api/generated/patient', () => ({
+  getPatientMe: jest.fn(),
+  registerPatientDevice: jest.fn(async () => ({ status: 204 })),
+  unregisterPatientDevice: jest.fn(async () => ({ status: 204 })),
+}));
 
 const A = auth as jest.Mocked<typeof auth>;
 const me = (profiles: api.Profile[]) => ({ status: 200, data: { userId: 'u1', phone: '+919800000002', profiles }, headers: new Headers() });
@@ -77,5 +81,17 @@ describe('session', () => {
     A.restore.mockResolvedValue('signedOut');
     await start();
     await waitFor(() => expect(session.lang).toBe('mr'));
+  });
+  it('DEV-026A: signing in registers the phone for messages; signing out stops them first', async () => {
+    A.restore.mockResolvedValue('signedIn');
+    (api.getPatientMe as jest.Mock).mockResolvedValue(me([self]));
+    await start();
+    await stateIs('ready:u1');
+    await waitFor(() => expect(api.registerPatientDevice).toHaveBeenCalled());
+    await act(async () => { await session.signOut(); });
+    expect(api.unregisterPatientDevice).toHaveBeenCalledWith({ pushToken: 'ExponentPushToken[test-phone]' });
+    expect((api.unregisterPatientDevice as jest.Mock).mock.invocationCallOrder[0])
+      .toBeLessThan(A.signOut.mock.invocationCallOrder[0]);     // while the access token still works
+    await stateIs('signedOut:');
   });
 });

@@ -36,7 +36,7 @@ test('doctor sees the OPD desk only', async ({ page }) => {
 
 test('owner sees the management screens', async ({ page }) => {
   await signIn(page, 'owner');
-  for (const item of ['Doctor schedules', 'Reports', 'Audit log', 'Staff & roles']) await expect(menu(page).filter({ hasText: item })).toHaveCount(1);
+  for (const item of ['Doctor schedules', 'Reports', 'Audit log', 'Staff & roles', 'Settings']) await expect(menu(page).filter({ hasText: item })).toHaveCount(1);
 });
 
 test('a wrong password never reaches the code step', async ({ page }) => {

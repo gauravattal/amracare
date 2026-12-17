@@ -27,6 +27,7 @@ spring:
 amracare.notifications:
   whatsapp.provider: fake                         # fake | meta
   sms.provider: fake                              # fake until the DLT SMS provider is chosen
+  push.provider: fake                             # fake | expo (DEV-026A phone notifications to the patient app)
 amracare.documents:
   timeout-seconds: 30                             # Gotenberg answer time for one document
 amracare.messaging:

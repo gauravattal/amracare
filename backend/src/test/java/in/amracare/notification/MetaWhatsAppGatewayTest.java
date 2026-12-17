@@ -27,7 +27,7 @@ class MetaWhatsAppGatewayTest {
         RestClient.Builder b = RestClient.builder();
         server = MockRestServiceServer.bindTo(b).build();
         var props = new NotificationProperties(new NotificationProperties.WhatsApp("meta",
-            new NotificationProperties.Meta("v23.0", "12345", "tok", "secret", "vt", "https://graph.test")), null);
+            new NotificationProperties.Meta("v23.0", "12345", "tok", "secret", "vt", "https://graph.test")), null, null);
         gateway = new MetaWhatsAppGateway(b, props);
     }
 

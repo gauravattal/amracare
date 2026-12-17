@@ -247,7 +247,7 @@ function BookForm({ lang, sessionKey, slotStart, onCancel, onDone }: {
 }) {
   const [source, setSource] = useState<'DESK' | 'PHONE'>('DESK');
   const [note, setNote] = useState('');
-  const [tell, setTell] = useState(true);
+  const [tell, setTell] = useState(false);   // DEV-026A: the patient at the desk needs no message; by phone they do
   return (
     <PickPatient lang={lang} label={`${t('bookSlot', lang)} ${hhmm(slotStart)}`} onCancel={onCancel} onDone={onDone}
       submit={async (p) => {
@@ -257,7 +257,7 @@ function BookForm({ lang, sessionKey, slotStart, onCancel, onDone }: {
       <fieldset className="choices">
         <legend>{t('howBooked', lang)}</legend>
         {(['DESK', 'PHONE'] as const).map((x) => (
-          <label key={x} className="choice"><input type="radio" name={`src-${slotStart}`} checked={source === x} onChange={() => setSource(x)} /> {t(`source${x}`, lang)}</label>
+          <label key={x} className="choice"><input type="radio" name={`src-${slotStart}`} checked={source === x} onChange={() => { setSource(x); setTell(x === 'PHONE'); }} /> {t(`source${x}`, lang)}</label>
         ))}
       </fieldset>
       <Field label={t('note', lang)} value={note} onChange={setNote} lang={lang} />

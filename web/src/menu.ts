@@ -19,6 +19,7 @@ export const MENU: readonly MenuItem[] = [
   { id: 'reports', path: '/reports', label: 'reports', anyOf: ['REPORTS_VIEW'] },
   { id: 'audit', path: '/audit', label: 'audit', anyOf: ['AUDIT_VIEW'] },
   { id: 'staff', path: '/staff', label: 'staff', anyOf: ['STAFF_MANAGE'] },
+  { id: 'settings', path: '/settings', label: 'settings', anyOf: ['SETTINGS_MANAGE'] },   // DEV-026A
   { id: 'ops', path: '/ops', label: 'ops', anyOf: ['OPS_MANAGE'] },
 ];
 

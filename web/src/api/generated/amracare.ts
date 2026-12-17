@@ -73,7 +73,7 @@ export interface CancelAppointment {
      * @maxLength 300
      */
   reason: string;
-  /** Tell the patient (default true) */
+  /** Send the patient a message (app first, then the hospital's choice). Default true */
   tellPatient?: boolean;
 }
 
@@ -256,7 +256,7 @@ export interface NewAppointment {
   slotStart: string;
   /** Default DESK. WAITLIST is set by accepting an offer, not here */
   source?: NewAppointmentSource;
-  /** Send the patient a WhatsApp/SMS (default true) */
+  /** Send the patient a message (app first, then the hospital's choice). Default: false for DESK, true otherwise */
   tellPatient?: boolean;
 }
 
@@ -906,6 +906,34 @@ export interface SessionOff {
      */
   reason: string;
   ruleId: string;
+}
+
+export type SettingFallback = typeof SettingFallback[keyof typeof SettingFallback];
+
+
+export const SettingFallback = {
+  NONE: 'NONE',
+  SMS: 'SMS',
+  WHATSAPP_SMS: 'WHATSAPP_SMS',
+} as const;
+
+export interface Setting {
+  fallback: SettingFallback;
+  /** who last changed it; null when never changed */
+  updatedBy?: string;
+}
+
+export type SettingChangeFallback = typeof SettingChangeFallback[keyof typeof SettingChangeFallback];
+
+
+export const SettingChangeFallback = {
+  NONE: 'NONE',
+  SMS: 'SMS',
+  WHATSAPP_SMS: 'WHATSAPP_SMS',
+} as const;
+
+export interface SettingChange {
+  fallback: SettingChangeFallback;
 }
 
 export interface Undo {
@@ -2963,6 +2991,130 @@ export const addExtraSession = async (extraSession: ExtraSession, options?: Para
   {
     ...options,
     ...jsonRequestOptions('POST', extraSession, options?.headers)
+  }
+);}
+
+
+
+export type getNotificationSettingsResponse200 = {
+  data: Setting
+  status: 200
+}
+
+export type getNotificationSettingsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getNotificationSettingsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getNotificationSettingsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getNotificationSettingsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getNotificationSettingsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getNotificationSettingsResponseSuccess = (getNotificationSettingsResponse200) & {
+  headers: Headers;
+};
+export type getNotificationSettingsResponseError = (getNotificationSettingsResponse400 | getNotificationSettingsResponse401 | getNotificationSettingsResponse403 | getNotificationSettingsResponse422 | getNotificationSettingsResponse500) & {
+  headers: Headers;
+};
+
+export type getNotificationSettingsResponse = (getNotificationSettingsResponseSuccess | getNotificationSettingsResponseError)
+
+export const getGetNotificationSettingsUrl = () => {
+
+
+
+
+  return `/api/settings/notifications`
+}
+
+/**
+ * @summary What patients without the app receive: NONE, SMS or WHATSAPP_SMS
+ */
+export const getNotificationSettings = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getNotificationSettingsResponse> => {
+
+  return apiFetch<getNotificationSettingsResponse>(getGetNotificationSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type setNotificationSettingsResponse200 = {
+  data: Setting
+  status: 200
+}
+
+export type setNotificationSettingsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type setNotificationSettingsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type setNotificationSettingsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type setNotificationSettingsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type setNotificationSettingsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type setNotificationSettingsResponseSuccess = (setNotificationSettingsResponse200) & {
+  headers: Headers;
+};
+export type setNotificationSettingsResponseError = (setNotificationSettingsResponse400 | setNotificationSettingsResponse401 | setNotificationSettingsResponse403 | setNotificationSettingsResponse422 | setNotificationSettingsResponse500) & {
+  headers: Headers;
+};
+
+export type setNotificationSettingsResponse = (setNotificationSettingsResponseSuccess | setNotificationSettingsResponseError)
+
+export const getSetNotificationSettingsUrl = () => {
+
+
+
+
+  return `/api/settings/notifications`
+}
+
+/**
+ * @summary Change what patients without the app receive
+ */
+export const setNotificationSettings = async (settingChange: SettingChange, options?: Parameters<typeof apiFetch>[1]): Promise<setNotificationSettingsResponse> => {
+
+  return apiFetch<setNotificationSettingsResponse>(getSetNotificationSettingsUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', settingChange, options?.headers)
   }
 );}
 

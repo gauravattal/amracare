@@ -1,21 +1,40 @@
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import type { PatientMeResponse, Profile } from '../api/generated/patient';
+import { getPatientMessages, type PatientMeResponse, type Profile } from '../api/generated/patient';
 import { t, type Key } from '../i18n';
 import { formatPhone } from '../profiles';
+import { onNotificationTap, setAppBadge } from '../push';
 import { useSession } from '../session';
 import { colors, radius, space } from '../theme';
 import { Body, Brand, Button, LanguagePicker, Screen, Title } from '../ui';
+import { MessagesScreen } from './MessagesScreen';
 
 const SECTIONS: Key[] = ['visits', 'prescriptions', 'bills', 'reports'];
 
 export function HomeScreen({ me, profile }: { me: PatientMeResponse; profile: Profile }) {
   const { lang, setLang, signOut, pickAgain } = useSession();
+  const [view, setView] = useState<'home' | 'messages'>('home');
+  const [unread, setUnread] = useState(0);
   const name = profile.name || t('noName', lang);
+
+  const countUnread = useCallback(async () => {
+    try {
+      const r = await getPatientMessages({ limit: 1 });
+      if (r.status === 200) { setUnread(r.data.unread ?? 0); void setAppBadge(r.data.unread ?? 0); }
+    } catch { /* offline: no count */ }
+  }, []);
+
+  useEffect(() => { if (view === 'home') void countUnread(); }, [view, countUnread]);
+  useEffect(() => onNotificationTap(() => setView('messages')), []);   // DEV-026A: a tapped notification opens Messages
+
+  if (view === 'messages') return <MessagesScreen onBack={() => setView('home')} />;
+  const messagesLabel = unread > 0 ? `${t('messages', lang)} (${unread} ${t('unread', lang)})` : t('messages', lang);
   return (
     <Screen>
       <Brand lang={lang} />
       <Title>{profile.name ? `${t('hello', lang)}, ${profile.name}` : t('hello', lang)}</Title>
       <Body muted>{`${t('signedInWith', lang)} ${formatPhone(me.phone)}`}</Body>
+      <Button label={messagesLabel} onPress={() => setView('messages')} />
       <View style={s.grid}>
         {SECTIONS.map((k) => (
           <View key={k} style={s.tile} accessible accessibilityLabel={`${t(k, lang)}, ${t('comingSoon', lang)}`}>

@@ -52,6 +52,23 @@ const words = {
   comingSoon: { en: 'Coming soon', mr: 'लवकरच', hi: 'जल्द आ रहा है' },
   signOut: { en: 'Sign out', mr: 'साइन आउट', hi: 'साइन आउट' },
   signedInWith: { en: 'Signed in with', mr: 'या नंबरने साइन इन', hi: 'इस नंबर से साइन इन' },
+  // DEV-026A: messages from hospitals inside the app
+  messages: { en: 'Messages', mr: 'संदेश', hi: 'संदेश' },
+  messagesLead: {
+    en: 'Appointment, token and bill messages from your hospitals arrive here.',
+    mr: 'तुमच्या हॉस्पिटलकडून अपॉइंटमेंट, टोकन आणि बिलाचे संदेश येथे येतात.',
+    hi: 'आपके अस्पतालों से अपॉइंटमेंट, टोकन और बिल के संदेश यहाँ आते हैं।',
+  },
+  unread: { en: 'new', mr: 'नवीन', hi: 'नए' },
+  noMessages: { en: 'No messages yet.', mr: 'अजून कोणतेही संदेश नाहीत.', hi: 'अभी कोई संदेश नहीं।' },
+  markAllRead: { en: 'Mark all as read', mr: 'सर्व वाचले म्हणून खूण करा', hi: 'सभी को पढ़ा हुआ करें' },
+  back: { en: 'Back', mr: 'मागे', hi: 'वापस' },
+  newMessage: { en: 'New', mr: 'नवीन', hi: 'नया' },
+  messagesFailed: {
+    en: 'Messages could not be loaded. Check your internet and try again.',
+    mr: 'संदेश लोड झाले नाहीत. इंटरनेट तपासा आणि पुन्हा प्रयत्न करा.',
+    hi: 'संदेश लोड नहीं हो सके। इंटरनेट जाँचें और फिर से कोशिश करें।',
+  },
 } as const satisfies Record<string, Record<Lang, string>>;
 
 export type Key = keyof typeof words;

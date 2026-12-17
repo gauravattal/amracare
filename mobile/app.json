@@ -29,6 +29,13 @@
       "expo-status-bar",
       "expo-web-browser",
       [
+        "expo-notifications",
+        {
+          "color": "#1f2b4d",
+          "defaultChannel": "default"
+        }
+      ],
+      [
         "expo-secure-store",
         {
           "configureAndroidBackup": true

@@ -73,6 +73,39 @@ const words = {
   audit: { en: 'Audit log', mr: 'ऑडिट नोंदी', hi: 'ऑडिट लॉग' },
   staff: { en: 'Staff & roles', mr: 'कर्मचारी व भूमिका', hi: 'स्टाफ और भूमिकाएँ' },
   ops: { en: 'Platform operations', mr: 'प्लॅटफॉर्म संचालन', hi: 'प्लेटफ़ॉर्म संचालन' },
+  settings: { en: 'Settings', mr: 'सेटिंग्ज', hi: 'सेटिंग्स' },
+  // DEV-026A: messages to patients
+  patientMessages: { en: 'Messages to patients', mr: 'रुग्णांना संदेश', hi: 'मरीज़ों को संदेश' },
+  patientMessagesLead: {
+    en: 'Patients who use the AmraCare app get every message in the app, free. Choose what patients without the app get.',
+    mr: 'AmraCare ॲप वापरणाऱ्या रुग्णांना प्रत्येक संदेश ॲपमध्ये मोफत मिळतो. ॲप नसलेल्या रुग्णांना काय मिळेल ते निवडा.',
+    hi: 'AmraCare ऐप इस्तेमाल करने वाले मरीज़ों को हर संदेश ऐप में मुफ़्त मिलता है। बिना ऐप वाले मरीज़ों को क्या मिले, यह चुनें।',
+  },
+  withoutApp: { en: 'Patients without the app', mr: 'ॲप नसलेले रुग्ण', hi: 'बिना ऐप वाले मरीज़' },
+  fallbackNone: { en: 'No message (free)', mr: 'संदेश नाही (मोफत)', hi: 'कोई संदेश नहीं (मुफ़्त)' },
+  fallbackNoneHint: {
+    en: 'Staff tell the patient at the desk or on the phone.',
+    mr: 'कर्मचारी रुग्णाला काउंटरवर किंवा फोनवर सांगतात.',
+    hi: 'स्टाफ़ मरीज़ को काउंटर पर या फ़ोन पर बताता है।',
+  },
+  fallbackSms: { en: 'SMS', mr: 'एसएमएस', hi: 'एसएमएस' },
+  fallbackSmsHint: { en: 'Each SMS is charged.', mr: 'प्रत्येक एसएमएसला शुल्क लागते.', hi: 'हर एसएमएस का शुल्क लगता है।' },
+  fallbackWhatsApp: { en: 'WhatsApp, else SMS', mr: 'व्हॉट्सॲप, नसल्यास एसएमएस', hi: 'व्हाट्सऐप, नहीं तो एसएमएस' },
+  fallbackWhatsAppHint: {
+    en: 'Each WhatsApp message is charged; numbers without WhatsApp get a charged SMS.',
+    mr: 'प्रत्येक व्हॉट्सॲप संदेशाला शुल्क लागते; व्हॉट्सॲप नसलेल्या नंबरला शुल्कासह एसएमएस जातो.',
+    hi: 'हर व्हाट्सऐप संदेश का शुल्क लगता है; बिना व्हाट्सऐप वाले नंबर को शुल्क वाला एसएमएस जाता है।',
+  },
+  otpAlwaysPaid: {
+    en: 'Login codes always go by WhatsApp or SMS, because the patient is not signed in yet.',
+    mr: 'लॉगिन कोड नेहमी व्हॉट्सॲप किंवा एसएमएसने जातात, कारण रुग्ण अजून साइन इन केलेले नसतात.',
+    hi: 'लॉगिन कोड हमेशा व्हाट्सऐप या एसएमएस से जाते हैं, क्योंकि मरीज़ अभी साइन इन नहीं होते।',
+  },
+  errDenied: {
+    en: 'You do not have permission for this.',
+    mr: 'तुम्हाला याची परवानगी नाही.',
+    hi: 'आपको इसकी अनुमति नहीं है।',
+  },
 
   // DEV-022 Reception: patient search and registration
   findPatient: { en: 'Find a patient', mr: 'रुग्ण शोधा', hi: 'मरीज़ खोजें' },
@@ -413,7 +446,11 @@ const words = {
   sourceWAITLIST: { en: 'From the waitlist', mr: 'प्रतीक्षा यादीतून', hi: 'प्रतीक्षा सूची से' },
   sourceDOCTOR: { en: 'By the doctor', mr: 'डॉक्टरांनी', hi: 'डॉक्टर ने' },
   note: { en: 'Note', mr: 'टीप', hi: 'टिप्पणी' },
-  messagePatient: { en: 'Send the patient a WhatsApp or SMS', mr: 'रुग्णाला व्हॉट्सॲप किंवा एसएमएस पाठवा', hi: 'मरीज़ को व्हाट्सऐप या एसएमएस भेजें' },
+  messagePatient: {
+    en: 'Send the patient a message (AmraCare app first)',
+    mr: 'रुग्णाला संदेश पाठवा (आधी AmraCare ॲपमध्ये)',
+    hi: 'मरीज़ को संदेश भेजें (पहले AmraCare ऐप में)',
+  },
   apptBooked: { en: 'Appointment booked.', mr: 'भेट नोंदवली.', hi: 'अपॉइंटमेंट बुक हो गया।' },
   statusBOOKED: { en: 'Booked', mr: 'नोंदवलेली', hi: 'बुक' },
   statusARRIVED: { en: 'Arrived', mr: 'आले', hi: 'आ गए' },
@@ -435,9 +472,9 @@ const words = {
   waitlist: { en: 'Waitlist', mr: 'प्रतीक्षा यादी', hi: 'प्रतीक्षा सूची' },
   waitlistEmpty: { en: 'No one is waiting.', mr: 'कोणीही प्रतीक्षेत नाही.', hi: 'कोई इंतज़ार में नहीं।' },
   waitlistLead: {
-    en: 'When a slot frees up, the first patient here is offered it by WhatsApp or SMS for {minutes} minutes, then the next.',
-    mr: 'वेळ मोकळी झाल्यावर इथल्या पहिल्या रुग्णाला ती {minutes} मिनिटांसाठी व्हॉट्सॲप किंवा एसएमएसने देऊ केली जाते, मग पुढच्याला.',
-    hi: 'स्लॉट खाली होने पर यहाँ के पहले मरीज़ को व्हाट्सऐप या एसएमएस से {minutes} मिनट के लिए पेशकश होती है, फिर अगले को।',
+    en: 'When a slot frees up, the first patient here is offered it by message for {minutes} minutes, then the next.',
+    mr: 'वेळ मोकळी झाल्यावर इथल्या पहिल्या रुग्णाला ती संदेशाने {minutes} मिनिटांसाठी देऊ केली जाते, मग पुढच्याला.',
+    hi: 'स्लॉट खाली होने पर यहाँ के पहले मरीज़ को संदेश से {minutes} मिनट के लिए पेशकश होती है, फिर अगले को।',
   },
   addToWaitlist: { en: 'Add to the waitlist', mr: 'प्रतीक्षा यादीत जोडा', hi: 'प्रतीक्षा सूची में जोड़ें' },
   waitWAITING: { en: 'Waiting', mr: 'प्रतीक्षेत', hi: 'इंतज़ार में' },

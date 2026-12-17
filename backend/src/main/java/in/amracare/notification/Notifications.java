@@ -21,7 +21,9 @@ import java.util.UUID;
  *   notifications.send(new NotificationRequest(tenantId, patientId, patient.phone(), Lang.MR, "opd.token_issued",
  *       Map.of("hospital", "Sai Clinic", "token", "11", "doctor", "Dr. Deshmukh"), "token-issued:" + visitId));
  *
- * The message is saved as "queued" and delivered after commit (WhatsApp first, SMS if WhatsApp cannot carry it),
+ * The message is saved as "queued" and delivered after commit (Delivery: the patient app first, which is free; without
+ * the app, what the hospital chose in NotificationSettings: nothing, SMS, or WhatsApp then SMS; login codes always
+ * WhatsApp then SMS),
  * so a rolled-back visit sends nothing and a slow provider never holds up the counter.
  */
 @Service
@@ -65,7 +67,7 @@ public class Notifications {
         return new QueuedNotification(id, status);
     }
 
-    /** Current status of a message: queued, sent, delivered, read, failed, skipped_opt_out or skipped_throttled. */
+    /** Current status of a message: queued, sent, delivered, read, failed, skipped_opt_out, skipped_throttled or skipped_no_app. */
     @Transactional
     public Optional<String> status(UUID tenantId, UUID messageId) {
         TenantScope.apply(jdbc, tenantId);

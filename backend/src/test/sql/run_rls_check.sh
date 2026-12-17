@@ -7,6 +7,7 @@
 #   DEV-023 a child's record is read only through a consented guardian link, never by the phone it carries
 #   DEV-025 doctors, timetable and exceptions are tenant-isolated and never deleted
 #   DEV-026 appointments and the waitlist likewise ("delete" at the desk is a cancel)
+#   DEV-026A the app inbox opens only to its own verified phone (read, mark read); the message setting is tenant-isolated
 # Needs PGHOST/PGPORT and a superuser in PGUSER; the roles from infra/db-init.sql use password "amracare".
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -64,3 +65,12 @@ app -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000a'; D
 app -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; INSERT INTO doctor (id, tenant_id, full_name, specialty) VALUES (gen_random_uuid(), '00000000-0000-7000-8000-00000000000a', 'X', 'Y'); COMMIT;" 2>/dev/null \
   && fail "hospital B could add a doctor to hospital A"
 echo "ok  doctor, schedule_rule, schedule_exception, appointment, waitlist_entry tenant-isolated, no DELETE (DEV-025, DEV-026)"
+
+got=$(app -At -f app_message_check.sql | grep -E '^[0-9]+$' | tr '\n' ' ')
+[ "$got" = "1 0 1 0 1 0 1 0 " ] || fail "app inbox and message setting isolation: $got (want 1 0 1 0 1 0 1 0)"
+app -c "BEGIN; SET LOCAL app.patient_phone='+919811100001'; UPDATE app_message SET body='x'; COMMIT;" 2>/dev/null \
+  && fail "a verified phone could change a message's text"
+app -c "BEGIN; SET LOCAL app.patient_phone='+919811100001'; INSERT INTO app_message (id, tenant_id, notification_id, phone, hospital, template_code, category, body) VALUES (gen_random_uuid(), '00000000-0000-7000-8000-00000000000a', gen_random_uuid(), '+919811100001', 'X', 'x', 'service', 'x'); COMMIT;" 2>/dev/null \
+  && fail "a verified phone could add a message"
+app -c "DELETE FROM patient_device" 2>/dev/null && fail "the app role could delete a device (they are turned off)"
+echo "ok  app inbox: own phone reads and marks read only; message setting tenant-isolated (DEV-026A)"

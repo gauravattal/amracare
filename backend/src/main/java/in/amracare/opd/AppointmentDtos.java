@@ -26,11 +26,11 @@ public final class AppointmentDtos {
         @NotNull UUID patientId,
         @Schema(description = "Default DESK. WAITLIST is set by accepting an offer, not here") Source source,
         @Size(max = 300) String note,
-        @Schema(description = "Send the patient a WhatsApp/SMS (default true)") Boolean tellPatient) {}
+        @Schema(description = "Send the patient a message (app first, then the hospital's choice). Default: false for DESK, true otherwise") Boolean tellPatient) {}
 
     /** "Delete" at the desk: the appointment leaves the lists, the row and the reason stay in the history. */
     public record CancelAppointment(@NotBlank @Size(max = 300) String reason,
-                                    @Schema(description = "Tell the patient (default true)") Boolean tellPatient) {}
+                                    @Schema(description = "Send the patient a message (app first, then the hospital's choice). Default true") Boolean tellPatient) {}
 
     public record Appointment(
         @NotNull UUID id, @NotNull String sessionKey, @NotNull LocalDate sessionDate, @NotNull LocalDateTime slotStart,

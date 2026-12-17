@@ -9,6 +9,7 @@ import { auth, currentUser, displayName, finishSignIn, returnPath, signIn, signO
 import { pickBranch, saveBranch } from './branch';
 import { LANG_NAMES, LANGS, saveLang, savedLang, t, type Key, type Lang } from './i18n';
 import { menuFor, screenFor, type MenuItem } from './menu';
+import { Settings } from './settings/Settings';
 import { Appointments } from './appointments/Appointments';
 import { Reception } from './reception/Reception';
 import { Schedules } from './schedules/Schedules';
@@ -286,6 +287,7 @@ function ScreenBody({ screen, lang, items, link, permissions, branchId, branches
   // key: a branch switch starts the screen afresh, so nothing from the other branch stays on it.
   if (screen.id === 'reception') return <Reception key={branchId ?? ''} lang={lang} permissions={permissions} />;
   if (screen.id === 'appointments') return <Appointments key={branchId ?? ''} lang={lang} branchId={branchId} />;
+  if (screen.id === 'settings') return <Settings lang={lang} />;
   if (screen.id === 'schedules') return <Schedules key={branchId ?? ''} lang={lang} permissions={permissions} branches={branches} branchId={branchId} />;
   return <p className="placeholder">{t('comingSoon', lang)}</p>;
 }

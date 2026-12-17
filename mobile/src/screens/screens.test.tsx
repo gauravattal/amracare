@@ -2,7 +2,9 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import type { Profile } from '../api/generated/patient';
 import { SessionContext, type Session, type SessionState } from '../session';
+import * as api from '../api/generated/patient';
 import { HomeScreen } from './HomeScreen';
+import { MessagesScreen } from './MessagesScreen';
 import { OfflineScreen } from './OfflineScreen';
 import { ProfilesScreen } from './ProfilesScreen';
 import { SignInScreen } from './SignInScreen';
@@ -10,6 +12,17 @@ import { SignInScreen } from './SignInScreen';
 jest.mock('react-native-safe-area-context', () => {
   const { View } = jest.requireActual('react-native');
   return { SafeAreaView: View, SafeAreaProvider: ({ children }: { children: ReactNode }) => children };
+});
+
+jest.mock('../api/generated/patient', () => ({
+  getPatientMessages: jest.fn(async () => ({ status: 200, data: { messages: [], unread: 0 } })),
+  markPatientMessageRead: jest.fn(async () => ({ status: 200, data: { marked: 1 } })),
+  markAllPatientMessagesRead: jest.fn(async () => ({ status: 200, data: { marked: 1 } })),
+}));
+const inbox = (messages: api.Message[]) => ({ status: 200, data: { messages, unread: messages.filter((m) => !m.readAt).length } });
+const msg = (id: string, read: boolean): api.Message => ({
+  id, hospital: 'Shree Sai Hospital', body: `Your token is ${id}.`, templateCode: 'opd.token_issued',
+  createdAt: '2026-12-17T04:30:00Z', readAt: read ? '2026-12-17T05:00:00Z' : undefined,
 });
 
 function session(state: SessionState, over: Partial<Session> = {}): Session {
@@ -109,5 +122,40 @@ describe('offline', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/No internet connection/);
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(s.retry).toHaveBeenCalled();
+  });
+});
+
+describe('messages (DEV-026A)', () => {
+  it('home shows how many messages are new and opens them', async () => {
+    (api.getPatientMessages as jest.Mock).mockResolvedValue(inbox([msg('11', false), msg('12', false), msg('9', true)]));
+    await show(session({ kind: 'ready', me: me(), profile: self }), <HomeScreen me={me()} profile={self} />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Messages (2 new)' }));
+    expect(await screen.findByRole('header')).toHaveTextContent('Messages');
+    expect(screen.getAllByRole('button', { name: /^New, Shree Sai Hospital/ })).toHaveLength(2);
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByRole('header')).toHaveTextContent('Hello, Sunita Patil');
+  });
+  it('tapping a new message marks it read; mark all marks the rest', async () => {
+    (api.getPatientMessages as jest.Mock).mockResolvedValue(inbox([msg('11', false), msg('12', false)]));
+    await show(session({ kind: 'ready', me: me(), profile: self }), <MessagesScreen onBack={jest.fn()} />);
+    await fireEvent.press(await screen.findByRole('button', { name: /^New, Shree Sai Hospital, .*Your token is 11\.$/ }));
+    expect(api.markPatientMessageRead).toHaveBeenCalledWith('11');
+    expect(screen.getAllByRole('button', { name: /^New,/ })).toHaveLength(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Mark all as read' }));
+    expect(api.markAllPatientMessagesRead).toHaveBeenCalled();
+    expect(screen.queryAllByRole('button', { name: /^New,/ })).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Mark all as read' })).toBeNull();
+  });
+  it('no messages, in Marathi', async () => {
+    (api.getPatientMessages as jest.Mock).mockResolvedValue(inbox([]));
+    await show(session({ kind: 'ready', me: me(), profile: self }, { lang: 'mr' }), <MessagesScreen onBack={jest.fn()} />);
+    expect(await screen.findByText('अजून कोणतेही संदेश नाहीत.')).toBeOnTheScreen();
+  });
+  it('offline: says so and retries', async () => {
+    (api.getPatientMessages as jest.Mock).mockRejectedValueOnce(new Error('offline')).mockResolvedValue(inbox([msg('3', true)]));
+    await show(session({ kind: 'ready', me: me(), profile: self }), <MessagesScreen onBack={jest.fn()} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/could not be loaded/);
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: /^Shree Sai Hospital, .*Your token is 3\.$/ })).toBeOnTheScreen();
   });
 });

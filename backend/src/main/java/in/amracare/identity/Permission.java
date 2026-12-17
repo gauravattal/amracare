@@ -12,6 +12,8 @@ public enum Permission {
     SCHEDULE_MANAGE,
     /** Book, check in and cancel appointments; run the waitlist (DEV-026). */
     APPOINTMENT_MANAGE,
+    /** Hospital settings, such as how patients without the app get messages (DEV-026A). */
+    SETTINGS_MANAGE,
     VITALS_WRITE, BED_MANAGE, DISCHARGE_SIGN,
     STOCK_READ, STOCK_ADJUST, DISPENSE,
     BILL_CREATE, PAYMENT_COLLECT, BILL_DISCOUNT, BILL_CANCEL,

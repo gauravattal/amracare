@@ -5,6 +5,7 @@ import { getPatientMe, type PatientMeResponse, type Profile } from './api/genera
 import * as auth from './auth';
 import { deviceLang, isLang, type Key, type Lang } from './i18n';
 import { profileToOpen, rememberProfile } from './profiles';
+import { registerForPush, unregisterForPush } from './push';
 import { KEYS, storage } from './storage';
 
 export type SessionState =
@@ -46,6 +47,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const r = await getPatientMe();
       if (r.status !== 200) throw new ApiProblem(r.status, {});
       setState({ kind: 'ready', me: r.data, profile: await profileToOpen(r.data.userId, r.data.profiles) });
+      void registerForPush();                         // DEV-026A: messages come here, free, instead of WhatsApp/SMS
     } catch (e) {
       if ((e instanceof ApiProblem && e.status === 401) || auth.isRefused(e)) {
         await auth.signOut();
@@ -81,6 +83,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       else setState({ kind: 'signedOut', notice: r === 'cancelled' ? 'signInCancelled' : 'signInFailed' });
     },
     async signOut() {
+      await unregisterForPush();
       await auth.signOut();
       setState({ kind: 'signedOut' });
     },

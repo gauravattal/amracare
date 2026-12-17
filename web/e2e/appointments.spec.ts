@@ -32,7 +32,10 @@ test('book a slot by phone, then the patient arrives', async ({ page }) => {
   await expect(form.getByRole('alert')).toHaveText('Choose the patient first.');
   await form.getByRole('searchbox', { name: 'Find the patient' }).fill('Prakash');
   await form.getByRole('button', { name: 'Choose Prakash Gulhane' }).click();
+  const tell = form.getByRole('checkbox', { name: /^Send the patient a message/ });
+  await expect(tell).not.toBeChecked();                      // DEV-026A: at the desk the patient needs no message
   await form.getByRole('radio', { name: 'By phone' }).check();
+  await expect(tell).toBeChecked();
   await expectAccessible(page, 'booking form');
   await form.getByRole('button', { name: 'Book', exact: true }).click();
   await expect(page.getByText('Appointment booked.')).toBeVisible();

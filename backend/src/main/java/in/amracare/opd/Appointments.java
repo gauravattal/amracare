@@ -114,7 +114,9 @@ public class Appointments {
         sweepInScope(user.tenantId());
         Source source = in.source() == null ? Source.DESK : in.source();
         if (source == Source.WAITLIST) throw new UserError("bad-source", "A waitlist booking is made by accepting the offer.");
-        UUID id = bookInScope(user, s, in.slotStart(), in.patientId(), source, in.note(), null, !Boolean.FALSE.equals(in.tellPatient()));
+        // DEV-026A: a desk booking tells nobody unless asked (the patient is standing there); phone and doctor bookings do
+        boolean tell = in.tellPatient() != null ? in.tellPatient() : source != Source.DESK;
+        UUID id = bookInScope(user, s, in.slotStart(), in.patientId(), source, in.note(), null, tell);
         return appointment(id);
     }
 

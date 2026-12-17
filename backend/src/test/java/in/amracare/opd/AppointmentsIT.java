@@ -124,7 +124,11 @@ class AppointmentsIT extends DatabaseIT {
         String key = session("Dr. Booking Rules", "10:00", "11:00");
         String p1 = patient("Asha Booker"), p2 = patient("Bina Booker");
         String id = booked(key, "10:00", p1);
-        assertThat(messages(p1, "opd.appointment_booked")).isEqualTo(1);
+        assertThat(messages(p1, "opd.appointment_booked")).as("desk booking: patient is there, no message (DEV-026A)").isZero();
+        String byPhone = post("/api/appointments", Map.of("sessionKey", key, "slotStart", MON + "T10:20", "patientId", p2,
+            "source", "PHONE")).body().get("id").asString();
+        assertThat(messages(p2, "opd.appointment_booked")).as("phone booking tells the patient").isEqualTo(1);
+        post("/api/appointments/" + byPhone + "/cancel", Map.of("reason", "Test", "tellPatient", false));
         assertThat(book(key, "10:00", p2).raw()).contains("slot-taken");
         assertThat(book(key, "10:10", p1).raw()).contains("already-booked");
         assertThat(book(key, "10:05", p2).raw()).contains("not-a-slot");
