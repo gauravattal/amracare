@@ -1,5 +1,6 @@
-// DEV-015: the profile picker. One mobile number can hold several people (a parent and children, say). Today the
-// server returns only the account holder; family profiles arrive with the patient module.
+// DEV-015: the profile picker. One mobile number can hold several people (a parent and children, say). Since DEV-022
+// the server returns every hospital record carrying the verified number (EC-01), each with its hospital and patient
+// number; with no record yet, only the account holder (self).
 import type { Profile } from './api/generated/patient';
 import { KEYS, storage } from './storage';
 
@@ -25,4 +26,9 @@ export function sortProfiles(profiles: readonly Profile[]): Profile[] {
 export function formatPhone(e164: string): string {
   const m = /^\+91(\d{5})(\d{5})$/.exec(e164);
   return m ? `+91 ${m[1]} ${m[2]}` : e164;
+}
+
+/** The line under a name in the picker: "Shree Sai Hospital · SSH1/2627/000012", or nothing for the account holder. */
+export function profileDetail(p: Profile): string {
+  return [p.hospital, p.number].filter(Boolean).join(' · ');
 }

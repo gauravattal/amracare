@@ -34,7 +34,11 @@ test('patient: mobile number + WhatsApp code → tokens → /api/patient/me; ref
   expect(me.status()).toBe(200);
   const body = await me.json();
   expect(body.phone).toBe(phone);
-  expect(body.profiles).toEqual([expect.objectContaining({ self: true })]);
+  // EC-01 (DEV-022): every seeded record on this number is a profile, with its hospital and patient number.
+  const family = seed().people.filter((p) => p.phone === phone).map((p) => p.fullName).sort();
+  expect(family.length).toBeGreaterThan(0);
+  expect(body.profiles.map((p: { name: string }) => p.name).sort()).toEqual(family);
+  for (const p of body.profiles) expect(p).toMatchObject({ self: false, hospital: 'Shree Sai Hospital (demo)', number: expect.stringMatching(/^SSH1\//) });
   // A patient token never opens staff endpoints.
   expect((await http.get(`${WEB}/api/me`, { headers: { Authorization: `Bearer ${tokens.access_token}` } })).status()).toBe(401);
 

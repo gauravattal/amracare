@@ -7,7 +7,7 @@ import type { Key } from './i18n';
 export interface MenuItem { id: string; path: string; label: Key; anyOf: readonly string[] }
 
 export const MENU: readonly MenuItem[] = [
-  { id: 'reception', path: '/reception', label: 'reception', anyOf: ['PATIENT_REGISTER'] },
+  { id: 'reception', path: '/reception', label: 'reception', anyOf: ['PATIENT_REGISTER', 'PATIENT_MERGE'] }, // admins merge duplicates here
   { id: 'opd', path: '/opd', label: 'opd', anyOf: ['CONSULT_WRITE', 'PRESCRIPTION_WRITE'] },
   { id: 'ward', path: '/ward', label: 'ward', anyOf: ['BED_MANAGE', 'VITALS_WRITE'] },
   { id: 'pharmacy', path: '/pharmacy', label: 'pharmacy', anyOf: ['DISPENSE', 'STOCK_ADJUST'] },

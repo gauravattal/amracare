@@ -17,6 +17,13 @@ public final class DemoHospital {
     /** Patient numbers (MRN) come from this series at the main branch, e.g. SSH1/2026-27/000123. */
     public static final String MRN_SERIES = "mrn";
     public static final String MRN_PREFIX = "SSH1";
+    /** Per branch: patient numbers ("mrn") and temporary numbers for unknown patients ("mrn-temp"), as DEV-022 uses them. */
+    public static final java.util.Map<UUID, java.util.Map<String, String>> SERIES = java.util.Map.of(
+        MAIN, java.util.Map.of("mrn", "SSH1", "mrn-temp", "TMP1"),
+        BADNERA, java.util.Map.of("mrn", "SSH2", "mrn-temp", "TMP2"));
+    /** Areas of Amravati and nearby villages, given to families in turn. */
+    public static final List<String> LOCALITIES = List.of("Rajapeth", "Badnera", "Camp", "Sai Nagar", "Gadge Nagar",
+        "Navsari", "Wadali", "Dastur Nagar", "Rathi Nagar", "Shegaon Naka", "Bhatkuli", "Nandgaon Peth", "Walgaon", "Achalpur");
 
     public record Branch(UUID id, String name, int beds) {}
 

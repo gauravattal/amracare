@@ -3,6 +3,7 @@
 #   EC-66   one hospital can never read or write another's rows
 #   DEV-008 audit logs are append-only, partitioned and tenant-isolated
 #   every later tenant table (notifications, idempotency keys, number series) is tenant-isolated
+#   DEV-022 a verified phone (app.patient_phone) reads only its own records, and never writes
 # Needs PGHOST/PGPORT and a superuser in PGUSER; the roles from infra/db-init.sql use password "amracare".
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -40,3 +41,9 @@ echo "ok  audit trail append-only, partitioned, tenant-isolated (DEV-008)"
 got=$(app -At -f tenant_tables_check.sql | grep -E '^[0-9]+$' | tr '\n' ' ')
 [ "$got" = "1 1 0 0 0 " ] || fail "later tenant tables isolation: $got (want 1 1 0 0 0)"
 echo "ok  notification_message, idempotency_key, number_series_config tenant-isolated"
+
+got=$(app -At -f patient_phone_check.sql | grep -E '^[0-9]+$' | tr '\n' ' ')
+[ "$got" = "2 2 0 0 " ] || fail "patient phone access: $got (want 2 2 0 0)"
+app -c "BEGIN; SET LOCAL app.patient_phone='+919800000001'; INSERT INTO patient(id,tenant_id,mrn,full_name,phone) VALUES (gen_random_uuid(),'00000000-0000-7000-8000-00000000000a','X-2','x','+919800000001'); COMMIT;" 2>/dev/null \
+  && fail "a verified phone could insert a patient"
+echo "ok  patient-app phone access reads only matching rows, never writes (DEV-022)"

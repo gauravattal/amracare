@@ -7,8 +7,10 @@
  */
 import { apiFetch } from '../client';
 export interface Profile {
+  hospital?: string;
   id: string;
   name?: string;
+  number?: string;
   self: boolean;
 }
 

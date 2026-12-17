@@ -3,6 +3,8 @@ package in.amracare.identity;
 /** Things a person can do. Checked on every API call; the menu in the apps follows the same list. */
 public enum Permission {
     PATIENT_REGISTER, PATIENT_READ, PATIENT_READ_CLINICAL,
+    /** Mark two records as the same person, and undo it (DEV-022, EC-02). */
+    PATIENT_MERGE,
     QUEUE_MANAGE, CONSULT_WRITE, PRESCRIPTION_WRITE,
     VITALS_WRITE, BED_MANAGE, DISCHARGE_SIGN,
     STOCK_READ, STOCK_ADJUST, DISPENSE,

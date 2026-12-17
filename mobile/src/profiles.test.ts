@@ -1,4 +1,4 @@
-import { formatPhone, profileToOpen, rememberProfile, sortProfiles } from './profiles';
+import { formatPhone, profileDetail, profileToOpen, rememberProfile, sortProfiles } from './profiles';
 
 const me = { id: 'u1', name: 'Sunita Patil', self: true };
 const kid = { id: 'p2', name: 'Aarav Patil', self: false };
@@ -15,6 +15,11 @@ describe('profiles', () => {
   it('ignores a remembered profile that is gone', async () => {
     await rememberProfile('u1', 'gone');
     expect(await profileToOpen('u1', [me, kid])).toBeNull();
+  });
+  it('hospital records show hospital and patient number (DEV-022)', () => {
+    expect(profileDetail({ id: 'p9', name: 'Aarav', self: false, hospital: 'Shree Sai Hospital', number: 'SSH1/2627/000013' }))
+      .toBe('Shree Sai Hospital · SSH1/2627/000013');
+    expect(profileDetail(me)).toBe('');
   });
   it('no profiles → nothing to open', async () => expect(await profileToOpen('u1', [])).toBeNull());
   it('account holder first, then by name', () =>

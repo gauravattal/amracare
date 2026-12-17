@@ -60,6 +60,15 @@ describe('profile picker', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Aarav Patil' }));
     expect(s.chooseProfile).toHaveBeenCalledWith('p2');
   });
+  it('EC-01: family records from hospitals show the hospital and patient number (DEV-022)', async () => {
+    const wife = { id: 'p-2', name: 'Vandana Gulhane', self: false, hospital: 'Shree Sai Hospital', number: 'SSH1/2627/000012' };
+    const son = { id: 'p-3', name: 'Aarav Gulhane', self: false, hospital: 'Shree Sai Hospital', number: 'SSH1/2627/000013' };
+    const s = session({ kind: 'ready', me: me([wife, son]), profile: null });
+    await show(s, <ProfilesScreen me={me([wife, son])} />);
+    expect(screen.getByText('Shree Sai Hospital · SSH1/2627/000012')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Aarav Gulhane, Shree Sai Hospital · SSH1/2627/000013' }));
+    expect(s.chooseProfile).toHaveBeenCalledWith('p-3');
+  });
   it('a profile without a name still shows', async () => {
     const nameless = { id: 'u1', self: true };
     await show(session({ kind: 'ready', me: me([nameless]), profile: null }), <ProfilesScreen me={me([nameless])} />);

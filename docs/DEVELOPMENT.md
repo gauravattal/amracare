@@ -26,6 +26,7 @@ Last updated: 16 December 2026, after DEV-017 (CI test environment from the prod
 9c. [WhatsApp and SMS notifications](#9c-whatsapp-and-sms-notifications)
 9d. [PDF documents](#9d-pdf-documents)
 9e. [The API contract (OpenAPI, TypeScript client, breaking changes)](#9e-the-api-contract-openapi-typescript-client-breaking-changes)
+9f. [Patients: registration, duplicates, search and merging](#9f-patients-registration-duplicates-search-and-merging)
 10. [Staff web app](#10-staff-web-app)
 10a. [Patient mobile app](#10a-patient-mobile-app)
 11. [Local services](#11-local-services)
@@ -176,7 +177,7 @@ One deployable Spring Boot application, split into **modules** enforced by Sprin
 | `tenancy` | Hospitals and branches; sets the hospital per DB transaction; the platform tenant | `TenantScope`, `PlatformTenant` built; tables in V1, V7 | Spring JDBC |
 | `identity` | Roles, permissions, reading the access token, HTTP security | Built (DEV-007) | Spring Security |
 | `audit` | Change log and clinical access log | Built (DEV-008) | `identity`, `tenancy`, `shared` |
-| `patient` | Patient registry, AmraCare Health Card, ABHA fields | Table in V1 only | |
+| `patient` | Patient register: registration (also unknown and newborn patients), duplicate check, search in English letters and Devanagari, reversible merge, the patient app's records per phone | Built (DEV-022); Health Card and ABHA fields come later | `identity`, `audit`, `numbering`, `tenancy`, `shared` |
 | `opd` | Appointments, tokens, consultations, prescriptions | Empty | |
 | `pharmacy` | Stock, batches, first-expiry-first-out dispensing | Empty | |
 | `billing` | Bills, GST invoices, payments, number series | Empty | |
@@ -248,7 +249,7 @@ Package prefix `in.amracare` is left out below. "Public API" means other modules
 
 | Class | Kind | Details |
 |---|---|---|
-| `Permission` | public enum | 23 actions, listed in section 8.3. Checked on every API call; app menus follow the same list. |
+| `Permission` | public enum | 24 actions, listed in section 8.3. Checked on every API call; app menus follow the same list. |
 | `Role` | public enum | `RECEPTION, DOCTOR, NURSE, PHARMACIST, BILLING, ADMIN, OWNER, PLATFORM_OPS`, each with an `EnumSet<Permission>` (`permissions()`). `claimName()` is the Keycloak / token name: lower case with `-` for `_` (`platform-ops`). `fromClaim(String)` matches that name exactly and returns empty for unknown names (unknown roles are ignored, never trusted). |
 | `CurrentUser` | public record | `(String userId, UUID tenantId, Set<UUID> facilityIds, Set<Role> roles)`. Sets are copied and immutable. Always built from the token, never from request data. |
 | `TokenClaims` | public utility | `toUser(Map<String,Object> claims)` turns access-token claims into a `CurrentUser`. Reads `sub`, `tenant_id`, `facility_ids` (list) and `realm_access.roles` (list). **Fails closed**: throws `TokenClaims.InvalidToken` when the subject is missing, the token comes from the patient app (`azp` = `amracare-patient`), `tenant_id` is missing or not a UUID, any facility id is not a UUID, there is no facility, or there is no known AmraCare role. Keycloak's own roles (`offline_access`, `default-roles-amracare`) are ignored. |
@@ -259,8 +260,7 @@ Package prefix `in.amracare` is left out below. "Public API" means other modules
 | `MeResponse` | public record | `(userId, tenantId, facilityIds, roles, permissions, facilities)`, all required: facility ids sorted, roles as Keycloak names, permissions the distinct `Permission` names of all the user's roles, `facilities` = `Branch(id, name)` for each id in the token, sorted by name (added in DEV-014; an id with no row in `facility` is listed with the id as its name, never hidden). |
 | `PatientUser` | public record | `(userId, phone, name)`: a patient signed in to the mobile app. No hospital: one patient can visit several AmraCare hospitals. `phone` is `+91…`; `name` may be null. |
 | `PatientClaims` | public utility | `toPatient(claims)` → `PatientUser`. **Fails closed** (`TokenClaims.InvalidToken`, so 401 `sign-in-again`) unless `azp` = `amracare-patient` (constant `CLIENT`), `realm_access.roles` contains `patient` (`ROLE`) and `phone_number` parses as an Indian mobile (`shared.IndianMobile`). A staff token never passes; `TokenClaims` refuses patient tokens, so the two kinds never mix. |
-| `PatientMeController` | package-private `@RestController` | `GET /api/patient/me` (operationId `getPatientMe`) → `PatientMeResponse`. Patient-app tokens only. |
-| `PatientMeResponse` | public record | `(userId, phone, name, profiles)`; `Profile(id, name, self)`. Today `profiles` holds only the account holder (`id` = `userId`, `self` = true); family members sharing the number come with the patient module (16.3). |
+| `WorkingBranch` | public `@Component` (DEV-022) | `current(CurrentUser)` → the branch a staff request is made at, from the `X-Facility-Id` header (`HEADER`). It must be one of the token's `facility_ids`, else `UserError("branch-not-allowed")` (422). With no header, a user with exactly one branch gets that branch; anyone else gets `UserError("branch-required")`. Every branch-level endpoint calls it and passes the result to `Access.require`. |
 | `SecurityConfig` | package-private `@Configuration` | One `SecurityFilterChain`: `/actuator/health` and `/actuator/health/**` are open; `/api/webhooks/**`, `/internal/**` and `/v3/api-docs/**` are open (their own checks apply); everything else needs a valid Bearer JWT (OAuth2 resource server, issuer from `spring.security.oauth2.resourceserver.jwt.issuer-uri`). Stateless, no sessions, CSRF off (token-only API). |
 
 ### 5.5 `audit` (DEV-008)
@@ -365,9 +365,23 @@ Series names: lower-case word (`bill`, `receipt`, `refund`, `admission`, `claim`
 | `HtmlRenderer` | package-private | Standalone Thymeleaf engine over `classpath:documents/templates/`; variables `d` (data), `t` (labels map), `lang`. Every `th:text` is HTML-escaped. `labels(template, lang)` reads `documents/labels/{name}_{lang}.properties` (UTF-8). |
 | `GotenbergClient` | package-private | `POST {gotenberg-url}/forms/chromium/convert/html`, multipart: `index.html` + the four font files; `paperWidth`, `paperHeight`, margins 0 (the template's `@page` sets them), `printBackground`. Connect timeout 5 s, read timeout `amracare.documents.timeout-seconds`. Refuses an answer that is not a PDF. |
 
-### 5.12 Empty modules
+### 5.12 `patient` (DEV-022)
 
-`patient, opd, pharmacy, billing, ipd, claims, payroll` contain only `package-info.java` with `@ApplicationModule` and a one-line description. Build them in the order of section 16.
+The rules behind these classes are in section 9f.
+
+| Class | Kind | Details |
+|---|---|---|
+| `PatientRegistry` | public `@Service` | Every method applies `TenantScope` for the user's hospital and runs in one transaction; permissions are checked by the caller. `register(user, facility, NewPatient)` (also unknown patients, EC-04, and newborns, EC-06; refuses `possible-duplicates` unless `confirmedNew`; number from series `mrn`, or `mrn-temp` for unknown patients, at that branch; audit `patient.registered`). `duplicates(user, DuplicateQuery)` (EC-02). `search(user, q, limit)` (mobile → all records with that number, EC-01; text with `/` or letters-then-digit → patient number prefix; else name: trigram match on `name_key` or the name containing the text; merged records left out; limit 1–50). `get`, `update(user, facility, id, PatientUpdate)` (optimistic lock on `version`; also identifies unknown patients and names newborns; audit `patient.updated` or `patient.identified` with the changed field names), `merge(user, facility, id, MergeRequest)`, `unmerge(...)` (audit `patient.merged` / `patient.unmerged` with the reason), `survivor(tenantId, id)` (follows `merged_into` to the record in use; for other modules). Constants `SERIES = "mrn"`, `TEMP_SERIES = "mrn-temp"`, `SAME_NAME = 0.5`. |
+| `PatientController` | package-private `@RestController`, tag `patients` | `GET /api/patients?q=&limit=` (`searchPatients`, `PATIENT_READ`), `POST /api/patients/duplicates` (`findPossibleDuplicates`, `PATIENT_REGISTER`), `POST /api/patients` (`registerPatient`, 201, `@Idempotent`, `PATIENT_REGISTER`), `GET /api/patients/{id}` (`getPatient`, `PATIENT_READ`), `PUT /api/patients/{id}` (`updatePatient`, `@Idempotent`, `PATIENT_REGISTER`), `POST /api/patients/{id}/merge` and `/unmerge` (`mergePatient`, `unmergePatient`, `@Idempotent`, `PATIENT_MERGE`). Each checks the permission at `WorkingBranch.current(user)`. |
+| `PatientDtos` | public records | `NewPatient(fullName, sex*, dateOfBirth, ageYears 0–120, phone, phoneRelation, locality, preferredLanguage, allergies ≤ 20 × ≤ 60, unknown, newbornOfId, confirmedNew)`; `DuplicateQuery(fullName, sex, dateOfBirth, ageYears, phone)`; `PatientUpdate(fullName*, sex*, dateOfBirth, ageYears, phone, phoneRelation, locality, preferredLanguage*, allergies, version*)`; `MergeRequest(intoId*, reason*)`; `UnmergeRequest(reason)`; answers `PatientSummary(id, number, fullName, sex, ageYears, ageEstimated, phone, locality, unknown, newborn, reasons)` and `PatientDetail(id, number, fullName, sex, birthDate, birthDateEstimated, ageYears, phone, phoneRelation, locality, preferredLanguage, allergies, unknown, newbornOfId, mergedIntoId, registeredAt, version)`. `*` = required (400 `invalid-input` otherwise); `dateOfBirth` must not be in the future. |
+| `PatientTypes` | enums | `Sex {MALE, FEMALE, OTHER, UNKNOWN}`, `PhoneRelation {SELF, PARENT, SPOUSE, CHILD, RELATIVE, OTHER}`, `Language {en, mr, hi}`, stored as their names. |
+| `PatientRecords` | public `@Service` | `forVerifiedPhone(phone)` → `PhoneRecord(id, fullName, number, hospital)` for every unmerged record carrying that number in any hospital (EC-01 in the app). Sets `app.patient_phone` for its read-only transaction only; the number must come from a verified patient token (`PatientClaims`), never from a request. |
+| `PatientMeController` | package-private `@RestController` | `GET /api/patient/me` (`getPatientMe`) → `PatientMeResponse`. Patient-app tokens only. Moved here from `identity` in DEV-022 (it needs `PatientRecords`; `patient` depends on `identity`, not the other way). |
+| `PatientMeResponse` | public record | `(userId, phone, name, profiles)`; `Profile(id, name, self, hospital, number)` (`hospital` and `number` are left out when empty). `profiles` = the phone's hospital records (`id` = patient id, `self` = false); with none, only the account holder (`id` = `userId`, `self` = true). |
+
+### 5.13 Empty modules
+
+`opd, pharmacy, billing, ipd, claims, payroll` contain only `package-info.java` with `@ApplicationModule` and a one-line description. Build them in the order of section 16.
 
 ---
 
@@ -449,6 +463,7 @@ Flyway runs on startup as `amracare_owner`. Files are `V<n>__<name>.sql` in `bac
 | 4 | `V4__idempotency.sql` | `idempotency_key`, row-level security, grants |
 | 6 | `V6__notifications.sql` | `notification_message` (row-level security), `notification_ref` and `notification_opt_out` (system tables), grants |
 | 7 | `V7__platform_tenant.sql` | The platform tenant row (`PlatformTenant.ID`, "AmraCare platform") |
+| 8 | `V8__patient_registration.sql` | Extension `pg_trgm`; function `amracare_name_key(text)`; new `patient` columns (below) with the generated `name_key`; indexes on phone, `name_key` (GIN trigram) and `newborn_of`; read-only policies `patient_by_verified_phone` and `tenant_of_verified_phone` (7.3) |
 | 5 | `V5__events.sql` | `event_publication` (Modulith outbox, v2 structure), `processed_message` (inbox), grants. No row-level security (system tables; see 9a) |
 
 ### 7.3 Row-level security (tenant isolation, EC-66)
@@ -457,6 +472,7 @@ Flyway runs on startup as `amracare_owner`. Files are `V<n>__<name>.sql` in `bac
 - Every tenant table has `tenant_id uuid NOT NULL`, `ENABLE` and `FORCE ROW LEVEL SECURITY`, and the policy `tenant_isolation`: `USING (tenant_id = current_tenant()) WITH CHECK (tenant_id = current_tenant())`.
 - **Fails closed**: with no tenant set, `tenant_id = NULL` is never true, so queries return no rows and inserts are refused.
 - `tenant` itself has policy `tenant_self` (`id = current_tenant()`): a session sees only its own hospital.
+- **Patient-app exception (V8, DEV-022):** two extra `FOR SELECT` policies open rows by the verified phone instead of the hospital: `patient_by_verified_phone` (`phone = app.patient_phone`) and `tenant_of_verified_phone` (hospitals holding such a patient). Only `PatientRecords` sets `app.patient_phone`, from the token, for one read-only transaction. They never allow writes (insert, update and delete still need the hospital), and an empty or missing setting matches nothing. `run_rls_check.sh` checks this.
 - Creating a new tenant row needs the owner role with `FORCE` temporarily off (see `backend/src/test/sql/rls_seed.sql`). A proper onboarding path comes with tenant administration.
 
 ### 7.4 Tables
@@ -493,7 +509,20 @@ Flyway runs on startup as `amracare_owner`. Files are `V<n>__<name>.sql` in `bac
 | `health_card` | text | AmraCare Health Card number |
 | `abha_number` | text | ABHA, filled from Phase 3 (DEV-024) |
 | `allergies` | text[] NOT NULL | Default `'{}'` |
-| `created_at` | timestamptz NOT NULL | |
+| `created_at` | timestamptz NOT NULL | Registration time |
+| `sex` | text | `MALE`, `FEMALE`, `OTHER`, `UNKNOWN` (V8; set for every record registered through the API) |
+| `birth_date` | date | For an age only: 1 January of the estimated year (EC-05) |
+| `birth_date_estimated` | boolean NOT NULL | Default false; true when only the age was known. Dose checks for children then use weight only |
+| `phone_relation` | text | Whose number `phone` is: `SELF, PARENT, SPOUSE, CHILD, RELATIVE, OTHER`. Phone is **not unique**: families share one (EC-01); index `(tenant_id, phone)` |
+| `preferred_language` | text NOT NULL | `en`, `mr` (default), `hi`: for messages |
+| `locality` | text | Area or village |
+| `unknown` | boolean NOT NULL | Unknown emergency patient with a temporary number (EC-04); false once identified |
+| `newborn_of` | uuid → `patient(id)` | The mother, for a baby registered before naming (EC-06) |
+| `merged_into`, `merged_at` | uuid → `patient(id)`, timestamptz | Set when merged into another record (EC-02); cleared by unmerge. Never points to itself |
+| `registered_facility_id` | uuid → `facility(id)` | Branch where registered |
+| `updated_at` | timestamptz | |
+| `version` | int NOT NULL | Optimistic lock: every change adds 1; a change with an old version is refused |
+| `name_key` | text, generated | `amracare_name_key(full_name)`, stored; GIN trigram index. See 9f |
 
 `audit_event`, partitioned by month on `occurred_at`; primary key `(id, occurred_at)`
 
@@ -706,6 +735,7 @@ From `Role.java`. A person may hold several roles; permissions add up. Permissio
 | `PATIENT_REGISTER` | ✓ |  |  |  |  |  |  |  |
 | `PATIENT_READ` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `PATIENT_READ_CLINICAL` |  | ✓ | ✓ |  |  |  |  |  |
+| `PATIENT_MERGE` |  |  |  |  |  | ✓ |  |  |
 | `QUEUE_MANAGE` | ✓ | ✓ |  |  |  |  |  |  |
 | `CONSULT_WRITE` |  | ✓ |  |  |  |  |  |  |
 | `PRESCRIPTION_WRITE` |  | ✓ |  |  |  |  |  |  |
@@ -894,6 +924,38 @@ Adding a field, an optional parameter or an endpoint is fine. To replace somethi
 
 ---
 
+## 9f. Patients: registration, duplicates, search and merging
+
+DEV-022. Edge cases EC-01 to EC-06 of the architecture doc; tests in `PatientRegistrationIT`, `PatientNameKeyIT`, `web/e2e/reception.spec.ts` and `qa/e2e/tests/reception.spec.ts`.
+
+**Name key.** `amracare_name_key(name)` (SQL, V8, immutable) turns a name into a spelling-proof key, stored in `patient.name_key`:
+1. Devanagari is written in English letters (consonants, vowels, vowel signs, virama, nukta, anusvara, visarga; the inherent "a" is added only where it is spoken).
+2. Each word is simplified: `dny/gny/jny → jn`, `x → ks`, `q → k`, `w → v`, `z → j`, `f → ph`, aspirates lose the `h` (`bh → b`, `th → t`…), `sh → s`, doubled letters become one; then only the first letter and the consonants are kept (vowels and `y` dropped).
+3. The words are sorted, so word order does not matter.
+
+So वानखडे, Wankhede and Wankhade all give `vnkd`; "Sunita Deshmukh", "Deshmukh Sunita" and सुनीता देशमुख all give `dsmk snt`. Similarity between keys uses `pg_trgm`. If you change the function, add a new migration that replaces it (the generated column is recomputed by `ALTER TABLE … ALTER COLUMN … SET EXPRESSION` or a rewrite) and extend `PatientNameKeyIT`.
+
+**Duplicate check (EC-02).** A record is a possible duplicate when `similarity(name_key) ≥ 0.5` **and** (same mobile, or birth years within 2, or either age missing). A known, different sex rules it out; unknown patients and merged records are never candidates. `POST /api/patients/duplicates` answers up to 10 with `reasons` (`same-name`, `similar-name`, `same-phone`, `age-within-2-years`, `age-not-known`). `POST /api/patients` runs the same check and answers 422 `possible-duplicates` unless `confirmedNew` is true; the Reception screen shows the list while the form is filled and asks the receptionist to tick "I checked: this is a different, new patient". Newborns and unknown patients skip the check.
+
+**Search.** One box: a 10-digit mobile (any usual spelling) lists every record with that number (EC-01: families share numbers); something like `SSH1/…` matches patient numbers from the start; anything else is a name, matched by trigram on the key (whole name, or a word inside it) or plain containment.
+
+**Kinds of registration.**
+
+| Case | What is stored |
+|---|---|
+| Ordinary | Name, sex, date of birth **or** age, optional mobile (EC-03: none is fine; the relation says whose it is) |
+| Age only (EC-05) | `birth_date` = 1 January of (this year − age), `birth_date_estimated` = true; age is shown as "(estimated)" |
+| Unknown emergency (EC-04) | `unknown` = true, name "Unknown male, about 40" (sex and estimated age required), number from `mrn-temp` (e.g. `TMP1/2627/000003`), no phone. Identify later with `PUT` (audit `patient.identified`; the number stays) or merge into the real record |
+| Newborn (EC-06) | `newborn_of` = the mother; name "Baby of <mother>" unless given; the mother's mobile with relation `PARENT`; birth date today. Name later with `PUT` |
+
+**Merging.** `merge` sets `merged_into` and `merged_at` on the duplicate and repoints records that were merged into it; nothing is moved or deleted, so `unmerge` undoes it exactly. Search and the duplicate check hide merged records; `GET /api/patients/{id}` still opens them (shows "Merged into another record"). Modules that keep patient ids (OPD, billing…) must show the history of the survivor **and** of records merged into it, and resolve ids with `PatientRegistry.survivor`. Only `PATIENT_MERGE` (admin) may merge.
+
+**Numbers.** Each branch needs the series `mrn` and `mrn-temp` (`NumberSeries.configure`). Without them registration answers `series-not-set-up`. Until tenant onboarding (DEV-020) does it, set them up per branch by hand (the demo seed does it for both demo branches: `SSH1`/`TMP1` and `SSH2`/`TMP2`).
+
+**Patient app (EC-01).** `GET /api/patient/me` lists every record in any hospital carrying the verified number, with the hospital name and patient number; the app's picker shows them. This uses the phone policies of 7.3.
+
+---
+
 ## 10. Staff web app
 
 `web/`, React 19 + TypeScript, built with Vite. Installable (PWA). No router library: four kinds of page and a small `history` hook are enough until real screens arrive.
@@ -905,7 +967,8 @@ Adding a field, an optional parameter or an endpoint is fine. To replace somethi
 3. **`/callback`:** `finishSignIn()` swaps the code for tokens (once only, even under React StrictMode), then the app replaces the URL with `returnTo`. `returnPath` only accepts paths inside the app (never `//host`, never another site).
 4. **Account:** `setAccessToken(...)`, then `GET /api/me`. 401 → tokens removed, sign-in page with "Your session ended". Any other failure → "Could not load your account" with Try again.
 5. **Shell:** header (brand, branch, language, the user's name, Sign out), menu, screen. The menu shows items whose permissions the user has (`menu.ts`); hiding is only convenience, the server checks every call. Opening a screen the user may not use shows "You do not have access to this screen." Unknown paths show Home.
-6. **Branch:** chosen from `me.facilities`, remembered per user in `localStorage` (`amracare.branch.<userId>`), and sent on every API call as `X-Facility-Id` (the server does not read it yet; the OPD, pharmacy and billing endpoints will, checked against the token's `facility_ids`).
+6. **Branch:** chosen from `me.facilities`, remembered per user in `localStorage` (`amracare.branch.<userId>`), and sent on every API call as `X-Facility-Id`; the server reads it with `identity.WorkingBranch` and checks it against the token's `facility_ids`. Switching branch restarts the open screen.
+10. **Reception (DEV-022):** `/reception` (`src/reception/Reception.tsx`) is the first real screen: a search box (mobile, number or name in any script); Register new patient with three kinds (with a name, unknown emergency, newborn: the mother is found by search or comes from her record's "Register her newborn"); the live duplicate warning (a red box listing candidates with reasons, an Open button each, and the "I checked" tick that the save needs); one patient's record (details, Edit details or Identify this patient, Register her newborn for women 12 and over); and, for `PATIENT_MERGE`, a "Same person as another record?" panel (pick the other record, give a reason, confirm) or Undo the merge. Errors are translated from the problem `code` (`patients.ts` → `problemText`). Focus moves to the heading of each view; errors take focus.
 7. **Tokens:** kept in `sessionStorage` (gone when the tab closes, never in `localStorage`). Renewed in the background with the refresh token; if renewal fails or the token expires, the user goes back to the sign-in page with "Your session ended".
 8. **Sign out:** removes the tokens and calls Keycloak's logout with `id_token_hint` and `post_logout_redirect_uri=<origin>/`, so the Keycloak session also ends (important on shared reception PCs).
 9. **Languages:** English, मराठी, हिंदी. Saved in `localStorage` (`amracare.lang`), sets `<html lang>`, and is passed to Keycloak as `ui_locales`.
@@ -915,14 +978,16 @@ Adding a field, an optional parameter or an endpoint is fine. To replace somethi
 | File | Purpose |
 |---|---|
 | `src/main.tsx` | Registers the service worker (`virtual:pwa-register`, updates itself) and mounts `<App/>` |
-| `src/App.tsx` | Phases `starting → signedOut / loading → ready / failed`; sign-in page, shell, placeholder screens; focus moves to the screen heading after each navigation; offline banner |
+| `src/App.tsx` | Phases `starting → signedOut / loading → ready / failed`; sign-in page, shell, Reception (keyed by branch) and placeholder screens; focus moves to the screen heading after each navigation; offline banner |
 | `src/auth.ts` | `auth()` (the `UserManager`), `signIn`, `finishSignIn`, `returnPath`, `currentUser`, `signOut`, `displayName` |
 | `src/menu.ts` | `MENU` (id, path, label key, `anyOf` permissions), `menuFor(permissions)`, `screenFor(path, permissions)` |
 | `src/branch.ts` | `pickBranch(userId, branches)` (saved one if still allowed, else the first), `saveBranch` |
 | `src/i18n.ts` | All staff-facing words in en / mr / hi; `t(key, lang)`, `LANGS`, `LANG_NAMES`, `savedLang`, `saveLang`. Add every new word in all three languages. |
+| `src/reception/Reception.tsx` | The Reception desk (10.1 point 10): views `search`, `register`, `patient`, `edit`; components `PatientSearch` (debounced 300 ms), `PatientList`, `RegisterForm` (duplicate probe debounced 400 ms), `PatientView`, `MergePanel`, `EditForm` |
+| `src/reception/patients.ts` | Form rules without React: `PatientForm`, `emptyForm`, `formFrom(detail)`, `validMobile`, `localMobile`, `splitAllergies`, `formError` (first missing thing, as an i18n key), `toNewPatient`, `toUpdate`, `duplicateCheckReady`, `ageText`, `sexText`, `reasonText`, `problemText` |
 | `src/styles.css` | Design system (10.3) |
 | `src/api/client.ts` | `apiFetch` (used by the generated client): adds the token, `X-Facility-Id` and Idempotency-Key; `setAccessToken`, `setFacilityId`, `setApiBaseUrl`, `ApiProblem` (section 9e) |
-| `src/api/generated/amracare.ts` | **Generated by Orval, never edit.** Types (`MeResponse`, `Branch`, `ProblemDetail`) and functions (`getMe`) |
+| `src/api/generated/amracare.ts` | **Generated by Orval, never edit.** Types (`MeResponse`, `Branch`, `ProblemDetail`, `PatientSummary`, `PatientDetail`, `NewPatient`…) and functions (`getMe`, `searchPatients`, `registerPatient`, `findPossibleDuplicates`, `getPatient`, `updatePatient`, `mergePatient`, `unmergePatient`) |
 | `src/vite-env.d.ts` | Types for `import.meta.env.VITE_OIDC_*` and the PWA module |
 | `vite.config.ts` | React; PWA (manifest, Workbox: precache the app's own files, `navigateFallback` to `index.html` except `/api`, `/v3`, `/internal`, **no runtime caching**, so API answers and patient data never go into the browser cache); `/api` proxy to `http://localhost:8080` for `dev` and `preview`; Vitest uses jsdom and skips `e2e/` |
 | `index.html` | `lang`, description, theme colour, favicon, Apple touch icon |
@@ -938,7 +1003,7 @@ Menu (an item shows if the user has **any** of its permissions; chosen so each r
 
 | Item | Path | Permissions |
 |---|---|---|
-| Reception | `/reception` | `PATIENT_REGISTER` |
+| Reception | `/reception` | `PATIENT_REGISTER`, `PATIENT_MERGE` (admins come here to merge duplicates; without `PATIENT_REGISTER` there is no Register button) |
 | OPD / Doctor | `/opd` | `CONSULT_WRITE`, `PRESCRIPTION_WRITE` |
 | Ward & nursing | `/ward` | `BED_MANAGE`, `VITALS_WRITE` |
 | Pharmacy & store | `/pharmacy` | `DISPENSE`, `STOCK_ADJUST` |
@@ -956,6 +1021,7 @@ Menu (an item shows if the user has **any** of its permissions; chosen so each r
 - Fonts: system fonts with Devanagari first-class (`Noto Sans`, `Noto Sans Devanagari`, `Nirmala UI`, `Mangal`, then `system-ui`). No web font download, so the app starts fast and offline.
 - Every button, select and menu link is at least 44 px tall (`--tap`); a browser test checks it.
 - Visible focus (`:focus-visible`, 3 px orange), a "Skip to main content" link as the first Tab stop, one `h1` per page, `aria-current="page"` on the menu, `role="alert"` for errors and `role="status"` for progress and offline.
+- Inside screens: `h2` per view, `.form` / `.field` / `.choices` (radio and tick boxes ≥ 44 px), `.results` list rows, `.pill` tags, `.dupes` (red warning box), `.facts` (details list), `.panel`, `.success`; buttons inside `.content` are white with a navy border unless `primary`.
 - Phones (≤ 760 px): menu becomes a scrolling row under the header; the user's name is kept for screen readers only.
 
 ---
@@ -970,7 +1036,7 @@ Menu (an item shows if the user has **any** of its permissions; chosen so each r
 2. **Sign in:** "Sign in with mobile number" opens Keycloak in the phone's browser (expo-auth-session: `AuthRequest` with PKCE S256, `client_id=amracare-patient`, `redirect_uri=in.amracare.patient:/callback`, scopes `openid profile offline_access`, `ui_locales=<language>`). Keycloak's `amracare patient` flow asks for the number, then the code (8.4). The browser returns to the app, which swaps the code (with the PKCE verifier) for tokens. Cancelled or failed logins show a message.
 3. **Tokens:** only the refresh token is stored, in the iOS Keychain / Android Keystore (`expo-secure-store`, `AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`; Android backup excluded). The access token stays in memory and is renewed 30 s before it expires (one renewal even if several calls ask at once). A rotated refresh token replaces the stored one.
 4. **Account:** `GET /api/patient/me`. 401 (or a refused renewal) → signed out with "You were signed out". Other failures → offline screen.
-5. **Profile picker:** if the account has one profile, it opens directly; with several, the picker shows (account holder first, then by name) unless a remembered choice (per account, in secure storage) is still in the list. Home has "Switch person" when there are several.
+5. **Profile picker:** the profiles are the hospital records carrying the verified number (DEV-022), each shown with its hospital and patient number, or just the account holder when there are none. If the account has one profile, it opens directly; with several, the picker shows (account holder first, then by name) unless a remembered choice (per account, in secure storage) is still in the list. Home has "Switch person" when there are several.
 6. **Home:** greeting, the number written the Indian way (`+91 98000 00002`), tiles for Visits, Prescriptions, Bills & receipts, Lab reports (all "Coming soon"), language choice, Sign out.
 7. **Sign out:** the stored token is deleted at once, then revoked at Keycloak (`/revoke`); if Keycloak cannot be reached the phone is still signed out.
 
@@ -985,7 +1051,7 @@ Menu (an item shows if the user has **any** of its permissions; chosen so each r
 | `src/auth.ts` | `discovery()` (Keycloak endpoints built from the realm URL, no network call), `signIn(lang)`, `restore()`, `accessToken()`, `signOut()`, `isRefused(e)` |
 | `src/storage.ts` | The only code that touches secure storage. Keys: `amracare.refresh`, `amracare.lang`, `amracare.profile.<userId>` |
 | `src/session.tsx` | `SessionProvider` / `useSession()`: states `starting`, `signedOut` (with a notice), `busy`, `offline`, `ready` (me + chosen profile); actions `signIn`, `signOut`, `chooseProfile`, `pickAgain`, `retry`, `setLang` |
-| `src/profiles.ts` | `profileToOpen`, `rememberProfile`, `sortProfiles`, `formatPhone` |
+| `src/profiles.ts` | `profileToOpen`, `rememberProfile`, `sortProfiles`, `formatPhone`, `profileDetail` ("hospital · number" under a name) |
 | `src/i18n.ts` | All words in en / mr / hi; `t`, `LANGS`, `LANG_NAMES`, `deviceLang()`, `isLang` |
 | `src/theme.ts`, `src/ui.tsx` | Same brand as the web (10.3): navy, orange accents, muted text 7.4:1; touch targets ≥ 48 dp (`TAP`). Components: `Screen`, `Brand`, `Title` (role header), `Body`, `Notice` (role alert, live region), `Button` (role button, disabled state), `Busy` (role progressbar), `LanguagePicker` (radio group, each name in its own language) |
 | `src/screens/` | `SignInScreen`, `OfflineScreen`, `ProfilesScreen`, `HomeScreen` |
@@ -1104,7 +1170,7 @@ Logs, journal and container logs are uploaded as `fresh-server-test-logs`. Diffe
 | `identity.AccessTest` | 27-row role matrix (allowed and denied), branch the user is not in, roles adding up, platform checks, no role has everything |
 | `identity.TokenClaimsTest` | Valid token; hyphenated role names; missing or bad tenant; no facility; no or unknown role |
 | `identity.PatientClaimsTest` | Patient token read (phone normalised, name trimmed, name optional); refused: staff client, no `azp`, no patient role, no or bad phone; staff side refuses patient-app tokens |
-| `identity.PatientMeEndpointIT` | `/api/patient/me` returns user, phone, name and the one `self` profile; a staff token gets 401 there and a patient token gets 401 at `/api/me`; 401 without a token |
+| `identity.PatientMeEndpointIT` | `/api/patient/me` returns user, phone, name and the one `self` profile when the number has no hospital record; a staff token gets 401 there and a patient token gets 401 at `/api/me`; 401 without a token |
 | `audit.ClinicalReadAspectTest` | Opening a chart writes exactly one access row with the right fields; failed read not logged; no user refused; method without `@PatientId` refused |
 | `audit.AuditLogTest` | Actor and sorted roles recorded; refused without user; `recordSystem` actor name |
 | `api.ProblemHandlerTest` | 403 / 401 / 422 / 400 / 404 / 500 bodies, codes, `permission` and `fields`; 500 hides internals; request id kept when safe, replaced when not, echoed in the body |
@@ -1124,9 +1190,11 @@ Logs, journal and container logs are uploaded as `fresh-server-test-logs`. Diffe
 | `keycloak-otp: KeycloakLoginIT` | **Needs Docker.** Real Keycloak 26.4.7 with the extension and the real realm file, a stand-in backend, logins driven like a browser with PKCE: staff password + Marathi code (wrong code shows the Marathi error, then the right one gives a token carrying `tenant_id`, `facility_ids` and the role); patient by phone + code with the mobile app's own redirect `in.amracare.patient:/callback` and `offline_access`, giving a token with `azp` `amracare-patient`, the patient role, `phone_number` and no `tenant_id`; unknown and malformed numbers refused without sending; resend too soon refused; five wrong codes end the attempt |
 | `messaging.MessagingIT` | **Needs RabbitMQ too.** 30 events each handled once and the outbox fully completed; a stopped consumer catches up on 20 queued events with no repeats; a duplicate delivery is handled once; a failing message goes to the dead-letter queue and is handled after replay |
 | `numbering.NumberSeriesIT` | 100 parallel bills get exactly 1 to 100; a rolled-back bill gives its number back; new financial year restarts at 1; offline counter series; every `UserError` rule; another hospital can't use this hospital's series |
+| `patient.PatientNameKeyIT` | `amracare_name_key`: 12 name pairs (Devanagari ↔ English letters, usual spelling variants, word order) give the same key; different names stay apart; empty and odd input |
+| `patient.PatientRegistrationIT` | **DEV-022 done-when (EC-01 to EC-06)**, real HTTP: number from the branch series, cleaning (phone, locality, allergies); bad input (`name-required`, `birth-required`, `phone-invalid`, future birth date 400, no sex 400); permissions (nurse may search, not register; pharmacist may not register; patient token 401) and branch header (`branch-not-allowed`); EC-01 family of three on one phone found by phone, and listed with the hospital in `/api/patient/me`, another phone sees only itself; EC-02 Marathi and misspelt names flagged with reasons, refused without `confirmedNew`, different sex or far ages not flagged, registered after confirming; search in either script, word order, part of a name; merge by admin only, hidden from search, still openable, not into itself, unmerge, audit rows; EC-03 no phone; EC-04 unknown with temporary number, no phone taken, age required, two unknowns not duplicates, identified with `PUT`, stale version refused, `patient.identified` audited; EC-05 estimated birth year; EC-06 "Baby of", mother's phone as `PARENT`, unknown mother refused, named later; another hospital sees none |
 | `AppStartupIT` | Starts the whole app on PostgreSQL 18 and checks migrations and grants (6 tables visible to the app role) |
 
-Total today: 94 Java tests that run anywhere, plus 48 `*IT` tests that need Docker or outside services (42 a database, 4 of those also RabbitMQ; 2 Gotenberg; 4 Keycloak), plus 25 web unit tests, 12 browser tests run at two screen sizes (section 12.3), 38 mobile tests (12.4) and 8 end-to-end tests against the whole system (12.5). All run in CI (`./gradlew build` runs the backend and `keycloak-otp` projects).
+Total today: 94 Java tests that run anywhere, plus 75 `*IT` tests that need Docker or outside services (69 a database, 4 of those also RabbitMQ; 2 Gotenberg; 4 Keycloak), plus 36 web unit tests, 20 browser tests run at two screen sizes (section 12.3), 40 mobile tests (12.4) and 11 end-to-end tests against the whole system (12.5). All run in CI (`./gradlew build` runs the backend and `keycloak-otp` projects).
 
 **Where the `*IT` tests get their database and RabbitMQ** (`src/test/java/in/amracare/support/`):
 
@@ -1135,7 +1203,7 @@ Total today: 94 Java tests that run anywhere, plus 48 `*IT` tests that need Dock
 | `DatabaseIT` | Base class. PostgreSQL from `AMRACARE_TEST_JDBC_URL` if set (must have `db-init.sql` applied, and be fresh, because tests insert fixed rows), otherwise one shared `postgres:18` container. Subclasses carry `@EnabledIf("in.amracare.support.DatabaseIT#available")`, so they are skipped where neither exists. |
 | `RabbitIT` | Extends `DatabaseIT`. RabbitMQ from `AMRACARE_TEST_RABBIT_HOST` (5672, guest/guest) or a shared `rabbitmq:4-management` container; switches listeners and queue declaration on. Use `@EnabledIf("in.amracare.support.RabbitIT#available")`. |
 | `TestData` | Fixed hospitals A and B with branches; `ensureSeeded()` inserts them once per database as the owner. |
-| `TestTokens` | `@TestConfiguration` replacing Keycloak: bearer token `<user>.<role>` (e.g. `rita.reception`) for hospital A, branch A. Bearer tokens may not contain `:`. |
+| `TestTokens` | `@TestConfiguration` replacing Keycloak: bearer token `<user>.<role>` (e.g. `rita.reception`) for hospital A, branch A. Bearer tokens may not contain `:`. `<user>.patient` is a patient-app token with phone `+919800000002`, or, for a user `p` + ten digits (`p9800022001.patient`), that number. |
 
 `src/test/resources/application.properties` turns RabbitMQ listeners and queue declaration off for every test; `RabbitIT` turns them back on.
 
@@ -1151,6 +1219,7 @@ cd backend && AMRACARE_TEST_JDBC_URL=jdbc:postgresql://localhost:5432/amracare .
 Runs against a real PostgreSQL with a superuser in `PGUSER` (and `PGHOST`, `PGPORT`, `PGPASSWORD`). It creates the roles, applies every migration in version order, seeds two hospitals (`rls_seed.sql`) and checks:
 - each hospital sees only its own patients; no tenant set sees nothing; a cross-tenant insert is refused; the app cannot delete patients (`rls_check.sql`);
 - later tenant tables (`notification_message`, `idempotency_key`, `number_series_config`) are isolated too (`tenant_tables_check.sql`);
+- the patient-app phone policies (DEV-022, `patient_phone_check.sql`): a verified number reads exactly its own records in both hospitals and both hospital rows, cannot update them, an empty number sees nothing, and it cannot insert;
 - audit rows land in a monthly partition; at least 4 partitions exist; `UPDATE`, `DELETE` and `TRUNCATE` on the audit tables are refused for the app **and** the owner; the app cannot read a partition directly; nothing is visible without a tenant (`audit_check.sql`).
 
 Prints `ok  ...` per group; exits non-zero with `FAIL: ...` on the first problem.
@@ -1168,16 +1237,18 @@ PGHOST=/tmp PGPORT=5499 PGUSER=postgres backend/src/test/sql/run_rls_check.sh
 | File | Checks |
 |---|---|
 | `i18n.test.ts` | Every key has a word in en, mr and hi; mr and hi are in Devanagari (except the brand); the saved language defaults to English and ignores unknown values |
-| `menu.test.ts` | Menu by permission (reception, doctor, pharmacy, platform operations), order kept, unique paths, `screenFor` for allowed, refused and unknown paths |
+| `menu.test.ts` | Menu by permission (reception, doctor, admin with Reception for merging, pharmacy, platform operations), order kept, unique paths, `screenFor` for allowed, refused and unknown paths |
 | `branch.test.ts` | First branch by default, choice kept per user, a branch the user lost is ignored |
 | `auth.test.ts` | `returnPath` never leaves the app (`https://…`, `//…`, `javascript:`, `/callback`); `displayName` |
 | `api/client.test.ts` | Token header, `ApiProblem`, Idempotency-Key, `X-Facility-Id` |
+| `reception/patients.test.ts` | Mobile number spellings, first missing field, EC-03 no phone, EC-04 unknown (only sex and age sent), EC-05 age only, EC-06 mother needed, allergies cleaned, relation only with a phone, edit round trip (identify starts with an empty name), when the duplicate check runs, translated error texts |
 
 **Browser tests** (`pnpm build:e2e && pnpm e2e`, Playwright on Chromium, projects `desktop` and `phone` (Pixel 7)). The app is built with `.env.e2e`, whose login server `http://kc.test` does not exist: `e2e/fake-keycloak.ts` answers it inside the browser (discovery, authorize → `/callback`, token with a **real PKCE check**, logout) and answers `/api/me`. No Keycloak or backend needed.
 
 | File | Checks |
 |---|---|
 | `e2e/login.spec.ts` | Sign-in page passes axe in en, mr and hi and keeps the language; reception logs in (authorize has `client_id`, `code`, S256, `ui_locales`, `redirect_uri`), sees Home, Reception, Billing only, opens Billing (heading focused, `aria-current`), Back works, no token in `localStorage`; branch kept after reload; a deep link survives login and a refused screen says so; Marathi login → Hindi in the app; sign out calls Keycloak logout with `id_token_hint` and clears the tab; 401 → "session ended"; 503 → Try again works; first Tab reaches the skip link; every control ≥ 44 px |
+| `e2e/reception.spec.ts` | Against `e2e/fake-patients.ts` (an in-memory `/api/patients`): EC-01 family by phone, estimated age shown, `X-Facility-Id` sent, record opens with focus on its heading, search kept; EC-02 Marathi spelling warns (region, reasons), save refused until ticked, Open goes to the match; confirmed registration sends the right body and an Idempotency-Key; EC-03/05 no phone and age only; EC-04 unknown then identified; EC-06 newborn from the mother's record; Marathi form passes axe; admin merges and undoes (no Register button). axe on results, record, warning and merged pages |
 | `e2e/pwa.spec.ts` | In a normal (not private) Chromium profile: the service worker controls the page, `Page.getAppManifest` has no errors, **`Page.getInstallabilityErrors` is empty** (Chrome's own install check), icons 192 / 512 / maskable load; offline reload still opens the sign-in page with the offline notice; no `/api/` answer in any cache |
 | `e2e/a11y.ts` | `expectAccessible(page)`: axe-core with tags wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa, best-practice. Any violation fails. |
 
@@ -1193,9 +1264,9 @@ On this build machine Playwright cannot download browsers; use the ones present:
 |---|---|
 | `src/i18n.test.ts` | Every key in en, mr and hi; mr and hi in Devanagari; phone language used when it is ours |
 | `src/auth.test.ts` | Sign in sends PKCE, the patient client, the app's redirect, `offline_access` and `ui_locales`, and stores only the refresh token; cancelled and failed logins store nothing; restore: nothing saved, renewal with rotation, refused token deleted, no network keeps it; one renewal for concurrent calls near expiry; refused renewal signs out; sign out revokes, and still signs out when Keycloak is unreachable |
-| `src/profiles.test.ts` | Only profile opens directly; several → picker; remembered per account; a gone profile is ignored; order; Indian number format |
+| `src/profiles.test.ts` | Only profile opens directly; several → picker; remembered per account; a gone profile is ignored; order; Indian number format; "hospital · number" line |
 | `src/session.test.tsx` | Whole session with login and API stubbed: saved login → home; several people → picker → choice kept; 401 → signed out with a reason; offline → retry; chosen language goes to Keycloak and is kept |
-| `src/screens/screens.test.tsx` | Screens by role and label (what screen readers announce): sign-in button and language radios, notices as alerts, progress, all-Marathi screen; picker order and labels, nameless profile; home greeting, number, tiles, switch person only with several, sign out; offline retry |
+| `src/screens/screens.test.tsx` | Screens by role and label (what screen readers announce): sign-in button and language radios, notices as alerts, progress, all-Marathi screen; picker order and labels, nameless profile, EC-01 family records with hospital and number; home greeting, number, tiles, switch person only with several, sign out; offline retry |
 | `src/api/client.test.ts` | API address and token, `ApiProblem`, Idempotency-Key |
 
 Not covered yet: running the app on an emulator end to end (Maestro, against staging in DEV-017).
@@ -1208,12 +1279,12 @@ Not covered yet: running the app on an emulator end to end (Maestro, against sta
 |---|---|
 | `SyntheticPeople` | `generate(count, seed, today)`: the same people for the same seed; a bigger count only adds people at the end. Families: single adult 45%, couple 20%, parents with 1–3 children 30% (children share a parent's phone), elders without a phone 5%; 1% "Unknown male/female, about NN" emergency patients without name or phone. Communities (`NamePools`): Marathi 60%, Hindi-speaking 20%, Muslim 20%; 30% of names written in Devanagari; preferred language `mr` / `hi`; allergies at real-world rates (penicillin 4%, NSAIDs 2%…). Phones are made-up `+91 70000 xxxxx` numbers, unique per family. |
 | `NamePools` | Common given names and surnames of the three communities, each in English letters and Devanagari |
-| `DemoHospital` | Fixed ids: tenant `0193b7a0-0000-7000-8000-0000000d0001` "Shree Sai Hospital (demo)", branches "Main hospital, Rajapeth" (`…0d00f1`, 60 beds) and "Badnera clinic" (`…0d00f2`); MRN series `mrn` with prefix `SSH1` at the main branch; staff roles and their phones `+917000100001…7` |
+| `DemoHospital` | Fixed ids: tenant `0193b7a0-0000-7000-8000-0000000d0001` "Shree Sai Hospital (demo)", branches "Main hospital, Rajapeth" (`…0d00f1`, 60 beds) and "Badnera clinic" (`…0d00f2`); series `mrn` / `mrn-temp` with prefixes `SSH1` / `TMP1` at the main branch and `SSH2` / `TMP2` at Badnera (`SERIES`), `LOCALITIES` (Amravati areas and villages); staff roles and their phones `+917000100001…7` |
 | `Seeder` | `seed()`: refuses unless WhatsApp and SMS are `fake`; the tenant row as the owner role (Flyway credentials; the app role may not insert tenants), branches, MRN series (kept if it exists), then patients in batches of 500 with real MRNs from `NumberSeries` (adds only what is missing, so it can be run again); Keycloak (if `amracare.seed.keycloak.url`): `demo.<role>` for reception, doctor, nurse, pharmacist, billing, admin, owner (both branches, password `amracare.seed.staff-password`) and `patient.<number>` patient-app logins for 5 adults whose number nobody else shares; optional JSON export (`amracare.seed.export-path`) of every person and the logins |
 | `SeedRunner` | With `amracare.seed.run=true`: seeds, then exits (0 or 1). Locally: `./gradlew bootRun --args='--amracare.seed.run=true --server.port=0'` |
 | `KeycloakAdmin` | Admin REST: master-realm token (`admin-cli`), find-or-create user with attributes, password and realm role |
 
-The patient table has only `mrn`, `full_name`, `phone`, `health_card`, `abha_number`, `allergies` today; birth date, sex, language, family and the unknown flag are generated and exported, and are written to the database when the patient module adds those columns. Medicines with batches near expiry wait for the pharmacy module.
+Since DEV-022 the seed writes the patient columns too: sex, birth date (for about one adult in seven only the age, stored as an estimated 1 January), phone relation (the first adult on a number `SELF`, other adults `SPOUSE`, children `PARENT`), preferred language, locality (by family) and the unknown flag (unknown patients get `TMP1` numbers). All seeded patients are registered at the main branch.
 
 Tests: `SyntheticPeopleTest` (counts, same output for the same seed, valid phones, families never share across, minors always share an adult's phone, mix of communities, scripts, unknown patients, elders, allergies, made-up block only), `SeederIT` (300 patients, branches, unique MRNs starting `SSH1/…/000001`, Devanagari names, a second run adds nothing, another hospital sees none of them; refuses with real messaging).
 
@@ -1226,7 +1297,8 @@ Tests: `SyntheticPeopleTest` (counts, same output for the same seed, valid phone
 | File | Checks |
 |---|---|
 | `tests/staff.spec.ts` | Reception signs in through the real Keycloak (password, then the WhatsApp code read from `/api/test/messages`), sees Home, Reception, Billing, both seeded branches and its name; `/api/me` with the real token returns the demo hospital, role and branch names; sign out ends the Keycloak session (password asked again). Doctor sees Home and OPD only. Owner sees Reports, Audit log, Staff & roles. A wrong password never reaches the code step. A deep link (`/pharmacy`) survives the login. |
-| `tests/patient.spec.ts` | The patient app's login over HTTP exactly as `mobile/src/auth.ts` does it (PKCE, `in.amracare.patient:/callback`, `offline_access`, `ui_locales`): mobile number, WhatsApp code, 302 to the app with the state, code exchange, `/api/patient/me` (phone, one `self` profile), a patient token refused at `/api/me`, refresh works, revoke ends it. A request without a code challenge is refused. |
+| `tests/patient.spec.ts` | The patient app's login over HTTP exactly as `mobile/src/auth.ts` does it (PKCE, `in.amracare.patient:/callback`, `offline_access`, `ui_locales`): mobile number, WhatsApp code, 302 to the app with the state, code exchange, `/api/patient/me` (phone; since DEV-022 every seeded record on the number as a profile with the demo hospital and an `SSH1` number), a patient token refused at `/api/me`, refresh works, revoke ends it. A request without a code challenge is refused. |
+| `tests/reception.spec.ts` | DEV-022 with the real backend and database: the seed's largest family found by its mobile (EC-01); a Marathi name registered, found again typed in English letters, and a misspelt second registration warned and refused (EC-02, with EC-05 age only); an unknown emergency patient gets a `TMP` number (EC-04). The three tests share one sign-in (`describe` serial, `beforeAll`), because each number gets at most 5 login codes an hour and `staff.spec.ts` signs in as reception too. Staff sign-ins of the same user are serialised across workers with a lock directory (`env.ts` → `withPhoneLock`), so two logins never read each other's code |
 | `tests/seed.spec.ts` | The export: 5,000 people, 2 branches, the 7 staff logins, families sharing phones, minors, unknown patients, Devanagari names, made-up numbers only |
 
 Run locally: build the images (`PUSH=0 infra/scripts/build-images.sh localhost ci amracare.in` after `./gradlew bootJar :keycloak-otp:jar`), `cd qa/e2e && pnpm install`, then `infra/ci-env/run.sh all` (uses sudo once for `/etc/hosts`). Behind a proxy, unset `HTTPS_PROXY` for the browser.
@@ -1267,7 +1339,7 @@ Test reports are uploaded as an artifact when the backend job fails. The rendere
 ## 14. Coding rules
 
 1. **Tenant first.** Every tenant table has `tenant_id`, `FORCE ROW LEVEL SECURITY` and the `tenant_isolation` policy. The tenant comes from the token, never from a request body or URL.
-2. **Permissions in one place.** `Access.require(user, Permission.X, facilityId)` at the start of every service method that acts for a user. No `if (role == ...)` elsewhere.
+2. **Permissions in one place.** `Access.require(user, Permission.X, facilityId)` at the start of every service method that acts for a user, with the branch from `WorkingBranch.current(user)` for staff requests. No `if (role == ...)` elsewhere.
 3. **Never delete records.** Retire, cancel or reverse them, with an audit entry. The app role has no `DELETE`.
 4. **Audit every change** with `AuditLog.record` in the same transaction; annotate every clinical read with `@ClinicalRead`.
 5. **Money** is `Money` (paise in a `long`); in SQL `bigint` columns named `*_paise`. Never `double`, `float` or `numeric` for money.
@@ -1315,6 +1387,8 @@ public class PatientRegistry {                      // root package of in.amraca
 }
 ```
 
+(Since DEV-022 patients are registered only through `PatientRegistry`; the example above shows the shape of any service method.)
+
 ### 15.3 A new permission or role
 
 1. Add it to `Permission` / `Role` and give it to the right roles.
@@ -1340,6 +1414,8 @@ Create `in/amracare/<name>/package-info.java` with `@org.springframework.modulit
 
 ### 15.8 A new staff web screen
 
+Reception (`web/src/reception/`) is the model: rules in a plain `.ts` file with unit tests, the screen in a `.tsx`, an in-memory fake of its endpoints in `web/e2e/`.
+
 1. If it needs a new menu item, add it to `MENU` in `web/src/menu.ts` with the permissions that open it, and to the table in 10.2; add a `menu.test.ts` case.
 2. Put every word in `web/src/i18n.ts` in English, Marathi and Hindi.
 3. Call the API only through the generated client (`src/api/generated`), never `fetch` directly, so the token, branch and Idempotency-Key are always sent.
@@ -1348,7 +1424,7 @@ Create `in/amracare/<name>/package-info.java` with `@org.springframework.modulit
 
 ### 15.9 A patient-app endpoint or screen
 
-1. Put the endpoint under `/api/patient/**` and read the caller with `PatientClaims.toPatient(...)` (never `TokenClaims`). A patient may only see records of the profiles in their `/api/patient/me` list: check that on the server.
+1. Put the endpoint under `/api/patient/**` and read the caller with `PatientClaims.toPatient(...)` (never `TokenClaims`). A patient may only see records of the profiles in their `/api/patient/me` list: check on the server that the record id is in `PatientRecords.forVerifiedPhone(phone)`.
 2. Regenerate both API descriptions (backend tests), then `pnpm generate:api` in `mobile`.
 3. Words in `mobile/src/i18n.ts` in en, mr and hi; UI from `src/ui.tsx` (roles and labels for screen readers, ≥ 48 dp targets); call the API only through the generated client.
 4. Tests: an `*IT` for the endpoint (patient token `"<user>.patient"` from `TestTokens`, plus a staff token that must be refused) and a screen test in `mobile/src/screens/`.
@@ -1388,11 +1464,12 @@ Create `in/amracare/<name>/package-info.java` with `@org.springframework.modulit
 | DEV-017 | CI test environment from the production images (`infra/ci-env`), synthetic demo hospital with 5,000 patients and demo logins (`devdata`), CI-only message endpoint, end-to-end tests (`qa/e2e`) that gate image publishing; web menu: each role sees only its own desks |
 | DEV-016 | Servers: Ansible (`bootstrap.yml`, `site.yml`, roles common, docker, wireguard, luks_keyholder, dbserver, appserver), production images and `images.yml`, server realm generator, LUKS2 database disk unlocked over WireGuard, pgBackRest local + off-site, restic, restore drill, Prometheus + alerts + Alertmanager + Grafana, Traefik TLS with security headers and CSP, fresh-server test in CI, runbook |
 | DEV-015 | Patient mobile app (Expo 58): Keycloak OTP login with PKCE and offline token, refresh token in Keychain / Keystore, profile picker, en / mr / hi, home placeholders; backend patient tokens (`PatientClaims`) and `GET /api/patient/me`, patient API description; mobile CI job; Android and iOS builds (`mobile-native.yml`) |
+| DEV-022 | Patients (section 9f): V8 (`pg_trgm`, `amracare_name_key`, new columns, phone policies), `patient` module (`PatientRegistry`, `/api/patients`, `PatientRecords`), `WorkingBranch` (`X-Facility-Id` read and checked), `PATIENT_MERGE` for admins; registration with duplicate warning, search in English letters and Devanagari, unknown and newborn patients, age-only birth dates, identify, reversible merge (EC-01 to EC-06); `/api/patient/me` lists the family's records across hospitals; web Reception desk; mobile picker shows hospital and number; seed writes the new columns and both branches' series |
 | DEV-014 | Staff web shell: Keycloak login (code + PKCE, refresh, logout), menu from `/api/me` (now with branch names), branch switch, en / mr / hi, design system, installable app with offline start; unit, browser (axe) and Lighthouse checks |
 
 ### 16.2 Next, in order
 
-The OPD, pharmacy and billing features (DEV-018 onward), each with end-to-end tests added to `qa/e2e`.
+DEV-023 guardian and family links (EC-07: minors and patients without capacity need a guardian), then the OPD queue: DEV-025 doctor schedules, DEV-026 appointments, DEV-027 token queue with server-sent events. Each with end-to-end tests added to `qa/e2e`. DEV-020 (tenant onboarding) must set up the `mrn` and `mrn-temp` series for every branch.
 
 ### 16.3 Known gaps (each needs a task)
 
@@ -1400,10 +1477,13 @@ The OPD, pharmacy and billing features (DEV-018 onward), each with end-to-end te
 |---|---|---|
 | No cleanup jobs for technical tables | `idempotency_key`, completed `event_publication` rows, `processed_message` and `notification_ref` grow forever | Owner-role jobs: keys after 48 h, events and inbox after 30 days |
 | Jobs assume one app server | `OutboxRetryJob` would run on every server | ShedLock (lock table) before scaling out |
-| No admin endpoint for `NumberSeries.configure` | Series are set up from code or SQL | With the admin screens |
+| No admin endpoint for `NumberSeries.configure` | Series are set up from code or SQL; a branch without `mrn` / `mrn-temp` cannot register patients (`series-not-set-up`) | Tenant onboarding (DEV-020) and the admin screens |
 | No monthly partition job | After 3 months audit rows go to the default partition (still safe) | Scheduled job calling `ensure_audit_partitions` as owner |
 | Admins and owners: authenticator app | Everyone uses the mobile code | Add Keycloak's TOTP (authenticator app) for admin and owner, as the architecture asks |
-| Shared family phone | Patient login refused when several accounts share a number; `/api/patient/me` returns only the account holder | Patient module: one login per number, family members as profiles in `profiles` (the app's picker is ready) |
+| Patient endpoints per profile | `/api/patient/me` lists every record on the verified number (DEV-022), but no patient endpoint reads a record yet | Each `/api/patient/**` endpoint that opens a record must check the id is one of `PatientRecords.forVerifiedPhone(phone)` (15.9) |
+| Merged records in other modules | Merging only marks the record; no module keeps patient ids yet | OPD, billing and others resolve ids with `PatientRegistry.survivor` and show the history of merged records too (9f) |
+| Name key covers Devanagari and English letters only | Urdu-script names are not matched across scripts | Add the script to `amracare_name_key` in a new migration if hospitals need it |
+| Guardian links | A minor's record has no guardian yet (EC-07) | DEV-023 |
 | Patient self-registration | Patients need an account made by reception | With the patient module |
 | No real SMS provider | SMS goes to `FakeSmsGateway` even in `prod` | Choose a DLT-registered provider; register sender id, entity id and every template; add its gateway |
 | WhatsApp templates not yet approved | Meta must approve each `whatsappName` in en / mr / hi before real sends | Submit in WhatsApp Manager once the business is verified |
@@ -1412,7 +1492,6 @@ The OPD, pharmacy and billing features (DEV-018 onward), each with end-to-end te
 | Gotenberg tag differs by place | Servers run `8.40.0`; local compose and the tests follow `8`, so a Chromium update could shift pixels between test and production | Pin `8.40.0` in `infra/compose.yaml` and the tests too |
 | Marketing consent not checked | `send` trusts the caller | Patient module stores consent; marketing sends check it |
 | Keycloak login pages in Marathi and Hindi | `ui_locales=mr` / `hi` is sent, but Keycloak has no Marathi or Hindi wording, so its pages show English | AmraCare login theme with `messages_mr.properties` and `messages_hi.properties` |
-| `X-Facility-Id` not read | The web app sends the chosen branch; no endpoint uses it yet | Read and check it against the token's `facility_ids` with the first branch-specific endpoint (OPD) |
 | Phone menu | On phones the web menu is a scrolling row with no hint that more items exist | Revisit with real screens |
 | Mobile app not run end to end | The patient login is tested end to end over HTTP (`qa/e2e/tests/patient.spec.ts`) and the app's code with stubs, but not the app itself on a phone or emulator | Maestro tests on an Android emulator against the CI environment |
 | Store releases | CI makes unsigned test builds only | Play Console and App Store accounts, signing keys (EAS or our own keystore), store listings in en / mr / hi, privacy labels |
@@ -1425,7 +1504,6 @@ The OPD, pharmacy and billing features (DEV-018 onward), each with end-to-end te
 | Monitoring lives on app-1 | If app-1 is down, nothing on it can alert | Outside uptime check (runbook step 5); later ops-1 |
 | 401 without a token has an empty body | Spring Security's default answer (`WWW-Authenticate: Bearer`), not RFC 9457 JSON like other errors | Problem-JSON authentication entry point |
 | Keycloak 26.4.7 | 26.8 is out | Upgrade the extension and image together, with the Keycloak tests |
-| Seed writes only today's patient columns | Birth date, sex, language, family and the unknown flag are in the export, not the database | Written by the seed as soon as the patient module adds the columns |
 | No medicines in the seed | QA-002 asks for batches near expiry | With the pharmacy module |
 | No staging server | Lean start: the CI environment stands in; the mobile app's default addresses (`login.staging…`) point at nothing yet | A staging server from about 20 clinics (architecture); until then the app is built against production |
 | Tenant onboarding | New hospitals need a manual owner-role insert | Tenant admin module |

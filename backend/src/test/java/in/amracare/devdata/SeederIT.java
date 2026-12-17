@@ -40,6 +40,14 @@ class SeederIT extends DatabaseIT {
         assertThat(inDemo(() -> jdbc.sql("SELECT count(DISTINCT mrn) FROM patient").query(Integer.class).single())).isEqualTo(300);
         assertThat(inDemo(() -> jdbc.sql("SELECT min(mrn) FROM patient").query(String.class).single())).matches("SSH1/[0-9-]+/000001");
         assertThat(this.<Integer>inDemo(() -> jdbc.sql("SELECT count(*) FROM patient WHERE full_name ~ '[ऀ-ॿ]'").query(Integer.class).single())).isPositive();
+        // DEV-022 columns: everyone has a sex and a birth date; some ages are estimates; children's phone is a parent's;
+        // unknown patients have temporary numbers; both branches have both number series.
+        assertThat(inDemo(() -> jdbc.sql("SELECT count(*) FROM patient WHERE sex IS NULL OR birth_date IS NULL").query(Integer.class).single())).isZero();
+        assertThat(this.<Integer>inDemo(() -> jdbc.sql("SELECT count(*) FROM patient WHERE birth_date_estimated AND NOT unknown").query(Integer.class).single())).isPositive();
+        assertThat(this.<Integer>inDemo(() -> jdbc.sql("SELECT count(*) FROM patient WHERE phone_relation = 'PARENT'").query(Integer.class).single())).isPositive();
+        assertThat(inDemo(() -> jdbc.sql("SELECT count(*) FROM patient WHERE unknown AND mrn NOT LIKE 'TMP1/%'").query(Integer.class).single())).isZero();
+        assertThat(inDemo(() -> jdbc.sql("SELECT count(*) FROM patient WHERE phone IS NOT NULL AND phone_relation IS NULL").query(Integer.class).single())).isZero();
+        assertThat(inDemo(() -> jdbc.sql("SELECT count(*) FROM number_series_config").query(Integer.class).single())).isEqualTo(4);
         // Row-level security still holds: another hospital sees none of them.
         Integer seenByOther = new TransactionTemplate(txm).execute(s -> {
             TenantScope.apply(jdbc, in.amracare.support.TestData.TENANT_A);

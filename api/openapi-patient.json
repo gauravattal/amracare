@@ -153,10 +153,16 @@
       "Profile" : {
         "type" : "object",
         "properties" : {
+          "hospital" : {
+            "type" : "string"
+          },
           "id" : {
             "type" : "string"
           },
           "name" : {
+            "type" : "string"
+          },
+          "number" : {
             "type" : "string"
           },
           "self" : {

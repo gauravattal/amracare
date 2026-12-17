@@ -32,8 +32,8 @@ class OpenApiSpecIT extends DatabaseIT {
 
     @Test void writesTheStaffApiDescription() throws Exception {
         String spec = fetch("staff");
-        assertThat(spec).contains("\"/api/me\"", "\"MeResponse\"")
-            .doesNotContain("/api/webhooks", "/internal/", "/api/ops", "/api/patient", "localhost");
+        assertThat(spec).contains("\"/api/me\"", "\"MeResponse\"", "\"/api/patients\"", "\"PatientDetail\"")
+            .doesNotContain("/api/webhooks", "/internal/", "/api/ops", "/api/patient/", "localhost");
         Files.writeString(SPEC, spec);
     }
 

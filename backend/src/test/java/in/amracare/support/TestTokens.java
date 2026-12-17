@@ -12,7 +12,8 @@ import java.util.Map;
 
 /**
  * Replaces Keycloak in tests: the bearer token is "<user>.<role>", e.g. "rita.reception" (bearer tokens may not contain ":"), for Hospital A, branch A.
- * "<user>.patient" is a patient-app token instead (azp amracare-patient, role patient, phone +919800000002, no hospital).
+ * "<user>.patient" is a patient-app token instead (azp amracare-patient, role patient, phone +919800000002, no hospital);
+ * a user written "p" + ten digits (e.g. "p9800000077.patient") gets that number instead, for tests of records by phone.
  * Import it with @Import(TestTokens.class) in a @SpringBootTest.
  */
 @TestConfiguration
@@ -22,9 +23,10 @@ public class TestTokens {
         return token -> {
             String[] p = token.split("\\.");
             if (p.length != 2) throw new JwtException("test token must be user.role");
+            String phone = p[0].matches("p\\d{10}") ? "+91" + p[0].substring(1) : "+919800000002";
             if (p[1].equals("patient")) return Jwt.withTokenValue(token).header("alg", "none")
                 .subject(p[0])
-                .claims(c -> c.putAll(Map.of("azp", "amracare-patient", "phone_number", "+919800000002", "name", "Sunita Patil",
+                .claims(c -> c.putAll(Map.of("azp", "amracare-patient", "phone_number", phone, "name", "Sunita Patil",
                     "realm_access", Map.of("roles", List.of("patient")))))
                 .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(600))
                 .build();

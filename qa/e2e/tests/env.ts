@@ -1,7 +1,9 @@
 // Shared settings and helpers for the end-to-end tests.
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
-import { expect, type APIRequestContext } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 export const DOMAIN = process.env.DOMAIN ?? 'amracare.in';
 export const WEB = `https://app.${DOMAIN}`;
@@ -57,4 +59,40 @@ export function formAction(html: string, formId: string): string {
   const m = html.match(new RegExp(`<form[^>]*id="${formId}"[^>]*action="([^"]+)"`)) ?? html.match(new RegExp(`<form[^>]*action="([^"]+)"[^>]*id="${formId}"`));
   if (!m) throw new Error(`form ${formId} not found in page`);
   return m[1].replace(/&amp;/g, '&');
+}
+
+/**
+ * One sign-in per phone at a time across Playwright workers: two parallel logins of the same user would each read
+ * the newest code and one would get the other's. A directory is the lock (mkdir is atomic); a lock older than a minute
+ * is left over from a crashed run and is taken over.
+ */
+async function withPhoneLock<T>(phone: string, fn: () => Promise<T>): Promise<T> {
+  const dir = join(tmpdir(), `amracare-e2e-${phone.replace(/\D/g, '')}.lock`);
+  for (;;) {
+    try { mkdirSync(dir); break; } catch {
+      try { if (Date.now() - statSync(dir).mtimeMs > 60_000) rmSync(dir, { recursive: true, force: true }); } catch { /* gone already */ }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+  try { return await fn(); } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+/** Staff sign-in through the real Keycloak: password, then the code sent on (fake) WhatsApp. Ends on Home. */
+export async function signIn(page: Page, role: string) {
+  const phone = staffPhone(role);
+  await withPhoneLock(phone, () => signInLocked(page, role, phone));
+}
+
+async function signInLocked(page: Page, role: string, phone: string) {
+  const before = await codeCount(page.request, phone);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.locator('#kc-form-login')).toBeVisible();
+  await page.locator('#username').fill(`demo.${role}`);
+  await page.locator('#password').fill(STAFF_PASSWORD);
+  await page.locator('#kc-login').click();
+  await expect(page.locator('#kc-otp-form')).toBeVisible();
+  await page.locator('#otp').fill(await nextCode(page.request, phone, before));
+  await page.locator('#kc-otp-form #kc-login').click();
+  await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
 }

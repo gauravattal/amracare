@@ -9,6 +9,8 @@ describe('menu', () => {
     expect(ids(['PATIENT_REGISTER', 'PATIENT_READ', 'QUEUE_MANAGE', 'PAYMENT_COLLECT'])).toEqual(['reception', 'billing']));
   it('a doctor sees OPD only (queue and stock look-ups happen inside OPD)', () =>
     expect(ids(['PATIENT_READ', 'PATIENT_READ_CLINICAL', 'QUEUE_MANAGE', 'CONSULT_WRITE', 'PRESCRIPTION_WRITE', 'DISCHARGE_SIGN', 'STOCK_READ'])).toEqual(['opd']));
+  it('an admin sees Reception to merge duplicate records (DEV-022)', () =>
+    expect(ids(['PATIENT_READ', 'PATIENT_MERGE', 'REPORTS_VIEW', 'AUDIT_VIEW', 'STAFF_MANAGE'])).toEqual(['reception', 'reports', 'audit', 'staff']));
   it('one matching permission is enough', () => expect(ids(['STOCK_ADJUST'])).toEqual(['pharmacy']));
   it('looking up stock alone is not a pharmacy desk', () => expect(ids(['STOCK_READ'])).toEqual([]));
   it('keeps menu order whatever the permission order', () =>

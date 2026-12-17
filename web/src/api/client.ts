@@ -1,7 +1,7 @@
 // Every generated API call goes through apiFetch (orval.config.ts → mutator). It adds:
 //   - Authorization: Bearer <access token> (set by the login code with setAccessToken)
-//   - X-Facility-Id: the branch chosen in the app (setFacilityId). The server does not read it yet; OPD, pharmacy and
-//     billing endpoints will (DEV-02x), checked against the facility_ids in the token
+//   - X-Facility-Id: the branch chosen in the app (setFacilityId). The server reads it with identity.WorkingBranch
+//     (since DEV-022) and checks it against the facility_ids in the token
 //   - Idempotency-Key on saving requests, unless the caller passed one (docs/DEVELOPMENT.md 9b): to retry the same
 //     save safely, pass the same key again in the request options
 // and turns error answers into ApiProblem (RFC 9457 body with code, detail and requestId).

@@ -11,6 +11,36 @@ export interface Branch {
   name: string;
 }
 
+export type DuplicateQuerySex = typeof DuplicateQuerySex[keyof typeof DuplicateQuerySex];
+
+
+export const DuplicateQuerySex = {
+  MALE: 'MALE',
+  FEMALE: 'FEMALE',
+  OTHER: 'OTHER',
+  UNKNOWN: 'UNKNOWN',
+} as const;
+
+export interface DuplicateQuery {
+  /**
+     * @minimum 0
+     * @maximum 120
+     */
+  ageYears?: number;
+  dateOfBirth?: string;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  fullName?: string;
+  /**
+     * @minLength 0
+     * @maxLength 20
+     */
+  phone?: string;
+  sex?: DuplicateQuerySex;
+}
+
 export interface MeResponse {
   facilities: Branch[];
   facilityIds: string[];
@@ -18,6 +48,225 @@ export interface MeResponse {
   roles: string[];
   tenantId: string;
   userId: string;
+}
+
+export interface MergeRequest {
+  intoId: string;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+}
+
+export type NewPatientPhoneRelation = typeof NewPatientPhoneRelation[keyof typeof NewPatientPhoneRelation];
+
+
+export const NewPatientPhoneRelation = {
+  SELF: 'SELF',
+  PARENT: 'PARENT',
+  SPOUSE: 'SPOUSE',
+  CHILD: 'CHILD',
+  RELATIVE: 'RELATIVE',
+  OTHER: 'OTHER',
+} as const;
+
+export type NewPatientPreferredLanguage = typeof NewPatientPreferredLanguage[keyof typeof NewPatientPreferredLanguage];
+
+
+export const NewPatientPreferredLanguage = {
+  en: 'en',
+  mr: 'mr',
+  hi: 'hi',
+} as const;
+
+export type NewPatientSex = typeof NewPatientSex[keyof typeof NewPatientSex];
+
+
+export const NewPatientSex = {
+  MALE: 'MALE',
+  FEMALE: 'FEMALE',
+  OTHER: 'OTHER',
+  UNKNOWN: 'UNKNOWN',
+} as const;
+
+export interface NewPatient {
+  /**
+     * @minimum 0
+     * @maximum 120
+     */
+  ageYears?: number;
+  /**
+     * @minItems 0
+     * @maxItems 20
+     * @items.minLength 0
+     * @items.maxLength 60
+     */
+  allergies?: string[];
+  /** true when staff saw the possible duplicates and this is still a new person (EC-02) */
+  confirmedNew?: boolean;
+  dateOfBirth?: string;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  fullName?: string;
+  /**
+     * @minLength 0
+     * @maxLength 80
+     */
+  locality?: string;
+  newbornOfId?: string;
+  /**
+     * @minLength 0
+     * @maxLength 20
+     */
+  phone?: string;
+  phoneRelation?: NewPatientPhoneRelation;
+  preferredLanguage?: NewPatientPreferredLanguage;
+  sex: NewPatientSex;
+  unknown?: boolean;
+}
+
+export type PatientDetailPhoneRelation = typeof PatientDetailPhoneRelation[keyof typeof PatientDetailPhoneRelation];
+
+
+export const PatientDetailPhoneRelation = {
+  SELF: 'SELF',
+  PARENT: 'PARENT',
+  SPOUSE: 'SPOUSE',
+  CHILD: 'CHILD',
+  RELATIVE: 'RELATIVE',
+  OTHER: 'OTHER',
+} as const;
+
+export type PatientDetailPreferredLanguage = typeof PatientDetailPreferredLanguage[keyof typeof PatientDetailPreferredLanguage];
+
+
+export const PatientDetailPreferredLanguage = {
+  en: 'en',
+  mr: 'mr',
+  hi: 'hi',
+} as const;
+
+export type PatientDetailSex = typeof PatientDetailSex[keyof typeof PatientDetailSex];
+
+
+export const PatientDetailSex = {
+  MALE: 'MALE',
+  FEMALE: 'FEMALE',
+  OTHER: 'OTHER',
+  UNKNOWN: 'UNKNOWN',
+} as const;
+
+export interface PatientDetail {
+  ageYears?: number;
+  allergies: string[];
+  birthDate?: string;
+  birthDateEstimated: boolean;
+  fullName: string;
+  id: string;
+  locality?: string;
+  mergedIntoId?: string;
+  newbornOfId?: string;
+  number: string;
+  phone?: string;
+  phoneRelation?: PatientDetailPhoneRelation;
+  preferredLanguage: PatientDetailPreferredLanguage;
+  registeredAt: string;
+  sex?: PatientDetailSex;
+  unknown: boolean;
+  version: number;
+}
+
+export type PatientSummarySex = typeof PatientSummarySex[keyof typeof PatientSummarySex];
+
+
+export const PatientSummarySex = {
+  MALE: 'MALE',
+  FEMALE: 'FEMALE',
+  OTHER: 'OTHER',
+  UNKNOWN: 'UNKNOWN',
+} as const;
+
+export interface PatientSummary {
+  ageEstimated: boolean;
+  ageYears?: number;
+  fullName: string;
+  id: string;
+  locality?: string;
+  newborn: boolean;
+  number: string;
+  phone?: string;
+  reasons?: string[];
+  sex?: PatientSummarySex;
+  unknown: boolean;
+}
+
+export type PatientUpdatePhoneRelation = typeof PatientUpdatePhoneRelation[keyof typeof PatientUpdatePhoneRelation];
+
+
+export const PatientUpdatePhoneRelation = {
+  SELF: 'SELF',
+  PARENT: 'PARENT',
+  SPOUSE: 'SPOUSE',
+  CHILD: 'CHILD',
+  RELATIVE: 'RELATIVE',
+  OTHER: 'OTHER',
+} as const;
+
+export type PatientUpdatePreferredLanguage = typeof PatientUpdatePreferredLanguage[keyof typeof PatientUpdatePreferredLanguage];
+
+
+export const PatientUpdatePreferredLanguage = {
+  en: 'en',
+  mr: 'mr',
+  hi: 'hi',
+} as const;
+
+export type PatientUpdateSex = typeof PatientUpdateSex[keyof typeof PatientUpdateSex];
+
+
+export const PatientUpdateSex = {
+  MALE: 'MALE',
+  FEMALE: 'FEMALE',
+  OTHER: 'OTHER',
+  UNKNOWN: 'UNKNOWN',
+} as const;
+
+export interface PatientUpdate {
+  /**
+     * @minimum 0
+     * @maximum 120
+     */
+  ageYears?: number;
+  /**
+     * @minItems 0
+     * @maxItems 20
+     * @items.minLength 0
+     * @items.maxLength 60
+     */
+  allergies?: string[];
+  dateOfBirth?: string;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  fullName: string;
+  /**
+     * @minLength 0
+     * @maxLength 80
+     */
+  locality?: string;
+  /**
+     * @minLength 0
+     * @maxLength 20
+     */
+  phone?: string;
+  phoneRelation?: PatientUpdatePhoneRelation;
+  preferredLanguage: PatientUpdatePreferredLanguage;
+  sex: PatientUpdateSex;
+  version: number;
 }
 
 /**
@@ -44,6 +293,45 @@ export interface ProblemDetail {
   type: string;
   [key: string]: unknown;
  }
+
+export interface UnmergeRequest {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+}
+
+export type SearchPatientsParams = {
+  q: string;
+  limit?: number;
+};
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
 
 export type getMeResponse200 = {
   data: MeResponse
@@ -103,5 +391,446 @@ export const getMe = async ( options?: Parameters<typeof apiFetch>[1]): Promise<
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type searchPatientsResponse200 = {
+  data: PatientSummary[]
+  status: 200
+}
+
+export type searchPatientsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type searchPatientsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type searchPatientsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type searchPatientsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type searchPatientsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type searchPatientsResponseSuccess = (searchPatientsResponse200) & {
+  headers: Headers;
+};
+export type searchPatientsResponseError = (searchPatientsResponse400 | searchPatientsResponse401 | searchPatientsResponse403 | searchPatientsResponse422 | searchPatientsResponse500) & {
+  headers: Headers;
+};
+
+export type searchPatientsResponse = (searchPatientsResponseSuccess | searchPatientsResponseError)
+
+export const getSearchPatientsUrl = (params: SearchPatientsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/patients?${stringifiedParams}` : `/api/patients`
+}
+
+/**
+ * @summary Find patients by mobile number, patient number or name (any script, misspelt)
+ */
+export const searchPatients = async (params: SearchPatientsParams, options?: Parameters<typeof apiFetch>[1]): Promise<searchPatientsResponse> => {
+
+  return apiFetch<searchPatientsResponse>(getSearchPatientsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type registerPatientResponse201 = {
+  data: PatientDetail
+  status: 201
+}
+
+export type registerPatientResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type registerPatientResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type registerPatientResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type registerPatientResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type registerPatientResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type registerPatientResponseSuccess = (registerPatientResponse201) & {
+  headers: Headers;
+};
+export type registerPatientResponseError = (registerPatientResponse400 | registerPatientResponse401 | registerPatientResponse403 | registerPatientResponse422 | registerPatientResponse500) & {
+  headers: Headers;
+};
+
+export type registerPatientResponse = (registerPatientResponseSuccess | registerPatientResponseError)
+
+export const getRegisterPatientUrl = () => {
+
+
+
+
+  return `/api/patients`
+}
+
+/**
+ * @summary Register a patient (also unknown emergency patients and newborns)
+ */
+export const registerPatient = async (newPatient: NewPatient, options?: Parameters<typeof apiFetch>[1]): Promise<registerPatientResponse> => {
+
+  return apiFetch<registerPatientResponse>(getRegisterPatientUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newPatient, options?.headers)
+  }
+);}
+
+
+
+export type findPossibleDuplicatesResponse200 = {
+  data: PatientSummary[]
+  status: 200
+}
+
+export type findPossibleDuplicatesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type findPossibleDuplicatesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type findPossibleDuplicatesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type findPossibleDuplicatesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type findPossibleDuplicatesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type findPossibleDuplicatesResponseSuccess = (findPossibleDuplicatesResponse200) & {
+  headers: Headers;
+};
+export type findPossibleDuplicatesResponseError = (findPossibleDuplicatesResponse400 | findPossibleDuplicatesResponse401 | findPossibleDuplicatesResponse403 | findPossibleDuplicatesResponse422 | findPossibleDuplicatesResponse500) & {
+  headers: Headers;
+};
+
+export type findPossibleDuplicatesResponse = (findPossibleDuplicatesResponseSuccess | findPossibleDuplicatesResponseError)
+
+export const getFindPossibleDuplicatesUrl = () => {
+
+
+
+
+  return `/api/patients/duplicates`
+}
+
+/**
+ * @summary Records that may be the same person as the one being registered (EC-02)
+ */
+export const findPossibleDuplicates = async (duplicateQuery: DuplicateQuery, options?: Parameters<typeof apiFetch>[1]): Promise<findPossibleDuplicatesResponse> => {
+
+  return apiFetch<findPossibleDuplicatesResponse>(getFindPossibleDuplicatesUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', duplicateQuery, options?.headers)
+  }
+);}
+
+
+
+export type getPatientResponse200 = {
+  data: PatientDetail
+  status: 200
+}
+
+export type getPatientResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getPatientResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getPatientResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getPatientResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getPatientResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getPatientResponseSuccess = (getPatientResponse200) & {
+  headers: Headers;
+};
+export type getPatientResponseError = (getPatientResponse400 | getPatientResponse401 | getPatientResponse403 | getPatientResponse422 | getPatientResponse500) & {
+  headers: Headers;
+};
+
+export type getPatientResponse = (getPatientResponseSuccess | getPatientResponseError)
+
+export const getGetPatientUrl = (id: string,) => {
+
+
+
+
+  return `/api/patients/${id}`
+}
+
+/**
+ * @summary One patient record
+ */
+export const getPatient = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getPatientResponse> => {
+
+  return apiFetch<getPatientResponse>(getGetPatientUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updatePatientResponse200 = {
+  data: PatientDetail
+  status: 200
+}
+
+export type updatePatientResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type updatePatientResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type updatePatientResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type updatePatientResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type updatePatientResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type updatePatientResponseSuccess = (updatePatientResponse200) & {
+  headers: Headers;
+};
+export type updatePatientResponseError = (updatePatientResponse400 | updatePatientResponse401 | updatePatientResponse403 | updatePatientResponse422 | updatePatientResponse500) & {
+  headers: Headers;
+};
+
+export type updatePatientResponse = (updatePatientResponseSuccess | updatePatientResponseError)
+
+export const getUpdatePatientUrl = (id: string,) => {
+
+
+
+
+  return `/api/patients/${id}`
+}
+
+/**
+ * @summary Change a patient's details, or identify an unknown patient
+ */
+export const updatePatient = async (id: string,
+    patientUpdate: PatientUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<updatePatientResponse> => {
+
+  return apiFetch<updatePatientResponse>(getUpdatePatientUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', patientUpdate, options?.headers)
+  }
+);}
+
+
+
+export type mergePatientResponse200 = {
+  data: PatientDetail
+  status: 200
+}
+
+export type mergePatientResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type mergePatientResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type mergePatientResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type mergePatientResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type mergePatientResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type mergePatientResponseSuccess = (mergePatientResponse200) & {
+  headers: Headers;
+};
+export type mergePatientResponseError = (mergePatientResponse400 | mergePatientResponse401 | mergePatientResponse403 | mergePatientResponse422 | mergePatientResponse500) & {
+  headers: Headers;
+};
+
+export type mergePatientResponse = (mergePatientResponseSuccess | mergePatientResponseError)
+
+export const getMergePatientUrl = (id: string,) => {
+
+
+
+
+  return `/api/patients/${id}/merge`
+}
+
+/**
+ * @summary Mark this record as the same person as another (reversible)
+ */
+export const mergePatient = async (id: string,
+    mergeRequest: MergeRequest, options?: Parameters<typeof apiFetch>[1]): Promise<mergePatientResponse> => {
+
+  return apiFetch<mergePatientResponse>(getMergePatientUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', mergeRequest, options?.headers)
+  }
+);}
+
+
+
+export type unmergePatientResponse200 = {
+  data: PatientDetail
+  status: 200
+}
+
+export type unmergePatientResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type unmergePatientResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type unmergePatientResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type unmergePatientResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type unmergePatientResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type unmergePatientResponseSuccess = (unmergePatientResponse200) & {
+  headers: Headers;
+};
+export type unmergePatientResponseError = (unmergePatientResponse400 | unmergePatientResponse401 | unmergePatientResponse403 | unmergePatientResponse422 | unmergePatientResponse500) & {
+  headers: Headers;
+};
+
+export type unmergePatientResponse = (unmergePatientResponseSuccess | unmergePatientResponseError)
+
+export const getUnmergePatientUrl = (id: string,) => {
+
+
+
+
+  return `/api/patients/${id}/unmerge`
+}
+
+/**
+ * @summary Undo a merge
+ */
+export const unmergePatient = async (id: string,
+    unmergeRequest: UnmergeRequest, options?: Parameters<typeof apiFetch>[1]): Promise<unmergePatientResponse> => {
+
+  return apiFetch<unmergePatientResponse>(getUnmergePatientUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', unmergeRequest, options?.headers)
   }
 );}

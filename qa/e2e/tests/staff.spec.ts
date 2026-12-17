@@ -1,21 +1,6 @@
 // Staff sign in to the web app through the real Keycloak: password, then the code sent on WhatsApp.
 import { expect, test, type Page } from '@playwright/test';
-import { codeCount, nextCode, seed, STAFF_PASSWORD, staffPhone, WEB } from './env';
-
-async function signIn(page: Page, role: string) {
-  const phone = staffPhone(role);
-  const before = await codeCount(page.request, phone);
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.locator('#kc-form-login')).toBeVisible();
-  await page.locator('#username').fill(`demo.${role}`);
-  await page.locator('#password').fill(STAFF_PASSWORD);
-  await page.locator('#kc-login').click();
-  await expect(page.locator('#kc-otp-form')).toBeVisible();
-  await page.locator('#otp').fill(await nextCode(page.request, phone, before));
-  await page.locator('#kc-otp-form #kc-login').click();
-  await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
-}
+import { codeCount, nextCode, seed, signIn, STAFF_PASSWORD, staffPhone, WEB } from './env';
 
 const menu = (page: Page) => page.getByRole('navigation', { name: 'Menu' }).getByRole('link');
 

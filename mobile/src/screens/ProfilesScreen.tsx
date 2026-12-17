@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { PatientMeResponse } from '../api/generated/patient';
 import { t } from '../i18n';
-import { sortProfiles } from '../profiles';
+import { profileDetail, sortProfiles } from '../profiles';
 import { useSession } from '../session';
 import { colors, radius, space, TAP } from '../theme';
 import { Body, Brand, Button, Screen, Title } from '../ui';
@@ -16,11 +16,12 @@ export function ProfilesScreen({ me }: { me: PatientMeResponse }) {
       <View style={s.list}>
         {sortProfiles(me.profiles).map((p) => {
           const name = p.name || t('noName', lang);
+          const detail = profileDetail(p);
           return (
             <Pressable
               key={p.id}
               accessibilityRole="button"
-              accessibilityLabel={p.self ? `${name}, ${t('you', lang)}` : name}
+              accessibilityLabel={[name, p.self ? t('you', lang) : '', detail].filter(Boolean).join(', ')}
               onPress={() => void chooseProfile(p.id)}
               style={({ pressed }) => [s.row, pressed && s.pressed]}
             >
@@ -28,6 +29,7 @@ export function ProfilesScreen({ me }: { me: PatientMeResponse }) {
               <View style={s.rowText}>
                 <Text style={s.name}>{name}</Text>
                 {p.self && <Text style={s.tag}>{t('you', lang)}</Text>}
+                {detail !== '' && <Text style={s.tag}>{detail}</Text>}
               </View>
             </Pressable>
           );

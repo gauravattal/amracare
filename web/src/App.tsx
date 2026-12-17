@@ -1,5 +1,5 @@
 // DEV-014: staff web app shell. Sign-in page → Keycloak → /callback → shell with the menu from GET /api/me.
-// Screens behind the menu are placeholders until their tasks (OPD, pharmacy, billing…) are built.
+// Reception is real since DEV-022 (src/reception); the other screens are placeholders until their tasks are built.
 import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import type { User } from 'oidc-client-ts';
 import { ApiProblem, setAccessToken, setFacilityId } from './api/client';
@@ -8,6 +8,7 @@ import { auth, currentUser, displayName, finishSignIn, returnPath, signIn, signO
 import { pickBranch, saveBranch } from './branch';
 import { LANG_NAMES, LANGS, saveLang, savedLang, t, type Key, type Lang } from './i18n';
 import { menuFor, screenFor, type MenuItem } from './menu';
+import { Reception } from './reception/Reception';
 
 type Phase =
   | { kind: 'starting' }
@@ -257,14 +258,15 @@ function Shell({ lang, setLang, user, me, path, go, offline }: {
         <h1 ref={heading} tabIndex={-1}>{title}</h1>
         {branch && <p className="muted branch-now">{t('branch', lang)}: {branch.name}</p>}
         {me.facilities.length === 0 && <p role="alert" className="notice">{t('noBranch', lang)}</p>}
-        <ScreenBody screen={screen} lang={lang} items={items} link={link} />
+        <ScreenBody screen={screen} lang={lang} items={items} link={link} permissions={me.permissions} branchId={branch?.id ?? null} />
       </main>
     </div>
   );
 }
 
-function ScreenBody({ screen, lang, items, link }: {
+function ScreenBody({ screen, lang, items, link, permissions, branchId }: {
   screen: MenuItem | 'home' | 'denied'; lang: Lang; items: MenuItem[]; link: (to: string) => (e: MouseEvent<HTMLAnchorElement>) => void;
+  permissions: readonly string[]; branchId: string | null;
 }) {
   if (screen === 'denied') return null;
   if (screen === 'home') {
@@ -277,5 +279,7 @@ function ScreenBody({ screen, lang, items, link }: {
       </>
     );
   }
+  // key: a branch switch starts the screen afresh, so nothing from the other branch stays on it.
+  if (screen.id === 'reception') return <Reception key={branchId ?? ''} lang={lang} permissions={permissions} />;
   return <p className="placeholder">{t('comingSoon', lang)}</p>;
 }

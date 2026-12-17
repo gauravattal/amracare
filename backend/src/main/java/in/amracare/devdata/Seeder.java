@@ -109,11 +109,13 @@ public class Seeder {
     }
 
     private void ensureMrnSeries() {
-        try {
-            numbers.configure(DemoHospital.TENANT, DemoHospital.MAIN, DemoHospital.MRN_SERIES, DemoHospital.MRN_PREFIX);
-        } catch (UserError e) {
-            if (!"series-exists".equals(e.code())) throw e;
-        }
+        DemoHospital.SERIES.forEach((branch, series) -> series.forEach((name, prefix) -> {
+            try {
+                numbers.configure(DemoHospital.TENANT, branch, name, prefix);
+            } catch (UserError e) {
+                if (!"series-exists".equals(e.code())) throw e;
+            }
+        }));
     }
 
     private int patientCount() {
@@ -133,15 +135,32 @@ public class Seeder {
             tx.executeWithoutResult(st -> {
                 TenantScope.apply(jdbc, DemoHospital.TENANT);
                 for (var p : batch) {
-                    String mrn = numbers.next(DemoHospital.TENANT, DemoHospital.MAIN, DemoHospital.MRN_SERIES, today).toString();
-                    jdbc.sql("INSERT INTO patient (id, tenant_id, mrn, full_name, phone, allergies) VALUES (?, ?, ?, ?, ?, ?)")
-                        .params(Ids.newId(), DemoHospital.TENANT, mrn, p.fullName(), p.phone(), p.allergies().toArray(String[]::new))
+                    String series = p.unknown() ? "mrn-temp" : DemoHospital.MRN_SERIES;
+                    String mrn = numbers.next(DemoHospital.TENANT, DemoHospital.MAIN, series, today).toString();
+                    boolean estimated = !p.minor() && !p.unknown() && p.index() % 7 == 0;   // EC-05: only the age was known
+                    LocalDate birth = estimated || p.unknown() ? LocalDate.of(p.birthDate().getYear(), 1, 1) : p.birthDate();
+                    String relation = p.phone() == null ? null : relationFor(p, people);
+                    jdbc.sql("""
+                        INSERT INTO patient (id, tenant_id, mrn, full_name, phone, allergies, sex, birth_date, birth_date_estimated,
+                                             phone_relation, preferred_language, locality, unknown, registered_facility_id)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")
+                        .params(Ids.newId(), DemoHospital.TENANT, mrn, p.fullName(), p.phone(), p.allergies().toArray(String[]::new),
+                            p.sex().name(), birth, estimated || p.unknown(), relation, p.language(),
+                            p.unknown() ? null : DemoHospital.LOCALITIES.get(p.familyId() % DemoHospital.LOCALITIES.size()),
+                            p.unknown(), DemoHospital.MAIN)
                         .update();
                 }
             });
             added += batch.size();
         }
         return added;
+    }
+
+    /** First adult with a number owns it; children's phone is a parent's; other adults share a spouse's. */
+    static String relationFor(SyntheticPeople.Person p, List<SyntheticPeople.Person> people) {
+        if (p.minor()) return "PARENT";
+        var owner = people.stream().filter(o -> p.phone().equals(o.phone()) && !o.minor()).findFirst().orElse(p);
+        return owner.index() == p.index() ? "SELF" : "SPOUSE";
     }
 
     private int ensureStaffLogins(KeycloakAdmin kc) {
