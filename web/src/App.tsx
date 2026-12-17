@@ -1,5 +1,6 @@
 // DEV-014: staff web app shell. Sign-in page → Keycloak → /callback → shell with the menu from GET /api/me.
-// Reception is real since DEV-022 (src/reception); the other screens are placeholders until their tasks are built.
+// Reception (DEV-022, src/reception) and Doctor schedules (DEV-025, src/schedules) are real; the other screens are
+// placeholders until their tasks are built.
 import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import type { User } from 'oidc-client-ts';
 import { ApiProblem, setAccessToken, setFacilityId } from './api/client';
@@ -9,6 +10,7 @@ import { pickBranch, saveBranch } from './branch';
 import { LANG_NAMES, LANGS, saveLang, savedLang, t, type Key, type Lang } from './i18n';
 import { menuFor, screenFor, type MenuItem } from './menu';
 import { Reception } from './reception/Reception';
+import { Schedules } from './schedules/Schedules';
 
 type Phase =
   | { kind: 'starting' }
@@ -258,15 +260,16 @@ function Shell({ lang, setLang, user, me, path, go, offline }: {
         <h1 ref={heading} tabIndex={-1}>{title}</h1>
         {branch && <p className="muted branch-now">{t('branch', lang)}: {branch.name}</p>}
         {me.facilities.length === 0 && <p role="alert" className="notice">{t('noBranch', lang)}</p>}
-        <ScreenBody screen={screen} lang={lang} items={items} link={link} permissions={me.permissions} branchId={branch?.id ?? null} />
+        <ScreenBody screen={screen} lang={lang} items={items} link={link} permissions={me.permissions} branchId={branch?.id ?? null}
+          branches={me.facilities} />
       </main>
     </div>
   );
 }
 
-function ScreenBody({ screen, lang, items, link, permissions, branchId }: {
+function ScreenBody({ screen, lang, items, link, permissions, branchId, branches }: {
   screen: MenuItem | 'home' | 'denied'; lang: Lang; items: MenuItem[]; link: (to: string) => (e: MouseEvent<HTMLAnchorElement>) => void;
-  permissions: readonly string[]; branchId: string | null;
+  permissions: readonly string[]; branchId: string | null; branches: readonly Branch[];
 }) {
   if (screen === 'denied') return null;
   if (screen === 'home') {
@@ -281,5 +284,6 @@ function ScreenBody({ screen, lang, items, link, permissions, branchId }: {
   }
   // key: a branch switch starts the screen afresh, so nothing from the other branch stays on it.
   if (screen.id === 'reception') return <Reception key={branchId ?? ''} lang={lang} permissions={permissions} />;
+  if (screen.id === 'schedules') return <Schedules key={branchId ?? ''} lang={lang} permissions={permissions} branches={branches} branchId={branchId} />;
   return <p className="placeholder">{t('comingSoon', lang)}</p>;
 }

@@ -6,6 +6,10 @@ public enum Permission {
     /** Mark two records as the same person, and undo it (DEV-022, EC-02). */
     PATIENT_MERGE,
     QUEUE_MANAGE, CONSULT_WRITE, PRESCRIPTION_WRITE,
+    /** See doctors and their OPD sessions (DEV-025). */
+    SCHEDULE_READ,
+    /** Add doctors, set their weekly timetable, leave and one-day changes (DEV-025). */
+    SCHEDULE_MANAGE,
     VITALS_WRITE, BED_MANAGE, DISCHARGE_SIGN,
     STOCK_READ, STOCK_ADJUST, DISPENSE,
     BILL_CREATE, PAYMENT_COLLECT, BILL_DISCOUNT, BILL_CANCEL,

@@ -67,6 +67,8 @@ public class Seeder {
         int added = addPatients(people, before);
         int links = addGuardianLinks();
         log.info("seed: {} guardian links added", links);
+        int doctors = addDoctorsAndTimetable();
+        log.info("seed: {} doctors added", doctors);
         int staff = 0;
         List<String> patientPhones = List.of();
         if (props.keycloakSet()) {
@@ -180,6 +182,40 @@ public class Seeder {
                  WHERE c.phone IS NOT NULL AND NOT c.unknown AND c.birth_date > current_date - interval '18 years'
                    AND NOT EXISTS (SELECT 1 FROM patient_link l WHERE l.patient_id = c.id AND l.guardian)""")
                 .update();
+        });
+    }
+
+    /**
+     * DEV-025: the demo doctors and their weekly OPD timetable at both branches (DemoHospital.DOCTORS), plus one week of
+     * leave starting a week from the seed day, so the screens have something to show. Added once: skipped when the
+     * hospital already has doctors.
+     */
+    private int addDoctorsAndTimetable() {
+        return tx.execute(st -> {
+            TenantScope.apply(jdbc, DemoHospital.TENANT);
+            if (jdbc.sql("SELECT count(*) FROM doctor").query(Integer.class).single() > 0) return 0;
+            LocalDate start = LocalDate.of(2026, 1, 1);
+            for (var d : DemoHospital.DOCTORS) {
+                UUID id = Ids.newId();
+                jdbc.sql("INSERT INTO doctor (id, tenant_id, full_name, specialty, qualification, registration_number, slot_minutes) VALUES (?, ?, ?, ?, ?, ?, ?)")
+                    .params(id, DemoHospital.TENANT, d.name(), d.specialty(), d.qualification(), d.registration(), d.slotMinutes()).update();
+                for (var r : d.sessions())
+                    for (int weekday : r.weekdays())
+                        jdbc.sql("""
+                            INSERT INTO schedule_rule (id, tenant_id, doctor_id, facility_id, weekday, start_time, end_time,
+                                                       slot_minutes, room, valid_from, created_by)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'seed')""")
+                            .params(Ids.newId(), DemoHospital.TENANT, id, r.branch(), weekday, r.start(), r.end(), d.slotMinutes(),
+                                r.room(), start).update();
+                if (d.leaveInDays() != null) {
+                    LocalDate from = LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).plusDays(d.leaveInDays());
+                    jdbc.sql("""
+                        INSERT INTO schedule_exception (id, tenant_id, doctor_id, kind, from_date, to_date, reason, created_by)
+                        VALUES (?, ?, ?, 'LEAVE', ?, ?, 'Medical conference (demo)', 'seed')""")
+                        .params(Ids.newId(), DemoHospital.TENANT, id, from, from.plusDays(2)).update();
+                }
+            }
+            return DemoHospital.DOCTORS.size();
         });
     }
 

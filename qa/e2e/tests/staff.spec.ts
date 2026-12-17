@@ -6,7 +6,7 @@ const menu = (page: Page) => page.getByRole('navigation', { name: 'Menu' }).getB
 
 test('reception: password + WhatsApp code, own desks, both branches, sign out', async ({ page }) => {
   await signIn(page, 'reception');
-  await expect(menu(page)).toHaveText(['Home', 'Reception', 'Billing']);
+  await expect(menu(page)).toHaveText(['Home', 'Reception', 'Doctor schedules', 'Billing']);
   await expect(page.getByLabel('Branch').locator('option')).toHaveText(seed().branches.map((b) => b.name).sort());
   await expect(page.getByText('Demo Reception')).toBeVisible();
 
@@ -31,12 +31,12 @@ test('reception: password + WhatsApp code, own desks, both branches, sign out', 
 
 test('doctor sees the OPD desk only', async ({ page }) => {
   await signIn(page, 'doctor');
-  await expect(menu(page)).toHaveText(['Home', 'OPD / Doctor']);
+  await expect(menu(page)).toHaveText(['Home', 'OPD / Doctor', 'Doctor schedules']);
 });
 
 test('owner sees the management screens', async ({ page }) => {
   await signIn(page, 'owner');
-  for (const item of ['Reports', 'Audit log', 'Staff & roles']) await expect(menu(page).filter({ hasText: item })).toHaveCount(1);
+  for (const item of ['Doctor schedules', 'Reports', 'Audit log', 'Staff & roles']) await expect(menu(page).filter({ hasText: item })).toHaveCount(1);
 });
 
 test('a wrong password never reaches the code step', async ({ page }) => {

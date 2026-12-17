@@ -24,6 +24,48 @@ export interface ConsentRecord {
   method: ConsentRecordMethod;
 }
 
+export interface Doctor {
+  active: boolean;
+  fullName: string;
+  hasLogin: boolean;
+  id: string;
+  qualification?: string;
+  registrationNumber?: string;
+  slotMinutes: number;
+  specialty: string;
+  version: number;
+}
+
+export interface DoctorUpdate {
+  active: boolean;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  fullName: string;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  qualification?: string;
+  /**
+     * @minLength 0
+     * @maxLength 40
+     */
+  registrationNumber?: string;
+  /**
+     * @minimum 3
+     * @maximum 120
+     */
+  slotMinutes: number;
+  /**
+     * @minLength 0
+     * @maxLength 80
+     */
+  specialty: string;
+  version: number;
+}
+
 export type DuplicateQuerySex = typeof DuplicateQuerySex[keyof typeof DuplicateQuerySex];
 
 
@@ -62,6 +104,46 @@ export interface EndLink {
   reason: string;
 }
 
+export interface ExtraSession {
+  date: string;
+  doctorId: string;
+  end: string;
+  facilityId: string;
+  /**
+     * @minimum 1
+     * @maximum 500
+     */
+  maxPatients?: number;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+  /**
+     * @minLength 0
+     * @maxLength 40
+     */
+  room?: string;
+  /**
+     * @minimum 3
+     * @maximum 120
+     */
+  slotMinutes?: number;
+  start: string;
+}
+
+export interface Leave {
+  /** Only this branch; left out = every branch */
+  facilityId?: string;
+  fromDate: string;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+  toDate: string;
+}
+
 export interface MeResponse {
   facilities: Branch[];
   facilityIds: string[];
@@ -78,6 +160,35 @@ export interface MergeRequest {
      * @maxLength 300
      */
   reason: string;
+}
+
+export interface NewDoctor {
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  fullName: string;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  qualification?: string;
+  /**
+     * @minLength 0
+     * @maxLength 40
+     */
+  registrationNumber?: string;
+  /**
+     * Usual minutes per patient; default 10
+     * @minimum 3
+     * @maximum 120
+     */
+  slotMinutes?: number;
+  /**
+     * @minLength 0
+     * @maxLength 80
+     */
+  specialty: string;
 }
 
 export type NewLinkConsentMethod = typeof NewLinkConsentMethod[keyof typeof NewLinkConsentMethod];
@@ -206,6 +317,38 @@ export interface NewPatient {
   preferredLanguage?: NewPatientPreferredLanguage;
   sex: NewPatientSex;
   unknown?: boolean;
+}
+
+export interface NewRule {
+  doctorId: string;
+  /** Not after start = the session ends after midnight (EC-16) */
+  end: string;
+  facilityId: string;
+  /**
+     * @minimum 1
+     * @maximum 500
+     */
+  maxPatients?: number;
+  /**
+     * @minLength 0
+     * @maxLength 40
+     */
+  room?: string;
+  /**
+     * Default: the doctor's usual minutes
+     * @minimum 3
+     * @maximum 120
+     */
+  slotMinutes?: number;
+  start: string;
+  /** First day; default today */
+  validFrom?: string;
+  /**
+     * ISO weekday: 1 Monday … 7 Sunday
+     * @minimum 1
+     * @maximum 7
+     */
+  weekday: number;
 }
 
 export type PatientDetailPhoneRelation = typeof PatientDetailPhoneRelation[keyof typeof PatientDetailPhoneRelation];
@@ -438,6 +581,160 @@ export interface ProblemDetail {
   [key: string]: unknown;
  }
 
+export interface Rule {
+  current: boolean;
+  doctorId: string;
+  end: string;
+  facilityId: string;
+  facilityName: string;
+  id: string;
+  maxPatients?: number;
+  pastMidnight: boolean;
+  room?: string;
+  slotMinutes: number;
+  start: string;
+  validFrom: string;
+  validTo?: string;
+  weekday: number;
+}
+
+export interface RuleChange {
+  end: string;
+  fromDate: string;
+  /**
+     * @minimum 1
+     * @maximum 500
+     */
+  maxPatients?: number;
+  /**
+     * @minLength 0
+     * @maxLength 40
+     */
+  room?: string;
+  /**
+     * @minimum 3
+     * @maximum 120
+     */
+  slotMinutes: number;
+  start: string;
+}
+
+export interface RuleEnd {
+  /** The first day without this session */
+  fromDate: string;
+}
+
+export type ScheduleExceptionKind = typeof ScheduleExceptionKind[keyof typeof ScheduleExceptionKind];
+
+
+export const ScheduleExceptionKind = {
+  LEAVE: 'LEAVE',
+  CANCEL: 'CANCEL',
+  CHANGE: 'CHANGE',
+  EXTRA: 'EXTRA',
+} as const;
+
+export interface ScheduleException {
+  createdAt: string;
+  doctorId: string;
+  end?: string;
+  facilityId?: string;
+  facilityName?: string;
+  fromDate: string;
+  id: string;
+  kind: ScheduleExceptionKind;
+  maxPatients?: number;
+  reason: string;
+  room?: string;
+  ruleId?: string;
+  /** Sessions this takes away or changes (on the answer to a new exception) */
+  sessionsAffected?: number;
+  slotMinutes?: number;
+  start?: string;
+  toDate: string;
+  undoReason?: string;
+  undoneAt?: string;
+}
+
+export type SessionStatus = typeof SessionStatus[keyof typeof SessionStatus];
+
+
+export const SessionStatus = {
+  OPEN: 'OPEN',
+  CANCELLED: 'CANCELLED',
+  ON_LEAVE: 'ON_LEAVE',
+} as const;
+
+export interface Session {
+  /** Other hours than the timetable today */
+  changed: boolean;
+  date: string;
+  doctorId: string;
+  doctorName: string;
+  end: string;
+  exceptionId?: string;
+  extra: boolean;
+  facilityId: string;
+  facilityName: string;
+  key: string;
+  maxPatients?: number;
+  /** Why it is off or changed, or why the extra session was added */
+  reason?: string;
+  room?: string;
+  ruleId?: string;
+  slotMinutes: number;
+  /** Slot start times; empty unless the session is open */
+  slots: string[];
+  specialty: string;
+  start: string;
+  status: SessionStatus;
+}
+
+export interface SessionHours {
+  date: string;
+  end: string;
+  /**
+     * @minimum 1
+     * @maximum 500
+     */
+  maxPatients?: number;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+  /**
+     * @minLength 0
+     * @maxLength 40
+     */
+  room?: string;
+  ruleId: string;
+  /**
+     * @minimum 3
+     * @maximum 120
+     */
+  slotMinutes?: number;
+  start: string;
+}
+
+export interface SessionOff {
+  date: string;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+  ruleId: string;
+}
+
+export interface Undo {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+}
+
 export interface UnmergeRequest {
   /**
      * @minLength 0
@@ -446,6 +743,15 @@ export interface UnmergeRequest {
   reason: string;
 }
 
+export type ListDoctorsParams = {
+  includeInactive?: boolean;
+};
+
+export type ListScheduleExceptionsParams = {
+  from: string;
+  to: string;
+};
+
 export type SearchPatientsParams = {
   q: string;
   limit?: number;
@@ -453,6 +759,13 @@ export type SearchPatientsParams = {
 
 export type ListPatientLinksParams = {
   includeEnded?: boolean;
+};
+
+export type ListSessionsParams = {
+  from?: string;
+  days?: number;
+  doctorId?: string;
+  allBranches?: boolean;
 };
 
 const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
@@ -480,6 +793,396 @@ const jsonRequestOptions = <Method extends string>(method: Method, body: unknown
   headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
   body: JSON.stringify(body),
 });
+
+export type listDoctorsResponse200 = {
+  data: Doctor[]
+  status: 200
+}
+
+export type listDoctorsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listDoctorsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listDoctorsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listDoctorsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listDoctorsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listDoctorsResponseSuccess = (listDoctorsResponse200) & {
+  headers: Headers;
+};
+export type listDoctorsResponseError = (listDoctorsResponse400 | listDoctorsResponse401 | listDoctorsResponse403 | listDoctorsResponse422 | listDoctorsResponse500) & {
+  headers: Headers;
+};
+
+export type listDoctorsResponse = (listDoctorsResponseSuccess | listDoctorsResponseError)
+
+export const getListDoctorsUrl = (params?: ListDoctorsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/doctors?${stringifiedParams}` : `/api/doctors`
+}
+
+/**
+ * @summary Doctors of the hospital
+ */
+export const listDoctors = async (params?: ListDoctorsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listDoctorsResponse> => {
+
+  return apiFetch<listDoctorsResponse>(getListDoctorsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addDoctorResponse201 = {
+  data: Doctor
+  status: 201
+}
+
+export type addDoctorResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addDoctorResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addDoctorResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addDoctorResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addDoctorResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addDoctorResponseSuccess = (addDoctorResponse201) & {
+  headers: Headers;
+};
+export type addDoctorResponseError = (addDoctorResponse400 | addDoctorResponse401 | addDoctorResponse403 | addDoctorResponse422 | addDoctorResponse500) & {
+  headers: Headers;
+};
+
+export type addDoctorResponse = (addDoctorResponseSuccess | addDoctorResponseError)
+
+export const getAddDoctorUrl = () => {
+
+
+
+
+  return `/api/doctors`
+}
+
+/**
+ * @summary Add a doctor
+ */
+export const addDoctor = async (newDoctor: NewDoctor, options?: Parameters<typeof apiFetch>[1]): Promise<addDoctorResponse> => {
+
+  return apiFetch<addDoctorResponse>(getAddDoctorUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newDoctor, options?.headers)
+  }
+);}
+
+
+
+export type updateDoctorResponse200 = {
+  data: Doctor
+  status: 200
+}
+
+export type updateDoctorResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type updateDoctorResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type updateDoctorResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type updateDoctorResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type updateDoctorResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type updateDoctorResponseSuccess = (updateDoctorResponse200) & {
+  headers: Headers;
+};
+export type updateDoctorResponseError = (updateDoctorResponse400 | updateDoctorResponse401 | updateDoctorResponse403 | updateDoctorResponse422 | updateDoctorResponse500) & {
+  headers: Headers;
+};
+
+export type updateDoctorResponse = (updateDoctorResponseSuccess | updateDoctorResponseError)
+
+export const getUpdateDoctorUrl = (id: string,) => {
+
+
+
+
+  return `/api/doctors/${id}`
+}
+
+/**
+ * @summary Change a doctor's details, or mark them inactive
+ */
+export const updateDoctor = async (id: string,
+    doctorUpdate: DoctorUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<updateDoctorResponse> => {
+
+  return apiFetch<updateDoctorResponse>(getUpdateDoctorUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', doctorUpdate, options?.headers)
+  }
+);}
+
+
+
+export type listScheduleExceptionsResponse200 = {
+  data: ScheduleException[]
+  status: 200
+}
+
+export type listScheduleExceptionsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listScheduleExceptionsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listScheduleExceptionsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listScheduleExceptionsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listScheduleExceptionsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listScheduleExceptionsResponseSuccess = (listScheduleExceptionsResponse200) & {
+  headers: Headers;
+};
+export type listScheduleExceptionsResponseError = (listScheduleExceptionsResponse400 | listScheduleExceptionsResponse401 | listScheduleExceptionsResponse403 | listScheduleExceptionsResponse422 | listScheduleExceptionsResponse500) & {
+  headers: Headers;
+};
+
+export type listScheduleExceptionsResponse = (listScheduleExceptionsResponseSuccess | listScheduleExceptionsResponseError)
+
+export const getListScheduleExceptionsUrl = (id: string,
+    params: ListScheduleExceptionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/doctors/${id}/exceptions?${stringifiedParams}` : `/api/doctors/${id}/exceptions`
+}
+
+/**
+ * @summary A doctor's leave and one-day changes overlapping the dates
+ */
+export const listScheduleExceptions = async (id: string,
+    params: ListScheduleExceptionsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listScheduleExceptionsResponse> => {
+
+  return apiFetch<listScheduleExceptionsResponse>(getListScheduleExceptionsUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addLeaveResponse201 = {
+  data: ScheduleException
+  status: 201
+}
+
+export type addLeaveResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addLeaveResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addLeaveResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addLeaveResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addLeaveResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addLeaveResponseSuccess = (addLeaveResponse201) & {
+  headers: Headers;
+};
+export type addLeaveResponseError = (addLeaveResponse400 | addLeaveResponse401 | addLeaveResponse403 | addLeaveResponse422 | addLeaveResponse500) & {
+  headers: Headers;
+};
+
+export type addLeaveResponse = (addLeaveResponseSuccess | addLeaveResponseError)
+
+export const getAddLeaveUrl = (id: string,) => {
+
+
+
+
+  return `/api/doctors/${id}/leave`
+}
+
+/**
+ * @summary The doctor is away on these days (every branch, or one)
+ */
+export const addLeave = async (id: string,
+    leave: Leave, options?: Parameters<typeof apiFetch>[1]): Promise<addLeaveResponse> => {
+
+  return apiFetch<addLeaveResponse>(getAddLeaveUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', leave, options?.headers)
+  }
+);}
+
+
+
+export type listScheduleRulesResponse200 = {
+  data: Rule[]
+  status: 200
+}
+
+export type listScheduleRulesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listScheduleRulesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listScheduleRulesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listScheduleRulesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listScheduleRulesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listScheduleRulesResponseSuccess = (listScheduleRulesResponse200) & {
+  headers: Headers;
+};
+export type listScheduleRulesResponseError = (listScheduleRulesResponse400 | listScheduleRulesResponse401 | listScheduleRulesResponse403 | listScheduleRulesResponse422 | listScheduleRulesResponse500) & {
+  headers: Headers;
+};
+
+export type listScheduleRulesResponse = (listScheduleRulesResponseSuccess | listScheduleRulesResponseError)
+
+export const getListScheduleRulesUrl = (id: string,) => {
+
+
+
+
+  return `/api/doctors/${id}/rules`
+}
+
+/**
+ * @summary A doctor's weekly timetable at every branch (current first, then ended)
+ */
+export const listScheduleRules = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<listScheduleRulesResponse> => {
+
+  return apiFetch<listScheduleRulesResponse>(getListScheduleRulesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
 
 export type getMeResponse200 = {
   data: MeResponse
@@ -1242,5 +1945,505 @@ export const unmergePatient = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('POST', unmergeRequest, options?.headers)
+  }
+);}
+
+
+
+export type undoScheduleExceptionResponse200 = {
+  data: ScheduleException
+  status: 200
+}
+
+export type undoScheduleExceptionResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type undoScheduleExceptionResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type undoScheduleExceptionResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type undoScheduleExceptionResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type undoScheduleExceptionResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type undoScheduleExceptionResponseSuccess = (undoScheduleExceptionResponse200) & {
+  headers: Headers;
+};
+export type undoScheduleExceptionResponseError = (undoScheduleExceptionResponse400 | undoScheduleExceptionResponse401 | undoScheduleExceptionResponse403 | undoScheduleExceptionResponse422 | undoScheduleExceptionResponse500) & {
+  headers: Headers;
+};
+
+export type undoScheduleExceptionResponse = (undoScheduleExceptionResponseSuccess | undoScheduleExceptionResponseError)
+
+export const getUndoScheduleExceptionUrl = (id: string,) => {
+
+
+
+
+  return `/api/schedule-exceptions/${id}/undo`
+}
+
+/**
+ * @summary Undo leave or a one-day change (an extra session is taken away)
+ */
+export const undoScheduleException = async (id: string,
+    undo: Undo, options?: Parameters<typeof apiFetch>[1]): Promise<undoScheduleExceptionResponse> => {
+
+  return apiFetch<undoScheduleExceptionResponse>(getUndoScheduleExceptionUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', undo, options?.headers)
+  }
+);}
+
+
+
+export type addScheduleRuleResponse201 = {
+  data: Rule
+  status: 201
+}
+
+export type addScheduleRuleResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addScheduleRuleResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addScheduleRuleResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addScheduleRuleResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addScheduleRuleResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addScheduleRuleResponseSuccess = (addScheduleRuleResponse201) & {
+  headers: Headers;
+};
+export type addScheduleRuleResponseError = (addScheduleRuleResponse400 | addScheduleRuleResponse401 | addScheduleRuleResponse403 | addScheduleRuleResponse422 | addScheduleRuleResponse500) & {
+  headers: Headers;
+};
+
+export type addScheduleRuleResponse = (addScheduleRuleResponseSuccess | addScheduleRuleResponseError)
+
+export const getAddScheduleRuleUrl = () => {
+
+
+
+
+  return `/api/schedule-rules`
+}
+
+/**
+ * @summary Add a weekly session
+ */
+export const addScheduleRule = async (newRule: NewRule, options?: Parameters<typeof apiFetch>[1]): Promise<addScheduleRuleResponse> => {
+
+  return apiFetch<addScheduleRuleResponse>(getAddScheduleRuleUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newRule, options?.headers)
+  }
+);}
+
+
+
+export type changeScheduleRuleResponse200 = {
+  data: Rule
+  status: 200
+}
+
+export type changeScheduleRuleResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type changeScheduleRuleResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type changeScheduleRuleResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type changeScheduleRuleResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type changeScheduleRuleResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type changeScheduleRuleResponseSuccess = (changeScheduleRuleResponse200) & {
+  headers: Headers;
+};
+export type changeScheduleRuleResponseError = (changeScheduleRuleResponse400 | changeScheduleRuleResponse401 | changeScheduleRuleResponse403 | changeScheduleRuleResponse422 | changeScheduleRuleResponse500) & {
+  headers: Headers;
+};
+
+export type changeScheduleRuleResponse = (changeScheduleRuleResponseSuccess | changeScheduleRuleResponseError)
+
+export const getChangeScheduleRuleUrl = (id: string,) => {
+
+
+
+
+  return `/api/schedule-rules/${id}/change`
+}
+
+/**
+ * @summary New hours for a weekly session from a date on
+ */
+export const changeScheduleRule = async (id: string,
+    ruleChange: RuleChange, options?: Parameters<typeof apiFetch>[1]): Promise<changeScheduleRuleResponse> => {
+
+  return apiFetch<changeScheduleRuleResponse>(getChangeScheduleRuleUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', ruleChange, options?.headers)
+  }
+);}
+
+
+
+export type endScheduleRuleResponse200 = {
+  data: Rule
+  status: 200
+}
+
+export type endScheduleRuleResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type endScheduleRuleResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type endScheduleRuleResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type endScheduleRuleResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type endScheduleRuleResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type endScheduleRuleResponseSuccess = (endScheduleRuleResponse200) & {
+  headers: Headers;
+};
+export type endScheduleRuleResponseError = (endScheduleRuleResponse400 | endScheduleRuleResponse401 | endScheduleRuleResponse403 | endScheduleRuleResponse422 | endScheduleRuleResponse500) & {
+  headers: Headers;
+};
+
+export type endScheduleRuleResponse = (endScheduleRuleResponseSuccess | endScheduleRuleResponseError)
+
+export const getEndScheduleRuleUrl = (id: string,) => {
+
+
+
+
+  return `/api/schedule-rules/${id}/end`
+}
+
+/**
+ * @summary Stop a weekly session from a date on
+ */
+export const endScheduleRule = async (id: string,
+    ruleEnd: RuleEnd, options?: Parameters<typeof apiFetch>[1]): Promise<endScheduleRuleResponse> => {
+
+  return apiFetch<endScheduleRuleResponse>(getEndScheduleRuleUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', ruleEnd, options?.headers)
+  }
+);}
+
+
+
+export type listSessionsResponse200 = {
+  data: Session[]
+  status: 200
+}
+
+export type listSessionsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listSessionsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listSessionsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listSessionsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listSessionsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listSessionsResponseSuccess = (listSessionsResponse200) & {
+  headers: Headers;
+};
+export type listSessionsResponseError = (listSessionsResponse400 | listSessionsResponse401 | listSessionsResponse403 | listSessionsResponse422 | listSessionsResponse500) & {
+  headers: Headers;
+};
+
+export type listSessionsResponse = (listSessionsResponseSuccess | listSessionsResponseError)
+
+export const getListSessionsUrl = (params?: ListSessionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/sessions?${stringifiedParams}` : `/api/sessions`
+}
+
+/**
+ * @summary OPD sessions and slots from a date (default today) for 1–31 days, at the working branch or all of the user's branches
+ */
+export const listSessions = async (params?: ListSessionsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listSessionsResponse> => {
+
+  return apiFetch<listSessionsResponse>(getListSessionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type cancelSessionResponse201 = {
+  data: ScheduleException
+  status: 201
+}
+
+export type cancelSessionResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type cancelSessionResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type cancelSessionResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type cancelSessionResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type cancelSessionResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type cancelSessionResponseSuccess = (cancelSessionResponse201) & {
+  headers: Headers;
+};
+export type cancelSessionResponseError = (cancelSessionResponse400 | cancelSessionResponse401 | cancelSessionResponse403 | cancelSessionResponse422 | cancelSessionResponse500) & {
+  headers: Headers;
+};
+
+export type cancelSessionResponse = (cancelSessionResponseSuccess | cancelSessionResponseError)
+
+export const getCancelSessionUrl = () => {
+
+
+
+
+  return `/api/sessions/cancel`
+}
+
+/**
+ * @summary One timetable session does not happen on a date
+ */
+export const cancelSession = async (sessionOff: SessionOff, options?: Parameters<typeof apiFetch>[1]): Promise<cancelSessionResponse> => {
+
+  return apiFetch<cancelSessionResponse>(getCancelSessionUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', sessionOff, options?.headers)
+  }
+);}
+
+
+
+export type changeSessionHoursResponse201 = {
+  data: ScheduleException
+  status: 201
+}
+
+export type changeSessionHoursResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type changeSessionHoursResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type changeSessionHoursResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type changeSessionHoursResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type changeSessionHoursResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type changeSessionHoursResponseSuccess = (changeSessionHoursResponse201) & {
+  headers: Headers;
+};
+export type changeSessionHoursResponseError = (changeSessionHoursResponse400 | changeSessionHoursResponse401 | changeSessionHoursResponse403 | changeSessionHoursResponse422 | changeSessionHoursResponse500) & {
+  headers: Headers;
+};
+
+export type changeSessionHoursResponse = (changeSessionHoursResponseSuccess | changeSessionHoursResponseError)
+
+export const getChangeSessionHoursUrl = () => {
+
+
+
+
+  return `/api/sessions/change`
+}
+
+/**
+ * @summary Other hours for one timetable session on a date
+ */
+export const changeSessionHours = async (sessionHours: SessionHours, options?: Parameters<typeof apiFetch>[1]): Promise<changeSessionHoursResponse> => {
+
+  return apiFetch<changeSessionHoursResponse>(getChangeSessionHoursUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', sessionHours, options?.headers)
+  }
+);}
+
+
+
+export type addExtraSessionResponse201 = {
+  data: ScheduleException
+  status: 201
+}
+
+export type addExtraSessionResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addExtraSessionResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addExtraSessionResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addExtraSessionResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addExtraSessionResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addExtraSessionResponseSuccess = (addExtraSessionResponse201) & {
+  headers: Headers;
+};
+export type addExtraSessionResponseError = (addExtraSessionResponse400 | addExtraSessionResponse401 | addExtraSessionResponse403 | addExtraSessionResponse422 | addExtraSessionResponse500) & {
+  headers: Headers;
+};
+
+export type addExtraSessionResponse = (addExtraSessionResponseSuccess | addExtraSessionResponseError)
+
+export const getAddExtraSessionUrl = () => {
+
+
+
+
+  return `/api/sessions/extra`
+}
+
+/**
+ * @summary A one-off session
+ */
+export const addExtraSession = async (extraSession: ExtraSession, options?: Parameters<typeof apiFetch>[1]): Promise<addExtraSessionResponse> => {
+
+  return apiFetch<addExtraSessionResponse>(getAddExtraSessionUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', extraSession, options?.headers)
   }
 );}

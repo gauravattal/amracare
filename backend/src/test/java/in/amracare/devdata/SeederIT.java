@@ -56,6 +56,10 @@ class SeederIT extends DatabaseIT {
                AND EXISTS (SELECT 1 FROM patient g WHERE g.phone = c.phone AND g.phone_relation = 'SELF'
                              AND g.birth_date <= current_date - interval '18 years')""").query(Integer.class).single())).isZero();
         assertThat(this.<Integer>inDemo(() -> jdbc.sql("SELECT count(*) FROM patient_link WHERE guardian").query(Integer.class).single())).isPositive();
+        // DEV-025: the demo doctors, their timetable at both branches and one leave.
+        assertThat(inDemo(() -> jdbc.sql("SELECT count(*) FROM doctor").query(Integer.class).single())).isEqualTo(DemoHospital.DOCTORS.size());
+        assertThat(inDemo(() -> jdbc.sql("SELECT count(DISTINCT facility_id) FROM schedule_rule").query(Integer.class).single())).isEqualTo(2);
+        assertThat(inDemo(() -> jdbc.sql("SELECT count(*) FROM schedule_exception WHERE kind = 'LEAVE'").query(Integer.class).single())).isEqualTo(1);
         // Row-level security still holds: another hospital sees none of them.
         Integer seenByOther = new TransactionTemplate(txm).execute(s -> {
             TenantScope.apply(jdbc, in.amracare.support.TestData.TENANT_A);

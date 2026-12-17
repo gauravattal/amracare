@@ -28,6 +28,7 @@ Last updated: 16 December 2026, after DEV-017 (CI test environment from the prod
 9e. [The API contract (OpenAPI, TypeScript client, breaking changes)](#9e-the-api-contract-openapi-typescript-client-breaking-changes)
 9f. [Patients: registration, duplicates, search and merging](#9f-patients-registration-duplicates-search-and-merging)
 9g. [Guardians, family links and patient-app access](#9g-guardians-family-links-and-patient-app-access)
+9h. [Doctor schedules: timetable, leave, sessions and slots](#9h-doctor-schedules-timetable-leave-sessions-and-slots)
 10. [Staff web app](#10-staff-web-app)
 10a. [Patient mobile app](#10a-patient-mobile-app)
 11. [Local services](#11-local-services)
@@ -179,7 +180,7 @@ One deployable Spring Boot application, split into **modules** enforced by Sprin
 | `identity` | Roles, permissions, reading the access token, HTTP security | Built (DEV-007) | Spring Security |
 | `audit` | Change log and clinical access log | Built (DEV-008) | `identity`, `tenancy`, `shared` |
 | `patient` | Patient register: registration (also unknown and newborn patients), duplicate check, search in English letters and Devanagari, reversible merge, the patient app's records per phone | Built (DEV-022); Health Card and ABHA fields come later | `identity`, `audit`, `numbering`, `tenancy`, `shared` |
-| `opd` | Appointments, tokens, consultations, prescriptions | Empty | |
+| `opd` | Doctors and their schedules (sessions, slots); later appointments, tokens, consultations, prescriptions | Schedules built (DEV-025) | `identity`, `audit`, `tenancy`, `shared` |
 | `pharmacy` | Stock, batches, first-expiry-first-out dispensing | Empty | |
 | `billing` | Bills, GST invoices, payments, number series | Empty | |
 | `ipd` | Wards, beds, admission, discharge | Empty | |
@@ -381,9 +382,20 @@ The rules behind these classes are in sections 9f (registration) and 9g (guardia
 | `PatientMeController` | package-private `@RestController` | `GET /api/patient/me` (`getPatientMe`) → `PatientMeResponse`. Patient-app tokens only. Moved here from `identity` in DEV-022 (it needs `PatientRecords`; `patient` depends on `identity`, not the other way). |
 | `PatientMeResponse` | public record | `(userId, phone, name, profiles)`; `Profile(id, name, self, hospital, number, access)` (`hospital`, `number` and `access` are left out when empty; `access` `SELF` or `GUARDIAN`, DEV-023). `profiles` = the phone's hospital records (`id` = patient id, `self` = false); with none, only the account holder (`id` = `userId`, `self` = true). |
 
-### 5.13 Empty modules
+### 5.13 `opd` (DEV-025: doctor schedules)
 
-`opd, pharmacy, billing, ipd, claims, payroll` contain only `package-info.java` with `@ApplicationModule` and a one-line description. Build them in the order of section 16.
+The rules are in section 9h.
+
+| Class | Kind | Details |
+|---|---|---|
+| `SessionCalendar` | public final class, pure Java | Records `Rule`, `Exception` (kinds `LEAVE`, `CANCEL`, `CHANGE`, `EXTRA`), `Session` (`key`, `date`, doctor, branch, `start`/`end` date-times, slot minutes, cap, room, rule or exception id, `Status {OPEN, CANCELLED, ON_LEAVE}`, `changed`, `reason`). `expand(rules, exceptions, from, to)` → sessions in time order; `slots(session)`; `endOf(date, start, end)` (end not after start = next day, EC-16); `weeklyOverlap(a, b)` (any branch, across midnight and Sunday→Monday, only when validity dates meet). Session `key`: `R:<rule id>:<date>` or `X:<exception id>`; appointments and tokens (DEV-026, DEV-027) will attach to it. |
+| `Schedules` | public `@Service` | Checks `SCHEDULE_READ` / `SCHEDULE_MANAGE` itself (doctors and doctor-wide leave: the working branch; a rule, a one-day change: its branch; an extra session: its branch), applies `TenantScope`, audits every change. Doctors: `doctors`, `addDoctor`, `updateDoctor` (optimistic `version`; `active` false hides them). Timetable: `rules`, `addRule` (default slot minutes from the doctor; not in the past; no overlap at any branch), `changeRule` (new hours from a date: the old rule ends the day before and a new one starts; a rule not yet started is changed in place), `endRule` (first day off). Exceptions: `exceptions(from, to)`, `addLeave` (every branch or one; no overlapping leave; answers `sessionsAffected`), `cancelSession`, `changeSession`, `extraSession` (not during leave, no overlap), `undo`. Sessions: `sessions(user, facility or null for all the user's branches, doctor or null, from, days 1–31)` with slot times for open sessions. Constant `MAX_DAYS = 31`; `today()` is India's date. |
+| `ScheduleController` | package-private `@RestController`, tag `schedules` | `GET/POST /api/doctors` (`listDoctors` `?includeInactive`, `addDoctor`), `PUT /api/doctors/{id}` (`updateDoctor`), `GET /api/doctors/{id}/rules` (`listScheduleRules`), `POST /api/schedule-rules` (`addScheduleRule`), `POST /api/schedule-rules/{id}/change` and `/end`, `GET /api/doctors/{id}/exceptions?from&to`, `POST /api/doctors/{id}/leave` (`addLeave`), `POST /api/sessions/cancel`, `/change` (`changeSessionHours`), `/extra` (`addExtraSession`), `POST /api/schedule-exceptions/{id}/undo`, `GET /api/sessions?from&days&doctorId&allBranches` (`listSessions`). Every POST and PUT is `@Idempotent`. |
+| `ScheduleDtos` | public records | `NewDoctor`, `DoctorUpdate`, `Doctor(id, fullName, specialty, qualification, registrationNumber, slotMinutes, active, hasLogin, version)`; `NewRule`, `RuleChange`, `RuleEnd(fromDate)`, `Rule(…, facilityName, pastMidnight, validFrom, validTo, current)`; `Leave`, `SessionOff`, `SessionHours`, `ExtraSession`, `Undo(reason)`, `ScheduleException(…, undoneAt, undoReason, sessionsAffected)`; `Session(key, date, doctorId, doctorName, specialty, facilityId, facilityName, start, end, slotMinutes, maxPatients, room, ruleId, exceptionId, status, changed, reason, extra, slots)`. Times are local (`HH:mm:ss`), date-times without a zone. |
+
+### 5.14 Empty modules
+
+`pharmacy, billing, ipd, claims, payroll` contain only `package-info.java` with `@ApplicationModule` and a one-line description. Build them in the order of section 16.
 
 ---
 
@@ -467,6 +479,7 @@ Flyway runs on startup as `amracare_owner`. Files are `V<n>__<name>.sql` in `bac
 | 7 | `V7__platform_tenant.sql` | The platform tenant row (`PlatformTenant.ID`, "AmraCare platform") |
 | 8 | `V8__patient_registration.sql` | Extension `pg_trgm`; function `amracare_name_key(text)`; new `patient` columns (below) with the generated `name_key`; indexes on phone, `name_key` (GIN trigram) and `newborn_of`; read-only policies `patient_by_verified_phone` and `tenant_of_verified_phone` (7.3) |
 | 9 | `V9__guardian_links.sql` | `patient.lacks_capacity`, `capacity_note`; table `patient_link`; the V8 phone policy replaced by one for patients who decide for themselves; policies `guardian_link_by_verified_phone`, `patient_by_guardian_phone`, `tenant_of_guardian_phone` (7.3, 9g) |
+| 10 | `V10__doctor_schedules.sql` | Tables `doctor`, `schedule_rule`, `schedule_exception` (below); tenant isolation and grants without DELETE |
 | 5 | `V5__events.sql` | `event_publication` (Modulith outbox, v2 structure), `processed_message` (inbox), grants. No row-level security (system tables; see 9a) |
 
 ### 7.3 Row-level security (tenant isolation, EC-66)
@@ -528,6 +541,14 @@ Flyway runs on startup as `amracare_owner`. Files are `V<n>__<name>.sql` in `bac
 | `name_key` | text, generated | `amracare_name_key(full_name)`, stored; GIN trigram index. See 9f |
 | `lacks_capacity` | boolean NOT NULL | V9: the patient cannot make decisions; then like a child they need a guardian (9g) |
 | `capacity_note` | text | Why, and who assessed it; required when `lacks_capacity` |
+
+`doctor`, `schedule_rule`, `schedule_exception` (V10, DEV-025; tenant-isolated, no DELETE; times are India's local time):
+
+| Table | Columns | Notes |
+|---|---|---|
+| `doctor` | `id`, `tenant_id`, `full_name`, `specialty`, `qualification`, `registration_number`, `user_id` (staff login, unique per hospital; linked by staff management, DEV-021), `slot_minutes` (3–120, default 10), `active`, `created_at`, `updated_at`, `version` | Inactive doctors keep their history |
+| `schedule_rule` | `doctor_id`, `facility_id`, `weekday` (ISO 1–7), `start_time`, `end_time`, `slot_minutes`, `max_patients`, `room`, `valid_from`, `valid_to`, `created_by`, `ended_by`, `version` | Weekly timetable. `end_time` not after `start_time` = past midnight (EC-16). Never `start = end`. `valid_to = valid_from - 1` = withdrawn before its first day |
+| `schedule_exception` | `doctor_id`, `kind` (`LEAVE`, `CANCEL`, `CHANGE`, `EXTRA`), `facility_id` (leave: null = every branch), `rule_id` (CANCEL, CHANGE), `from_date`, `to_date` (one day except LEAVE), `start_time`, `end_time`, `slot_minutes` (CHANGE, EXTRA), `max_patients`, `room`, `reason`, `created_by`, `undone_at`, `undone_by`, `undo_reason`, `version` | Checks keep each kind's fields complete. Undone rows stay |
 
 `patient_link` (V9, DEV-023; tenant-isolated, no DELETE): one person related to a patient, read as "*name* is the patient's *relation*".
 
@@ -758,6 +779,8 @@ From `Role.java`. A person may hold several roles; permissions add up. Permissio
 | `PATIENT_READ_CLINICAL` |  | ✓ | ✓ |  |  |  |  |  |
 | `PATIENT_MERGE` |  |  |  |  |  | ✓ |  |  |
 | `QUEUE_MANAGE` | ✓ | ✓ |  |  |  |  |  |  |
+| `SCHEDULE_READ` | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |
+| `SCHEDULE_MANAGE` |  |  |  |  |  | ✓ | ✓ |  |
 | `CONSULT_WRITE` |  | ✓ |  |  |  |  |  |  |
 | `PRESCRIPTION_WRITE` |  | ✓ |  |  |  |  |  |  |
 | `VITALS_WRITE` |  |  | ✓ |  |  |  |  |  |
@@ -997,6 +1020,34 @@ A child's record that merely carries the parent's phone is **not** shown; nor is
 
 ---
 
+## 9h. Doctor schedules: timetable, leave, sessions and slots
+
+DEV-025, done-when "leave and session changes reflected in slots". Tests: `SessionCalendarTest`, `SchedulesIT`, `schedule_check.sql`, `web/e2e/schedules.spec.ts`, `qa/e2e/tests/schedules.spec.ts`.
+
+**What is stored.** Doctors; a weekly timetable per doctor and branch (`schedule_rule`: "Monday 10:00–13:00 at Rajapeth, 10-minute slots, room OPD 1"); exceptions (`schedule_exception`). Nothing is stored per date: sessions and slots are worked out on every read (`SessionCalendar`), so a change shows at once.
+
+**From timetable to sessions.**
+1. A rule gives a session on every date of its weekday from `valid_from` to `valid_to`.
+2. A session whose end time is not after its start ends the next day and belongs to its start day (EC-16; a night clinic 21:00–01:00 on Monday is Monday's session).
+3. Exceptions, strongest first: **leave** (dates, every branch or one) marks sessions `ON_LEAVE`; **cancel** marks one session `CANCELLED`; **change** gives one session other hours, slot minutes, cap or room that day (`changed`). **Extra** adds a one-off session.
+4. Closed sessions are still listed with their reason, so the desk can tell patients why. Only open sessions list slots.
+5. Slots: every `slot_minutes` from the start while a whole slot fits before the end.
+
+**Rules for changes.**
+- Past days are never changed (`date-in-past`, India's date).
+- A doctor is never in two places at once: a weekly rule may not overlap another at any branch (`schedule-overlap`, also across midnight and Sunday→Monday); a changed or extra session may not run into another open session.
+- New hours from a date (`changeRule`) end the old rule the day before and start a new one, so the past keeps its hours. Stopping a rule (`endRule`) takes the first day without it.
+- Leave may not overlap other leave (`leave-overlaps`); no extra session during leave (`doctor-on-leave`); a session already cancelled or changed is undone before it is changed again (`already-changed`).
+- Everything is audited (`schedule.doctor.added`, `schedule.rule.added/changed/ended`, `schedule.leave.added`, `schedule.session.cancelled/changed/extra`, `schedule.exception.undone`) and undone, never deleted.
+
+**Who.** `SCHEDULE_READ` (reception, doctor, nurse, admin, owner) sees doctors and sessions; `SCHEDULE_MANAGE` (admin, owner) changes them, at the branch concerned.
+
+**Patients already booked** on a session that leave or a change takes away are handled by appointments (DEV-026, EC-11: bulk reschedule and one message each); `addLeave` already answers how many sessions it affects.
+
+**Agreed for the next tasks** (architecture doc, 17 Dec 2026): reception can cancel (delete) any appointment with a reason, kept in the history (DEV-026); reception can move the token queue back or forward, jump to a token number, and restart numbering from a chosen number, each audited (DEV-027).
+
+---
+
 ## 10. Staff web app
 
 `web/`, React 19 + TypeScript, built with Vite. Installable (PWA). No router library: four kinds of page and a small `history` hook are enough until real screens arrive.
@@ -1011,6 +1062,7 @@ A child's record that merely carries the parent's phone is **not** shown; nor is
 6. **Branch:** chosen from `me.facilities`, remembered per user in `localStorage` (`amracare.branch.<userId>`), and sent on every API call as `X-Facility-Id`; the server reads it with `identity.WorkingBranch` and checks it against the token's `facility_ids`. Switching branch restarts the open screen.
 10. **Reception (DEV-022):** `/reception` (`src/reception/Reception.tsx`) is the first real screen: a search box (mobile, number or name in any script); Register new patient with three kinds (with a name, unknown emergency, newborn: the mother is found by search or comes from her record's "Register her newborn"); the live duplicate warning (a red box listing candidates with reasons, an Open button each, and the "I checked" tick that the save needs); one patient's record (details, Edit details or Identify this patient, Register her newborn for women 12 and over); and, for `PATIENT_MERGE`, a "Same person as another record?" panel (pick the other record, give a reason, confirm) or Undo the merge. Errors are translated from the problem `code` (`patients.ts` → `problemText`). Focus moves to the heading of each view; errors take focus.
 11. **Guardians (DEV-023):** the registration form shows "Cannot decide for themselves" (with a required reason) and, for a child (by date of birth or age) or such a patient, a Guardian group: name, relation, mobile (empty = the mobile above when it is not the patient's own), how consent was given and the identity tick. For a newborn whose mother is an adult, "The mother as guardian" takes her consent. The record shows "Child: a guardian decides" / "Cannot decide for themselves", a warning when no guardian is linked, and a **Family and guardians** panel: each link with relation (or "Guardian of this person"), number, mobile and tags (Guardian, Can use the app for them, Consent not recorded), Open, Record consent and End this link (with a reason); "Link a family member or guardian" adds one (a registered patient found by search, or name and mobile; the guardian tick only for patients who need one). Edit details also changes capacity.
+12. **Doctor schedules (DEV-025):** `/schedules` (`src/schedules/Schedules.tsx`) for `SCHEDULE_READ` or `SCHEDULE_MANAGE`. **OPD sessions**: one day at the working branch (Previous day, Today, Next day, a date box; "All my branches" when the user has several): each session's time ("21:00–01:00 (next day)"), doctor, specialty, room, "18 slots of 10 min", tags On leave / Cancelled / Changed hours / Extra session with the reason, Show slots, Timetable and leave. Managers also get, for today and later, Cancel this session, Change hours for this day and Undo (each asks for a reason). **Doctors**: the list (inactive ones too for managers) and Add a doctor; a doctor's page shows details (Edit details), the **Weekly timetable** (New hours from a date, Stop from a date, Add a weekly session) and **Leave and one-day changes** for the next 90 days (Undo, Add leave for every branch or one, Add an extra session). Errors are translated from the problem `code` (`schedules.ts` → `scheduleProblem`).
 7. **Tokens:** kept in `sessionStorage` (gone when the tab closes, never in `localStorage`). Renewed in the background with the refresh token; if renewal fails or the token expires, the user goes back to the sign-in page with "Your session ended".
 8. **Sign out:** removes the tokens and calls Keycloak's logout with `id_token_hint` and `post_logout_redirect_uri=<origin>/`, so the Keycloak session also ends (important on shared reception PCs).
 9. **Languages:** English, मराठी, हिंदी. Saved in `localStorage` (`amracare.lang`), sets `<html lang>`, and is passed to Keycloak as `ui_locales`.
@@ -1026,6 +1078,8 @@ A child's record that merely carries the parent's phone is **not** shown; nor is
 | `src/branch.ts` | `pickBranch(userId, branches)` (saved one if still allowed, else the first), `saveBranch` |
 | `src/i18n.ts` | All staff-facing words in en / mr / hi; `t(key, lang)`, `LANGS`, `LANG_NAMES`, `savedLang`, `saveLang`. Add every new word in all three languages. |
 | `src/reception/Reception.tsx` | The Reception desk (10.1 points 10, 11): views `search`, `register`, `patient`, `edit`; components `PatientSearch` (debounced 300 ms), `PatientList`, `RegisterForm` (duplicate probe debounced 400 ms), `PatientView`, `MergePanel`, `EditForm`; DEV-023 `CapacityFields`, `GuardianFields`, `ConsentFields`, `KinSelect`, `FamilyPanel`, `LinkRow`, `AddLinkForm` |
+| `src/schedules/Schedules.tsx` | Doctor schedules (10.1 point 12): views `day`, `doctors`, `doctor`; `DayView`, `SessionRow`, `DoctorsView`, `DoctorView`, `EditDoctor`, `AddRule`, `RuleRow`, `AddLeave`, `AddExtra`, `ExceptionRow`, and the small `useLoad`, `Field`, `Select`, `MiniForm`, `BranchSelect` |
+| `src/schedules/schedules.ts` | `todayIst`, `addDays`, `longDate`, `shortDate`, `weekdayName`, `WEEKDAYS`, `hhmm`, `timeRange` (adds "(next day)"), `datePart`, `hoursError`, `datesError`, `toTime`, `optionalInt`, `scheduleProblem` |
 | `src/reception/patients.ts` | Form rules without React: `PatientForm`, `emptyForm`, `formFrom(detail)`, `validMobile`, `localMobile`, `splitAllergies`, `formError` (first missing thing, as an i18n key), `toNewPatient`, `toUpdate`, `duplicateCheckReady`, `ageText`, `sexText`, `reasonText`, `problemText`; DEV-023 `KINS`, `CONSENTS`, `ADULT_AGE`, `formAge`, `formNeedsGuardian`, `guardianFrom` |
 | `src/styles.css` | Design system (10.3) |
 | `src/api/client.ts` | `apiFetch` (used by the generated client): adds the token, `X-Facility-Id` and Idempotency-Key; `setAccessToken`, `setFacilityId`, `setApiBaseUrl`, `ApiProblem` (section 9e) |
@@ -1045,6 +1099,7 @@ Menu (an item shows if the user has **any** of its permissions; chosen so each r
 
 | Item | Path | Permissions |
 |---|---|---|
+| Doctor schedules | `/schedules` | `SCHEDULE_READ`, `SCHEDULE_MANAGE` |
 | Reception | `/reception` | `PATIENT_REGISTER`, `PATIENT_MERGE` (admins come here to merge duplicates; without `PATIENT_REGISTER` there is no Register button) |
 | OPD / Doctor | `/opd` | `CONSULT_WRITE`, `PRESCRIPTION_WRITE` |
 | Ward & nursing | `/ward` | `BED_MANAGE`, `VITALS_WRITE` |
@@ -1233,11 +1288,13 @@ Logs, journal and container logs are uploaded as `fresh-server-test-logs`. Diffe
 | `messaging.MessagingIT` | **Needs RabbitMQ too.** 30 events each handled once and the outbox fully completed; a stopped consumer catches up on 20 queued events with no repeats; a duplicate delivery is handled once; a failing message goes to the dead-letter queue and is handled after replay |
 | `numbering.NumberSeriesIT` | 100 parallel bills get exactly 1 to 100; a rolled-back bill gives its number back; new financial year restarts at 1; offline counter series; every `UserError` rule; another hospital can't use this hospital's series |
 | `patient.PatientNameKeyIT` | `amracare_name_key`: 12 name pairs (Devanagari ↔ English letters, usual spelling variants, word order) give the same key; different names stay apart; empty and odd input |
+| `opd.SessionCalendarTest` | DEV-025 rules without a database: weekly sessions and slots (18 of 10 min in 10:00–13:00), validity dates and a withdrawn rule, EC-16 night clinic ending the next day with 24 slots and nothing on its next day, leave at every branch or one (another doctor's leave changes nothing), cancel / change (hours, slots, room kept) / extra on their day only, leave beats a change, weekly overlap across branches, at the edge, across midnight and Sunday→Monday, not across ended dates |
+| `opd.SchedulesIT` | **DEV-025 done-when (leave and session changes reflected in slots)**, real HTTP: doctors (reception and nurse read, pharmacist cannot, reception cannot add, blank name 400, stale version, inactive hidden and refused a timetable); weekly sessions with slots seen by reception, no overlap at another branch, all branches or one, a one-branch admin refused the other branch, past dates refused, 1–31 days; EC-16 night clinic; new hours from a date keep earlier weeks, stop from a date; leave at both branches marks sessions on leave without slots and answers sessions affected, overlapping leave and extra sessions in leave refused, undo brings them back, leave at one branch; cancel, already changed, no session that day, undo, changed hours with 4 slots that day only, extra session at the other branch, overlap with changed hours refused, reception cannot cancel; audit rows |
 | `patient.GuardianLinksIT` | **DEV-023 done-when (EC-07, proxy access limited to linked people)**: a child carrying the mother's phone is flagged and hidden from the app; a guardian link without consent still hides it; consent needs the identity check; then the app shows the child as `GUARDIAN`, the mother's record shows the link turned round, `whoDecides` names the guardian; only the linked guardian's phone sees a child (not the phone on the record, not a family link, not anyone else); ending the link ends access and keeps history; guardian refused for an adult who decides, to a child, twice, to itself, without a person, consent on a family link; 18 today is adult, one day short a child; a patient who cannot decide needs a note, registers with a guardian, is hidden from her own phone until capacity returns, then the guardian loses access; newborn linked to the mother, consent then access; a child mother is family only; nurse reads but cannot link |
 | `patient.PatientRegistrationIT` | **DEV-022 done-when (EC-01 to EC-06)**, real HTTP: number from the branch series, cleaning (phone, locality, allergies); bad input (`name-required`, `birth-required`, `phone-invalid`, future birth date 400, no sex 400); permissions (nurse may search, not register; pharmacist may not register; patient token 401) and branch header (`branch-not-allowed`); EC-01 family of three on one phone found by phone, and listed with the hospital in `/api/patient/me`, another phone sees only itself; EC-02 Marathi and misspelt names flagged with reasons, refused without `confirmedNew`, different sex or far ages not flagged, registered after confirming; search in either script, word order, part of a name; merge by admin only, hidden from search, still openable, not into itself, unmerge, audit rows; EC-03 no phone; EC-04 unknown with temporary number, no phone taken, age required, two unknowns not duplicates, identified with `PUT`, stale version refused, `patient.identified` audited; EC-05 estimated birth year; EC-06 "Baby of", mother's phone as `PARENT`, unknown mother refused, named later; another hospital sees none |
 | `AppStartupIT` | Starts the whole app on PostgreSQL 18 and checks migrations and grants (6 tables visible to the app role) |
 
-Total today: 94 Java tests that run anywhere, plus 81 `*IT` tests that need Docker or outside services (75 a database, 4 of those also RabbitMQ; 2 Gotenberg; 4 Keycloak), plus 42 web unit tests, 23 browser tests run at two screen sizes (section 12.3), 41 mobile tests (12.4) and 12 end-to-end tests against the whole system (12.5). All run in CI (`./gradlew build` runs the backend and `keycloak-otp` projects).
+Total today: 101 Java tests that run anywhere, plus 87 `*IT` tests that need Docker or outside services (81 a database, 4 of those also RabbitMQ; 2 Gotenberg; 4 Keycloak), plus 48 web unit tests, 26 browser tests run at two screen sizes (section 12.3), 41 mobile tests (12.4) and 14 end-to-end tests against the whole system (12.5). All run in CI (`./gradlew build` runs the backend and `keycloak-otp` projects).
 
 **Where the `*IT` tests get their database and RabbitMQ** (`src/test/java/in/amracare/support/`):
 
@@ -1246,7 +1303,7 @@ Total today: 94 Java tests that run anywhere, plus 81 `*IT` tests that need Dock
 | `DatabaseIT` | Base class. PostgreSQL from `AMRACARE_TEST_JDBC_URL` if set (must have `db-init.sql` applied, and be fresh, because tests insert fixed rows), otherwise one shared `postgres:18` container. Subclasses carry `@EnabledIf("in.amracare.support.DatabaseIT#available")`, so they are skipped where neither exists. |
 | `RabbitIT` | Extends `DatabaseIT`. RabbitMQ from `AMRACARE_TEST_RABBIT_HOST` (5672, guest/guest) or a shared `rabbitmq:4-management` container; switches listeners and queue declaration on. Use `@EnabledIf("in.amracare.support.RabbitIT#available")`. |
 | `TestData` | Fixed hospitals A and B with branches; `ensureSeeded()` inserts them once per database as the owner. |
-| `TestTokens` | `@TestConfiguration` replacing Keycloak: bearer token `<user>.<role>` (e.g. `rita.reception`) for hospital A, branch A. Bearer tokens may not contain `:`. `<user>.patient` is a patient-app token with phone `+919800000002`, or, for a user `p` + ten digits (`p9800022001.patient`), that number. |
+| `TestTokens` | `@TestConfiguration` replacing Keycloak: bearer token `<user>.<role>` (e.g. `rita.reception`) for hospital A, branch A; a user named `two-…` (e.g. `two-ajay.admin`) has both of hospital A's branches (`FACILITY_A`, `FACILITY_A2`, "Second", DEV-025). Bearer tokens may not contain `:`. `<user>.patient` is a patient-app token with phone `+919800000002`, or, for a user `p` + ten digits (`p9800022001.patient`), that number. |
 
 `src/test/resources/application.properties` turns RabbitMQ listeners and queue declaration off for every test; `RabbitIT` turns them back on.
 
@@ -1262,6 +1319,7 @@ cd backend && AMRACARE_TEST_JDBC_URL=jdbc:postgresql://localhost:5432/amracare .
 Runs against a real PostgreSQL with a superuser in `PGUSER` (and `PGHOST`, `PGPORT`, `PGPASSWORD`). It creates the roles, applies every migration in version order, seeds two hospitals (`rls_seed.sql`) and checks:
 - each hospital sees only its own patients; no tenant set sees nothing; a cross-tenant insert is refused; the app cannot delete patients (`rls_check.sql`);
 - later tenant tables (`notification_message`, `idempotency_key`, `number_series_config`) are isolated too (`tenant_tables_check.sql`);
+- doctor schedules (DEV-025, `schedule_check.sql`): `doctor`, `schedule_rule`, `schedule_exception` are seen only by their hospital, the app role cannot delete a timetable row, and hospital B cannot add a doctor to hospital A;
 - guardian access (DEV-023, `guardian_check.sql`): a child's record carrying the parent's phone is not read by that phone; a consented, identity-checked guardian link's phone reads exactly that child, its hospital and its link, and cannot change the link; an unconsented guardian link and a family link open nothing;
 - the patient-app phone policies (DEV-022, `patient_phone_check.sql`): a verified number reads exactly its own records in both hospitals and both hospital rows, cannot update them, an empty number sees nothing, and it cannot insert;
 - audit rows land in a monthly partition; at least 4 partitions exist; `UPDATE`, `DELETE` and `TRUNCATE` on the audit tables are refused for the app **and** the owner; the app cannot read a partition directly; nothing is visible without a tenant (`audit_check.sql`).
@@ -1281,10 +1339,11 @@ PGHOST=/tmp PGPORT=5499 PGUSER=postgres backend/src/test/sql/run_rls_check.sh
 | File | Checks |
 |---|---|
 | `i18n.test.ts` | Every key has a word in en, mr and hi; mr and hi are in Devanagari (except the brand); the saved language defaults to English and ignores unknown values |
-| `menu.test.ts` | Menu by permission (reception, doctor, admin with Reception for merging, pharmacy, platform operations), order kept, unique paths, `screenFor` for allowed, refused and unknown paths |
+| `menu.test.ts` | Menu by permission (reception, doctor, admin with Reception for merging, Doctor schedules for readers and managers only, pharmacy, platform operations), order kept, unique paths, `screenFor` for allowed, refused and unknown paths |
 | `branch.test.ts` | First branch by default, choice kept per user, a branch the user lost is ignored |
 | `auth.test.ts` | `returnPath` never leaves the app (`https://…`, `//…`, `javascript:`, `/callback`); `displayName` |
 | `api/client.test.ts` | Token header, `ApiProblem`, Idempotency-Key, `X-Facility-Id` |
+| `schedules/schedules.test.ts` | India's date at 01:30 IST, calendar days across month and year ends, weekday and date names in English and Marathi, "21:00–01:00 (next day)", form checks (times, same times, minutes 3–120, dates), translated errors |
 | `reception/patients.test.ts` (DEV-023 part) | Age from birth date or age box (18 today is adult), who gets the guardian section (not unknown patients), the guardian sent with the registration (the mobile above used when empty), newborn mother as guardian only with consent and only when adult, capacity note, guardian mobile and identity tick checked, guardian errors translated |
 | `reception/patients.test.ts` | Mobile number spellings, first missing field, EC-03 no phone, EC-04 unknown (only sex and age sent), EC-05 age only, EC-06 mother needed, allergies cleaned, relation only with a phone, edit round trip (identify starts with an empty name), when the duplicate check runs, translated error texts |
 
@@ -1295,6 +1354,7 @@ PGHOST=/tmp PGPORT=5499 PGUSER=postgres backend/src/test/sql/run_rls_check.sh
 | `e2e/login.spec.ts` | Sign-in page passes axe in en, mr and hi and keeps the language; reception logs in (authorize has `client_id`, `code`, S256, `ui_locales`, `redirect_uri`), sees Home, Reception, Billing only, opens Billing (heading focused, `aria-current`), Back works, no token in `localStorage`; branch kept after reload; a deep link survives login and a refused screen says so; Marathi login → Hindi in the app; sign out calls Keycloak logout with `id_token_hint` and clears the tab; 401 → "session ended"; 503 → Try again works; first Tab reaches the skip link; every control ≥ 44 px |
 | `e2e/reception.spec.ts` (DEV-023 part) | EC-07: a child without a guardian flagged in search and on the record; linking the father (search, relation, consent, identity tick required) shows "Can use the app for them" and the exact request; the father's record shows "Guardian of this person"; no guardian tick for an adult who decides; registering a child shows the Guardian group, sends the guardian, consent recorded later, link ended with a reason; an adult marked as unable to decide needs a reason, then shows the tag and the warning. axe on the link form and the form with a guardian |
 | `e2e/reception.spec.ts` | Against `e2e/fake-patients.ts` (an in-memory `/api/patients`): EC-01 family by phone, estimated age shown, `X-Facility-Id` sent, record opens with focus on its heading, search kept; EC-02 Marathi spelling warns (region, reasons), save refused until ticked, Open goes to the match; confirmed registration sends the right body and an Idempotency-Key; EC-03/05 no phone and age only; EC-04 unknown then identified; EC-06 newborn from the mother's record; Marathi form passes axe; admin merges and undoes (no Register button). axe on results, record, warning and merged pages |
+| `e2e/schedules.spec.ts` | Against `e2e/fake-schedules.ts`: reception sees the day's three sessions (on leave with reason, night clinic "(next day)" with 24 slots), no change buttons, Show slots lists 18, Next day asks for one day with `X-Facility-Id`; an admin cancels a session (reason required, request body), adds a doctor, opens a doctor (focus on the heading), adds leave ("Sessions affected: 2") and a weekly night session (times sent as `HH:mm:00`); Marathi page passes axe. axe on the day, the doctor page |
 | `e2e/pwa.spec.ts` | In a normal (not private) Chromium profile: the service worker controls the page, `Page.getAppManifest` has no errors, **`Page.getInstallabilityErrors` is empty** (Chrome's own install check), icons 192 / 512 / maskable load; offline reload still opens the sign-in page with the offline notice; no `/api/` answer in any cache |
 | `e2e/a11y.ts` | `expectAccessible(page)`: axe-core with tags wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa, best-practice. Any violation fails. |
 
@@ -1330,7 +1390,7 @@ Not covered yet: running the app on an emulator end to end (Maestro, against sta
 | `SeedRunner` | With `amracare.seed.run=true`: seeds, then exits (0 or 1). Locally: `./gradlew bootRun --args='--amracare.seed.run=true --server.port=0'` |
 | `KeycloakAdmin` | Admin REST: master-realm token (`admin-cli`), find-or-create user with attributes, password and realm role |
 
-Since DEV-023 the seed also gives every child with a phone a guardian link (relation by the parent's sex, consent `SIGNED_FORM`, identity checked) to the adult who owns that number, in plain SQL that is safe to run again and works on older seeded databases. Since DEV-022 the seed writes the patient columns too: sex, birth date (for about one adult in seven only the age, stored as an estimated 1 January), phone relation (the first adult on a number `SELF`, other adults `SPOUSE`, children `PARENT`), preferred language, locality (by family) and the unknown flag (unknown patients get `TMP1` numbers). All seeded patients are registered at the main branch.
+Since DEV-025 the seed adds five demo doctors with a weekly timetable at both branches (`DemoHospital.DOCTORS`: general medicine, paediatrics, gynaecology, orthopaedics and a night clinic 21:00–01:00) and three days of leave for Dr. Sneha Kale starting a week after the seed day; skipped when the hospital already has doctors. Since DEV-023 the seed also gives every child with a phone a guardian link (relation by the parent's sex, consent `SIGNED_FORM`, identity checked) to the adult who owns that number, in plain SQL that is safe to run again and works on older seeded databases. Since DEV-022 the seed writes the patient columns too: sex, birth date (for about one adult in seven only the age, stored as an estimated 1 January), phone relation (the first adult on a number `SELF`, other adults `SPOUSE`, children `PARENT`), preferred language, locality (by family) and the unknown flag (unknown patients get `TMP1` numbers). All seeded patients are registered at the main branch.
 
 Tests: `SyntheticPeopleTest` (counts, same output for the same seed, valid phones, families never share across, minors always share an adult's phone, mix of communities, scripts, unknown patients, elders, allergies, made-up block only), `SeederIT` (300 patients, branches, unique MRNs starting `SSH1/…/000001`, Devanagari names, a second run adds nothing, another hospital sees none of them; refuses with real messaging).
 
@@ -1345,6 +1405,7 @@ Tests: `SyntheticPeopleTest` (counts, same output for the same seed, valid phone
 | `tests/staff.spec.ts` | Reception signs in through the real Keycloak (password, then the WhatsApp code read from `/api/test/messages`), sees Home, Reception, Billing, both seeded branches and its name; `/api/me` with the real token returns the demo hospital, role and branch names; sign out ends the Keycloak session (password asked again). Doctor sees Home and OPD only. Owner sees Reports, Audit log, Staff & roles. A wrong password never reaches the code step. A deep link (`/pharmacy`) survives the login. |
 | `tests/patient.spec.ts` | The patient app's login over HTTP exactly as `mobile/src/auth.ts` does it (PKCE, `in.amracare.patient:/callback`, `offline_access`, `ui_locales`): mobile number, WhatsApp code, 302 to the app with the state, code exchange, `/api/patient/me` (phone; every seeded record on the number as a profile with the demo hospital and an `SSH1` number, adults as `SELF`, children as `GUARDIAN` through the seed's links, DEV-022/023), a patient token refused at `/api/me`, refresh works, revoke ends it. A request without a code challenge is refused. |
 | `tests/reception.spec.ts` | DEV-022 and DEV-023 with the real backend and database: the seed's largest family found by its mobile (EC-01); a Marathi name registered, found again typed in English letters, and a misspelt second registration warned and refused (EC-02, with EC-05 age only); an unknown emergency patient gets a `TMP` number (EC-04); a child registered with her mother present, consent and identity check, shows "Can use the app for them" and no warning (EC-07). The tests share one sign-in (`describe` serial, `beforeAll`), because each number gets at most 5 login codes an hour and `staff.spec.ts` signs in as reception too. Staff sign-ins of the same user are serialised across workers with a lock directory (`env.ts` → `withPhoneLock`), so two logins never read each other's code |
+| `tests/schedules.spec.ts` | DEV-025 with the real backend and database: reception sees the demo timetable on next Monday (10:00–13:00 with 18 slots, the night clinic "(next day)") and Dr. Sneha Kale on leave on the seeded days; an admin adds a day's leave for Dr. Rahul Wankhade ("Sessions affected: 1") and the session shows on leave without slots at once |
 | `tests/seed.spec.ts` | The export: 5,000 people, 2 branches, the 7 staff logins, families sharing phones, minors, unknown patients, Devanagari names, made-up numbers only |
 
 Run locally: build the images (`PUSH=0 infra/scripts/build-images.sh localhost ci amracare.in` after `./gradlew bootJar :keycloak-otp:jar`), `cd qa/e2e && pnpm install`, then `infra/ci-env/run.sh all` (uses sudo once for `/etc/hosts`). Behind a proxy, unset `HTTPS_PROXY` for the browser.
@@ -1510,13 +1571,14 @@ Reception (`web/src/reception/`) is the model: rules in a plain `.ts` file with 
 | DEV-017 | CI test environment from the production images (`infra/ci-env`), synthetic demo hospital with 5,000 patients and demo logins (`devdata`), CI-only message endpoint, end-to-end tests (`qa/e2e`) that gate image publishing; web menu: each role sees only its own desks |
 | DEV-016 | Servers: Ansible (`bootstrap.yml`, `site.yml`, roles common, docker, wireguard, luks_keyholder, dbserver, appserver), production images and `images.yml`, server realm generator, LUKS2 database disk unlocked over WireGuard, pgBackRest local + off-site, restic, restore drill, Prometheus + alerts + Alertmanager + Grafana, Traefik TLS with security headers and CSP, fresh-server test in CI, runbook |
 | DEV-015 | Patient mobile app (Expo 58): Keycloak OTP login with PKCE and offline token, refresh token in Keychain / Keystore, profile picker, en / mr / hi, home placeholders; backend patient tokens (`PatientClaims`) and `GET /api/patient/me`, patient API description; mobile CI job; Android and iOS builds (`mobile-native.yml`) |
+| DEV-025 | Doctor schedules (section 9h): V10 (`doctor`, `schedule_rule`, `schedule_exception`), `opd` module (`SessionCalendar`, `Schedules`, `/api/doctors`, `/api/schedule-rules`, `/api/sessions`…), permissions `SCHEDULE_READ` and `SCHEDULE_MANAGE`; weekly timetable per branch, leave, one-day cancel / change / extra, sessions and slots worked out on every read (EC-16 night clinics); web Doctor schedules screen; seed doctors |
 | DEV-023 | Guardians and family links (section 9g): V9 (`patient_link`, `lacks_capacity`, phone policies narrowed to people who decide for themselves plus consented guardian links), `PatientLinks` and `/api/patients/{id}/links`, guardian and capacity at registration and edit, the newborn's mother linked; patient app shows children only to linked guardians (EC-07); Reception family and guardians panel; mobile "You are the guardian"; seed links children to the phone's owner |
 | DEV-022 | Patients (section 9f): V8 (`pg_trgm`, `amracare_name_key`, new columns, phone policies), `patient` module (`PatientRegistry`, `/api/patients`, `PatientRecords`), `WorkingBranch` (`X-Facility-Id` read and checked), `PATIENT_MERGE` for admins; registration with duplicate warning, search in English letters and Devanagari, unknown and newborn patients, age-only birth dates, identify, reversible merge (EC-01 to EC-06); `/api/patient/me` lists the family's records across hospitals; web Reception desk; mobile picker shows hospital and number; seed writes the new columns and both branches' series |
 | DEV-014 | Staff web shell: Keycloak login (code + PKCE, refresh, logout), menu from `/api/me` (now with branch names), branch switch, en / mr / hi, design system, installable app with offline start; unit, browser (axe) and Lighthouse checks |
 
 ### 16.2 Next, in order
 
-The OPD queue: DEV-025 doctor schedules, DEV-026 appointments, DEV-027 token queue with server-sent events. Each with end-to-end tests added to `qa/e2e`. DEV-020 (tenant onboarding) must set up the `mrn` and `mrn-temp` series for every branch.
+The OPD queue: DEV-026 appointments and waitlist (EC-14, EC-15; reception can cancel (delete) any appointment with a reason, kept in history), then DEV-027 token queue with server-sent events (EC-10 to EC-13, EC-16; reception can move the queue back or forward, jump to a token number and restart numbering from a chosen number, each audited). Each with end-to-end tests added to `qa/e2e`. DEV-020 (tenant onboarding) must set up the `mrn` and `mrn-temp` series for every branch.
 
 ### 16.3 Known gaps (each needs a task)
 
@@ -1530,6 +1592,8 @@ The OPD queue: DEV-025 doctor schedules, DEV-026 appointments, DEV-027 token que
 | Patient endpoints per profile | `/api/patient/me` lists every record on the verified number (DEV-022), but no patient endpoint reads a record yet | Each `/api/patient/**` endpoint that opens a record must check the id is one of `PatientRecords.forVerifiedPhone(phone)` (15.9) |
 | Merged records in other modules | Merging only marks the record; no module keeps patient ids yet | OPD, billing and others resolve ids with `PatientRegistry.survivor` and show the history of merged records too (9f) |
 | Name key covers Devanagari and English letters only | Urdu-script names are not matched across scripts | Add the script to `amracare_name_key` in a new migration if hospitals need it |
+| Doctors without staff logins | `doctor.user_id` is not filled yet, so a doctor's own "my sessions" view waits | Staff management (DEV-021) links each doctor to their login |
+| Leave and booked patients | Leave and changes say how many sessions they affect, but no one is told yet | Appointments (DEV-026) reschedule and message the patients once (EC-11) |
 | Guardian consent wording | The app records how consent was given, not the signed form or its text | Consent module and notice texts per language (DEV-045); scan of the signed form with documents |
 | Links and merges | Links stay on a merged record | Show links of merged records on the survivor (with `PatientRegistry.survivor`) when OPD starts using them |
 | Patient self-registration | Patients need an account made by reception | With the patient module |

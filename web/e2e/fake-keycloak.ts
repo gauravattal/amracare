@@ -13,7 +13,7 @@ export const BRANCH_RAJAPETH = { id: '0193b7a0-0000-7000-8000-0000000000f2', nam
 export const RECEPTION = {
   userId: 'rita', tenantId: '0193b7a0-0000-7000-8000-00000000000a',
   facilityIds: [BRANCH_MAIN.id, BRANCH_RAJAPETH.id], roles: ['reception'],
-  permissions: ['PATIENT_REGISTER', 'PATIENT_READ', 'QUEUE_MANAGE', 'PAYMENT_COLLECT'],
+  permissions: ['PATIENT_REGISTER', 'PATIENT_READ', 'QUEUE_MANAGE', 'SCHEDULE_READ', 'PAYMENT_COLLECT'],
   facilities: [BRANCH_MAIN, BRANCH_RAJAPETH],
 };
 export const PHARMACIST = {

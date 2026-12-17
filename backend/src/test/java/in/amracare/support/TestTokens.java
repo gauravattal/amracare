@@ -13,6 +13,7 @@ import java.util.Map;
 /**
  * Replaces Keycloak in tests: the bearer token is "<user>.<role>", e.g. "rita.reception" (bearer tokens may not contain ":"), for Hospital A, branch A.
  * "<user>.patient" is a patient-app token instead (azp amracare-patient, role patient, phone +919800000002, no hospital);
+ * a staff user whose name starts "two-" (e.g. "two-ajay.admin") works at both branches of hospital A (FACILITY_A, FACILITY_A2);
  * a user written "p" + ten digits (e.g. "p9800000077.patient") gets that number instead, for tests of records by phone.
  * Import it with @Import(TestTokens.class) in a @SpringBootTest.
  */
@@ -35,7 +36,9 @@ public class TestTokens {
                 .claims(c -> c.putAll(Map.of(
                     "azp", "amracare-web",
                     "tenant_id", TestData.TENANT_A.toString(),
-                    "facility_ids", List.of(TestData.FACILITY_A.toString()),
+                    "facility_ids", p[0].startsWith("two-")
+                        ? List.of(TestData.FACILITY_A.toString(), TestData.FACILITY_A2.toString())
+                        : List.of(TestData.FACILITY_A.toString()),
                     "realm_access", Map.of("roles", List.of(p[1])))))
                 .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(600))
                 .build();

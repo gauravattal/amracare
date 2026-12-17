@@ -11,6 +11,8 @@ public final class TestData {
     public static final UUID TENANT_B = UUID.fromString("0193b7a0-0000-7000-8000-00000000000b");
     public static final UUID FACILITY_A = UUID.fromString("0193b7a0-0000-7000-8000-0000000000f1");
     public static final UUID FACILITY_B = UUID.fromString("0193b7a0-0000-7000-8000-0000000000f2");
+    /** A second branch of Hospital A (DEV-025); tokens of users named "two-…" have both branches. */
+    public static final UUID FACILITY_A2 = UUID.fromString("0193b7a0-0000-7000-8000-0000000000f3");
     private static boolean done;
 
     private TestData() {}
@@ -24,8 +26,8 @@ public final class TestData {
         owner.sql("INSERT INTO tenant (id, name) VALUES (?, 'Hospital A'), (?, 'Clinic B') ON CONFLICT DO NOTHING").params(TENANT_A, TENANT_B).update();
         owner.sql("ALTER TABLE tenant FORCE ROW LEVEL SECURITY").update();
         owner.sql("ALTER TABLE facility NO FORCE ROW LEVEL SECURITY").update();
-        owner.sql("INSERT INTO facility (id, tenant_id, name) VALUES (?, ?, 'Main'), (?, ?, 'Main') ON CONFLICT DO NOTHING")
-            .params(FACILITY_A, TENANT_A, FACILITY_B, TENANT_B).update();
+        owner.sql("INSERT INTO facility (id, tenant_id, name) VALUES (?, ?, 'Main'), (?, ?, 'Main'), (?, ?, 'Second') ON CONFLICT DO NOTHING")
+            .params(FACILITY_A, TENANT_A, FACILITY_B, TENANT_B, FACILITY_A2, TENANT_A).update();
         owner.sql("ALTER TABLE facility FORCE ROW LEVEL SECURITY").update();
         done = true;
     }
