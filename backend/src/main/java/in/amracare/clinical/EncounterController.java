@@ -21,11 +21,13 @@ import java.util.UUID;
 class EncounterController {
     private final Encounters encounters;
     private final Prescriptions prescriptions;
+    private final PrescriptionDocuments rxDocuments;
     private final CurrentUserProvider users;
     private final WorkingBranch branch;
 
-    EncounterController(Encounters encounters, Prescriptions prescriptions, CurrentUserProvider users, WorkingBranch branch) {
-        this.encounters = encounters; this.prescriptions = prescriptions; this.users = users; this.branch = branch;
+    EncounterController(Encounters encounters, Prescriptions prescriptions, PrescriptionDocuments rxDocuments, CurrentUserProvider users,
+                        WorkingBranch branch) {
+        this.encounters = encounters; this.prescriptions = prescriptions; this.rxDocuments = rxDocuments; this.users = users; this.branch = branch;
     }
 
     private CurrentUser user() { return users.current().orElseThrow(() -> new TokenClaims.InvalidToken("no signed-in user")); }
@@ -71,6 +73,32 @@ class EncounterController {
     PrescriptionDtos.Prescription savePrescription(@PathVariable UUID id, @Valid @RequestBody PrescriptionDtos.SaveRx in) {
         return prescriptions.save(user(), id, in);
     }
+
+    // DEV-032 the prescription as a PDF, and links sent to the patient
+
+    @GetMapping(value = "/api/encounters/{id}/prescription/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    @Operation(operationId = "getPrescriptionPdf", summary = "A signed version (default: the one in force) as a PDF in a language (default: the patient's)")
+    org.springframework.http.ResponseEntity<byte[]> pdf(@PathVariable UUID id,
+            @io.swagger.v3.oas.annotations.Parameter(schema = @io.swagger.v3.oas.annotations.media.Schema(allowableValues = {"en", "mr", "hi"}))
+            @RequestParam(required = false) String lang, @RequestParam(required = false) Integer version) {
+        in.amracare.shared.Lang l = null;
+        if (lang != null) {
+            try { l = in.amracare.shared.Lang.of(lang); }
+            catch (IllegalArgumentException e) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "lang must be en, mr or hi"); }
+        }
+        var f = rxDocuments.pdf(user(), id, l, version);
+        return org.springframework.http.ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
+            .header("Content-Disposition", "inline; filename=\"" + f.filename() + "\"").header("Cache-Control", "no-store").body(f.pdf());
+    }
+
+    @PostMapping("/api/encounters/{id}/prescription/send")
+    @Idempotent
+    @Operation(operationId = "sendPrescription", summary = "Send the patient a new 30-day link to the prescription in force, in their language")
+    PrescriptionDtos.RxShare send(@PathVariable UUID id) { return rxDocuments.send(user(), id); }
+
+    @GetMapping("/api/encounters/{id}/prescription/shares")
+    @Operation(operationId = "listPrescriptionShares", summary = "Links to the prescription sent to the patient, newest first")
+    List<PrescriptionDtos.RxShare> shares(@PathVariable UUID id) { return rxDocuments.shares(user(), id); }
 
     @GetMapping("/api/encounters/unsigned")
     @Operation(operationId = "listUnsignedEncounters", summary = "Visits at the working branch whose note is not signed yet, oldest first (EC-21)")

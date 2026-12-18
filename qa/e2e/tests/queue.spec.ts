@@ -5,6 +5,7 @@
 // DEV-029: on the OPD / Doctor desk the doctor records vitals in °F and sees the flags.
 // DEV-030: the doctor starts the consultation, signs the visit note, and an amendment needs a reason.
 // DEV-031: the doctor prescribes from the seeded medicine list and signs; a change is a new version with a reason.
+// DEV-032: each signed version is sent to the patient automatically, and prints as a real PDF from Gotenberg.
 import { expect, test } from '@playwright/test';
 import { seed, signIn, staffToken, WEB } from './env';
 
@@ -152,4 +153,17 @@ test('the doctor runs a queue that updates live; another desk calling next shows
   await rx.getByLabel('Reason for the change (the pharmacy sees it)').fill('Shorter course');
   await rx.getByRole('button', { name: 'Sign new version' }).click();
   await expect(rx.locator('h4 .pill')).toHaveText('Signed, changed');
+
+  // DEV-032: both signed versions were sent to the patient (no app and no paid channel: the status says so)
+  await expect(rx.locator('.rx-shares li').filter({ hasText: 'version 2' })).toContainText('automatically', { timeout: 35_000 });
+  const pdf = page.waitForResponse((r) => r.url().includes('/prescription/pdf'));
+  const popup = page.waitForEvent('popup');
+  await rx.getByRole('button', { name: 'Print or save PDF' }).click();
+  const res = await pdf;
+  expect(res.status()).toBe(200);
+  expect(res.headers()['content-type']).toContain('application/pdf');
+  const body = await res.body();
+  expect(body.subarray(0, 5).toString()).toBe('%PDF-');
+  expect(body.length).toBeGreaterThan(10_000);
+  await (await popup).close();
 });

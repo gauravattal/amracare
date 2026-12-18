@@ -62,6 +62,7 @@ const words = {
   unread: { en: 'new', mr: 'नवीन', hi: 'नए' },
   noMessages: { en: 'No messages yet.', mr: 'अजून कोणतेही संदेश नाहीत.', hi: 'अभी कोई संदेश नहीं।' },
   markAllRead: { en: 'Mark all as read', mr: 'सर्व वाचले म्हणून खूण करा', hi: 'सभी को पढ़ा हुआ करें' },
+  openDocument: { en: 'Open the document', mr: 'कागदपत्र उघडा', hi: 'दस्तावेज़ खोलें' },
   back: { en: 'Back', mr: 'मागे', hi: 'वापस' },
   newMessage: { en: 'New', mr: 'नवीन', hi: 'नया' },
   messagesFailed: {

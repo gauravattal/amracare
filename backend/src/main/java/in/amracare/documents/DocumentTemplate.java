@@ -8,7 +8,7 @@ package in.amracare.documents;
  * Files: resources/documents/templates/{name}/v{version}.html, labels in resources/documents/labels/{name}_{lang}.properties
  */
 public enum DocumentTemplate {
-    PRESCRIPTION("prescription", 1, Paper.A5);
+    PRESCRIPTION("prescription", 2, Paper.A5);   // v1: PrescriptionData (DEV-012); v2: RxSheet (DEV-032)
 
     public final String templateName;
     public final int currentVersion;

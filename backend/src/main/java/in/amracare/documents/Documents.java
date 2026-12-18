@@ -10,7 +10,7 @@ import java.util.HexFormat;
  * The module's API: makes printable PDFs. It does not store them or check permissions; the calling module does both
  * (and audits who printed what). Rendering is CPU work in Gotenberg; call it outside database transactions.
  *
- *   RenderedDocument rx = documents.prescription(data, Lang.MR);
+ *   RenderedDocument rx = documents.prescription(sheet, Lang.MR);   // RxSheet, layout version 2
  */
 @Service
 public class Documents {
@@ -19,9 +19,14 @@ public class Documents {
 
     Documents(HtmlRenderer html, GotenbergClient gotenberg) { this.html = html; this.gotenberg = gotenberg; }
 
-    /** The prescription in the patient's language, current template version. */
+    /** The prescription in the patient's language, layout version 2 (DEV-032). */
+    public RenderedDocument prescription(RxSheet data, Lang lang) {
+        return render(DocumentTemplate.PRESCRIPTION, 2, lang, data);
+    }
+
+    /** The DEV-012 layout (version 1, morning–noon–night), kept for documents printed with it. */
     public RenderedDocument prescription(PrescriptionData data, Lang lang) {
-        return render(DocumentTemplate.PRESCRIPTION, DocumentTemplate.PRESCRIPTION.currentVersion, lang, data);
+        return render(DocumentTemplate.PRESCRIPTION, 1, lang, data);
     }
 
     /** Re-prints with a given template version, e.g. the one recorded when the document was first made. */

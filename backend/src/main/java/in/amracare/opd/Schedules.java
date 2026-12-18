@@ -436,6 +436,13 @@ public class Schedules {
         return m;
     }
 
+    /** DEV-032: a doctor's name, qualification and registration number for printed documents. No permission check. */
+    @Transactional(readOnly = true)
+    public Optional<Doctor> doctorCard(UUID tenantId, UUID doctorId) {
+        TenantScope.apply(jdbc, tenantId);
+        return jdbc.sql("SELECT * FROM doctor WHERE id = ?").param(doctorId).query((rs, n) -> doctor(rs)).optional();
+    }
+
     private Doctor doctor(UUID id) {
         return jdbc.sql("SELECT * FROM doctor WHERE id = ?").param(id).query((rs, n) -> doctor(rs)).optional()
             .orElseThrow(() -> new UserError("doctor-not-found", "That doctor was not found."));

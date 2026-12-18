@@ -92,7 +92,8 @@ class MessagingIT extends RabbitIT {
         await().atMost(Duration.ofSeconds(30)).until(() -> handled.size() == 30);
         assertThat(handled).containsAll(IntStream.rangeClosed(1, 30).boxed().toList());
         await().atMost(Duration.ofSeconds(10)).until(() ->
-            jdbc.sql("SELECT count(*) FROM event_publication WHERE completion_date IS NULL").query(Long.class).single() == 0);
+            // only this test's events: other tests' events may wait for services this test does not run (e.g. Gotenberg)
+            jdbc.sql("SELECT count(*) FROM event_publication WHERE completion_date IS NULL AND event_type LIKE '%TestHappened'").query(Long.class).single() == 0);
     }
 
     @Test void stoppedConsumerCatchesUpWithoutLossOrRepeats() {

@@ -75,7 +75,16 @@ export function doseLine(i: Pick<RxItem, 'dose' | 'doseUnit' | 'frequency' | 'du
   return parts.join(' · ');
 }
 
+const MESSAGE: Record<string, Key> = {
+  queued: 'msQueued', sent: 'msSent', delivered: 'msDelivered', read: 'msRead', failed: 'msFailed',
+  skipped_no_app: 'msNoApp', skipped_opt_out: 'msOptOut', skipped_throttled: 'msHeld',
+};
+/** DEV-032: a message's status in plain words; unknown statuses are shown as they are. */
+export const messageStatusText = (status: string | undefined, lang: Lang): string =>
+  status == null ? '' : MESSAGE[status] ? t(MESSAGE[status], lang) : status;
+
 const CODES: Record<string, Key> = {
+  'no-phone': 'errNoPhone', 'prescription-not-signed': 'errRxNotSigned', 'prescription-not-found': 'rxNone',
   'override-required': 'errOverrideRequired', 'prescription-changed': 'errRxChanged', 'reason-required': 'errReasonRequired',
   'amend-must-sign': 'errRxMustSign', 'prescription-unchanged': 'errNoteUnchanged', 'drug-inactive': 'errDrugInactive',
   'drug-not-found': 'errDrugNotFound', 'drug-exists': 'errDrugExists', 'drug-changed': 'errDrugChanged',

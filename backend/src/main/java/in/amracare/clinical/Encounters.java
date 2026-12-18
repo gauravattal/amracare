@@ -174,6 +174,11 @@ public class Encounters {
     record Head(UUID id, UUID patientId, UUID tokenId, String sessionKey, UUID facilityId, String doctorName,
                         Instant careStartedAt, String startedBy) {}
 
+    /** DEV-032: the text of the visit's note in force (newest signed version), for the printed prescription. */
+    Optional<NoteText> signedNote(UUID encounterId) {
+        return versions(encounterId).stream().filter(v -> v.status() == NoteStatus.SIGNED).findFirst().map(NoteVersion::text);
+    }
+
     /** The visit's fixed facts; the caller has applied the tenant scope. */
     Head head(UUID id) {
         return jdbc.sql("SELECT * FROM encounter WHERE id = ?").param(id).query((rs, n) -> new Head(rs.getObject("id", UUID.class),

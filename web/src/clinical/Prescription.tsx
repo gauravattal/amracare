@@ -5,16 +5,16 @@
 // ingredient twice or already being taken (EC-20) are warnings. A signed prescription is shown locked; a change is a
 // new signed version with a reason, and the pharmacy is told to check again (EC-19).
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { ApiProblem } from '../api/client';
+import { ApiProblem, apiBlob } from '../api/client';
 import {
-  checkPrescription, getPrescription, savePrescription, searchDrugs,
-  type Drug, type Prescription, type RxCheckResult, type RxItem,
+  checkPrescription, getPrescription, listPrescriptionShares, savePrescription, searchDrugs, sendPrescription,
+  type Drug, type Prescription, type RxCheckResult, type RxItem, type RxShare,
 } from '../api/generated/amracare';
 import { fill } from '../appointments/appointments';
-import { t, type Key, type Lang } from '../i18n';
+import { LANG_NAMES, LANGS, t, type Key, type Lang } from '../i18n';
 import { whenText } from './notes';
 import {
-  doseLine, FREQUENCIES, freqText, isStop, issueText, lineError, linesFrom, newLine, rxProblem, TIMINGS, timingText,
+  doseLine, FREQUENCIES, messageStatusText, freqText, isStop, issueText, lineError, linesFrom, newLine, rxProblem, TIMINGS, timingText,
   toInputs, unitText, unresolved, type RxLine,
 } from './rx';
 
@@ -90,6 +90,7 @@ export function RxPanel({ lang, encounterId, canWrite }: { lang: Lang; encounter
       {!editing ? (
         <>
           {rx ? <RxTable lang={lang} items={(rx.signed ?? rx.current).items} /> : <p className="muted">{t('rxNone', lang)}</p>}
+          {rx?.signed && <RxShareBar key={rx.signed.version} lang={lang} encounterId={encounterId} version={rx.signed.version} canSend={canWrite} />}
           {canWrite && (
             <div className="actions">
               <button type="button" className="btn" onClick={() => { setEditing(true); setError(null); if (!rx) setLines([]); }}>
@@ -233,3 +234,78 @@ function DrugPicker({ lang, onPick }: { lang: Lang; onPick: (d: Drug) => void })
     </div>
   );
 }
+
+/** DEV-032: print the signed prescription as a PDF in any language; what was sent to the patient; send again. */
+function RxShareBar({ lang, encounterId, version, canSend }: { lang: Lang; encounterId: string; version: number; canSend: boolean }) {
+  const [pdfLang, setPdfLang] = useState<Lang | ''>('');
+  const [shares, setShares] = useState<RxShare[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const id = useId();
+  const load = useCallback(() => listPrescriptionShares(encounterId).then((r) => { const x = r.data as RxShare[]; setShares(x); return x; })
+    .catch(() => { setShares((old) => old ?? []); return [] as RxShare[]; }), [encounterId]);
+  useEffect(() => {
+    // the automatic send happens after signing, once the PDF is made: look every 3 s for up to 30 s until it is listed
+    let tries = 0;
+    let h: ReturnType<typeof setTimeout> | undefined;
+    const look = () => void load().then((x) => {
+      if (!x.some((s) => s.sentBy === 'system' && s.version === version) && ++tries < 10) h = setTimeout(look, 3000);
+    });
+    look();
+    return () => clearTimeout(h);
+  }, [load, version]);
+
+  const openPdf = async () => {
+    setError(null); setNote(t('rxPdfOpening', lang));
+    const tab = window.open('', '_blank');   // opened now, while the click still counts, so browsers do not block it
+    try {
+      const q = pdfLang ? `?lang=${pdfLang}` : '';
+      const blob = await apiBlob(`/api/encounters/${encounterId}/prescription/pdf${q}`);
+      const url = URL.createObjectURL(blob);
+      if (tab) tab.location.href = url;
+      else { const a = document.createElement('a'); a.href = url; a.download = 'prescription.pdf'; a.click(); }
+      setNote(null);
+    } catch (e) { tab?.close(); setNote(null); setError(rxProblem(e, lang)); }
+  };
+  const sendAgain = async () => {
+    setBusy(true); setError(null); setNote(null);
+    try { await sendPrescription(encounterId); setNote(t('rxSentNow', lang)); void load(); }
+    catch (e) { setError(rxProblem(e, lang)); } finally { setBusy(false); }
+  };
+  return (
+    <div className="rx-share stack">
+      <div className="actions">
+        <div className="field inline">
+          <label htmlFor={`${id}-lang`}>{t('rxPdfLang', lang)}</label>
+          <select id={`${id}-lang`} value={pdfLang} onChange={(e) => setPdfLang(e.target.value as Lang | '')}>
+            <option value="">{t('rxPdfPatientLang', lang)}</option>
+            {LANGS.map((l) => <option key={l} value={l}>{LANG_NAMES[l]}</option>)}
+          </select>
+        </div>
+        <button type="button" className="btn" onClick={() => void openPdf()}>{t('rxPdf', lang)}</button>
+        {canSend && <button type="button" className="btn" disabled={busy} onClick={() => void sendAgain()}>{t('rxSendAgain', lang)}</button>}
+      </div>
+      {note && <p role="status" className="small muted">{note}</p>}
+      {error && <p role="alert" className="notice">{error}</p>}
+      {shares && (
+        <div className="small">
+          <strong>{t('rxShares', lang)}</strong>
+          {shares.length === 0 ? <p className="muted">{t('rxSharesNone', lang)}</p> : (
+            <ul className="rx-shares">
+              {shares.map((x, i) => (
+                <li key={i}>
+                  {fill(t('rxShareLine', lang), { when: whenText(x.sentAt, lang), v: x.version, lang: LANG_NAMES[x.language as Lang] ?? x.language,
+                    status: messageStatusText(x.messageStatus, lang) })}
+                  {x.sentBy === 'system' ? ` · ${t('rxShareAuto', lang)}` : ''}
+                  <span className="muted"> · {fill(t('rxLinkValid', lang), { until: whenText(x.expiresAt, lang) })}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+

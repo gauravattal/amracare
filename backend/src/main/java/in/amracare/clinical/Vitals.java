@@ -135,6 +135,15 @@ public class Vitals {
         return new TriageView(lineup.session(), lineup.queueVersion(), lines);
     }
 
+    /** DEV-032: the visit's newest reading (one linked to the token, or taken for the patient since a time). No permission check. */
+    Optional<Reading> latestForVisit(UUID tenantId, UUID tokenId, UUID patientId, Instant since) {
+        TenantScope.apply(jdbc, tenantId);
+        return jdbc.sql(SELECT + """
+                 WHERE v.voided_at IS NULL AND ((?::uuid IS NOT NULL AND v.queue_token_id = ?) OR (v.patient_id = ? AND v.recorded_at >= ?))
+                 ORDER BY v.recorded_at DESC LIMIT 1""")
+            .params(tokenId, tokenId, patientId, Timestamp.from(since)).query((rs, n) -> reading(rs)).optional();
+    }
+
     /** DEV-031: the newest weight taken for a patient since a time (not entered in error). No permission check. */
     record Weight(java.math.BigDecimal kg, Instant at) {}
     Optional<Weight> latestWeight(UUID tenantId, UUID patientId, Instant since) {

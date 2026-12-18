@@ -231,6 +231,38 @@
         "mr": "{{hospital}}: तुमचे डॉक्टर उपलब्ध नाहीत. {{date}} रोजी {{time}} पासून {{doctor}} यांच्या प्रतीक्षा यादीत तुमचे नाव आहे; वेळ मोकळी झाल्यावर आम्ही संदेश पाठवू.",
         "hi": "{{hospital}}: आपके डॉक्टर उपलब्ध नहीं हैं। {{date}} को {{time}} से {{doctor}} की प्रतीक्षा सूची में आपका नाम है; समय खाली होने पर हम संदेश भेजेंगे।"
       }
+    },
+    {
+      "code": "rx.ready",
+      "category": "service",
+      "whatsappName": "amracare_rx_ready",
+      "whatsappParams": [
+        "hospital",
+        "doctor",
+        "link"
+      ],
+      "smsDltTemplateId": "TBD-rx-ready",
+      "text": {
+        "en": "{{hospital}}: your prescription from {{doctor}} is ready. Open it here (works for 30 days): {{link}}",
+        "mr": "{{hospital}}: {{doctor}} यांनी दिलेले तुमचे प्रिस्क्रिप्शन तयार आहे. येथे उघडा (30 दिवस चालेल): {{link}}",
+        "hi": "{{hospital}}: {{doctor}} का दिया आपका पर्चा तैयार है। यहाँ खोलें (30 दिन तक चलेगा): {{link}}"
+      }
+    },
+    {
+      "code": "rx.updated",
+      "category": "service",
+      "whatsappName": "amracare_rx_updated",
+      "whatsappParams": [
+        "hospital",
+        "doctor",
+        "link"
+      ],
+      "smsDltTemplateId": "TBD-rx-updated",
+      "text": {
+        "en": "{{hospital}}: {{doctor}} has changed your prescription. Use only the new one (works for 30 days): {{link}}",
+        "mr": "{{hospital}}: {{doctor}} यांनी तुमचे प्रिस्क्रिप्शन बदलले आहे. फक्त नवीनच वापरा (30 दिवस चालेल): {{link}}",
+        "hi": "{{hospital}}: {{doctor}} ने आपका पर्चा बदल दिया है। सिर्फ़ नया इस्तेमाल करें (30 दिन तक चलेगा): {{link}}"
+      }
     }
   ]
 }

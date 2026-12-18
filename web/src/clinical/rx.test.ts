@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiProblem } from '../api/client';
-import { doseLine, issueText, lineError, linesFrom, newLine, rxProblem, splitList, toInputs, unresolved } from './rx';
+import { doseLine, messageStatusText, issueText, lineError, linesFrom, newLine, rxProblem, splitList, toInputs, unresolved } from './rx';
 
 const amox = { id: 'd1', label: 'Amoxicillin 250 mg/5 ml syrup', doseUnit: 'ML' as const };
 
@@ -42,5 +42,12 @@ describe('prescription editor rules', () => {
     expect(doseLine({ dose: 1, doseUnit: 'TABLET', frequency: 'OD', timing: 'ANY' }, 'en')).toBe('1 tablet(s) · Once a day (OD) · Until told to stop');
     expect(rxProblem(new ApiProblem(422, { code: 'override-required' }), 'en')).toMatch(/reason/);
     expect(splitList('a, b ,,c;d')).toEqual(['a', 'b', 'c', 'd']);
+  });
+  it('says what happened to a message', () => {
+    expect(messageStatusText('skipped_no_app', 'en')).toMatch(/no app/);
+    expect(messageStatusText('delivered', 'mr')).toMatch(/[\u0900-\u097F]/);
+    expect(messageStatusText('something_new', 'en')).toBe('something_new');
+    expect(messageStatusText(undefined, 'en')).toBe('');
+    expect(rxProblem(new ApiProblem(422, { code: 'no-phone' }), 'en')).toMatch(/no mobile number/);
   });
 });

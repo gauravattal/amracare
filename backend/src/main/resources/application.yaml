@@ -30,6 +30,8 @@ amracare.notifications:
   push.provider: fake                             # fake | expo (DEV-026A phone notifications to the patient app)
 amracare.documents:
   timeout-seconds: 30                             # Gotenberg answer time for one document
+amracare.links:
+  public-url: http://localhost:5173               # DEV-032: start of links in messages (prod: AMRACARE_PUBLIC_URL)
 amracare.messaging:
   declare: true                                   # declare exchanges and queues on startup
   outbox-retry: PT1M                              # how often incomplete events are re-sent

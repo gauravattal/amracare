@@ -808,6 +808,28 @@ const words = {
   formCREAM: { en: 'Cream', mr: 'क्रीम', hi: 'क्रीम' },
   formSACHET: { en: 'Sachet', mr: 'पाकीट', hi: 'पाउच' },
   formOTHER: { en: 'Other', mr: 'इतर', hi: 'अन्य' },
+  // DEV-032 prescription PDF and links to the patient
+  rxPdf: { en: 'Print or save PDF', mr: 'प्रिंट किंवा PDF', hi: 'प्रिंट या PDF' },
+  rxPdfLang: { en: 'PDF language', mr: 'PDF ची भाषा', hi: 'PDF की भाषा' },
+  rxPdfPatientLang: { en: 'Patient’s language', mr: 'रुग्णाची भाषा', hi: 'मरीज़ की भाषा' },
+  rxPdfOpening: { en: 'Making the PDF…', mr: 'PDF तयार होत आहे…', hi: 'PDF बन रही है…' },
+  rxSendAgain: { en: 'Send to patient again', mr: 'रुग्णाला पुन्हा पाठवा', hi: 'मरीज़ को फिर भेजें' },
+  rxSentNow: { en: 'Sent. The patient gets a link in the AmraCare app, or by SMS or WhatsApp if the hospital chose that.', mr: 'पाठवले. रुग्णाला AmraCare ॲपमध्ये लिंक मिळेल, किंवा रुग्णालयाने निवडले असल्यास SMS किंवा WhatsApp वर.', hi: 'भेज दिया। मरीज़ को AmraCare ऐप में लिंक मिलेगा, या अस्पताल ने चुना हो तो SMS या WhatsApp पर।' },
+  rxShares: { en: 'Sent to the patient', mr: 'रुग्णाला पाठवलेले', hi: 'मरीज़ को भेजा गया' },
+  rxSharesNone: { en: 'Not sent yet. It is sent automatically a few seconds after signing.', mr: 'अजून पाठवले नाही. सही केल्यानंतर काही सेकंदांत आपोआप पाठवले जाते.', hi: 'अभी नहीं भेजा। साइन करने के कुछ सेकंड बाद अपने-आप भेजा जाता है।' },
+  rxShareAuto: { en: 'automatically', mr: 'आपोआप', hi: 'अपने-आप' },
+  rxShareLine: { en: '{when} · version {v} · {lang} · {status}', mr: '{when} · आवृत्ती {v} · {lang} · {status}', hi: '{when} · संस्करण {v} · {lang} · {status}' },
+  rxLinkValid: { en: 'link works until {until}', mr: 'लिंक {until} पर्यंत चालेल', hi: 'लिंक {until} तक चलेगा' },
+  msQueued: { en: 'waiting to send', mr: 'पाठवायचे आहे', hi: 'भेजना बाकी' },
+  msSent: { en: 'sent', mr: 'पाठवले', hi: 'भेजा गया' },
+  msDelivered: { en: 'delivered', mr: 'पोहोचले', hi: 'पहुँच गया' },
+  msRead: { en: 'read', mr: 'वाचले', hi: 'पढ़ लिया' },
+  msFailed: { en: 'not delivered', mr: 'पोहोचले नाही', hi: 'नहीं पहुँचा' },
+  msNoApp: { en: 'not sent: no app, and the hospital sends no SMS or WhatsApp', mr: 'पाठवले नाही: ॲप नाही आणि रुग्णालय SMS किंवा WhatsApp पाठवत नाही', hi: 'नहीं भेजा: ऐप नहीं है और अस्पताल SMS या WhatsApp नहीं भेजता' },
+  msOptOut: { en: 'not sent: the patient turned messages off', mr: 'पाठवले नाही: रुग्णाने संदेश बंद केले', hi: 'नहीं भेजा: मरीज़ ने संदेश बंद किए' },
+  msHeld: { en: 'held back (too many messages)', mr: 'थांबवले (खूप संदेश)', hi: 'रोका गया (बहुत संदेश)' },
+  errNoPhone: { en: 'This patient has no mobile number. Print the prescription instead.', mr: 'या रुग्णाचा मोबाइल नंबर नाही. प्रिस्क्रिप्शन प्रिंट करा.', hi: 'इस मरीज़ का मोबाइल नंबर नहीं है। पर्चा प्रिंट करें।' },
+  errRxNotSigned: { en: 'The prescription is not signed yet.', mr: 'प्रिस्क्रिप्शनवर अजून सही झालेली नाही.', hi: 'पर्चे पर अभी साइन नहीं हुआ।' },
 } as const satisfies Record<string, Record<Lang, string>>;
 
 export type Key = keyof typeof words;

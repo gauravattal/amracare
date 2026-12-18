@@ -69,4 +69,10 @@ public final class PrescriptionDtos {
                                @Schema(description = "The newest signed version (the one in force)") RxVersion signed,
                                @Schema(description = "All versions, newest first") @NotNull List<RxVersion> versions,
                                @Schema(description = "Saving now needs a reason (it was signed)") @NotNull Boolean reasonNeeded) {}
+
+    /** DEV-032: a link to the prescription PDF sent to the patient. */
+    public record RxShare(@NotNull Integer version, @NotNull String language, @NotNull Instant sentAt,
+                          @Schema(description = "'system' for the automatic send after signing, else the staff member") @NotNull String sentBy,
+                          @NotNull Instant expiresAt,
+                          @Schema(description = "The message's status: queued, sent, delivered, read, failed, skipped_no_app…") String messageStatus) {}
 }

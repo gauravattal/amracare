@@ -1752,6 +1752,17 @@ export interface RxCheckResult {
   weightKg?: number;
 }
 
+export interface RxShare {
+  expiresAt: string;
+  language: string;
+  /** The message's status: queued, sent, delivered, read, failed, skipped_no_app… */
+  messageStatus?: string;
+  sentAt: string;
+  /** 'system' for the automatic send after signing, else the staff member */
+  sentBy: string;
+  version: number;
+}
+
 export interface SaveNote {
   /**
      * The newest version the screen showed (0 for none): someone else's save in between is refused
@@ -2059,6 +2070,20 @@ export type SearchDrugsParams = {
   includeInactive?: boolean;
   limit?: number;
 };
+
+export type GetPrescriptionPdfParams = {
+  lang?: GetPrescriptionPdfLang;
+  version?: number;
+};
+
+export type GetPrescriptionPdfLang = typeof GetPrescriptionPdfLang[keyof typeof GetPrescriptionPdfLang];
+
+
+export const GetPrescriptionPdfLang = {
+  en: 'en',
+  mr: 'mr',
+  hi: 'hi',
+} as const;
 
 export type SearchPatientsParams = {
   q: string;
@@ -3766,6 +3791,204 @@ export const checkPrescription = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('POST', rxCheckRequest, options?.headers)
+  }
+);}
+
+
+
+export type getPrescriptionPdfResponse200 = {
+  data: Blob
+  status: 200
+}
+
+export type getPrescriptionPdfResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getPrescriptionPdfResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getPrescriptionPdfResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getPrescriptionPdfResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getPrescriptionPdfResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getPrescriptionPdfResponseSuccess = (getPrescriptionPdfResponse200) & {
+  headers: Headers;
+};
+export type getPrescriptionPdfResponseError = (getPrescriptionPdfResponse400 | getPrescriptionPdfResponse401 | getPrescriptionPdfResponse403 | getPrescriptionPdfResponse422 | getPrescriptionPdfResponse500) & {
+  headers: Headers;
+};
+
+export type getPrescriptionPdfResponse = (getPrescriptionPdfResponseSuccess | getPrescriptionPdfResponseError)
+
+export const getGetPrescriptionPdfUrl = (id: string,
+    params?: GetPrescriptionPdfParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/encounters/${id}/prescription/pdf?${stringifiedParams}` : `/api/encounters/${id}/prescription/pdf`
+}
+
+/**
+ * @summary A signed version (default: the one in force) as a PDF in a language (default: the patient's)
+ */
+export const getPrescriptionPdf = async (id: string,
+    params?: GetPrescriptionPdfParams, options?: Parameters<typeof apiFetch>[1]): Promise<getPrescriptionPdfResponse> => {
+
+  return apiFetch<getPrescriptionPdfResponse>(getGetPrescriptionPdfUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type sendPrescriptionResponse200 = {
+  data: RxShare
+  status: 200
+}
+
+export type sendPrescriptionResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type sendPrescriptionResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type sendPrescriptionResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type sendPrescriptionResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type sendPrescriptionResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type sendPrescriptionResponseSuccess = (sendPrescriptionResponse200) & {
+  headers: Headers;
+};
+export type sendPrescriptionResponseError = (sendPrescriptionResponse400 | sendPrescriptionResponse401 | sendPrescriptionResponse403 | sendPrescriptionResponse422 | sendPrescriptionResponse500) & {
+  headers: Headers;
+};
+
+export type sendPrescriptionResponse = (sendPrescriptionResponseSuccess | sendPrescriptionResponseError)
+
+export const getSendPrescriptionUrl = (id: string,) => {
+
+
+
+
+  return `/api/encounters/${id}/prescription/send`
+}
+
+/**
+ * @summary Send the patient a new 30-day link to the prescription in force, in their language
+ */
+export const sendPrescription = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<sendPrescriptionResponse> => {
+
+  return apiFetch<sendPrescriptionResponse>(getSendPrescriptionUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type listPrescriptionSharesResponse200 = {
+  data: RxShare[]
+  status: 200
+}
+
+export type listPrescriptionSharesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listPrescriptionSharesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listPrescriptionSharesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listPrescriptionSharesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listPrescriptionSharesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listPrescriptionSharesResponseSuccess = (listPrescriptionSharesResponse200) & {
+  headers: Headers;
+};
+export type listPrescriptionSharesResponseError = (listPrescriptionSharesResponse400 | listPrescriptionSharesResponse401 | listPrescriptionSharesResponse403 | listPrescriptionSharesResponse422 | listPrescriptionSharesResponse500) & {
+  headers: Headers;
+};
+
+export type listPrescriptionSharesResponse = (listPrescriptionSharesResponseSuccess | listPrescriptionSharesResponseError)
+
+export const getListPrescriptionSharesUrl = (id: string,) => {
+
+
+
+
+  return `/api/encounters/${id}/prescription/shares`
+}
+
+/**
+ * @summary Links to the prescription sent to the patient, newest first
+ */
+export const listPrescriptionShares = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<listPrescriptionSharesResponse> => {
+
+  return apiFetch<listPrescriptionSharesResponse>(getListPrescriptionSharesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 
@@ -5493,6 +5716,69 @@ export const skipToken = async (id: string, options?: Parameters<typeof apiFetch
   {
     ...options,
     method: 'POST'
+
+
+  }
+);}
+
+
+
+export type openPrescriptionLinkResponse200 = {
+  data: Blob
+  status: 200
+}
+
+export type openPrescriptionLinkResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type openPrescriptionLinkResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type openPrescriptionLinkResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type openPrescriptionLinkResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type openPrescriptionLinkResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type openPrescriptionLinkResponseSuccess = (openPrescriptionLinkResponse200) & {
+  headers: Headers;
+};
+export type openPrescriptionLinkResponseError = (openPrescriptionLinkResponse400 | openPrescriptionLinkResponse401 | openPrescriptionLinkResponse403 | openPrescriptionLinkResponse422 | openPrescriptionLinkResponse500) & {
+  headers: Headers;
+};
+
+export type openPrescriptionLinkResponse = (openPrescriptionLinkResponseSuccess | openPrescriptionLinkResponseError)
+
+export const getOpenPrescriptionLinkUrl = (code: string,) => {
+
+
+
+
+  return `/api/rx/${code}`
+}
+
+/**
+ * @summary The prescription PDF for a link sent to the patient (30 days)
+ */
+export const openPrescriptionLink = async (code: string, options?: Parameters<typeof apiFetch>[1]): Promise<openPrescriptionLinkResponse> => {
+
+  return apiFetch<openPrescriptionLinkResponse>(getOpenPrescriptionLinkUrl(code),
+  {
+    ...options,
+    method: 'GET'
 
 
   }

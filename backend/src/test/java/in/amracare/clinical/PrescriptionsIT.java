@@ -49,6 +49,8 @@ class PrescriptionsIT extends DatabaseIT {
     }
 
     @LocalServerPort int port;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean(reset = org.springframework.test.context.bean.override.mockito.MockReset.NONE)
+    in.amracare.documents.Documents documents;   // DEV-032: no Gotenberg here; not reset, as the PDF step runs after each test method
     @Autowired TestClock.Settable clock;
     @Autowired NumberSeries numbers;
     final HttpClient http = HttpClient.newHttpClient();
@@ -68,6 +70,10 @@ class PrescriptionsIT extends DatabaseIT {
         clock.setIst(MON.atTime(10, 5));
         if (app == null) app = JdbcClient.create(new SingleConnectionDataSource(DatabaseIT.jdbcUrl(), "amracare_app", "amracare", true));
         app.sql("SELECT set_config('app.tenant_id', ?, false)").param(TestData.TENANT_A.toString()).query(String.class).single();
+        org.mockito.Mockito.when(documents.prescription(org.mockito.ArgumentMatchers.any(in.amracare.documents.RxSheet.class),
+                org.mockito.ArgumentMatchers.any(in.amracare.shared.Lang.class)))
+            .thenAnswer(i -> new in.amracare.documents.RenderedDocument("%PDF-stand-in".getBytes(), "prescription", 2,
+                ((in.amracare.shared.Lang) i.getArgument(1)).code(), "b".repeat(64)));
         var r = ok(send("POST", "/api/drugs/starter", "ajay.admin", null)).body();
         assertThat(r.get("added").asInt() + r.get("alreadyThere").asInt()).isEqualTo(41);
     }

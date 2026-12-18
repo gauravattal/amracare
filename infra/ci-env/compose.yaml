@@ -101,6 +101,7 @@ services:
       AMRACARE_ISSUER_URI: https://login.${DOMAIN}/realms/amracare
       AMRACARE_JWK_SET_URI: http://keycloak:8080/realms/amracare/protocol/openid-connect/certs
       AMRACARE_GOTENBERG_URL: http://gotenberg:3000
+      AMRACARE_PUBLIC_URL: https://app.${DOMAIN}
       AMRACARE_INTERNAL_SECRET: ci-internal-secret-0123456789
       AMRACARE_WA_API_VERSION: v23.0
       AMRACARE_WA_PHONE_NUMBER_ID: ci

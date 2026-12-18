@@ -73,6 +73,34 @@ test('EC-17: an allergy stop needs a reason before signing; EC-19: a change is a
     overrideReason: 'Had amoxicillin last year, no reaction' }, { drugId: 'd-dolo', dose: 1, frequency: 'SOS', durationDays: 3 }]);
 });
 
+test('DEV-032: the signed prescription prints as a PDF and can be sent to the patient again', async ({ page }) => {
+  const reg = await doctorDesk(page);
+  const rx = page.getByRole('region', { name: /^Prescription/ });
+  await rx.getByRole('button', { name: 'Write prescription' }).click();
+  await rx.getByLabel('Add medicine').fill('cet');
+  await rx.getByRole('button', { name: 'Cetirizine 10 mg tablet' }).click();
+  await rx.getByLabel('Dose (tablet(s))').fill('1');
+  await rx.getByRole('button', { name: 'Sign prescription' }).click();
+  await expect(rx.locator('h4 .pill')).toHaveText('Signed');
+  const sent = rx.locator('.rx-shares li');
+  await expect(sent).toHaveCount(1);
+  await expect(sent.first()).toContainText('version 1 · मराठी · not sent: no app, and the hospital sends no SMS or WhatsApp · automatically');
+
+  await rx.getByLabel('PDF language').selectOption('en');
+  const popup = page.waitForEvent('popup');
+  await rx.getByRole('button', { name: 'Print or save PDF' }).click();
+  await (await popup).waitForLoadState();
+  const pdfCall = reg.requests.find((r) => new URL(r.url()).pathname.endsWith('/prescription/pdf'))!;
+  expect(new URL(pdfCall.url()).searchParams.get('lang')).toBe('en');
+  expect(pdfCall.headers()['authorization']).toMatch(/^Bearer /);
+
+  await rx.getByRole('button', { name: 'Send to patient again' }).click();
+  await expect(rx.getByRole('status').filter({ hasText: 'Sent. The patient gets a link' })).toBeVisible();
+  await expect(sent).toHaveCount(2);
+  await expect(sent.first()).toContainText('waiting to send');
+  await expectAccessible(page, 'prescription sharing');
+});
+
 test('EC-20: the same ingredient twice is a warning that does not block a draft', async ({ page }) => {
   const reg = await doctorDesk(page);
   const rx = page.getByRole('region', { name: /^Prescription/ });

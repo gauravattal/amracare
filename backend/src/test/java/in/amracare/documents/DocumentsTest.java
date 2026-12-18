@@ -20,6 +20,7 @@ class DocumentsTest {
                 if (l != Lang.EN) assertThat(HtmlRenderer.labels(t, l).get("title")).containsPattern("[\\u0900-\\u097F]");
             }
             for (var timing : PrescriptionData.Timing.values()) assertThat(en).contains("timing." + timing);
+            for (String k : List.of("freq.OD", "freq.WEEKLY", "unit.ML", "form.SYRUP", "timing.ANY", "issue.DOSE_ABOVE_MAX")) assertThat(en).contains(k);
         }
     }
 
@@ -36,6 +37,27 @@ class DocumentsTest {
         for (String f : GotenbergClient.FONTS) Files.write(dir.resolve(f), GotenbergClient.font(f));
         for (Lang l : List.of(Lang.EN, Lang.HI))
             Files.writeString(dir.resolve("prescription-" + l.code() + ".html"), renderer.render(DocumentTemplate.PRESCRIPTION, 1, l, SamplePrescription.marathi()));
+    }
+
+    @Test void version2PrintsDoseFrequencyOverridesAndBothTimes() throws Exception {
+        String html = renderer.render(DocumentTemplate.PRESCRIPTION, 2, Lang.MR, SamplePrescription.marathiV2());
+        assertThat(html).contains("lang=\"mr\"", "साई क्लिनिक", "मुख्य रुग्णालय, राजापेठ, अमरावती", "MMC 2009/04/1234",
+            "आरव पाटील", "3 वर्षे", "पुरुष", "15-12-2026 10:05", "16-12-2026 09:40", "आवृत्ती 2", "ताप कमी झाला नाही",
+            "5 मिली", "दिवसातून दोनदा, जेवणानंतर", "फक्त गरज असल्यास", "झोपण्यापूर्वी", "थांबवायला सांगेपर्यंत", "7 दिवस",
+            "तरीही दिले: या औषध गटाची ॲलर्जी. कारण: मागील वर्षी कोणताही त्रास झाला नाही", "14.5 kg", "102.0 °F", "SpO₂",
+            "डॉ. राहुल वानखडे यांची इलेक्ट्रॉनिक सही", "RX-261215-3F9A2C", "ॲलर्जी: Penicillin", "5 दिवसांनी");
+        assertThat(html).doesNotContain("कधीही").as("ANY timing is not printed");
+        String en = renderer.render(DocumentTemplate.PRESCRIPTION, 2, Lang.EN, SamplePrescription.marathiV2());
+        assertThat(en).contains("Seen", "Version 2: this replaces the earlier prescription", "Twice a day, After food",
+            "Given despite: allergy to this group of medicines. Reason:", "Until told to stop", "3 yrs");
+        String baby = renderer.render(DocumentTemplate.PRESCRIPTION, 2, Lang.HI, new RxSheet("R", 1, null, java.time.LocalDateTime.of(2026, 1, 1, 9, 0),
+            java.time.LocalDateTime.of(2026, 1, 1, 9, 30), null, SamplePrescription.marathiV2().hospital(), SamplePrescription.marathiV2().doctor(),
+            new RxSheet.Patient("<b>Baby</b>", 8, true, "F", "T-1"), null, null, null, null, null, null, SamplePrescription.marathiV2().items()));
+        assertThat(baby).contains("8 महीने ~", "&lt;b&gt;Baby&lt;/b&gt;").doesNotContain("class=\"revised\"").doesNotContain("class=\"vitals\"");
+        Path dir = Path.of("build/preview");
+        Files.createDirectories(dir);
+        Files.writeString(dir.resolve("prescription-v2-mr.html"), html);
+        for (String f : GotenbergClient.FONTS) Files.write(dir.resolve(f), GotenbergClient.font(f));
     }
 
     @Test void patientTextIsEscaped() {

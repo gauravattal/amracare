@@ -19,6 +19,9 @@ export async function fakeRx(page: Page): Promise<FakeRx> {
     drug('d-cet', 'Cetirizine', 'TABLET', '10 mg', 'TABLET', ['cetirizine'], ['antihistamine'], { mgPerUnit: 10 }),
   ];
   const rx: Record<string, { id: string; versions: Record<string, unknown>[] }> = {};
+  const shares: Record<string, Record<string, unknown>[]> = {};
+  const share = (version: number, sentBy: string, messageStatus: string) => ({ version, language: 'mr', sentAt: new Date().toISOString(), sentBy,
+    expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(), messageStatus });
   const issuesFor = (items: Record<string, unknown>[]) => items.map((it, i) => {
     const d = drugs.find((x) => x.id === it.drugId)!;
     const issues: Record<string, unknown>[] = [];
@@ -63,6 +66,16 @@ export async function fakeRx(page: Page): Promise<FakeRx> {
       Object.assign(d, { active: b.active, version: d.version + 1, adultMaxMgDay: b.adultMaxMgDay });
       return route.fulfill({ json: d });
     }
+    const doc = path.match(/^\/api\/encounters\/([^/]+)\/prescription\/(pdf|send|shares)$/);
+    if (doc) {
+      const [, enc, what] = doc;
+      if (what === 'pdf') return route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.7 fake' });
+      if (what === 'shares') return route.fulfill({ json: shares[enc] ?? [] });
+      const v = (view(enc).signed as { version: number }).version;
+      const x = share(v, 'anjali', 'queued');
+      (shares[enc] ??= []).unshift(x);
+      return route.fulfill({ json: x });
+    }
     const m = path.match(/^\/api\/encounters\/([^/]+)\/prescription(\/check)?$/);
     if (m) {
       const enc = m[1];
@@ -84,6 +97,7 @@ export async function fakeRx(page: Page): Promise<FakeRx> {
           strength: found[i].d.strength, ingredients: found[i].d.ingredients, dose: it.dose, doseUnit: found[i].d.doseUnit, frequency: it.frequency,
           durationDays: it.durationDays, route: 'ORAL', timing: it.timing ?? 'ANY', instructions: it.instructions, issues: found[i].issues,
           overrideReason: found[i].issues.some((x) => x.severity === 'STOP') ? it.overrideReason : undefined })) });
+      if (b.sign) (shares[enc] ??= []).unshift(share(rx[enc].versions.length, 'system', 'skipped_no_app'));
       return route.fulfill({ json: view(enc) });
     }
     return route.fulfill({ status: 404, json: {} });

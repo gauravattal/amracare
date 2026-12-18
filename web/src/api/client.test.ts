@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiProblem, apiFetch, setAccessToken, setApiBaseUrl, setFacilityId } from './client';
+import { ApiProblem, apiBlob, apiFetch, setAccessToken, setApiBaseUrl, setFacilityId } from './client';
 import { getMe, type MeResponse } from './generated/amracare';
 
 const me: MeResponse = {
@@ -60,4 +60,19 @@ describe('generated API client', () => {
     const branch = (i: number) => new Headers(fetchMock.mock.calls[i][1]?.headers).get('X-Facility-Id');
     expect([branch(0), branch(1), branch(2)]).toEqual([null, 'f1', 'f2']);
   });
+
+  it('fetches a PDF with the token and branch, and turns an error answer into a problem', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(''));
+    vi.stubGlobal('fetch', fetchMock);
+    setAccessToken('tok'); setFacilityId('branch-1');
+    fetchMock.mockResolvedValueOnce(new Response('%PDF', { status: 200, headers: { 'Content-Type': 'application/pdf' } }));
+    const blob = await apiBlob('/api/encounters/e/prescription/pdf');
+    expect(await blob.text()).toBe('%PDF');
+    const h = new Headers(fetchMock.mock.calls.at(-1)![1]?.headers);
+    expect(h.get('Authorization')).toBe('Bearer tok');
+    expect(h.get('X-Facility-Id')).toBe('branch-1');
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ code: 'prescription-not-signed' }), { status: 422 }));
+    await expect(apiBlob('/x')).rejects.toBeInstanceOf(ApiProblem);
+  });
 });
+

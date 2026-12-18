@@ -231,3 +231,7 @@ li.attention { border-left: 4px solid #b91c1c; padding-left: 0.5rem; }
 .rx-table { width: 100%; border-collapse: collapse; }
 .rx-table th, .rx-table td { text-align: left; vertical-align: top; padding: 0.5rem; border-bottom: 1px solid var(--line); }
 .drug-form .rx-grid input { width: 100%; }
+
+/* DEV-032 prescription PDF and links */
+.rx-share { border-top: 1px dashed var(--line); padding-top: 0.5rem; }
+.rx-shares { margin: 0.25rem 0 0; padding-left: 1.1rem; display: grid; gap: 0.2rem; }

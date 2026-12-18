@@ -41,6 +41,21 @@ export async function apiFetch<T>(url: string, options: RequestInit = {}): Promi
   return { data: body, status: res.status, headers: res.headers } as T;
 }
 
+/** DEV-032: a binary answer (a PDF) with the same headers as apiFetch; error answers become ApiProblem. */
+export async function apiBlob(url: string): Promise<Blob> {
+  const headers = new Headers();
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+  if (facilityId) headers.set('X-Facility-Id', facilityId);
+  const res = await fetch(baseUrl + url, { headers });
+  if (!res.ok) {
+    const text = await res.text();
+    let body: Problem = {};
+    try { body = text ? JSON.parse(text) as Problem : {}; } catch { /* not JSON */ }
+    throw new ApiProblem(res.status, body);
+  }
+  return res.blob();
+}
+
 /**
  * DEV-027: reads a server-sent event stream with fetch, so the access token and branch go in headers (EventSource
  * cannot send them). Calls onEvent for every complete event; resolves when the server ends the stream; rejects on

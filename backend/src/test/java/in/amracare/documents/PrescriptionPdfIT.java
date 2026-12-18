@@ -52,11 +52,32 @@ class PrescriptionPdfIT {
 
     @Test void marathiPrescriptionMatchesTheApprovedSample() throws Exception {
         RenderedDocument doc = documents.prescription(SamplePrescription.marathi(), Lang.MR);
-        assertThat(doc.template()).isEqualTo("prescription");
         assertThat(doc.version()).isEqualTo(1);
+        matchesApproved(doc, "prescription-v1-mr");
+    }
+
+    /** DEV-032: layout version 2 (dose, how often, overrides, care and signing times, revision). */
+    @Test void marathiVersion2MatchesTheApprovedSample() throws Exception {
+        RenderedDocument doc = documents.prescription(SamplePrescription.marathiV2(), Lang.MR);
+        assertThat(doc.version()).isEqualTo(2);
+        matchesApproved(doc, "prescription-v2-mr");
+    }
+
+    @Test void englishAndHindiAlsoFitOnOnePage() throws Exception {
+        for (Lang l : new Lang[]{Lang.EN, Lang.HI}) {
+            for (RenderedDocument doc : java.util.List.of(documents.prescription(SamplePrescription.marathi(), l),
+                    documents.prescription(SamplePrescription.marathiV2(), l))) {
+                try (var pdf = Loader.loadPDF(doc.pdf())) { assertThat(pdf.getNumberOfPages()).as(l.code() + " v" + doc.version()).isEqualTo(1); }
+                Files.createDirectories(OUT);
+                Files.write(OUT.resolve("prescription-v" + doc.version() + "-" + l.code() + ".pdf"), doc.pdf());
+            }
+        }
+    }
+
+    void matchesApproved(RenderedDocument doc, String name) throws Exception {
+        assertThat(doc.template()).isEqualTo("prescription");
         assertThat(doc.language()).isEqualTo("mr");
         assertThat(doc.sha256()).hasSize(64);
-
         BufferedImage page;
         try (var pdf = Loader.loadPDF(doc.pdf())) {
             assertThat(pdf.getNumberOfPages()).as("one A5 page").isEqualTo(1);
@@ -66,11 +87,11 @@ class PrescriptionPdfIT {
             page = new PDFRenderer(pdf).renderImageWithDPI(0, 100, ImageType.RGB);
         }
         Files.createDirectories(OUT);
-        Files.write(OUT.resolve("prescription-v1-mr.pdf"), doc.pdf());
-        ImageIO.write(page, "png", OUT.resolve("prescription-v1-mr.png").toFile());
-
-        assertThat(APPROVED).as("No approved sample yet: check build/approval/prescription-v1-mr.png and copy it to " + APPROVED).exists();
-        BufferedImage approved = ImageIO.read(APPROVED.toFile());
+        Files.write(OUT.resolve(name + ".pdf"), doc.pdf());
+        ImageIO.write(page, "png", OUT.resolve(name + ".png").toFile());
+        Path approvedFile = APPROVED.resolveSibling(name + ".png");
+        assertThat(approvedFile).as("No approved sample yet: check build/approval/" + name + ".png and copy it to " + approvedFile).exists();
+        BufferedImage approved = ImageIO.read(approvedFile.toFile());
         assertThat(page.getWidth()).isEqualTo(approved.getWidth());
         assertThat(page.getHeight()).isEqualTo(approved.getHeight());
         long differ = 0, total = (long) page.getWidth() * page.getHeight();
@@ -79,15 +100,6 @@ class PrescriptionPdfIT {
                 if (channelGap(page.getRGB(x, y), approved.getRGB(x, y)) > 48) differ++;
         double share = differ * 100.0 / total;
         assertThat(share).as("percent of pixels that differ from the approved sample (see build/approval/)").isLessThan(0.5);
-    }
-
-    @Test void englishAndHindiAlsoFitOnOnePage() throws Exception {
-        for (Lang l : new Lang[]{Lang.EN, Lang.HI}) {
-            RenderedDocument doc = documents.prescription(SamplePrescription.marathi(), l);
-            try (var pdf = Loader.loadPDF(doc.pdf())) { assertThat(pdf.getNumberOfPages()).as(l.code()).isEqualTo(1); }
-            Files.createDirectories(OUT);
-            Files.write(OUT.resolve("prescription-v1-" + l.code() + ".pdf"), doc.pdf());
-        }
     }
 
     static int channelGap(int a, int b) {

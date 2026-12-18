@@ -4,7 +4,7 @@ import type { Profile } from '../api/generated/patient';
 import { SessionContext, type Session, type SessionState } from '../session';
 import * as api from '../api/generated/patient';
 import { HomeScreen } from './HomeScreen';
-import { MessagesScreen } from './MessagesScreen';
+import { firstLink, MessagesScreen } from './MessagesScreen';
 import { OfflineScreen } from './OfflineScreen';
 import { ProfilesScreen } from './ProfilesScreen';
 import { SignInScreen } from './SignInScreen';
@@ -145,6 +145,20 @@ describe('messages (DEV-026A)', () => {
     expect(api.markAllPatientMessagesRead).toHaveBeenCalled();
     expect(screen.queryAllByRole('button', { name: /^New,/ })).toHaveLength(0);
     expect(screen.queryByRole('button', { name: 'Mark all as read' })).toBeNull();
+  });
+  it('DEV-032: a message with a prescription link opens it in the browser', async () => {
+    const { Linking } = jest.requireActual('react-native') as typeof import('react-native');
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const rx = { ...msg('21', false), templateCode: 'rx.ready',
+      body: 'Shree Sai Hospital: your prescription from Dr. Kale is ready. Open it here (works for 30 days): https://app.example.in/api/rx/abc_DEF-123' };
+    (api.getPatientMessages as jest.Mock).mockResolvedValue(inbox([rx, msg('9', true)]));
+    await show(session({ kind: 'ready', me: me(), profile: self }), <MessagesScreen onBack={jest.fn()} />);
+    expect(await screen.findAllByRole('button', { name: 'Open the document' })).toHaveLength(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Open the document' }));
+    expect(open).toHaveBeenCalledWith('https://app.example.in/api/rx/abc_DEF-123');
+    expect(api.markPatientMessageRead).toHaveBeenCalledWith('21');
+    expect(firstLink('see https://x.test/a). ok')).toBe('https://x.test/a');
+    expect(firstLink('no link here')).toBeNull();
   });
   it('no messages, in Marathi', async () => {
     (api.getPatientMessages as jest.Mock).mockResolvedValue(inbox([]));

@@ -39,5 +39,6 @@ amracare.notifications:
     provider: expo                                # free; Android also needs Firebase credentials in the EAS build (handbook 10a)
     expo.access-token: ${AMRACARE_EXPO_PUSH_TOKEN:}   # only if "enhanced security" is turned on in the Expo project
 amracare.documents.gotenberg-url: ${AMRACARE_GOTENBERG_URL}        # internal only, e.g. http://gotenberg:3000
+amracare.links.public-url: ${AMRACARE_PUBLIC_URL}                    # DEV-032: start of links in messages to patients, e.g. https://app.example.in
 amracare.internal-secret: ${AMRACARE_INTERNAL_SECRET}   # shared with Keycloak's OTP extension
 springdoc.api-docs.enabled: false               # the API description is published from the repository, not from production

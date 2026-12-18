@@ -10,6 +10,7 @@
 #   DEV-029 vitals: values never change, only "entered in error"
 #   DEV-030 encounters and clinical notes: tenant-isolated; no UPDATE and no DELETE, so a signed note never changes
 #   DEV-031 medicine list (edited, never deleted) and prescriptions (insert-only): tenant-isolated
+#   DEV-032 prescription PDFs and links: insert-only; a link's code hash opens only that link and its document
 #   DEV-028 a waiting-room display link reads only its own display row
 #   DEV-027 the token queue is tenant-isolated, never deletes, and never repeats a number in a session
 #   DEV-026A the app inbox opens only to its own verified phone (read, mark read); the message setting is tenant-isolated
@@ -139,3 +140,17 @@ for t in prescription prescription_version prescription_item; do
   app -c "BEGIN; $A; DELETE FROM $t; COMMIT;" >/dev/null 2>&1 && fail "the app role could delete from $t"
 done
 echo "ok  drug and prescriptions tenant-isolated; drugs switched off, never deleted; prescriptions insert-only (DEV-031)"
+
+# DEV-032 prescription_document and prescription_link: tenant-isolated, insert-only; app.rx_code shows one link and its PDF
+H1=$(printf '1%.0s' $(seq 1 64)); H2=$(printf '2%.0s' $(seq 1 64))
+app -q -c "BEGIN; $A; INSERT INTO prescription_document (id, tenant_id, prescription_id, version, language, template, template_version, sha256, pdf, created_at, created_by) VALUES ('00000000-0000-7000-8000-00000000f101', '00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-00000000f002', 1, 'mr', 'prescription', 2, '$H1', '\\x25504446', now(), 'check'), ('00000000-0000-7000-8000-00000000f102', '00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-00000000f002', 1, 'en', 'prescription', 2, '$H1', '\\x25504446', now(), 'check'); INSERT INTO prescription_link (id, tenant_id, document_id, code_hash, expires_at, created_at, created_by) VALUES ('00000000-0000-7000-8000-00000000f103', '00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-00000000f101', '$H2', now() + interval '30 days', now(), 'check'); COMMIT;" >/dev/null
+lq() { app -At -c "BEGIN; $1; SELECT (SELECT count(*) FROM prescription_document) || '/' || (SELECT count(*) FROM prescription_link); COMMIT;" | grep -E '^[0-9]+/[0-9]+$'; }
+got="$(lq "$A") $(lq "SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'") $(lq "SET LOCAL app.rx_code='$H2'") $(lq "SET LOCAL app.rx_code='$H1'") $(lq "SELECT 'no setting'")"
+[ "$got" = "2/1 0/0 1/1 0/0 0/0" ] || fail "prescription document isolation: $got (want 2/1 0/0 1/1 0/0 0/0)"
+for t in prescription_document prescription_link; do
+  app -c "BEGIN; $A; UPDATE $t SET created_by = 'x'; COMMIT;" >/dev/null 2>&1 && fail "the app role could change $t"
+  app -c "BEGIN; $A; DELETE FROM $t; COMMIT;" >/dev/null 2>&1 && fail "the app role could delete from $t"
+done
+app -c "BEGIN; SET LOCAL app.rx_code='$H2'; INSERT INTO prescription_link (id, tenant_id, document_id, code_hash, expires_at, created_at, created_by) VALUES (gen_random_uuid(), '00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-00000000f101', '$H1', now(), now(), 'x'); COMMIT;" >/dev/null 2>&1 \
+  && fail "a link holder could add a link"
+echo "ok  prescription_document and prescription_link tenant-isolated, insert-only; a link code opens only its own PDF (DEV-032)"

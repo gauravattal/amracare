@@ -23,4 +23,14 @@ public class Facilities {
             .param(ids.toArray(UUID[]::new))
             .query((rs, n) -> new Facility(rs.getObject("id", UUID.class), rs.getString("name"))).list();
     }
+
+    /** DEV-032: the hospital's name, a branch's name and the city, for printed documents and messages. */
+    public record Header(String hospital, String branch, String city) {}
+
+    @Transactional(readOnly = true)
+    public Optional<Header> header(UUID tenantId, UUID facilityId) {
+        TenantScope.apply(jdbc, tenantId);
+        return jdbc.sql("SELECT t.name, f.name, t.city FROM facility f JOIN tenant t ON t.id = f.tenant_id WHERE f.id = ?").param(facilityId)
+            .query((rs, n) -> new Header(rs.getString(1), rs.getString(2), rs.getString(3))).optional();
+    }
 }

@@ -1,7 +1,8 @@
 // DEV-026A: messages from hospitals to the signed-in number (GET /api/patient/messages), newest first.
 // Opening the screen marks nothing; tapping a new message marks it read, and "Mark all as read" marks the rest.
+// DEV-032: a message with a link (a prescription PDF) gets an "Open the document" button, which opens it in the browser.
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { getPatientMessages, markAllPatientMessagesRead, markPatientMessageRead, type Message } from '../api/generated/patient';
 import { t, type Lang } from '../i18n';
 import { setAppBadge } from '../push';
@@ -10,6 +11,12 @@ import { colors, radius, space, TAP } from '../theme';
 import { Body, Busy, Button, Notice, Screen, Title } from '../ui';
 
 const LOCALE: Record<Lang, string> = { en: 'en-IN', mr: 'mr-IN', hi: 'hi-IN' };
+
+/** The first web link in a message, if any (DEV-032: prescription PDFs). */
+export function firstLink(body: string): string | null {
+  const m = body.match(/https?:\/\/[^\s]+/);
+  return m ? m[0].replace(/[).,]+$/, '') : null;
+}
 
 export function when(iso: string, lang: Lang): string {
   const d = new Date(iso);
@@ -70,9 +77,11 @@ export function MessagesScreen({ onBack }: { onBack(): void }) {
       {list !== null && list.length === 0 && <Body>{t('noMessages', lang)}</Body>}
       {unread > 0 && <Button kind="secondary" label={t('markAllRead', lang)} onPress={() => void readAll()} />}
       <View style={s.list}>
-        {(list ?? []).map((m) => (
+        {(list ?? []).map((m) => {
+          const link = firstLink(m.body);
+          return (
+          <View key={m.id} style={s.item}>
           <Pressable
-            key={m.id}
             accessibilityRole="button"
             accessibilityLabel={[m.readAt ? '' : t('newMessage', lang), m.hospital, when(m.createdAt, lang), m.body].filter(Boolean).join(', ')}
             onPress={() => void read(m)}
@@ -85,7 +94,10 @@ export function MessagesScreen({ onBack }: { onBack(): void }) {
             <Text style={s.when}>{when(m.createdAt, lang)}</Text>
             <Text style={s.body}>{m.body}</Text>
           </Pressable>
-        ))}
+          {link && <Button kind="secondary" label={t('openDocument', lang)} onPress={() => { void read(m); void Linking.openURL(link); }} />}
+          </View>
+          );
+        })}
       </View>
     </Screen>
   );
@@ -93,6 +105,7 @@ export function MessagesScreen({ onBack }: { onBack(): void }) {
 
 const s = StyleSheet.create({
   list: { gap: space.s },
+  item: { gap: space.xs },
   card: { minHeight: TAP, padding: space.m, backgroundColor: colors.card, borderRadius: radius, borderWidth: 1, borderColor: colors.line, gap: space.xs },
   unread: { borderLeftWidth: 4, borderLeftColor: colors.orange },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.s },

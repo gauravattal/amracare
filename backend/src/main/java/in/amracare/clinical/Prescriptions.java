@@ -220,7 +220,7 @@ public class Prescriptions {
 
     // ---------------------------------------------------------------- reading
 
-    private Optional<UUID> rxId(UUID encounterId) {
+    Optional<UUID> rxId(UUID encounterId) {
         return jdbc.sql("SELECT id FROM prescription WHERE encounter_id = ?").param(encounterId).query(UUID.class).optional();
     }
 
@@ -239,7 +239,7 @@ public class Prescriptions {
         return new Prescription(rxId, e.id(), e.patientId(), e.facilityId(), state, versions.getFirst(), signed, versions, signed != null);
     }
 
-    private List<RxVersion> versions(UUID rxId) {
+    List<RxVersion> versions(UUID rxId) {
         record V(UUID id, RxVersion v) {}
         List<V> vs = jdbc.sql("SELECT * FROM prescription_version WHERE prescription_id = ? ORDER BY version DESC").param(rxId)
             .query((rs, n) -> new V(rs.getObject("id", UUID.class), new RxVersion(rs.getInt("version"), RxStatus.valueOf(rs.getString("status")),
