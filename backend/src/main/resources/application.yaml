@@ -9,6 +9,9 @@ spring:
     locations: classpath:db/migration
     baseline-on-migrate: false
   threads.virtual.enabled: true
+  servlet.multipart:                              # DEV-033: lab result uploads (the service checks 10 MB and the file type)
+    max-file-size: 10MB
+    max-request-size: 11MB
   # DEV-010 reliable events. Outbox: Modulith writes event_publication rows (V5) in the publishing transaction.
   modulith.events:
     completion-mode: update                       # keep completed rows; an owner job prunes them

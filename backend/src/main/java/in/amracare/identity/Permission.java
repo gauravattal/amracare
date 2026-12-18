@@ -16,6 +16,12 @@ public enum Permission {
     SETTINGS_MANAGE,
     /** Add and change medicines in the hospital's list (DEV-031). */
     DRUG_MANAGE,
+    /** Order lab tests and investigations, cancel them, review results (DEV-033). */
+    LAB_ORDER,
+    /** Upload lab and investigation results (PDF or photo) for ordered tests (DEV-033). */
+    LAB_RESULT_UPLOAD,
+    /** Keep the hospital's list of lab tests and investigations (DEV-033). */
+    LAB_MANAGE,
     VITALS_WRITE, BED_MANAGE, DISCHARGE_SIGN,
     STOCK_READ, STOCK_ADJUST, DISPENSE,
     BILL_CREATE, PAYMENT_COLLECT, BILL_DISCOUNT, BILL_CANCEL,

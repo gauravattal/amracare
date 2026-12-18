@@ -235,3 +235,10 @@ li.attention { border-left: 4px solid #b91c1c; padding-left: 0.5rem; }
 /* DEV-032 prescription PDF and links */
 .rx-share { border-top: 1px dashed var(--line); padding-top: 0.5rem; }
 .rx-shares { margin: 0.25rem 0 0; padding-left: 1.1rem; display: grid; gap: 0.2rem; }
+
+/* DEV-033 investigations */
+.lab { display: grid; gap: 0.6rem; border-top: 1px solid var(--line); padding-top: 0.75rem; }
+.lab-order { display: grid; gap: 0.4rem; }
+.lab-review { margin-bottom: 1rem; }
+.lab-form, .lab-upload { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem; background: var(--card); }
+input[type="file"] { min-height: var(--tap); font: inherit; }

@@ -6,7 +6,7 @@ const menu = (page: Page) => page.getByRole('navigation', { name: 'Menu' }).getB
 
 test('reception: password + WhatsApp code, own desks, both branches, sign out', async ({ page }) => {
   await signIn(page, 'reception');
-  await expect(menu(page)).toHaveText(['Home', 'Reception', 'Appointments', 'OPD queue', 'Doctor schedules', 'Billing']);
+  await expect(menu(page)).toHaveText(['Home', 'Reception', 'Appointments', 'OPD queue', 'Doctor schedules', 'Lab & investigations', 'Billing']);
   await expect(page.getByLabel('Branch').locator('option')).toHaveText(seed().branches.map((b) => b.name).sort());
   await expect(page.getByText('Demo Reception')).toBeVisible();
 

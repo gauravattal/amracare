@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectAccessible } from './a11y';
 import { fakeClinical } from './fake-clinical';
 import { DOCTOR, fakeKeycloak } from './fake-keycloak';
+import { fakeLab } from './fake-lab';
 import { fakeNotes } from './fake-notes';
 import { fakeSchedules } from './fake-schedules';
 
@@ -13,6 +14,7 @@ async function open(page: Page) {
   await fakeSchedules(page);
   await fakeClinical(page);
   const reg = await fakeNotes(page);
+  await fakeLab(page);
   await page.goto('/opd');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('radio', { name: /10:00–13:00 · Dr. Anjali Deshmukh/ }).check();

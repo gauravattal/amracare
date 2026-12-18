@@ -58,6 +58,15 @@ public class ProblemHandler extends ResponseEntityExceptionHandler {
                 "This request must carry an Idempotency-Key header, so a double tap cannot save it twice.");
     }
 
+    /** DEV-033: an upload above spring.servlet.multipart limits (lab results: 10 MB). */
+    @Override
+    protected org.springframework.http.ResponseEntity<Object> handleMaxUploadSizeExceededException(
+            org.springframework.web.multipart.MaxUploadSizeExceededException ex, org.springframework.http.HttpHeaders headers,
+            org.springframework.http.HttpStatusCode status, org.springframework.web.context.request.WebRequest request) {
+        return org.springframework.http.ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)
+            .body(problem(HttpStatus.CONTENT_TOO_LARGE, "too-large", "Too large", "The file is larger than 10 MB."));
+    }
+
     @ExceptionHandler(UserError.class)
     @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
     ProblemDetail userError(UserError e) {

@@ -6,6 +6,7 @@
 // DEV-030: the doctor starts the consultation, signs the visit note, and an amendment needs a reason.
 // DEV-031: the doctor prescribes from the seeded medicine list and signs; a change is a new version with a reason.
 // DEV-032: each signed version is sent to the patient automatically, and prints as a real PDF from Gotenberg.
+// DEV-033: the doctor orders a CBC; a result is uploaded (multipart, through Traefik); the desk shows it and the doctor reviews it.
 import { expect, test } from '@playwright/test';
 import { seed, signIn, staffToken, WEB } from './env';
 
@@ -170,4 +171,27 @@ test('the doctor runs a queue that updates live; another desk calling next shows
   expect(body.subarray(0, 5).toString()).toBe('%PDF-');
   expect(body.length).toBeGreaterThan(10_000);
   await (await popup).close();
+
+  // DEV-033: order → result → the visit's record
+  const lab = desk.getByRole('region', { name: 'Investigations' });
+  await lab.getByRole('button', { name: 'Order tests' }).click();
+  await lab.getByLabel('Add a test').fill('cbc');
+  await lab.getByRole('button', { name: 'Complete blood count (CBC) (CBC)' }).click();
+  const ordered = page.waitForResponse((r) => r.url().endsWith('/lab-orders') && r.request().method() === 'POST');
+  await lab.getByRole('button', { name: 'Order tests' }).click();
+  const order = await (await ordered).json();
+  expect(order.items[0].status).toBe('ORDERED');
+  await expect(lab.getByRole('listitem').filter({ hasText: 'Complete blood count' })).toContainText('Waiting for result');
+  const auth = (await ordered).request().headers();
+  const uploaded = await page.request.post(`/api/lab-items/${order.items[0].id}/result?uploadId=e2e-${Date.now()}&summary=Hb%2011.2&abnormal=true`, {
+    headers: { authorization: auth['authorization'], 'x-facility-id': auth['x-facility-id'] ?? '' },
+    multipart: { file: { name: 'cbc.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') } },
+  });
+  expect(uploaded.status(), await uploaded.text()).toBe(200);
+  await page.reload();
+  await page.getByText(/^Results to review/).click();
+  const review = page.locator('details').filter({ has: page.getByText(/^Results to review/) }).locator('.results li').filter({ hasText: p1.fullName });
+  await expect(review).toContainText('Hb 11.2');
+  await review.getByRole('button', { name: /^Mark reviewed/ }).click();
+  await expect(review).toHaveCount(0);
 });

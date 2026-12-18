@@ -11,6 +11,7 @@
 #   DEV-030 encounters and clinical notes: tenant-isolated; no UPDATE and no DELETE, so a signed note never changes
 #   DEV-031 medicine list (edited, never deleted) and prescriptions (insert-only): tenant-isolated
 #   DEV-032 prescription PDFs and links: insert-only; a link's code hash opens only that link and its document
+#   DEV-033 lab tests, orders, results and reviews: tenant-isolated; results and reviews insert-only; no DELETE
 #   DEV-028 a waiting-room display link reads only its own display row
 #   DEV-027 the token queue is tenant-isolated, never deletes, and never repeats a number in a session
 #   DEV-026A the app inbox opens only to its own verified phone (read, mark read); the message setting is tenant-isolated
@@ -154,3 +155,20 @@ done
 app -c "BEGIN; SET LOCAL app.rx_code='$H2'; INSERT INTO prescription_link (id, tenant_id, document_id, code_hash, expires_at, created_at, created_by) VALUES (gen_random_uuid(), '00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-00000000f101', '$H1', now(), now(), 'x'); COMMIT;" >/dev/null 2>&1 \
   && fail "a link holder could add a link"
 echo "ok  prescription_document and prescription_link tenant-isolated, insert-only; a link code opens only its own PDF (DEV-032)"
+
+# DEV-033 lab_test, lab_order, lab_order_item, lab_result, lab_result_review
+E1='00000000-0000-7000-8000-00000000e001'; LT='00000000-0000-7000-8000-00000000a501'; LO='00000000-0000-7000-8000-00000000a502'; LI='00000000-0000-7000-8000-00000000a503'; LR='00000000-0000-7000-8000-00000000a504'
+app -q -c "BEGIN; $A; INSERT INTO lab_test (id, tenant_id, code, name, category, created_at, created_by) VALUES ('$LT', '00000000-0000-7000-8000-00000000000a', 'CBC', 'CBC', 'BLOOD', now(), 'check'); INSERT INTO lab_order (id, tenant_id, facility_id, encounter_id, patient_id, urgency, ordered_at, ordered_by, ordered_by_name) SELECT '$LO', tenant_id, facility_id, id, patient_id, 'ROUTINE', now(), 'check', 'Dr' FROM encounter WHERE id = '$E1'; INSERT INTO lab_order_item (id, tenant_id, order_id, test_id, test_name, category, status) VALUES ('$LI', '00000000-0000-7000-8000-00000000000a', '$LO', '$LT', 'CBC', 'BLOOD', 'RESULTED'); INSERT INTO lab_result (id, tenant_id, order_item_id, patient_id, upload_id, content_type, file, file_name, sha256, uploaded_at, uploaded_by, uploaded_by_name) SELECT '$LR', tenant_id, '$LI', patient_id, 'check-0001', 'application/pdf', '\\x25504446', 'r.pdf', '$H1', now(), 'check', 'C' FROM lab_order WHERE id = '$LO'; INSERT INTO lab_result_review (id, tenant_id, result_id, reviewed_at, reviewed_by, reviewed_by_name) VALUES (gen_random_uuid(), '00000000-0000-7000-8000-00000000000a', '$LR', now(), 'check', 'Dr'); COMMIT;" >/dev/null
+xq() { app -At -c "BEGIN; $1; SELECT (SELECT count(*) FROM lab_test) || '/' || (SELECT count(*) FROM lab_order) || '/' || (SELECT count(*) FROM lab_order_item) || '/' || (SELECT count(*) FROM lab_result) || '/' || (SELECT count(*) FROM lab_result_review); COMMIT;" | grep -E '^[0-9/]+$'; }
+got="$(xq "$A") $(xq "SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'")"
+[ "$got" = "1/1/1/1/1 0/0/0/0/0" ] || fail "lab isolation: $got (want 1/1/1/1/1 0/0/0/0/0)"
+for t in lab_test lab_order lab_order_item lab_result lab_result_review; do
+  app -c "BEGIN; $A; DELETE FROM $t; COMMIT;" >/dev/null 2>&1 && fail "the app role could delete from $t"
+done
+for t in lab_order lab_result lab_result_review; do
+  app -c "BEGIN; $A; UPDATE $t SET tenant_id = tenant_id; COMMIT;" >/dev/null 2>&1 && fail "the app role could change $t"
+done
+app -c "BEGIN; $A; UPDATE lab_test SET code = 'X'; COMMIT;" >/dev/null 2>&1 && fail "a lab test's code could be changed"
+app -c "BEGIN; $A; UPDATE lab_order_item SET test_name = 'X'; COMMIT;" >/dev/null 2>&1 && fail "an ordered test's name could be changed"
+app -q -c "BEGIN; $A; UPDATE lab_test SET active = false, version = version + 1; COMMIT;" >/dev/null 2>&1 || fail "a lab test could not be switched off"
+echo "ok  lab tests, orders, results and reviews tenant-isolated; results and reviews insert-only; no DELETE (DEV-033)"

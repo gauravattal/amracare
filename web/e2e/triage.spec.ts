@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectAccessible } from './a11y';
 import { fakeClinical } from './fake-clinical';
 import { DOCTOR, fakeKeycloak, NURSE } from './fake-keycloak';
+import { fakeLab } from './fake-lab';
 import { fakeNotes } from './fake-notes';
 import { fakeSchedules } from './fake-schedules';
 
@@ -13,6 +14,7 @@ async function open(page: Page, user: typeof NURSE, path: string) {
   await fakeSchedules(page);
   const reg = await fakeClinical(page);
   await fakeNotes(page);
+  await fakeLab(page);
   await page.goto(path);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('radio', { name: /10:00–13:00 · Dr. Anjali Deshmukh/ }).check();
@@ -21,7 +23,7 @@ async function open(page: Page, user: typeof NURSE, path: string) {
 
 test('the nurse records vitals in °F; the server gets °C; flags show at once; a wrong reading is marked in error', async ({ page }) => {
   const reg = await open(page, NURSE, '/triage');
-  await expect(page.getByRole('navigation', { name: 'Menu' }).getByRole('link')).toHaveText(['Home', 'Triage (vitals)', 'Doctor schedules', 'Ward & nursing']);
+  await expect(page.getByRole('navigation', { name: 'Menu' }).getByRole('link')).toHaveText(['Home', 'Triage (vitals)', 'Doctor schedules', 'Ward & nursing', 'Lab & investigations']);
   const list = page.getByRole('list', { name: 'Waiting' });
   const vandana = list.getByRole('listitem').filter({ hasText: 'Vandana Gulhane' });
   await expect(vandana).toContainText('54 y, Female (about)');

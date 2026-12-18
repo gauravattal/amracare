@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectAccessible } from './a11y';
 import { fakeClinical } from './fake-clinical';
 import { DOCTOR, fakeKeycloak, PHARMACIST } from './fake-keycloak';
+import { fakeLab } from './fake-lab';
 import { fakeNotes } from './fake-notes';
 import { fakeRx } from './fake-rx';
 import { fakeSchedules } from './fake-schedules';
@@ -18,6 +19,7 @@ async function doctorDesk(page: Page) {
   await fakeSchedules(page);
   await fakeClinical(page);
   await fakeNotes(page);
+  await fakeLab(page);
   const reg = await fakeRx(page);
   await page.goto('/opd');
   await page.getByRole('button', { name: 'Sign in' }).click();

@@ -119,6 +119,14 @@ export interface CancelAppointment {
   tellPatient?: boolean;
 }
 
+export interface CancelLabItem {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+}
+
 export interface CancelToken {
   /**
      * @minLength 0
@@ -580,6 +588,179 @@ export interface JumpTo {
   version: number;
 }
 
+export type LabItemCategory = typeof LabItemCategory[keyof typeof LabItemCategory];
+
+
+export const LabItemCategory = {
+  BLOOD: 'BLOOD',
+  URINE: 'URINE',
+  STOOL: 'STOOL',
+  IMAGING: 'IMAGING',
+  CARDIAC: 'CARDIAC',
+  OTHER: 'OTHER',
+} as const;
+
+export type LabItemStatus = typeof LabItemStatus[keyof typeof LabItemStatus];
+
+
+export const LabItemStatus = {
+  ORDERED: 'ORDERED',
+  RESULTED: 'RESULTED',
+  CANCELLED: 'CANCELLED',
+} as const;
+
+export interface LabResult {
+  abnormal: boolean;
+  contentType: string;
+  correctionReason?: string;
+  fileName: string;
+  id: string;
+  reportedOn?: string;
+  reviewComment?: string;
+  reviewedAt?: string;
+  reviewedByName?: string;
+  size: number;
+  summary?: string;
+  supersedes?: string;
+  uploadedAt: string;
+  uploadedByName: string;
+}
+
+export interface LabItem {
+  cancelReason?: string;
+  cancelledAt?: string;
+  category: LabItemCategory;
+  /** Earlier uploads replaced by corrections, newest first */
+  earlier: LabResult[];
+  id: string;
+  /** The result in force (newest upload) */
+  result?: LabResult;
+  status: LabItemStatus;
+  testId: string;
+  testName: string;
+}
+
+export type LabOrderUrgency = typeof LabOrderUrgency[keyof typeof LabOrderUrgency];
+
+
+export const LabOrderUrgency = {
+  ROUTINE: 'ROUTINE',
+  URGENT: 'URGENT',
+} as const;
+
+export interface LabOrder {
+  encounterId: string;
+  id: string;
+  items: LabItem[];
+  note?: string;
+  orderedAt: string;
+  orderedByName: string;
+  patientId: string;
+  urgency: LabOrderUrgency;
+}
+
+export interface LabStarterResult {
+  added: number;
+  alreadyThere: number;
+}
+
+export type LabTestCategory = typeof LabTestCategory[keyof typeof LabTestCategory];
+
+
+export const LabTestCategory = {
+  BLOOD: 'BLOOD',
+  URINE: 'URINE',
+  STOOL: 'STOOL',
+  IMAGING: 'IMAGING',
+  CARDIAC: 'CARDIAC',
+  OTHER: 'OTHER',
+} as const;
+
+export interface LabTest {
+  active: boolean;
+  category: LabTestCategory;
+  code: string;
+  id: string;
+  name: string;
+  sample?: string;
+  version: number;
+}
+
+export type LabTestInputCategory = typeof LabTestInputCategory[keyof typeof LabTestInputCategory];
+
+
+export const LabTestInputCategory = {
+  BLOOD: 'BLOOD',
+  URINE: 'URINE',
+  STOOL: 'STOOL',
+  IMAGING: 'IMAGING',
+  CARDIAC: 'CARDIAC',
+  OTHER: 'OTHER',
+} as const;
+
+export interface LabTestInput {
+  /** When changing: false switches the test off (never deleted) */
+  active?: boolean;
+  category: LabTestInputCategory;
+  /**
+     * Short code, capitals, digits and dashes, e.g. CBC
+     * @minLength 1
+     * @pattern [A-Za-z0-9][A-Za-z0-9-]{0,19}
+     */
+  code: string;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  name: string;
+  /**
+     * @minLength 0
+     * @maxLength 60
+     */
+  sample?: string;
+  /** When changing: the version the screen showed */
+  version?: number;
+}
+
+export type LabWorkCategory = typeof LabWorkCategory[keyof typeof LabWorkCategory];
+
+
+export const LabWorkCategory = {
+  BLOOD: 'BLOOD',
+  URINE: 'URINE',
+  STOOL: 'STOOL',
+  IMAGING: 'IMAGING',
+  CARDIAC: 'CARDIAC',
+  OTHER: 'OTHER',
+} as const;
+
+export type LabWorkUrgency = typeof LabWorkUrgency[keyof typeof LabWorkUrgency];
+
+
+export const LabWorkUrgency = {
+  ROUTINE: 'ROUTINE',
+  URGENT: 'URGENT',
+} as const;
+
+export interface LabWork {
+  abnormal?: boolean;
+  category: LabWorkCategory;
+  encounterId: string;
+  itemId: string;
+  note?: string;
+  orderId: string;
+  orderedAt: string;
+  orderedByName: string;
+  patientId: string;
+  patientName: string;
+  patientNumber: string;
+  resultId?: string;
+  summary?: string;
+  testName: string;
+  uploadedAt?: string;
+  urgency: LabWorkUrgency;
+}
+
 export type TokenKind = typeof TokenKind[keyof typeof TokenKind];
 
 
@@ -840,6 +1021,28 @@ export interface NewDoctor {
      * @maxLength 80
      */
   specialty: string;
+}
+
+export type NewLabOrderUrgency = typeof NewLabOrderUrgency[keyof typeof NewLabOrderUrgency];
+
+
+export const NewLabOrderUrgency = {
+  ROUTINE: 'ROUTINE',
+  URGENT: 'URGENT',
+} as const;
+
+export interface NewLabOrder {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  note?: string;
+  /**
+     * @minItems 1
+     * @maxItems 20
+     */
+  testIds: string[];
+  urgency?: NewLabOrderUrgency;
 }
 
 export type NewLinkConsentMethod = typeof NewLinkConsentMethod[keyof typeof NewLinkConsentMethod];
@@ -1586,6 +1789,14 @@ export interface RestartNumbering {
   version: number;
 }
 
+export interface ReviewLabResult {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  comment?: string;
+}
+
 export interface Rule {
   current: boolean;
   doctorId: string;
@@ -2084,6 +2295,24 @@ export const GetPrescriptionPdfLang = {
   mr: 'mr',
   hi: 'hi',
 } as const;
+
+export type UploadLabResultParams = {
+  uploadId: string;
+  summary?: string;
+  abnormal?: boolean;
+  reportedOn?: string;
+  correctionReason?: string;
+};
+
+export type UploadLabResultBody = {
+  file: Blob | File;
+};
+
+export type SearchLabTestsParams = {
+  q?: string;
+  includeInactive?: boolean;
+  limit?: number;
+};
 
 export type SearchPatientsParams = {
   q: string;
@@ -3547,6 +3776,131 @@ export const getEncounter = async (id: string, options?: Parameters<typeof apiFe
 
 
 
+export type listVisitLabOrdersResponse200 = {
+  data: LabOrder[]
+  status: 200
+}
+
+export type listVisitLabOrdersResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listVisitLabOrdersResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listVisitLabOrdersResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listVisitLabOrdersResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listVisitLabOrdersResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listVisitLabOrdersResponseSuccess = (listVisitLabOrdersResponse200) & {
+  headers: Headers;
+};
+export type listVisitLabOrdersResponseError = (listVisitLabOrdersResponse400 | listVisitLabOrdersResponse401 | listVisitLabOrdersResponse403 | listVisitLabOrdersResponse422 | listVisitLabOrdersResponse500) & {
+  headers: Headers;
+};
+
+export type listVisitLabOrdersResponse = (listVisitLabOrdersResponseSuccess | listVisitLabOrdersResponseError)
+
+export const getListVisitLabOrdersUrl = (id: string,) => {
+
+
+
+
+  return `/api/encounters/${id}/lab-orders`
+}
+
+/**
+ * @summary A visit's orders with each test's status and results
+ */
+export const listVisitLabOrders = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<listVisitLabOrdersResponse> => {
+
+  return apiFetch<listVisitLabOrdersResponse>(getListVisitLabOrdersUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type orderLabTestsResponse201 = {
+  data: LabOrder
+  status: 201
+}
+
+export type orderLabTestsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type orderLabTestsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type orderLabTestsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type orderLabTestsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type orderLabTestsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type orderLabTestsResponseSuccess = (orderLabTestsResponse201) & {
+  headers: Headers;
+};
+export type orderLabTestsResponseError = (orderLabTestsResponse400 | orderLabTestsResponse401 | orderLabTestsResponse403 | orderLabTestsResponse422 | orderLabTestsResponse500) & {
+  headers: Headers;
+};
+
+export type orderLabTestsResponse = (orderLabTestsResponseSuccess | orderLabTestsResponseError)
+
+export const getOrderLabTestsUrl = (id: string,) => {
+
+
+
+
+  return `/api/encounters/${id}/lab-orders`
+}
+
+/**
+ * @summary Order tests on a visit (LAB_ORDER)
+ */
+export const orderLabTests = async (id: string,
+    newLabOrder: NewLabOrder, options?: Parameters<typeof apiFetch>[1]): Promise<orderLabTestsResponse> => {
+
+  return apiFetch<orderLabTestsResponse>(getOrderLabTestsUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newLabOrder, options?.headers)
+  }
+);}
+
+
+
 export type saveNoteResponse200 = {
   data: Encounter
   status: 200
@@ -3984,6 +4338,671 @@ export const getListPrescriptionSharesUrl = (id: string,) => {
 export const listPrescriptionShares = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<listPrescriptionSharesResponse> => {
 
   return apiFetch<listPrescriptionSharesResponse>(getListPrescriptionSharesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type cancelLabItemResponse200 = {
+  data: LabItem
+  status: 200
+}
+
+export type cancelLabItemResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type cancelLabItemResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type cancelLabItemResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type cancelLabItemResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type cancelLabItemResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type cancelLabItemResponseSuccess = (cancelLabItemResponse200) & {
+  headers: Headers;
+};
+export type cancelLabItemResponseError = (cancelLabItemResponse400 | cancelLabItemResponse401 | cancelLabItemResponse403 | cancelLabItemResponse422 | cancelLabItemResponse500) & {
+  headers: Headers;
+};
+
+export type cancelLabItemResponse = (cancelLabItemResponseSuccess | cancelLabItemResponseError)
+
+export const getCancelLabItemUrl = (id: string,) => {
+
+
+
+
+  return `/api/lab-items/${id}/cancel`
+}
+
+/**
+ * @summary Cancel a test still waiting for its result, with a reason (LAB_ORDER)
+ */
+export const cancelLabItem = async (id: string,
+    cancelLabItemBody: CancelLabItem, options?: Parameters<typeof apiFetch>[1]): Promise<cancelLabItemResponse> => {
+
+  return apiFetch<cancelLabItemResponse>(getCancelLabItemUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', cancelLabItemBody, options?.headers)
+  }
+);}
+
+
+
+export type uploadLabResultResponse200 = {
+  data: LabItem
+  status: 200
+}
+
+export type uploadLabResultResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type uploadLabResultResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type uploadLabResultResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type uploadLabResultResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type uploadLabResultResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type uploadLabResultResponseSuccess = (uploadLabResultResponse200) & {
+  headers: Headers;
+};
+export type uploadLabResultResponseError = (uploadLabResultResponse400 | uploadLabResultResponse401 | uploadLabResultResponse403 | uploadLabResultResponse422 | uploadLabResultResponse500) & {
+  headers: Headers;
+};
+
+export type uploadLabResultResponse = (uploadLabResultResponseSuccess | uploadLabResultResponseError)
+
+export const getUploadLabResultUrl = (id: string,
+    params: UploadLabResultParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/lab-items/${id}/result?${stringifiedParams}` : `/api/lab-items/${id}/result`
+}
+
+/**
+ * @summary Upload a result (PDF, JPEG or PNG, at most 10 MB). The same uploadId saves once; a second result for a test is a correction and needs correctionReason
+ */
+export const uploadLabResult = async (id: string,
+    params: UploadLabResultParams,
+    uploadLabResultBody?: UploadLabResultBody, options?: Parameters<typeof apiFetch>[1]): Promise<uploadLabResultResponse> => {
+    const formData = uploadLabResultBody === undefined ? undefined : (() => {
+const formData = new FormData();
+if(uploadLabResultBody?.file !== undefined) {
+ formData.append(`file`, uploadLabResultBody.file);
+ }
+return formData;
+})();
+
+  const requestInit: { body?: unknown } & NonNullable<Parameters<typeof apiFetch>[1]> = {
+    ...options,
+    method: 'POST'
+
+
+  };
+  if (formData === undefined) {
+    delete requestInit.body;
+  } else {
+    requestInit.body = formData;
+  }
+  return apiFetch<uploadLabResultResponse>(getUploadLabResultUrl(id,params),
+  requestInit
+);}
+
+
+
+export type getLabResultFileResponse200ApplicationPdf = {
+  data: Blob
+  status: 200
+}
+
+export type getLabResultFileResponse200ImageJpeg = {
+  data: Blob
+  status: 200
+}
+
+export type getLabResultFileResponse200ImagePng = {
+  data: Blob
+  status: 200
+}
+
+export type getLabResultFileResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getLabResultFileResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getLabResultFileResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getLabResultFileResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getLabResultFileResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getLabResultFileResponseSuccess = (getLabResultFileResponse200ApplicationPdf | getLabResultFileResponse200ImageJpeg | getLabResultFileResponse200ImagePng) & {
+  headers: Headers;
+};
+export type getLabResultFileResponseError = (getLabResultFileResponse400 | getLabResultFileResponse401 | getLabResultFileResponse403 | getLabResultFileResponse422 | getLabResultFileResponse500) & {
+  headers: Headers;
+};
+
+export type getLabResultFileResponse = (getLabResultFileResponseSuccess | getLabResultFileResponseError)
+
+export const getGetLabResultFileUrl = (id: string,) => {
+
+
+
+
+  return `/api/lab-results/${id}/file`
+}
+
+/**
+ * @summary A result's file (opening it is audited)
+ */
+export const getLabResultFile = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getLabResultFileResponse> => {
+
+  return apiFetch<getLabResultFileResponse>(getGetLabResultFileUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type reviewLabResultResponse200 = {
+  data: LabItem
+  status: 200
+}
+
+export type reviewLabResultResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type reviewLabResultResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type reviewLabResultResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type reviewLabResultResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type reviewLabResultResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type reviewLabResultResponseSuccess = (reviewLabResultResponse200) & {
+  headers: Headers;
+};
+export type reviewLabResultResponseError = (reviewLabResultResponse400 | reviewLabResultResponse401 | reviewLabResultResponse403 | reviewLabResultResponse422 | reviewLabResultResponse500) & {
+  headers: Headers;
+};
+
+export type reviewLabResultResponse = (reviewLabResultResponseSuccess | reviewLabResultResponseError)
+
+export const getReviewLabResultUrl = (id: string,) => {
+
+
+
+
+  return `/api/lab-results/${id}/review`
+}
+
+/**
+ * @summary Mark a result reviewed, with an optional comment (LAB_ORDER)
+ */
+export const reviewLabResult = async (id: string,
+    reviewLabResultBody: ReviewLabResult, options?: Parameters<typeof apiFetch>[1]): Promise<reviewLabResultResponse> => {
+
+  return apiFetch<reviewLabResultResponse>(getReviewLabResultUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', reviewLabResultBody, options?.headers)
+  }
+);}
+
+
+
+export type searchLabTestsResponse200 = {
+  data: LabTest[]
+  status: 200
+}
+
+export type searchLabTestsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type searchLabTestsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type searchLabTestsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type searchLabTestsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type searchLabTestsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type searchLabTestsResponseSuccess = (searchLabTestsResponse200) & {
+  headers: Headers;
+};
+export type searchLabTestsResponseError = (searchLabTestsResponse400 | searchLabTestsResponse401 | searchLabTestsResponse403 | searchLabTestsResponse422 | searchLabTestsResponse500) & {
+  headers: Headers;
+};
+
+export type searchLabTestsResponse = (searchLabTestsResponseSuccess | searchLabTestsResponseError)
+
+export const getSearchLabTestsUrl = (params?: SearchLabTestsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/lab-tests?${stringifiedParams}` : `/api/lab-tests`
+}
+
+/**
+ * @summary The hospital's lab tests and investigations, by code or name
+ */
+export const searchLabTests = async (params?: SearchLabTestsParams, options?: Parameters<typeof apiFetch>[1]): Promise<searchLabTestsResponse> => {
+
+  return apiFetch<searchLabTestsResponse>(getSearchLabTestsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addLabTestResponse201 = {
+  data: LabTest
+  status: 201
+}
+
+export type addLabTestResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addLabTestResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addLabTestResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addLabTestResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addLabTestResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addLabTestResponseSuccess = (addLabTestResponse201) & {
+  headers: Headers;
+};
+export type addLabTestResponseError = (addLabTestResponse400 | addLabTestResponse401 | addLabTestResponse403 | addLabTestResponse422 | addLabTestResponse500) & {
+  headers: Headers;
+};
+
+export type addLabTestResponse = (addLabTestResponseSuccess | addLabTestResponseError)
+
+export const getAddLabTestUrl = () => {
+
+
+
+
+  return `/api/lab-tests`
+}
+
+/**
+ * @summary Add a test to the list (LAB_MANAGE)
+ */
+export const addLabTest = async (labTestInput: LabTestInput, options?: Parameters<typeof apiFetch>[1]): Promise<addLabTestResponse> => {
+
+  return apiFetch<addLabTestResponse>(getAddLabTestUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', labTestInput, options?.headers)
+  }
+);}
+
+
+
+export type addStarterLabTestsResponse200 = {
+  data: LabStarterResult
+  status: 200
+}
+
+export type addStarterLabTestsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addStarterLabTestsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addStarterLabTestsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addStarterLabTestsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addStarterLabTestsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addStarterLabTestsResponseSuccess = (addStarterLabTestsResponse200) & {
+  headers: Headers;
+};
+export type addStarterLabTestsResponseError = (addStarterLabTestsResponse400 | addStarterLabTestsResponse401 | addStarterLabTestsResponse403 | addStarterLabTestsResponse422 | addStarterLabTestsResponse500) & {
+  headers: Headers;
+};
+
+export type addStarterLabTestsResponse = (addStarterLabTestsResponseSuccess | addStarterLabTestsResponseError)
+
+export const getAddStarterLabTestsUrl = () => {
+
+
+
+
+  return `/api/lab-tests/starter`
+}
+
+/**
+ * @summary Add AmraCare's starter list of 32 common tests; ones already there are skipped
+ */
+export const addStarterLabTests = async ( options?: Parameters<typeof apiFetch>[1]): Promise<addStarterLabTestsResponse> => {
+
+  return apiFetch<addStarterLabTestsResponse>(getAddStarterLabTestsUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type updateLabTestResponse200 = {
+  data: LabTest
+  status: 200
+}
+
+export type updateLabTestResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type updateLabTestResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type updateLabTestResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type updateLabTestResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type updateLabTestResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type updateLabTestResponseSuccess = (updateLabTestResponse200) & {
+  headers: Headers;
+};
+export type updateLabTestResponseError = (updateLabTestResponse400 | updateLabTestResponse401 | updateLabTestResponse403 | updateLabTestResponse422 | updateLabTestResponse500) & {
+  headers: Headers;
+};
+
+export type updateLabTestResponse = (updateLabTestResponseSuccess | updateLabTestResponseError)
+
+export const getUpdateLabTestUrl = (id: string,) => {
+
+
+
+
+  return `/api/lab-tests/${id}`
+}
+
+/**
+ * @summary Change a test or switch it off (LAB_MANAGE); the code stays
+ */
+export const updateLabTest = async (id: string,
+    labTestInput: LabTestInput, options?: Parameters<typeof apiFetch>[1]): Promise<updateLabTestResponse> => {
+
+  return apiFetch<updateLabTestResponse>(getUpdateLabTestUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', labTestInput, options?.headers)
+  }
+);}
+
+
+
+export type listPendingLabWorkResponse200 = {
+  data: LabWork[]
+  status: 200
+}
+
+export type listPendingLabWorkResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listPendingLabWorkResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listPendingLabWorkResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listPendingLabWorkResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listPendingLabWorkResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listPendingLabWorkResponseSuccess = (listPendingLabWorkResponse200) & {
+  headers: Headers;
+};
+export type listPendingLabWorkResponseError = (listPendingLabWorkResponse400 | listPendingLabWorkResponse401 | listPendingLabWorkResponse403 | listPendingLabWorkResponse422 | listPendingLabWorkResponse500) & {
+  headers: Headers;
+};
+
+export type listPendingLabWorkResponse = (listPendingLabWorkResponseSuccess | listPendingLabWorkResponseError)
+
+export const getListPendingLabWorkUrl = () => {
+
+
+
+
+  return `/api/lab-work/pending`
+}
+
+/**
+ * @summary Tests at the working branch waiting for a result, urgent first
+ */
+export const listPendingLabWork = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listPendingLabWorkResponse> => {
+
+  return apiFetch<listPendingLabWorkResponse>(getListPendingLabWorkUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listLabResultsToReviewResponse200 = {
+  data: LabWork[]
+  status: 200
+}
+
+export type listLabResultsToReviewResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listLabResultsToReviewResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listLabResultsToReviewResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listLabResultsToReviewResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listLabResultsToReviewResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listLabResultsToReviewResponseSuccess = (listLabResultsToReviewResponse200) & {
+  headers: Headers;
+};
+export type listLabResultsToReviewResponseError = (listLabResultsToReviewResponse400 | listLabResultsToReviewResponse401 | listLabResultsToReviewResponse403 | listLabResultsToReviewResponse422 | listLabResultsToReviewResponse500) & {
+  headers: Headers;
+};
+
+export type listLabResultsToReviewResponse = (listLabResultsToReviewResponseSuccess | listLabResultsToReviewResponseError)
+
+export const getListLabResultsToReviewUrl = () => {
+
+
+
+
+  return `/api/lab-work/to-review`
+}
+
+/**
+ * @summary Results at the working branch no doctor has reviewed yet, abnormal first
+ */
+export const listLabResultsToReview = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listLabResultsToReviewResponse> => {
+
+  return apiFetch<listLabResultsToReviewResponse>(getListLabResultsToReviewUrl(),
   {
     ...options,
     method: 'GET'
@@ -4508,6 +5527,69 @@ export const listPatientEncounters = async (id: string,
     params?: ListPatientEncountersParams, options?: Parameters<typeof apiFetch>[1]): Promise<listPatientEncountersResponse> => {
 
   return apiFetch<listPatientEncountersResponse>(getListPatientEncountersUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listPatientLabResultsResponse200 = {
+  data: LabWork[]
+  status: 200
+}
+
+export type listPatientLabResultsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listPatientLabResultsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listPatientLabResultsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listPatientLabResultsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listPatientLabResultsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listPatientLabResultsResponseSuccess = (listPatientLabResultsResponse200) & {
+  headers: Headers;
+};
+export type listPatientLabResultsResponseError = (listPatientLabResultsResponse400 | listPatientLabResultsResponse401 | listPatientLabResultsResponse403 | listPatientLabResultsResponse422 | listPatientLabResultsResponse500) & {
+  headers: Headers;
+};
+
+export type listPatientLabResultsResponse = (listPatientLabResultsResponseSuccess | listPatientLabResultsResponseError)
+
+export const getListPatientLabResultsUrl = (id: string,) => {
+
+
+
+
+  return `/api/patients/${id}/lab-results`
+}
+
+/**
+ * @summary A patient's results, newest first
+ */
+export const listPatientLabResults = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<listPatientLabResultsResponse> => {
+
+  return apiFetch<listPatientLabResultsResponse>(getListPatientLabResultsUrl(id),
   {
     ...options,
     method: 'GET'

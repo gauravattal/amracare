@@ -41,14 +41,16 @@ public class Seeder {
     private final TransactionTemplate tx;
     private final NumberSeries numbers;
     private final in.amracare.formulary.Formulary formulary;
+    private final in.amracare.clinical.LabCatalogue labTests;
     private final SeedProperties props;
     private final Environment env;
     private final RestClient.Builder http;
     private final JsonMapper json;
 
     Seeder(JdbcClient jdbc, PlatformTransactionManager txManager, NumberSeries numbers, in.amracare.formulary.Formulary formulary,
-           SeedProperties props, Environment env, RestClient.Builder http, JsonMapper json) {
+           in.amracare.clinical.LabCatalogue labTests, SeedProperties props, Environment env, RestClient.Builder http, JsonMapper json) {
         this.formulary = formulary;
+        this.labTests = labTests;
         this.jdbc = jdbc;
         this.tx = new TransactionTemplate(txManager);
         this.numbers = numbers;
@@ -74,6 +76,7 @@ public class Seeder {
         int appointments = addAppointments();
         log.info("seed: {} appointments added", appointments);
         log.info("seed: {} medicines added (DEV-031 starter list)", formulary.importStarter(DemoHospital.TENANT, "seed").added());
+        log.info("seed: {} lab tests added (DEV-033 starter list)", labTests.importStarter(DemoHospital.TENANT, "seed").added());
         int staff = 0;
         List<String> patientPhones = List.of();
         if (props.keycloakSet()) {
