@@ -7,6 +7,7 @@
 #   DEV-023 a child's record is read only through a consented guardian link, never by the phone it carries
 #   DEV-025 doctors, timetable and exceptions are tenant-isolated and never deleted
 #   DEV-026 appointments and the waitlist likewise ("delete" at the desk is a cancel)
+#   DEV-029 vitals: values never change, only "entered in error"
 #   DEV-028 a waiting-room display link reads only its own display row
 #   DEV-027 the token queue is tenant-isolated, never deletes, and never repeats a number in a session
 #   DEV-026A the app inbox opens only to its own verified phone (read, mark read); the message setting is tenant-isolated
@@ -96,3 +97,14 @@ got="$(q "$A") $(q "SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000
 app -c "BEGIN; SET LOCAL app.display_code='$H'; UPDATE queue_display SET name='x'; COMMIT;" 2>/dev/null && fail "the display link could rename the display"
 app -c "BEGIN; $A; DELETE FROM queue_display; COMMIT;" 2>/dev/null && fail "the app role could delete a display"
 echo "ok  queue_display tenant-isolated; a link reads only its own row; no rename, no DELETE (DEV-028)"
+
+# DEV-029 vitals: tenant-isolated; a reading's values never change (only the "entered in error" columns); no DELETE
+app -q -c "BEGIN; $A; INSERT INTO vitals (id, tenant_id, facility_id, patient_id, recorded_at, recorded_by, pulse, assessment, worst_level) SELECT '00000000-0000-7000-8000-00000000c001', tenant_id, '00000000-0000-7000-8000-0000000000fa', id, now(), 'check', 80, '[]', 'NORMAL' FROM patient WHERE mrn = 'A-1'; COMMIT;" >/dev/null
+vq() { app -At -c "BEGIN; $1; SELECT count(*) FROM vitals; COMMIT;" | grep -E '^[0-9]+$'; }
+got="$(vq "$A") $(vq "SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'")"
+[ "$got" = "1 0" ] || fail "vitals isolation: $got (want 1 0)"
+app -c "BEGIN; $A; UPDATE vitals SET pulse = 60; COMMIT;" 2>/dev/null && fail "a reading's value could be changed"
+app -c "BEGIN; $A; DELETE FROM vitals; COMMIT;" 2>/dev/null && fail "the app role could delete a reading"
+app -q -c "BEGIN; $A; UPDATE vitals SET voided_at = now(), voided_by = 'check', void_reason = 'test'; COMMIT;" >/dev/null 2>&1 \
+  || fail "a reading could not be marked as entered in error"
+echo "ok  vitals tenant-isolated; values never change, only 'entered in error'; no DELETE (DEV-029)"

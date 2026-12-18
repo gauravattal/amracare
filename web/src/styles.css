@@ -187,3 +187,20 @@ h3.plain { color: var(--navy); }
 .board-start { position: fixed; inset: auto 0 4vh 0; display: grid; justify-items: center; gap: 0.5em; text-align: center; }
 .board-start .btn { font-size: 1.2em; }
 .new-link input { width: 100%; }
+
+/* DEV-029 vitals and flags */
+.flags { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.25rem; }
+.flag { display: inline-block; border-radius: 999px; padding: 0.1rem 0.6rem; font-size: 0.9rem; font-weight: 600; }
+.flag.ok { background: #e5f3ea; color: #14532d; }
+.flag.warn { background: #fdf0d5; color: #7a4100; }
+.flag.critical { background: #fde2e2; color: #8b0000; border: 1px solid #b91c1c; }
+.vitals-table { border-collapse: collapse; width: 100%; max-width: 40rem; }
+.vitals-table th, .vitals-table td { text-align: left; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--line); }
+.vitals-table tr.out th, .vitals-table tr.out td { background: #fffaf0; }
+.vitals-table caption { text-align: left; padding-bottom: 0.25rem; }
+.vitals-form { display: grid; gap: 0.5rem; }
+.vitals-grid { display: grid; gap: 0.5rem 1rem; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
+.vitals-grid .temp-row { display: flex; gap: 0.5rem; align-items: end; }
+.vitals-grid .unit { border: 0; padding: 0; margin: 0; display: flex; gap: 0.5rem; }
+.field-error { color: #8b0000; font-size: 0.9rem; margin: 0.2rem 0 0; }
+li.attention { border-left: 4px solid #b91c1c; padding-left: 0.5rem; }

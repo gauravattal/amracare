@@ -42,6 +42,8 @@ class QueueIT extends DatabaseIT {
     @LocalServerPort int port;
     @Autowired TestClock.Settable clock;
     @Autowired NumberSeries numbers;
+    @Autowired org.springframework.transaction.support.TransactionTemplate tx;
+    @Autowired JdbcClient jdbcApp;
     final HttpClient http = HttpClient.newHttpClient();
     final JsonMapper json = JsonMapper.builder().build();
     static final LocalDate MON = LocalDate.now(ZoneId.of("Asia/Kolkata"))
@@ -116,10 +118,14 @@ class QueueIT extends DatabaseIT {
         if (!q.get("nowServing").isNull() && q.get("nowServing").get("number").asInt() == number) return q.get("nowServing").get("id").asString();
         throw new AssertionError("no token " + number);
     }
-    static JdbcClient asApp() {
-        var c = JdbcClient.create(new SingleConnectionDataSource(DatabaseIT.jdbcUrl(), "amracare_app", "amracare", true));
-        c.sql("SELECT set_config('app.tenant_id', ?, false)").param(TestData.TENANT_A.toString()).query(String.class).single();
-        return c;
+    static JdbcClient app;
+    /** One connection for the whole class (a new one per call would run the database out of connections). */
+    static synchronized JdbcClient asApp() {
+        if (app == null) {
+            app = JdbcClient.create(new SingleConnectionDataSource(DatabaseIT.jdbcUrl(), "amracare_app", "amracare", true));
+            app.sql("SELECT set_config('app.tenant_id', ?, false)").param(TestData.TENANT_A.toString()).query(String.class).single();
+        }
+        return app;
     }
     static int messages(String patient, String template) {
         return asApp().sql("SELECT count(*) FROM notification_message WHERE patient_id = ?::uuid AND template_code = ?")
@@ -244,6 +250,8 @@ class QueueIT extends DatabaseIT {
     // ------------------------------------------------------------ EC-65 (DEV-028)
 
     @Test void ec65_atMostOneQueueMessagePerTenMinutesAndNearIsLateNotLost() throws Exception {
+        // messages must really go out (a skipped one is no spam and does not count): pay for them in this test
+        TestData.messageFallback(tx, jdbcApp, TestData.TENANT_A, "WHATSAPP_SMS");
         String key = session("Dr. Throttle", "10:00", "13:00", true);
         clock.setIst(MON.atTime(10, 0));
         List<String> p = new ArrayList<>();

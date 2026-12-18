@@ -10,9 +10,10 @@ export const MENU: readonly MenuItem[] = [
   { id: 'reception', path: '/reception', label: 'reception', anyOf: ['PATIENT_REGISTER', 'PATIENT_MERGE'] }, // admins merge duplicates here
   { id: 'appointments', path: '/appointments', label: 'appointments', anyOf: ['APPOINTMENT_MANAGE'] },   // DEV-026
   { id: 'queue', path: '/queue', label: 'queue', anyOf: ['QUEUE_MANAGE'] },   // DEV-027
+  { id: 'triage', path: '/triage', label: 'triage', anyOf: ['VITALS_WRITE'] },   // DEV-029
   { id: 'opd', path: '/opd', label: 'opd', anyOf: ['CONSULT_WRITE', 'PRESCRIPTION_WRITE'] },
   { id: 'schedules', path: '/schedules', label: 'schedules', anyOf: ['SCHEDULE_READ', 'SCHEDULE_MANAGE'] },   // DEV-025
-  { id: 'ward', path: '/ward', label: 'ward', anyOf: ['BED_MANAGE', 'VITALS_WRITE'] },
+  { id: 'ward', path: '/ward', label: 'ward', anyOf: ['BED_MANAGE'] },   // triage vitals have their own item (DEV-029)
   { id: 'pharmacy', path: '/pharmacy', label: 'pharmacy', anyOf: ['DISPENSE', 'STOCK_ADJUST'] },
   { id: 'billing', path: '/billing', label: 'billing', anyOf: ['BILL_CREATE', 'PAYMENT_COLLECT'] },
   { id: 'claims', path: '/claims', label: 'claims', anyOf: ['CLAIM_MANAGE'] },

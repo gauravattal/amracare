@@ -31,7 +31,7 @@ test('reception: password + WhatsApp code, own desks, both branches, sign out', 
 
 test('doctor sees the OPD desk only', async ({ page }) => {
   await signIn(page, 'doctor');
-  await expect(menu(page)).toHaveText(['Home', 'Appointments', 'OPD queue', 'OPD / Doctor', 'Doctor schedules']);
+  await expect(menu(page)).toHaveText(['Home', 'Appointments', 'OPD queue', 'Triage (vitals)', 'OPD / Doctor', 'Doctor schedules']);
 });
 
 test('owner sees the management screens', async ({ page }) => {

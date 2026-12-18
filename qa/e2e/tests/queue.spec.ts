@@ -2,6 +2,7 @@
 // login gives two demo patients tokens, calls the first, and the screen follows live (server-sent events through
 // Traefik) when another desk calls the next one over the API; a missed turn is put back and a call undone.
 // DEV-028: the admin also makes a waiting-room display link; a fresh browser with no sign-in shows the numbers.
+// DEV-029: on the OPD / Doctor desk the doctor records vitals in °F and sees the flags.
 import { expect, test } from '@playwright/test';
 import { seed, signIn, staffToken, WEB } from './env';
 
@@ -91,4 +92,22 @@ test('the doctor runs a queue that updates live; another desk calling next shows
   await expect(waiting).toContainText('Missed turn, put back');
   await page.getByRole('button', { name: 'Back: undo last call' }).click();
   await expect(now).toContainText(p1.fullName);
+
+  // DEV-029: on the doctor's desk the doctor takes vitals; out-of-range values are flagged
+  await page.getByRole('navigation', { name: 'Menu' }).getByRole('link', { name: 'OPD / Doctor' }).click();
+  await page.getByRole('radio', { name: new RegExp(doctorName) }).check();
+  const desk = page.locator('.now-serving');
+  await expect(desk).toContainText(p1.fullName);
+  await expect(desk).toContainText('No vitals yet');
+  await desk.getByRole('button', { name: 'Record vitals' }).click();
+  await desk.getByRole('radio', { name: '°F' }).check();
+  await desk.getByLabel('Temperature').fill('102');
+  await desk.getByLabel('SpO₂ (%)').fill('88');
+  await desk.getByLabel('Pulse (per minute)').fill('80');
+  await desk.getByRole('button', { name: 'Save vitals' }).click();
+  const table = desk.getByRole('table');
+  await expect(table.getByRole('row').filter({ hasText: 'Temperature' })).toContainText('38.9 °C (102.0 °F)');
+  await expect(table.getByRole('row').filter({ hasText: 'Temperature' })).toContainText('High');
+  await expect(table.getByRole('row').filter({ hasText: 'SpO₂' })).toContainText('Very low');
+  await expect(table.getByRole('row').filter({ hasText: 'Pulse' })).toContainText('Normal');
 });

@@ -261,6 +261,20 @@ public class PatientRegistry {
         return detail(row(id).orElseThrow(), LocalDate.now(IST));
     }
 
+    /**
+     * DEV-029, for the clinical module: what vitals ranges and the doctor's screen need. Sex as MALE, FEMALE, OTHER or
+     * UNKNOWN (null if not recorded); birth date may be estimated (EC-05). Empty if not found.
+     */
+    public record ClinicalFacts(UUID id, String fullName, String number, String sex, LocalDate birthDate,
+                                boolean birthDateEstimated, List<String> allergies, UUID mergedInto) {}
+
+    @Transactional(readOnly = true)
+    public Optional<ClinicalFacts> clinicalFacts(UUID tenantId, UUID id) {
+        TenantScope.apply(jdbc, tenantId);
+        return row(id).map(r -> new ClinicalFacts(r.id(), r.fullName(), r.mrn(), r.sex() == null ? null : r.sex().name(),
+            r.birthDate(), r.estimated(), r.allergies() == null ? List.of() : List.copyOf(r.allergies()), r.mergedInto()));
+    }
+
     /** For other modules (appointments, messages): who the patient is and how to reach them. Empty if not found. */
     public record Contact(UUID id, String fullName, String number, String phone, Language language, boolean unknown,
                           UUID mergedInto, Integer ageYears) {}

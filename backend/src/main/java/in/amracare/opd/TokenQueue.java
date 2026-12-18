@@ -388,6 +388,46 @@ public class TokenQueue {
             counts.waitlisted(), told.size());
     }
 
+    // ================================================================ DEV-029 for the clinical module
+
+    /** A token as other modules see it (no names: they look the patient up themselves). */
+    public record LineupToken(UUID id, int number, UUID patientId, QueueDtos.Kind kind, QueueDtos.TokenStatus status,
+                              Integer ahead, Instant calledAt) {}
+    public record Lineup(ScheduleDtos.Session session, int queueVersion, List<LineupToken> tokens) {}
+
+    /**
+     * The tokens with the doctor, waiting (in order) and skipped, for triage and the doctor's screen. No permission
+     * check: the caller has checked its own (VITALS_WRITE or PATIENT_READ_CLINICAL at the session's branch). Reads only.
+     */
+    public Optional<Lineup> lineup(UUID tenantId, String sessionKey) {
+        var s = schedules.sessionByKey(tenantId, sessionKey).orElse(null);
+        if (s == null) return Optional.empty();
+        TenantScope.apply(jdbc, tenantId);
+        int version = jdbc.sql("SELECT version FROM queue_session WHERE session_key = ?").param(s.key()).query(Integer.class).optional().orElse(0);
+        List<LineupToken> out = new ArrayList<>();
+        int ahead = 0;
+        for (Row r : jdbc.sql(ROW_SELECT + " WHERE t.session_key = ? AND t.status IN ('CALLED','WAITING','SKIPPED') ORDER BY t.sort_key, t.number")
+                .param(s.key()).query((rs, n) -> row(rs)).list()) {
+            Integer a = r.status() == TokenStatus.WAITING ? ahead++ : null;
+            out.add(new LineupToken(r.id(), r.number(), r.patientId(), r.kind(), r.status(), a, r.calledAt()));
+        }
+        out.sort(Comparator.comparingInt((LineupToken t) -> switch (t.status()) { case CALLED -> 0; case WAITING -> 1; default -> 2; }));
+        return Optional.of(new Lineup(s, version, out));
+    }
+
+    /** The token's session and patient, for linking a reading to the visit. Empty if not found in this hospital. */
+    public Optional<LineupToken> token(UUID tenantId, UUID tokenId) {
+        TenantScope.apply(jdbc, tenantId);
+        return jdbc.sql(ROW_SELECT + " WHERE t.id = ?").param(tokenId).query((rs, n) -> row(rs)).optional()
+            .map(r -> new LineupToken(r.id(), r.number(), r.patientId(), r.kind(), r.status(), null, r.calledAt()));
+    }
+
+    /** The session a token belongs to. */
+    public Optional<String> sessionKeyOfToken(UUID tenantId, UUID tokenId) {
+        TenantScope.apply(jdbc, tenantId);
+        return jdbc.sql("SELECT session_key FROM queue_token WHERE id = ?").param(tokenId).query(String.class).optional();
+    }
+
     // ================================================================ DEV-028 waiting-room display
 
     /**

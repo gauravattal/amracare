@@ -746,6 +746,70 @@ export interface NewToken {
   tellPatient?: boolean;
 }
 
+export interface NewVitals {
+  /**
+     * @minimum 20
+     * @maximum 200
+     */
+  diastolic?: number;
+  /** The glucose was taken fasting */
+  glucoseFasting?: boolean;
+  /**
+     * @minimum 10
+     * @maximum 1000
+     */
+  glucoseMgDl?: number;
+  /**
+     * @minimum 20
+     * @maximum 250
+     */
+  heightCm?: number;
+  /**
+     * @minLength 0
+     * @maxLength 500
+     */
+  note?: string;
+  /**
+     * @minimum 0
+     * @maximum 10
+     */
+  painScore?: number;
+  patientId: string;
+  /**
+     * @minimum 20
+     * @maximum 250
+     */
+  pulse?: number;
+  /**
+     * @minimum 4
+     * @maximum 100
+     */
+  respiratoryRate?: number;
+  /**
+     * @minimum 50
+     * @maximum 100
+     */
+  spo2?: number;
+  /**
+     * @minimum 40
+     * @maximum 300
+     */
+  systolic?: number;
+  /**
+     * °C; the screen converts °F
+     * @minimum 30
+     * @maximum 45
+     */
+  temperatureC?: number;
+  /** The OPD token (visit) this was taken for, if any */
+  tokenId?: string;
+  /**
+     * @minimum 0.3
+     * @maximum 350
+     */
+  weightKg?: number;
+}
+
 export interface NewWaitlistEntry {
   /**
      * @minLength 0
@@ -999,6 +1063,69 @@ export interface QueueAction {
   version: number;
 }
 
+export type ReadingWorstLevel = typeof ReadingWorstLevel[keyof typeof ReadingWorstLevel];
+
+
+export const ReadingWorstLevel = {
+  NORMAL: 'NORMAL',
+  LOW: 'LOW',
+  HIGH: 'HIGH',
+  CRITICAL_LOW: 'CRITICAL_LOW',
+  CRITICAL_HIGH: 'CRITICAL_HIGH',
+} as const;
+
+export type VitalFlagLevel = typeof VitalFlagLevel[keyof typeof VitalFlagLevel];
+
+
+export const VitalFlagLevel = {
+  NORMAL: 'NORMAL',
+  LOW: 'LOW',
+  HIGH: 'HIGH',
+  CRITICAL_LOW: 'CRITICAL_LOW',
+  CRITICAL_HIGH: 'CRITICAL_HIGH',
+} as const;
+
+export interface VitalFlag {
+  level: VitalFlagLevel;
+  measure: string;
+  /** The usual range */
+  usual: string;
+  value: string;
+}
+
+export interface Reading {
+  ageEstimated: boolean;
+  /** Age in months when taken; the ranges depend on it */
+  ageMonths?: number;
+  /** Every value taken with its level, as worked out when it was recorded */
+  assessment: VitalFlag[];
+  /** kg/m², from weight and height */
+  bmi?: number;
+  diastolic?: number;
+  facilityId: string;
+  glucoseFasting?: boolean;
+  glucoseMgDl?: number;
+  heightCm?: number;
+  id: string;
+  note?: string;
+  painScore?: number;
+  patientId: string;
+  pulse?: number;
+  recordedAt: string;
+  recordedBy: string;
+  respiratoryRate?: number;
+  sessionKey?: string;
+  spo2?: number;
+  systolic?: number;
+  temperatureC?: number;
+  tokenId?: string;
+  voidReason?: string;
+  voidedAt?: string;
+  voidedBy?: string;
+  weightKg?: number;
+  worstLevel: ReadingWorstLevel;
+}
+
 export interface RemoveWaitlistEntry {
   /**
      * @minLength 0
@@ -1223,6 +1350,55 @@ export interface SettingChange {
   fallback: SettingChangeFallback;
 }
 
+export type TriageLineKind = typeof TriageLineKind[keyof typeof TriageLineKind];
+
+
+export const TriageLineKind = {
+  WALK_IN: 'WALK_IN',
+  BOOKED: 'BOOKED',
+  EMERGENCY: 'EMERGENCY',
+} as const;
+
+export type TriageLineStatus = typeof TriageLineStatus[keyof typeof TriageLineStatus];
+
+
+export const TriageLineStatus = {
+  WAITING: 'WAITING',
+  CALLED: 'CALLED',
+  DONE: 'DONE',
+  SKIPPED: 'SKIPPED',
+  NO_SHOW: 'NO_SHOW',
+  CANCELLED: 'CANCELLED',
+  MOVED: 'MOVED',
+} as const;
+
+export interface TriageLine {
+  ageEstimated: boolean;
+  ageMonths?: number;
+  ageYears?: number;
+  ahead?: number;
+  allergies: string[];
+  kind: TriageLineKind;
+  /** The newest reading for this visit (not entered in error) */
+  latest?: Reading;
+  number: number;
+  patientId: string;
+  patientName: string;
+  patientNumber: string;
+  /** MALE, FEMALE, OTHER or UNKNOWN */
+  sex?: string;
+  status: TriageLineStatus;
+  tokenId: string;
+}
+
+export interface TriageView {
+  /** With the doctor, then waiting in order, then missed turns */
+  lines: TriageLine[];
+  /** The queue's version: send it with /api/queue/next */
+  queueVersion: number;
+  session: Session;
+}
+
 export interface Undo {
   /**
      * @minLength 0
@@ -1232,6 +1408,14 @@ export interface Undo {
 }
 
 export interface UnmergeRequest {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+}
+
+export interface VoidVitals {
   /**
      * @minLength 0
      * @maxLength 300
@@ -1261,6 +1445,10 @@ export type ListPatientLinksParams = {
   includeEnded?: boolean;
 };
 
+export type ListPatientVitalsParams = {
+  limit?: number;
+};
+
 export type GetQueueParams = {
   sessionKey: string;
 };
@@ -1275,6 +1463,10 @@ export type ListSessionsParams = {
   days?: number;
   doctorId?: string;
   allBranches?: boolean;
+};
+
+export type GetTriageParams = {
+  sessionKey: string;
 };
 
 const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
@@ -2967,6 +3159,78 @@ export const unmergePatient = async (id: string,
 
 
 
+export type listPatientVitalsResponse200 = {
+  data: Reading[]
+  status: 200
+}
+
+export type listPatientVitalsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listPatientVitalsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listPatientVitalsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listPatientVitalsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listPatientVitalsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listPatientVitalsResponseSuccess = (listPatientVitalsResponse200) & {
+  headers: Headers;
+};
+export type listPatientVitalsResponseError = (listPatientVitalsResponse400 | listPatientVitalsResponse401 | listPatientVitalsResponse403 | listPatientVitalsResponse422 | listPatientVitalsResponse500) & {
+  headers: Headers;
+};
+
+export type listPatientVitalsResponse = (listPatientVitalsResponseSuccess | listPatientVitalsResponseError)
+
+export const getListPatientVitalsUrl = (id: string,
+    params?: ListPatientVitalsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/patients/${id}/vitals?${stringifiedParams}` : `/api/patients/${id}/vitals`
+}
+
+/**
+ * @summary A patient's readings, newest first, entered-in-error ones marked
+ */
+export const listPatientVitals = async (id: string,
+    params?: ListPatientVitalsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listPatientVitalsResponse> => {
+
+  return apiFetch<listPatientVitalsResponse>(getListPatientVitalsUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type getQueueResponse200 = {
   data: QueueView
   status: 200
@@ -4403,6 +4667,199 @@ export const setNotificationSettings = async (settingChange: SettingChange, opti
   {
     ...options,
     ...jsonRequestOptions('PUT', settingChange, options?.headers)
+  }
+);}
+
+
+
+export type getTriageResponse200 = {
+  data: TriageView
+  status: 200
+}
+
+export type getTriageResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getTriageResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getTriageResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getTriageResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getTriageResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getTriageResponseSuccess = (getTriageResponse200) & {
+  headers: Headers;
+};
+export type getTriageResponseError = (getTriageResponse400 | getTriageResponse401 | getTriageResponse403 | getTriageResponse422 | getTriageResponse500) & {
+  headers: Headers;
+};
+
+export type getTriageResponse = (getTriageResponseSuccess | getTriageResponseError)
+
+export const getGetTriageUrl = (params: GetTriageParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/triage?${stringifiedParams}` : `/api/triage`
+}
+
+/**
+ * @summary A session's patients (with the doctor, waiting, missed turns) with each visit's newest vitals and flags
+ */
+export const getTriage = async (params: GetTriageParams, options?: Parameters<typeof apiFetch>[1]): Promise<getTriageResponse> => {
+
+  return apiFetch<getTriageResponse>(getGetTriageUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type recordVitalsResponse201 = {
+  data: Reading
+  status: 201
+}
+
+export type recordVitalsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type recordVitalsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type recordVitalsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type recordVitalsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type recordVitalsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type recordVitalsResponseSuccess = (recordVitalsResponse201) & {
+  headers: Headers;
+};
+export type recordVitalsResponseError = (recordVitalsResponse400 | recordVitalsResponse401 | recordVitalsResponse403 | recordVitalsResponse422 | recordVitalsResponse500) & {
+  headers: Headers;
+};
+
+export type recordVitalsResponse = (recordVitalsResponseSuccess | recordVitalsResponseError)
+
+export const getRecordVitalsUrl = () => {
+
+
+
+
+  return `/api/vitals`
+}
+
+/**
+ * @summary Record vitals; each value is flagged against the usual range for the patient's age
+ */
+export const recordVitals = async (newVitals: NewVitals, options?: Parameters<typeof apiFetch>[1]): Promise<recordVitalsResponse> => {
+
+  return apiFetch<recordVitalsResponse>(getRecordVitalsUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newVitals, options?.headers)
+  }
+);}
+
+
+
+export type voidVitalsResponse200 = {
+  data: Reading
+  status: 200
+}
+
+export type voidVitalsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type voidVitalsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type voidVitalsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type voidVitalsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type voidVitalsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type voidVitalsResponseSuccess = (voidVitalsResponse200) & {
+  headers: Headers;
+};
+export type voidVitalsResponseError = (voidVitalsResponse400 | voidVitalsResponse401 | voidVitalsResponse403 | voidVitalsResponse422 | voidVitalsResponse500) & {
+  headers: Headers;
+};
+
+export type voidVitalsResponse = (voidVitalsResponseSuccess | voidVitalsResponseError)
+
+export const getVoidVitalsUrl = (id: string,) => {
+
+
+
+
+  return `/api/vitals/${id}/void`
+}
+
+/**
+ * @summary Mark a reading as entered in error (it stays in the history)
+ */
+export const voidVitals = async (id: string,
+    voidVitalsBody: VoidVitals, options?: Parameters<typeof apiFetch>[1]): Promise<voidVitalsResponse> => {
+
+  return apiFetch<voidVitalsResponse>(getVoidVitalsUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', voidVitalsBody, options?.headers)
   }
 );}
 

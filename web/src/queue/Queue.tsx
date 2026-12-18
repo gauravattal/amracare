@@ -5,74 +5,24 @@
 // every 30 s.
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
-  callNextToken, cancelToken, doctorLate, getQueue, issueToken, jumpToToken, listSessions, moveSessionPatients, moveToken,
+  callNextToken, cancelToken, doctorLate, getQueue, issueToken, jumpToToken, moveSessionPatients, moveToken,
   putTokenBack, restartTokenNumbering, skipToken, undoLastCall,
   type PatientSummary, type QueueView, type Session, type Token,
 } from '../api/generated/amracare';
 import { t, type Key, type Lang } from '../i18n';
 import { PatientSearch } from '../reception/Reception';
 import { fill } from '../appointments/appointments';
-import { addDays, datePart, longDate, timeRange, todayIst } from '../schedules/schedules';
-import { istNow, queueProblem, subscribeQueue, tokenNumber, tokenTag } from './queue';
+import { datePart, timeRange } from '../schedules/schedules';
+import { DaySessions } from './DaySessions';
+import { queueProblem, subscribeQueue, tokenNumber, tokenTag } from './queue';
 
 const REFRESH_MS = 30_000;
 
 export function Queue({ lang, branchId }: { lang: Lang; branchId: string | null }) {
-  const [date, setDate] = useState(todayIst());
-  const [sessions, setSessions] = useState<Session[] | null>(null);
-  const [key, setKey] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const today = todayIst();
-
-  useEffect(() => {
-    let live = true;
-    setSessions(null); setError(null);
-    const asks = [listSessions({ from: date, days: 1 })];
-    if (date === today) asks.unshift(listSessions({ from: addDays(date, -1), days: 1 }));   // a night clinic still running
-    Promise.all(asks)
-      .then((rs) => {
-        if (!live) return;
-        const now = istNow();
-        const list = rs.flatMap((r) => r.data as Session[]).filter((s) => datePart(s.start) === date || s.end.slice(0, 16) > now);
-        setSessions(list);
-        setKey((k) => (k && list.some((s) => s.key === k) ? k : list.find((s) => s.status === 'OPEN')?.key ?? list[0]?.key ?? null));
-      })
-      .catch((e) => { if (live) setError(queueProblem(e, lang)); });
-    return () => { live = false; };
-  }, [date, today, lang, branchId]);
-
   return (
-    <section aria-labelledby="queue-h">
-      <div className="row-between">
-        <h2 id="queue-h">{longDate(date, lang)}</h2>
-        <div className="actions">
-          <button type="button" className="btn ghost" onClick={() => setDate(addDays(date, -1))}>{t('prevDay', lang)}</button>
-          <button type="button" className="btn ghost" onClick={() => setDate(today)} disabled={date === today}>{t('today', lang)}</button>
-          <button type="button" className="btn ghost" onClick={() => setDate(addDays(date, 1))}>{t('nextDay', lang)}</button>
-        </div>
-      </div>
-      <div className="field date-field">
-        <label htmlFor="queue-date">{t('date', lang)}</label>
-        <input id="queue-date" type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
-      </div>
-      {error && <p role="alert" className="notice">{error}</p>}
-      {sessions && sessions.length === 0 && <p className="muted">{t('noSessions', lang)}</p>}
-      {sessions && sessions.length > 0 && (
-        <fieldset className="choices sessions">
-          <legend>{t('chooseSession', lang)}</legend>
-          {sessions.map((s) => (
-            <label key={s.key} className="choice session-choice">
-              <input type="radio" name="queue-session" checked={key === s.key} onChange={() => setKey(s.key)} />
-              <span>
-                <span className="mono">{timeRange(s.start, s.end, lang, datePart(s.end), datePart(s.start))}</span> · {s.doctorName}
-                {s.status !== 'OPEN' && <span className="pill warn">{t(`status${s.status}` as Key, lang)}</span>}
-              </span>
-            </label>
-          ))}
-        </fieldset>
-      )}
-      {key && <SessionQueue key={key} lang={lang} sessionKey={key} others={(sessions ?? []).filter((s) => s.key !== key)} />}
-    </section>
+    <DaySessions lang={lang} branchId={branchId} id="queue">
+      {(s, others) => <SessionQueue lang={lang} sessionKey={s.key} others={others} />}
+    </DaySessions>
   );
 }
 

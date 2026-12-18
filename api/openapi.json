@@ -15,6 +15,9 @@
     "description" : "Waiting-room displays: token numbers on a TV",
     "name" : "displays"
   }, {
+    "description" : "Triage vitals with out-of-range flags",
+    "name" : "vitals"
+  }, {
     "description" : "Booking, check-in, cancelling (deleting) appointments, and the waitlist",
     "name" : "appointments"
   }, {
@@ -2209,6 +2212,96 @@
         "tags" : [ "patients" ]
       }
     },
+    "/api/patients/{id}/vitals" : {
+      "get" : {
+        "operationId" : "listPatientVitals",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Reading"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "A patient's readings, newest first, entered-in-error ones marked",
+        "tags" : [ "vitals" ]
+      }
+    },
     "/api/queue" : {
       "get" : {
         "operationId" : "getQueue",
@@ -4088,6 +4181,250 @@
         "tags" : [ "settings" ]
       }
     },
+    "/api/triage" : {
+      "get" : {
+        "operationId" : "getTriage",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "sessionKey",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TriageView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "A session's patients (with the doctor, waiting, missed turns) with each visit's newest vitals and flags",
+        "tags" : [ "vitals" ]
+      }
+    },
+    "/api/vitals" : {
+      "post" : {
+        "operationId" : "recordVitals",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewVitals"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Reading"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Record vitals; each value is flagged against the usual range for the patient's age",
+        "tags" : [ "vitals" ]
+      }
+    },
+    "/api/vitals/{id}/void" : {
+      "post" : {
+        "operationId" : "voidVitals",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VoidVitals"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Reading"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Mark a reading as entered in error (it stays in the history)",
+        "tags" : [ "vitals" ]
+      }
+    },
     "/api/waitlist" : {
       "post" : {
         "operationId" : "joinWaitlist",
@@ -5337,6 +5674,88 @@
         },
         "required" : [ "patientId", "sessionKey" ]
       },
+      "NewVitals" : {
+        "type" : "object",
+        "properties" : {
+          "diastolic" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 200,
+            "minimum" : 20
+          },
+          "glucoseFasting" : {
+            "type" : "boolean",
+            "description" : "The glucose was taken fasting"
+          },
+          "glucoseMgDl" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1000,
+            "minimum" : 10
+          },
+          "heightCm" : {
+            "type" : "number",
+            "maximum" : 250.0,
+            "minimum" : 20.0
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "painScore" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 10,
+            "minimum" : 0
+          },
+          "patientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "pulse" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 250,
+            "minimum" : 20
+          },
+          "respiratoryRate" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 4
+          },
+          "spo2" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 50
+          },
+          "systolic" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 300,
+            "minimum" : 40
+          },
+          "temperatureC" : {
+            "type" : "number",
+            "description" : "°C; the screen converts °F",
+            "maximum" : 45.0,
+            "minimum" : 30.0
+          },
+          "tokenId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "The OPD token (visit) this was taken for, if any"
+          },
+          "weightKg" : {
+            "type" : "number",
+            "maximum" : 350.00,
+            "minimum" : 0.30
+          }
+        },
+        "required" : [ "patientId" ]
+      },
       "NewWaitlistEntry" : {
         "type" : "object",
         "properties" : {
@@ -5758,6 +6177,114 @@
           }
         },
         "required" : [ "acceptingTokens", "doneCount", "finished", "nextNumber", "session", "skipped", "version", "waiting" ]
+      },
+      "Reading" : {
+        "type" : "object",
+        "properties" : {
+          "ageEstimated" : {
+            "type" : "boolean"
+          },
+          "ageMonths" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Age in months when taken; the ranges depend on it"
+          },
+          "assessment" : {
+            "type" : "array",
+            "description" : "Every value taken with its level, as worked out when it was recorded",
+            "items" : {
+              "$ref" : "#/components/schemas/VitalFlag"
+            }
+          },
+          "bmi" : {
+            "type" : "number",
+            "description" : "kg/m², from weight and height"
+          },
+          "diastolic" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "facilityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "glucoseFasting" : {
+            "type" : "boolean"
+          },
+          "glucoseMgDl" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "heightCm" : {
+            "type" : "number"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "painScore" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "patientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "pulse" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "recordedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "recordedBy" : {
+            "type" : "string"
+          },
+          "respiratoryRate" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sessionKey" : {
+            "type" : "string"
+          },
+          "spo2" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "systolic" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "temperatureC" : {
+            "type" : "number"
+          },
+          "tokenId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "voidReason" : {
+            "type" : "string"
+          },
+          "voidedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "voidedBy" : {
+            "type" : "string"
+          },
+          "weightKg" : {
+            "type" : "number"
+          },
+          "worstLevel" : {
+            "type" : "string",
+            "enum" : [ "NORMAL", "LOW", "HIGH", "CRITICAL_LOW", "CRITICAL_HIGH" ]
+          }
+        },
+        "required" : [ "ageEstimated", "assessment", "facilityId", "id", "patientId", "recordedAt", "recordedBy", "worstLevel" ]
       },
       "RemoveWaitlistEntry" : {
         "type" : "object",
@@ -6285,6 +6812,88 @@
         },
         "required" : [ "id", "issuedAt", "kind", "number", "patientId", "patientName", "patientNumber", "recalled", "status", "version" ]
       },
+      "TriageLine" : {
+        "type" : "object",
+        "properties" : {
+          "ageEstimated" : {
+            "type" : "boolean"
+          },
+          "ageMonths" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ageYears" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ahead" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "allergies" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "WALK_IN", "BOOKED", "EMERGENCY" ]
+          },
+          "latest" : {
+            "$ref" : "#/components/schemas/Reading",
+            "description" : "The newest reading for this visit (not entered in error)"
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "patientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "patientName" : {
+            "type" : "string"
+          },
+          "patientNumber" : {
+            "type" : "string"
+          },
+          "sex" : {
+            "type" : "string",
+            "description" : "MALE, FEMALE, OTHER or UNKNOWN"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "WAITING", "CALLED", "DONE", "SKIPPED", "NO_SHOW", "CANCELLED", "MOVED" ]
+          },
+          "tokenId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "ageEstimated", "allergies", "kind", "number", "patientId", "patientName", "patientNumber", "status", "tokenId" ]
+      },
+      "TriageView" : {
+        "type" : "object",
+        "properties" : {
+          "lines" : {
+            "type" : "array",
+            "description" : "With the doctor, then waiting in order, then missed turns",
+            "items" : {
+              "$ref" : "#/components/schemas/TriageLine"
+            }
+          },
+          "queueVersion" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "The queue's version: send it with /api/queue/next"
+          },
+          "session" : {
+            "$ref" : "#/components/schemas/Session"
+          }
+        },
+        "required" : [ "lines", "queueVersion", "session" ]
+      },
       "Undo" : {
         "type" : "object",
         "properties" : {
@@ -6297,6 +6906,37 @@
         "required" : [ "reason" ]
       },
       "UnmergeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "reason" ]
+      },
+      "VitalFlag" : {
+        "type" : "object",
+        "properties" : {
+          "level" : {
+            "type" : "string",
+            "enum" : [ "NORMAL", "LOW", "HIGH", "CRITICAL_LOW", "CRITICAL_HIGH" ]
+          },
+          "measure" : {
+            "type" : "string"
+          },
+          "usual" : {
+            "type" : "string",
+            "description" : "The usual range"
+          },
+          "value" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "level", "measure", "usual", "value" ]
+      },
+      "VoidVitals" : {
         "type" : "object",
         "properties" : {
           "reason" : {

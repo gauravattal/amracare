@@ -108,10 +108,14 @@ class AppointmentsIT extends DatabaseIT {
         for (var w : book.get("waitlist")) if (w.get("patientId").asString().equals(patient)) return w.get("status").asString();
         return "none";
     }
-    static JdbcClient asApp() {
-        var c = JdbcClient.create(new SingleConnectionDataSource(DatabaseIT.jdbcUrl(), "amracare_app", "amracare", true));
-        c.sql("SELECT set_config('app.tenant_id', ?, false)").param(TestData.TENANT_A.toString()).query(String.class).single();
-        return c;
+    static JdbcClient app;
+    /** One connection for the whole class (a new one per call would run the database out of connections). */
+    static synchronized JdbcClient asApp() {
+        if (app == null) {
+            app = JdbcClient.create(new SingleConnectionDataSource(DatabaseIT.jdbcUrl(), "amracare_app", "amracare", true));
+            app.sql("SELECT set_config('app.tenant_id', ?, false)").param(TestData.TENANT_A.toString()).query(String.class).single();
+        }
+        return app;
     }
     static int messages(String patient, String template) {
         return asApp().sql("SELECT count(*) FROM notification_message WHERE patient_id = ?::uuid AND template_code = ?")

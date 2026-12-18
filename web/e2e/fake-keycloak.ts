@@ -16,6 +16,15 @@ export const RECEPTION = {
   permissions: ['PATIENT_REGISTER', 'PATIENT_READ', 'QUEUE_MANAGE', 'SCHEDULE_READ', 'APPOINTMENT_MANAGE', 'PAYMENT_COLLECT'],
   facilities: [BRANCH_MAIN, BRANCH_RAJAPETH],
 };
+// DEV-029
+export const NURSE = {
+  ...RECEPTION, userId: 'nisha', roles: ['nurse'],
+  permissions: ['PATIENT_READ', 'PATIENT_READ_CLINICAL', 'SCHEDULE_READ', 'VITALS_WRITE', 'BED_MANAGE', 'STOCK_READ'],
+};
+export const DOCTOR = {
+  ...RECEPTION, userId: 'deepak', roles: ['doctor'],
+  permissions: ['PATIENT_READ', 'PATIENT_READ_CLINICAL', 'VITALS_WRITE', 'QUEUE_MANAGE', 'SCHEDULE_READ', 'APPOINTMENT_MANAGE', 'CONSULT_WRITE', 'PRESCRIPTION_WRITE', 'DISCHARGE_SIGN', 'STOCK_READ'],
+};
 export const PHARMACIST = {
   ...RECEPTION, userId: 'pankaj', roles: ['pharmacist'], permissions: ['PATIENT_READ', 'STOCK_READ', 'STOCK_ADJUST', 'DISPENSE'],
   facilityIds: [BRANCH_MAIN.id], facilities: [BRANCH_MAIN],
