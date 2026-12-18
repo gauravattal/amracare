@@ -256,6 +256,114 @@ export interface DuplicateQuery {
   sex?: DuplicateQuerySex;
 }
 
+export type EncounterState = typeof EncounterState[keyof typeof EncounterState];
+
+
+export const EncounterState = {
+  EMPTY: 'EMPTY',
+  DRAFT: 'DRAFT',
+  SIGNED: 'SIGNED',
+  AMENDED: 'AMENDED',
+} as const;
+
+export type NoteVersionStatus = typeof NoteVersionStatus[keyof typeof NoteVersionStatus];
+
+
+export const NoteVersionStatus = {
+  DRAFT: 'DRAFT',
+  SIGNED: 'SIGNED',
+} as const;
+
+export interface NoteText {
+  /**
+     * @minLength 0
+     * @maxLength 4000
+     */
+  chiefComplaint?: string;
+  /**
+     * @minLength 0
+     * @maxLength 4000
+     */
+  diagnosis?: string;
+  /**
+     * @minLength 0
+     * @maxLength 4000
+     */
+  examination?: string;
+  /**
+     * @minLength 0
+     * @maxLength 4000
+     */
+  followUp?: string;
+  /**
+     * @minLength 0
+     * @maxLength 4000
+     */
+  history?: string;
+  /**
+     * @minLength 0
+     * @maxLength 4000
+     */
+  plan?: string;
+}
+
+export interface NoteVersion {
+  reason?: string;
+  status: NoteVersionStatus;
+  text: NoteText;
+  version: number;
+  writtenAt: string;
+  writtenBy: string;
+  writtenByName: string;
+}
+
+export interface Encounter {
+  /** EC-21: when care was given */
+  careStartedAt: string;
+  /** The newest version (draft or signed) */
+  current?: NoteVersion;
+  doctorName: string;
+  facilityId: string;
+  id: string;
+  patientId: string;
+  patientName: string;
+  patientNumber: string;
+  /** Saving now needs a reason (more than 24 hours after care, or the note was signed) */
+  reasonNeeded: boolean;
+  sessionKey?: string;
+  /** The newest signed version */
+  signed?: NoteVersion;
+  startedBy: string;
+  state: EncounterState;
+  tokenId?: string;
+  /** All versions, newest first */
+  versions: NoteVersion[];
+}
+
+export type EncounterSummaryState = typeof EncounterSummaryState[keyof typeof EncounterSummaryState];
+
+
+export const EncounterSummaryState = {
+  EMPTY: 'EMPTY',
+  DRAFT: 'DRAFT',
+  SIGNED: 'SIGNED',
+  AMENDED: 'AMENDED',
+} as const;
+
+export interface EncounterSummary {
+  careStartedAt: string;
+  diagnosis?: string;
+  doctorName: string;
+  id: string;
+  patientId: string;
+  patientName: string;
+  patientNumber: string;
+  signedAt?: string;
+  signedByName?: string;
+  startedBy: string;
+  state: EncounterSummaryState;
+}
+
 export interface EndLink {
   /**
      * @minLength 0
@@ -1192,6 +1300,23 @@ export interface RuleEnd {
   fromDate: string;
 }
 
+export interface SaveNote {
+  /**
+     * The newest version the screen showed (0 for none): someone else's save in between is refused
+     * @minimum 0
+     */
+  baseVersion: number;
+  /**
+     * Needed when changing a signed note, or more than 24 hours after care (EC-21)
+     * @minLength 0
+     * @maxLength 500
+     */
+  reason?: string;
+  /** Sign now (the note then cannot change; later changes are amendments) */
+  sign?: boolean;
+  text: NoteText;
+}
+
 export type ScheduleExceptionKind = typeof ScheduleExceptionKind[keyof typeof ScheduleExceptionKind];
 
 
@@ -1350,6 +1475,10 @@ export interface SettingChange {
   fallback: SettingChangeFallback;
 }
 
+export interface StartEncounter {
+  tokenId: string;
+}
+
 export type TriageLineKind = typeof TriageLineKind[keyof typeof TriageLineKind];
 
 
@@ -1357,6 +1486,19 @@ export const TriageLineKind = {
   WALK_IN: 'WALK_IN',
   BOOKED: 'BOOKED',
   EMERGENCY: 'EMERGENCY',
+} as const;
+
+/**
+ * DEV-030: the visit's note, if a visit was started
+ */
+export type TriageLineNoteState = typeof TriageLineNoteState[keyof typeof TriageLineNoteState];
+
+
+export const TriageLineNoteState = {
+  EMPTY: 'EMPTY',
+  DRAFT: 'DRAFT',
+  SIGNED: 'SIGNED',
+  AMENDED: 'AMENDED',
 } as const;
 
 export type TriageLineStatus = typeof TriageLineStatus[keyof typeof TriageLineStatus];
@@ -1381,6 +1523,8 @@ export interface TriageLine {
   kind: TriageLineKind;
   /** The newest reading for this visit (not entered in error) */
   latest?: Reading;
+  /** DEV-030: the visit's note, if a visit was started */
+  noteState?: TriageLineNoteState;
   number: number;
   patientId: string;
   patientName: string;
@@ -1439,6 +1583,10 @@ export type SearchPatientsParams = {
 
 export type ListPatientAppointmentsParams = {
   daysBack?: number;
+};
+
+export type ListPatientEncountersParams = {
+  limit?: number;
 };
 
 export type ListPatientLinksParams = {
@@ -2321,6 +2469,318 @@ export const listScheduleRules = async (id: string, options?: Parameters<typeof 
 
 
 
+export type startEncounterResponse201 = {
+  data: Encounter
+  status: 201
+}
+
+export type startEncounterResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type startEncounterResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type startEncounterResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type startEncounterResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type startEncounterResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type startEncounterResponseSuccess = (startEncounterResponse201) & {
+  headers: Headers;
+};
+export type startEncounterResponseError = (startEncounterResponse400 | startEncounterResponse401 | startEncounterResponse403 | startEncounterResponse422 | startEncounterResponse500) & {
+  headers: Headers;
+};
+
+export type startEncounterResponse = (startEncounterResponseSuccess | startEncounterResponseError)
+
+export const getStartEncounterUrl = () => {
+
+
+
+
+  return `/api/encounters`
+}
+
+/**
+ * @summary Start the visit for a token (care time = now); again returns the same visit
+ */
+export const startEncounter = async (startEncounterBody: StartEncounter, options?: Parameters<typeof apiFetch>[1]): Promise<startEncounterResponse> => {
+
+  return apiFetch<startEncounterResponse>(getStartEncounterUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', startEncounterBody, options?.headers)
+  }
+);}
+
+
+
+export type getEncounterByTokenResponse200 = {
+  data: Encounter
+  status: 200
+}
+
+export type getEncounterByTokenResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getEncounterByTokenResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getEncounterByTokenResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getEncounterByTokenResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getEncounterByTokenResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getEncounterByTokenResponseSuccess = (getEncounterByTokenResponse200) & {
+  headers: Headers;
+};
+export type getEncounterByTokenResponseError = (getEncounterByTokenResponse400 | getEncounterByTokenResponse401 | getEncounterByTokenResponse403 | getEncounterByTokenResponse422 | getEncounterByTokenResponse500) & {
+  headers: Headers;
+};
+
+export type getEncounterByTokenResponse = (getEncounterByTokenResponseSuccess | getEncounterByTokenResponseError)
+
+export const getGetEncounterByTokenUrl = (tokenId: string,) => {
+
+
+
+
+  return `/api/encounters/by-token/${tokenId}`
+}
+
+/**
+ * @summary The visit of a token; 404 when none was started
+ */
+export const getEncounterByToken = async (tokenId: string, options?: Parameters<typeof apiFetch>[1]): Promise<getEncounterByTokenResponse> => {
+
+  return apiFetch<getEncounterByTokenResponse>(getGetEncounterByTokenUrl(tokenId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listUnsignedEncountersResponse200 = {
+  data: EncounterSummary[]
+  status: 200
+}
+
+export type listUnsignedEncountersResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listUnsignedEncountersResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listUnsignedEncountersResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listUnsignedEncountersResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listUnsignedEncountersResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listUnsignedEncountersResponseSuccess = (listUnsignedEncountersResponse200) & {
+  headers: Headers;
+};
+export type listUnsignedEncountersResponseError = (listUnsignedEncountersResponse400 | listUnsignedEncountersResponse401 | listUnsignedEncountersResponse403 | listUnsignedEncountersResponse422 | listUnsignedEncountersResponse500) & {
+  headers: Headers;
+};
+
+export type listUnsignedEncountersResponse = (listUnsignedEncountersResponseSuccess | listUnsignedEncountersResponseError)
+
+export const getListUnsignedEncountersUrl = () => {
+
+
+
+
+  return `/api/encounters/unsigned`
+}
+
+/**
+ * @summary Visits at the working branch whose note is not signed yet, oldest first (EC-21)
+ */
+export const listUnsignedEncounters = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listUnsignedEncountersResponse> => {
+
+  return apiFetch<listUnsignedEncountersResponse>(getListUnsignedEncountersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getEncounterResponse200 = {
+  data: Encounter
+  status: 200
+}
+
+export type getEncounterResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getEncounterResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getEncounterResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getEncounterResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getEncounterResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getEncounterResponseSuccess = (getEncounterResponse200) & {
+  headers: Headers;
+};
+export type getEncounterResponseError = (getEncounterResponse400 | getEncounterResponse401 | getEncounterResponse403 | getEncounterResponse422 | getEncounterResponse500) & {
+  headers: Headers;
+};
+
+export type getEncounterResponse = (getEncounterResponseSuccess | getEncounterResponseError)
+
+export const getGetEncounterUrl = (id: string,) => {
+
+
+
+
+  return `/api/encounters/${id}`
+}
+
+/**
+ * @summary A visit with its note: the newest version, the newest signed one, and every version
+ */
+export const getEncounter = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getEncounterResponse> => {
+
+  return apiFetch<getEncounterResponse>(getGetEncounterUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type saveNoteResponse200 = {
+  data: Encounter
+  status: 200
+}
+
+export type saveNoteResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type saveNoteResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type saveNoteResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type saveNoteResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type saveNoteResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type saveNoteResponseSuccess = (saveNoteResponse200) & {
+  headers: Headers;
+};
+export type saveNoteResponseError = (saveNoteResponse400 | saveNoteResponse401 | saveNoteResponse403 | saveNoteResponse422 | saveNoteResponse500) & {
+  headers: Headers;
+};
+
+export type saveNoteResponse = (saveNoteResponseSuccess | saveNoteResponseError)
+
+export const getSaveNoteUrl = (id: string,) => {
+
+
+
+
+  return `/api/encounters/${id}/note`
+}
+
+/**
+ * @summary Save the note as a new version: a draft, signed, or an amendment of a signed note
+ */
+export const saveNote = async (id: string,
+    saveNoteBody: SaveNote, options?: Parameters<typeof apiFetch>[1]): Promise<saveNoteResponse> => {
+
+  return apiFetch<saveNoteResponse>(getSaveNoteUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', saveNoteBody, options?.headers)
+  }
+);}
+
+
+
 export type getMeResponse200 = {
   data: MeResponse
   status: 200
@@ -2763,6 +3223,78 @@ export const listPatientAppointments = async (id: string,
     params?: ListPatientAppointmentsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listPatientAppointmentsResponse> => {
 
   return apiFetch<listPatientAppointmentsResponse>(getListPatientAppointmentsUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listPatientEncountersResponse200 = {
+  data: EncounterSummary[]
+  status: 200
+}
+
+export type listPatientEncountersResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listPatientEncountersResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listPatientEncountersResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listPatientEncountersResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listPatientEncountersResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listPatientEncountersResponseSuccess = (listPatientEncountersResponse200) & {
+  headers: Headers;
+};
+export type listPatientEncountersResponseError = (listPatientEncountersResponse400 | listPatientEncountersResponse401 | listPatientEncountersResponse403 | listPatientEncountersResponse422 | listPatientEncountersResponse500) & {
+  headers: Headers;
+};
+
+export type listPatientEncountersResponse = (listPatientEncountersResponseSuccess | listPatientEncountersResponseError)
+
+export const getListPatientEncountersUrl = (id: string,
+    params?: ListPatientEncountersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/patients/${id}/encounters?${stringifiedParams}` : `/api/patients/${id}/encounters`
+}
+
+/**
+ * @summary A patient's visits, newest first
+ */
+export const listPatientEncounters = async (id: string,
+    params?: ListPatientEncountersParams, options?: Parameters<typeof apiFetch>[1]): Promise<listPatientEncountersResponse> => {
+
+  return apiFetch<listPatientEncountersResponse>(getListPatientEncountersUrl(id,params),
   {
     ...options,
     method: 'GET'

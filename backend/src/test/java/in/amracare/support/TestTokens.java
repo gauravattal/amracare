@@ -35,6 +35,7 @@ public class TestTokens {
                 .subject(p[0])
                 .claims(c -> c.putAll(Map.of(
                     "azp", "amracare-web",
+                    "name", "Test " + p[0],
                     "tenant_id", TestData.TENANT_A.toString(),
                     "facility_ids", p[0].startsWith("two-")
                         ? List.of(TestData.FACILITY_A.toString(), TestData.FACILITY_A2.toString())

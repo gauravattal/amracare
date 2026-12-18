@@ -1,25 +1,35 @@
 // DEV-029 OPD / Doctor desk (CONSULT_WRITE): pick a session; the patient with the doctor with allergies, the visit's
 // vitals with every value against its usual range (out-of-range ones marked), earlier readings, and Call next; then
 // the waiting line with each patient's flags, so the doctor sees who needs attention. Follows the queue live and
-// reloads every 15 s. Notes and prescriptions come in DEV-030 and later.
+// reloads every 15 s. DEV-030: the visit note for the patient with the doctor, their past visits, and the branch's
+// notes still waiting for a signature (Notes.tsx). Prescriptions come in DEV-031.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callNextToken, getTriage, listPatientVitals, type Reading, type TriageLine, type TriageView } from '../api/generated/amracare';
 import { t, type Lang } from '../i18n';
 import { DaySessions } from '../queue/DaySessions';
 import { queueProblem, subscribeQueue } from '../queue/queue';
 import { statusText } from './Triage';
+import { PastVisits, UnsignedNotes, VisitNote } from './Notes';
 import { FlagChips, ReadingTable, VitalsEntry } from './VitalsParts';
 import { abnormal, ageSex, isCritical, vitalsProblem } from './vitals';
 
 export function DoctorDesk({ lang, branchId, permissions }: { lang: Lang; branchId: string | null; permissions: readonly string[] }) {
+  const canNote = permissions.includes('CONSULT_WRITE');
+  const [changes, setChanges] = useState(0);
   return (
-    <DaySessions lang={lang} branchId={branchId} id="desk">
-      {(s) => <Desk lang={lang} sessionKey={s.key} canVitals={permissions.includes('VITALS_WRITE')} canQueue={permissions.includes('QUEUE_MANAGE')} />}
-    </DaySessions>
+    <>
+      {canNote && <UnsignedNotes key={branchId ?? ''} lang={lang} refresh={changes} />}
+      <DaySessions lang={lang} branchId={branchId} id="desk">
+        {(s) => <Desk lang={lang} sessionKey={s.key} canVitals={permissions.includes('VITALS_WRITE')} canQueue={permissions.includes('QUEUE_MANAGE')}
+          canNote={canNote} onNote={() => setChanges((n) => n + 1)} />}
+      </DaySessions>
+    </>
   );
 }
 
-function Desk({ lang, sessionKey, canVitals, canQueue }: { lang: Lang; sessionKey: string; canVitals: boolean; canQueue: boolean }) {
+function Desk({ lang, sessionKey, canVitals, canQueue, canNote, onNote }: {
+  lang: Lang; sessionKey: string; canVitals: boolean; canQueue: boolean; canNote: boolean; onNote: () => void;
+}) {
   const [view, setView] = useState<TriageView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -39,7 +49,7 @@ function Desk({ lang, sessionKey, canVitals, canQueue }: { lang: Lang; sessionKe
     if (!view) return;
     setBusy(true); setError(null);
     try { await callNextToken({ sessionKey, version: view.queueVersion }); } catch (e) { setError(queueProblem(e, lang)); }
-    finally { setBusy(false); load(); }
+    finally { setBusy(false); load(); onNote(); }
   };
 
   if (!view) return error ? <p role="alert" className="notice">{error}</p> : <p role="status" className="muted">{t('loading', lang)}</p>;
@@ -50,7 +60,7 @@ function Desk({ lang, sessionKey, canVitals, canQueue }: { lang: Lang; sessionKe
       {error && <p role="alert" className="notice">{error}</p>}
       <div className="now-serving">
         <h3 id="desk-now-h" className="plain">{t('withDoctor', lang)}</h3>
-        {current ? <Current key={current.tokenId} lang={lang} line={current} canVitals={canVitals} onChange={load} /> : <p className="muted">{t('nobodyWithDoctor', lang)}</p>}
+        {current ? <Current key={current.tokenId} lang={lang} line={current} canVitals={canVitals} canNote={canNote} onChange={load} onNote={onNote} /> : <p className="muted">{t('nobodyWithDoctor', lang)}</p>}
         {canQueue && <div className="actions">
           <button type="button" className="btn primary" disabled={busy || (!current && waiting.length === 0)} onClick={() => void next()}>{t('callNext', lang)}</button>
         </div>}
@@ -75,7 +85,9 @@ function Desk({ lang, sessionKey, canVitals, canQueue }: { lang: Lang; sessionKe
   );
 }
 
-function Current({ lang, line, canVitals, onChange }: { lang: Lang; line: TriageLine; canVitals: boolean; onChange: () => void }) {
+function Current({ lang, line, canVitals, canNote, onChange, onNote }: {
+  lang: Lang; line: TriageLine; canVitals: boolean; canNote: boolean; onChange: () => void; onNote: () => void;
+}) {
   const [history, setHistory] = useState<Reading[] | null>(null);
   const [entering, setEntering] = useState(false);
   useEffect(() => {
@@ -99,6 +111,8 @@ function Current({ lang, line, canVitals, onChange }: { lang: Lang; line: Triage
           {earlier.map((r) => <div key={r.id} className="stack"><FlagChips lang={lang} reading={r} /><ReadingTable lang={lang} reading={r} canVoid={false} /></div>)}
         </details>
       )}
+      <VisitNote lang={lang} tokenId={line.tokenId} canWrite={canNote} onChange={onNote} />
+      <PastVisits lang={lang} patientId={line.patientId} />
     </div>
   );
 }

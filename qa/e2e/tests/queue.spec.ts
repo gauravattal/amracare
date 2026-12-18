@@ -3,6 +3,7 @@
 // Traefik) when another desk calls the next one over the API; a missed turn is put back and a call undone.
 // DEV-028: the admin also makes a waiting-room display link; a fresh browser with no sign-in shows the numbers.
 // DEV-029: on the OPD / Doctor desk the doctor records vitals in °F and sees the flags.
+// DEV-030: the doctor starts the consultation, signs the visit note, and an amendment needs a reason.
 import { expect, test } from '@playwright/test';
 import { seed, signIn, staffToken, WEB } from './env';
 
@@ -110,4 +111,24 @@ test('the doctor runs a queue that updates live; another desk calling next shows
   await expect(table.getByRole('row').filter({ hasText: 'Temperature' })).toContainText('High');
   await expect(table.getByRole('row').filter({ hasText: 'SpO₂' })).toContainText('Very low');
   await expect(table.getByRole('row').filter({ hasText: 'Pulse' })).toContainText('Normal');
+
+  // DEV-030: the visit note; once signed it is read-only, and a change is a signed amendment with a reason
+  await desk.getByRole('button', { name: 'Start consultation' }).click();
+  const note = desk.getByRole('region', { name: /^Visit note/ });
+  await note.getByLabel('Chief complaint').fill('Fever for 2 days');
+  await note.getByLabel('Diagnosis').fill('Viral fever');
+  await note.getByRole('button', { name: 'Save draft' }).click();
+  await expect(note.locator('h4 .pill')).toHaveText('Draft');
+  await note.getByRole('button', { name: 'Sign note' }).click();
+  await expect(note.locator('h4 .pill')).toHaveText('Signed');
+  await expect(note.locator('.note-view')).toContainText('Viral fever');
+  await note.getByRole('button', { name: 'Amend note' }).click();
+  await note.getByLabel('Diagnosis').fill('Dengue fever');
+  await note.getByRole('button', { name: 'Sign amendment' }).click();
+  await expect(note.getByRole('alert')).toHaveText('Give a reason for the change.');
+  await note.getByLabel('Reason for the change').fill('NS1 positive');
+  await note.getByRole('button', { name: 'Sign amendment' }).click();
+  await expect(note.locator('h4 .pill')).toHaveText('Signed, amended');
+  await note.getByText(/^Versions \(3\)/).click();
+  await expect(note.locator('.note-versions li').nth(1)).toContainText('Viral fever');
 });

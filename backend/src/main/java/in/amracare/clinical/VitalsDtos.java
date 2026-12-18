@@ -48,7 +48,8 @@ public final class VitalsDtos {
         Integer ahead, @NotNull UUID patientId, @NotNull String patientName, @NotNull String patientNumber,
         @Schema(description = "MALE, FEMALE, OTHER or UNKNOWN") String sex, Integer ageYears, Integer ageMonths,
         @NotNull Boolean ageEstimated, @NotNull List<String> allergies,
-        @Schema(description = "The newest reading for this visit (not entered in error)") Reading latest) {}
+        @Schema(description = "The newest reading for this visit (not entered in error)") Reading latest,
+        @Schema(description = "DEV-030: the visit's note, if a visit was started") EncounterDtos.NoteState noteState) {}
 
     public record TriageView(@NotNull ScheduleDtos.Session session,
                              @Schema(description = "The queue's version: send it with /api/queue/next") @NotNull Integer queueVersion,

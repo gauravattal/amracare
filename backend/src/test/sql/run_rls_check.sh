@@ -8,6 +8,7 @@
 #   DEV-025 doctors, timetable and exceptions are tenant-isolated and never deleted
 #   DEV-026 appointments and the waitlist likewise ("delete" at the desk is a cancel)
 #   DEV-029 vitals: values never change, only "entered in error"
+#   DEV-030 encounters and clinical notes: tenant-isolated; no UPDATE and no DELETE, so a signed note never changes
 #   DEV-028 a waiting-room display link reads only its own display row
 #   DEV-027 the token queue is tenant-isolated, never deletes, and never repeats a number in a session
 #   DEV-026A the app inbox opens only to its own verified phone (read, mark read); the message setting is tenant-isolated
@@ -108,3 +109,18 @@ app -c "BEGIN; $A; DELETE FROM vitals; COMMIT;" 2>/dev/null && fail "the app rol
 app -q -c "BEGIN; $A; UPDATE vitals SET voided_at = now(), voided_by = 'check', void_reason = 'test'; COMMIT;" >/dev/null 2>&1 \
   || fail "a reading could not be marked as entered in error"
 echo "ok  vitals tenant-isolated; values never change, only 'entered in error'; no DELETE (DEV-029)"
+
+# DEV-030 encounters and note versions: tenant-isolated; the app role can only add rows (a signed note never changes)
+app -q -c "BEGIN; $A; INSERT INTO encounter (id, tenant_id, facility_id, patient_id, doctor_name, care_started_at, started_by) SELECT '00000000-0000-7000-8000-00000000e001', tenant_id, '00000000-0000-7000-8000-0000000000fa', id, 'Dr. Check', now(), 'check' FROM patient WHERE mrn = 'A-1'; INSERT INTO clinical_note_version (id, tenant_id, encounter_id, version, status, diagnosis, written_at, written_by, written_by_name) SELECT '00000000-0000-7000-8000-00000000e002', tenant_id, '00000000-0000-7000-8000-00000000e001', 1, 'SIGNED', 'Fever', now(), 'check', 'Dr. Check' FROM encounter WHERE id = '00000000-0000-7000-8000-00000000e001'; COMMIT;" >/dev/null
+nq() { app -At -c "BEGIN; $1; SELECT (SELECT count(*) FROM encounter) || '/' || (SELECT count(*) FROM clinical_note_version); COMMIT;" | grep -E '^[0-9]+/[0-9]+$'; }
+got="$(nq "$A") $(nq "SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'")"
+[ "$got" = "1/1 0/0" ] || fail "encounter isolation: $got (want 1/1 0/0)"
+app -c "BEGIN; $A; INSERT INTO encounter (id, tenant_id, facility_id, patient_id, doctor_name, care_started_at, started_by) SELECT gen_random_uuid(), '00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000fa', id, 'x', now(), 'x' FROM patient WHERE mrn = 'A-1'; COMMIT;" 2>/dev/null \
+  && fail "an encounter could be written for another hospital"
+app -c "BEGIN; $A; UPDATE clinical_note_version SET diagnosis = 'tampered'; COMMIT;" 2>/dev/null && fail "a signed note could be changed"
+app -c "BEGIN; $A; DELETE FROM clinical_note_version; COMMIT;" 2>/dev/null && fail "the app role could delete a note version"
+app -c "BEGIN; $A; UPDATE encounter SET care_started_at = now(); COMMIT;" 2>/dev/null && fail "the care time could be changed"
+app -c "BEGIN; $A; DELETE FROM encounter; COMMIT;" 2>/dev/null && fail "the app role could delete an encounter"
+app -c "BEGIN; $A; INSERT INTO clinical_note_version (id, tenant_id, encounter_id, version, status, written_at, written_by, written_by_name) SELECT gen_random_uuid(), tenant_id, id, 2, 'DRAFT', now(), 'check', 'x' FROM encounter; COMMIT;" 2>/dev/null \
+  && fail "an empty note version was accepted"
+echo "ok  encounter and clinical_note_version tenant-isolated; only new versions, no UPDATE, no DELETE (DEV-030)"

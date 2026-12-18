@@ -40,9 +40,10 @@ public class Vitals {
     private final TokenQueue queue;
     private final AuditLog audit;
     private final Clock clock;
+    private final Encounters encounters;
 
-    Vitals(JdbcClient jdbc, PatientRegistry patients, TokenQueue queue, AuditLog audit, Clock clock) {
-        this.jdbc = jdbc; this.patients = patients; this.queue = queue; this.audit = audit; this.clock = clock;
+    Vitals(JdbcClient jdbc, PatientRegistry patients, TokenQueue queue, AuditLog audit, Clock clock, Encounters encounters) {
+        this.jdbc = jdbc; this.patients = patients; this.queue = queue; this.audit = audit; this.clock = clock; this.encounters = encounters;
     }
 
     @Transactional
@@ -118,6 +119,7 @@ public class Vitals {
         LocalDate today = new IstClock(clock).now().toLocalDate();
         Instant since = lineup.session().start().minusHours(6).atZone(IstClock.IST).toInstant();
         List<TriageLine> lines = new ArrayList<>();
+        var notes = encounters.statesForTokens(user.tenantId(), lineup.tokens().stream().map(TokenQueue.LineupToken::id).toList());
         for (var t : lineup.tokens()) {
             var p = patients.clinicalFacts(user.tenantId(), t.patientId()).orElse(null);
             if (p == null) continue;
@@ -128,7 +130,7 @@ public class Vitals {
                 .params(t.id(), t.patientId(), Timestamp.from(since)).query((rs, n) -> reading(rs)).optional().orElse(null);
             Integer months = ageMonths(p.birthDate(), today);
             lines.add(new TriageLine(t.id(), t.number(), t.kind(), t.status(), t.ahead(), p.id(), p.fullName(), p.number(), p.sex(),
-                months == null ? null : months / 12, months, p.birthDateEstimated(), p.allergies(), latest));
+                months == null ? null : months / 12, months, p.birthDateEstimated(), p.allergies(), latest, notes.get(t.id())));
         }
         return new TriageView(lineup.session(), lineup.queueVersion(), lines);
     }

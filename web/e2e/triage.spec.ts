@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectAccessible } from './a11y';
 import { fakeClinical } from './fake-clinical';
 import { DOCTOR, fakeKeycloak, NURSE } from './fake-keycloak';
+import { fakeNotes } from './fake-notes';
 import { fakeSchedules } from './fake-schedules';
 
 test.use({ serviceWorkers: 'block' });
@@ -11,6 +12,7 @@ async function open(page: Page, user: typeof NURSE, path: string) {
   await fakeKeycloak(page, user);
   await fakeSchedules(page);
   const reg = await fakeClinical(page);
+  await fakeNotes(page);
   await page.goto(path);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('radio', { name: /10:00–13:00 · Dr. Anjali Deshmukh/ }).check();

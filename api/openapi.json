@@ -15,6 +15,9 @@
     "description" : "Waiting-room displays: token numbers on a TV",
     "name" : "displays"
   }, {
+    "description" : "OPD visits and versioned clinical notes",
+    "name" : "encounters"
+  }, {
     "description" : "Triage vitals with out-of-range flags",
     "name" : "vitals"
   }, {
@@ -1098,6 +1101,401 @@
         "tags" : [ "schedules" ]
       }
     },
+    "/api/encounters" : {
+      "post" : {
+        "operationId" : "startEncounter",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StartEncounter"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Encounter"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Start the visit for a token (care time = now); again returns the same visit",
+        "tags" : [ "encounters" ]
+      }
+    },
+    "/api/encounters/by-token/{tokenId}" : {
+      "get" : {
+        "operationId" : "getEncounterByToken",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tokenId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Encounter"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The visit of a token; 404 when none was started",
+        "tags" : [ "encounters" ]
+      }
+    },
+    "/api/encounters/unsigned" : {
+      "get" : {
+        "operationId" : "listUnsignedEncounters",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/EncounterSummary"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Visits at the working branch whose note is not signed yet, oldest first (EC-21)",
+        "tags" : [ "encounters" ]
+      }
+    },
+    "/api/encounters/{id}" : {
+      "get" : {
+        "operationId" : "getEncounter",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Encounter"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "A visit with its note: the newest version, the newest signed one, and every version",
+        "tags" : [ "encounters" ]
+      }
+    },
+    "/api/encounters/{id}/note" : {
+      "post" : {
+        "operationId" : "saveNote",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SaveNote"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Encounter"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Save the note as a new version: a draft, signed, or an amendment of a signed note",
+        "tags" : [ "encounters" ]
+      }
+    },
     "/api/me" : {
       "get" : {
         "operationId" : "getMe",
@@ -1667,6 +2065,96 @@
         },
         "summary" : "A patient's appointments from some days ago on (default 30)",
         "tags" : [ "appointments" ]
+      }
+    },
+    "/api/patients/{id}/encounters" : {
+      "get" : {
+        "operationId" : "listPatientEncounters",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/EncounterSummary"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "A patient's visits, newest first",
+        "tags" : [ "encounters" ]
       }
     },
     "/api/patients/{id}/links" : {
@@ -5165,6 +5653,115 @@
           }
         }
       },
+      "Encounter" : {
+        "type" : "object",
+        "properties" : {
+          "careStartedAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "EC-21: when care was given"
+          },
+          "current" : {
+            "$ref" : "#/components/schemas/NoteVersion",
+            "description" : "The newest version (draft or signed)"
+          },
+          "doctorName" : {
+            "type" : "string"
+          },
+          "facilityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "patientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "patientName" : {
+            "type" : "string"
+          },
+          "patientNumber" : {
+            "type" : "string"
+          },
+          "reasonNeeded" : {
+            "type" : "boolean",
+            "description" : "Saving now needs a reason (more than 24 hours after care, or the note was signed)"
+          },
+          "sessionKey" : {
+            "type" : "string"
+          },
+          "signed" : {
+            "$ref" : "#/components/schemas/NoteVersion",
+            "description" : "The newest signed version"
+          },
+          "startedBy" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "EMPTY", "DRAFT", "SIGNED", "AMENDED" ]
+          },
+          "tokenId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "versions" : {
+            "type" : "array",
+            "description" : "All versions, newest first",
+            "items" : {
+              "$ref" : "#/components/schemas/NoteVersion"
+            }
+          }
+        },
+        "required" : [ "careStartedAt", "doctorName", "facilityId", "id", "patientId", "patientName", "patientNumber", "reasonNeeded", "startedBy", "state", "versions" ]
+      },
+      "EncounterSummary" : {
+        "type" : "object",
+        "properties" : {
+          "careStartedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "diagnosis" : {
+            "type" : "string"
+          },
+          "doctorName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "patientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "patientName" : {
+            "type" : "string"
+          },
+          "patientNumber" : {
+            "type" : "string"
+          },
+          "signedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "signedByName" : {
+            "type" : "string"
+          },
+          "startedBy" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "EMPTY", "DRAFT", "SIGNED", "AMENDED" ]
+          }
+        },
+        "required" : [ "careStartedAt", "doctorName", "id", "patientId", "patientName", "patientNumber", "startedBy", "state" ]
+      },
       "EndLink" : {
         "type" : "object",
         "properties" : {
@@ -5775,6 +6372,71 @@
           }
         },
         "required" : [ "patientId", "sessionKey" ]
+      },
+      "NoteText" : {
+        "type" : "object",
+        "properties" : {
+          "chiefComplaint" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "diagnosis" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "examination" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "followUp" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "history" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "plan" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          }
+        }
+      },
+      "NoteVersion" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "SIGNED" ]
+          },
+          "text" : {
+            "$ref" : "#/components/schemas/NoteText"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "writtenAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "writtenBy" : {
+            "type" : "string"
+          },
+          "writtenByName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "status", "text", "version", "writtenAt", "writtenBy", "writtenByName" ]
       },
       "PatientDetail" : {
         "type" : "object",
@@ -6423,6 +7085,31 @@
         },
         "required" : [ "fromDate" ]
       },
+      "SaveNote" : {
+        "type" : "object",
+        "properties" : {
+          "baseVersion" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "The newest version the screen showed (0 for none): someone else's save in between is refused",
+            "minimum" : 0
+          },
+          "reason" : {
+            "type" : "string",
+            "description" : "Needed when changing a signed note, or more than 24 hours after care (EC-21)",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "sign" : {
+            "type" : "boolean",
+            "description" : "Sign now (the note then cannot change; later changes are amendments)"
+          },
+          "text" : {
+            "$ref" : "#/components/schemas/NoteText"
+          }
+        },
+        "required" : [ "baseVersion", "text" ]
+      },
       "ScheduleException" : {
         "type" : "object",
         "properties" : {
@@ -6735,6 +7422,16 @@
         },
         "required" : [ "start", "state" ]
       },
+      "StartEncounter" : {
+        "type" : "object",
+        "properties" : {
+          "tokenId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "tokenId" ]
+      },
       "Token" : {
         "type" : "object",
         "properties" : {
@@ -6843,6 +7540,11 @@
           "latest" : {
             "$ref" : "#/components/schemas/Reading",
             "description" : "The newest reading for this visit (not entered in error)"
+          },
+          "noteState" : {
+            "type" : "string",
+            "description" : "DEV-030: the visit's note, if a visit was started",
+            "enum" : [ "EMPTY", "DRAFT", "SIGNED", "AMENDED" ]
           },
           "number" : {
             "type" : "integer",
