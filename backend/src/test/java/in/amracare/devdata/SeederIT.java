@@ -61,6 +61,7 @@ class SeederIT extends DatabaseIT {
         assertThat(inDemo(() -> jdbc.sql("SELECT count(*) FROM lab_test").query(Integer.class).single())).isEqualTo(32);   // DEV-033
         assertThat(inDemo(() -> jdbc.sql("SELECT count(*) FROM stock_item").query(Integer.class).single())).isEqualTo(41);   // DEV-034
         assertThat(inDemo(() -> jdbc.sql("SELECT count(*) FROM stock_location").query(Integer.class).single())).isEqualTo(4);
+        assertThat(inDemo(() -> jdbc.sql("SELECT count(*) FROM supplier").query(Integer.class).single())).isEqualTo(2);
         // DEV-025: the demo doctors, their timetable at both branches and one leave.
         assertThat(inDemo(() -> jdbc.sql("SELECT count(*) FROM doctor").query(Integer.class).single())).isEqualTo(DemoHospital.DOCTORS.size());
         assertThat(inDemo(() -> jdbc.sql("SELECT count(DISTINCT facility_id) FROM schedule_rule").query(Integer.class).single())).isEqualTo(2);

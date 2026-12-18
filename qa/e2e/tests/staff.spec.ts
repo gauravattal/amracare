@@ -63,7 +63,7 @@ test('a deep link survives the real login', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Pharmacy & store' })).toBeVisible();
 
   // DEV-034: the seeded item master converts strips, boxes and loose capsules on the real backend
-  await page.getByLabel('Find a medicine').fill('amoxicillin 500');
+  await page.getByLabel('Find a medicine').first().fill('amoxicillin 500');
   await page.getByRole('button', { name: 'Open: Amoxicillin 500 mg capsule' }).click();
   const calc = page.getByRole('group', { name: 'Quantity calculator' });
   await calc.getByLabel('Quantity').fill('146');
@@ -97,4 +97,29 @@ test('a deep link survives the real login', async ({ page }) => {
   await change.getByRole('button', { name: 'Save the change' }).click();
   await expect(here.getByRole('status')).toHaveText('Saved. 100 capsule(s) now here.');
   await expect(row).toContainText('1 Box');
+
+  // DEV-035: a supplier's invoice, 1 box paid + 1 box free, into the same batch; our own labels
+  const grn = page.getByRole('form', { name: 'Receive goods (supplier invoice)' });
+  await grn.getByLabel('Invoice number').fill(`INV-${batchNo}`);
+  const line = grn.getByRole('group', { name: 'Line 1' });
+  await line.getByLabel('Find a medicine').fill('amoxicillin 500');
+  await line.getByRole('listitem').filter({ hasText: 'Amoxicillin 500 mg capsule' }).getByRole('button', { name: 'Choose' }).click();
+  const chosen = grn.getByRole('group', { name: 'Line 1: Amoxicillin 500 mg capsule' });
+  await chosen.getByLabel('Packs paid for').fill('1');
+  await chosen.getByLabel('Free packs').fill('1');
+  await chosen.getByLabel('Rate per pack (₹, before GST)').fill('400');
+  await chosen.getByLabel('Batch number').fill(batchNo);
+  await chosen.getByLabel('Expiry month').fill('2030-12');
+  await chosen.getByLabel('MRP (₹)').fill('70');
+  await expect(grn.getByRole('status').filter({ hasText: 'Lines add up' })).toHaveText('Lines add up to ₹420.00');
+  await grn.getByRole('button', { name: 'Receive into stock' }).click();
+  await expect(grn.getByRole('status').filter({ hasText: 'received' })).toContainText('received: ₹420.00. 2 labels to print.');
+  await expect(row).toContainText('3 Box');
+  const labelsButton = grn.getByRole('button', { name: /^Print 2 labels: GRN\// });
+  const popup = page.waitForEvent('popup');
+  await labelsButton.click();
+  const labels = await popup;
+  await expect(labels.locator('.label')).toHaveCount(2);
+  await expect(labels.locator('.label').first()).toContainText(`Batch ${batchNo} · Exp 12/2030`);
+  await labels.close();
 });

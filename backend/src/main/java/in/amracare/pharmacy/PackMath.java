@@ -62,4 +62,9 @@ public final class PackMath {
         long packs = units / mrpPackUnits, loose = units % mrpPackUnits;
         return mrp.times(packs).plus(unitPrice(mrp, mrpPackUnits).times(loose));
     }
+
+    /** EC-27: a charge for so many units of a batch is allowed only up to {@link #price}, the most its MRP allows. */
+    public static boolean withinMrp(long units, Money charged, Money mrp, int mrpPackUnits) {
+        return !charged.isNegative() && charged.compareTo(price(units, mrp, mrpPackUnits)) <= 0;
+    }
 }

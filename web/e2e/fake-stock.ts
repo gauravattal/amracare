@@ -32,6 +32,35 @@ export async function fakeStock(page: Page): Promise<FakeStock> {
     return { id: `m-${Date.now()}-${loc}`, locationId: loc, batchId: batch, qty, balanceAfter: after };
   };
   const short = () => ({ status: 422, json: { code: 'stock-insufficient', status: 422, title: 'Cannot do this' } });
+  const suppliers: Record<string, unknown>[] = [{ id: 'su-1', name: 'Amravati Medical Agencies', gstin: '27AAPFU0939F1ZV', phone: '9822000000', active: true, version: 1 }];
+  const grns: Record<string, unknown>[] = [];
+  await page.route(/\/api\/(suppliers|grns)/, async (route) => {
+    const req = route.request();
+    reg.requests.push(req);
+    const path = new URL(req.url()).pathname;
+    if (path === '/api/suppliers' && req.method() === 'GET') return route.fulfill({ json: suppliers });
+    if (path === '/api/suppliers') { const s = { id: `su-${suppliers.length + 1}`, ...req.postDataJSON(), active: true, version: 1 }; suppliers.push(s); return route.fulfill({ status: 201, json: s }); }
+    if (path === '/api/grns' && req.method() === 'GET') return route.fulfill({ json: grns });
+    if (path === '/api/grns') {
+      const b = req.postDataJSON();
+      if (b.invoiceNo === 'DUP-1') return route.fulfill({ status: 422, json: { code: 'invoice-received', status: 422 } });
+      const lines = b.lines.map((l: Record<string, unknown>, i: number) => {
+        const { it, b: batch } = { it: items.find((x) => x.id === l.itemId)!, b: null };
+        const p = it.packs.find((x) => x.id === l.packId)!;
+        return { lineNo: i + 1, itemId: it.id, itemName: it.name, batchId: `b-${i}`, batchNo: String(l.batchNo).toUpperCase(), expiryMonth: l.expiry, mrp: Number(l.mrp).toFixed(2),
+          mrpPackName: it.packs.find((x) => x.id === l.mrpPackId)!.name, packName: p.name, qtyPacks: l.qtyPacks, freePacks: l.freePacks, units: Number(l.qtyPacks) * p.units,
+          freeUnits: Number(l.freePacks) * p.units, rate: l.rate, discountPct: l.discountPct ?? '0', gstRate: l.gstRate, amount: '1512.00', unitCost: '3.78', batch };
+      });
+      const g = { id: `g-${grns.length + 1}`, number: `GRN/26-27/00000${grns.length + 1}`, supplierId: b.supplierId, supplierName: 'Amravati Medical Agencies',
+        locationId: b.locationId, locationName: 'Main store', invoiceNo: b.invoiceNo, invoiceDate: b.invoiceDate, total: '1512.00', receivedAt: '2027-03-10T05:30:00Z',
+        receivedName: 'Pankaj', labelCount: lines.reduce((n: number, l: { qtyPacks: number; freePacks: number }) => n + l.qtyPacks + l.freePacks, 0), lines };
+      grns.unshift(g);
+      return route.fulfill({ status: 201, json: g });
+    }
+    const lab = path.match(/^\/api\/grns\/([^/]+)\/labels$/);
+    if (lab) return route.fulfill({ contentType: 'text/html', body: '<!DOCTYPE html><html><body><div class="label">Amoxicillin</div></body></html>' });
+    return route.fulfill({ status: 404, json: {} });
+  });
   await page.route(/\/api\/stock\//, async (route) => {
     const req = route.request();
     reg.requests.push(req);

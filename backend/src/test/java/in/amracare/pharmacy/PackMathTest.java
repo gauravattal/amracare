@@ -46,4 +46,13 @@ class PackMathTest {
         assertThat(PackMath.price(31, odd, 15)).isEqualTo(Money.parse("206.66"));
         assertThat(PackMath.price(0, odd, 15)).isEqualTo(Money.ZERO);
     }
+
+    @Test void aChargeNeverGoesAboveTheBatchMrp() {   // EC-27
+        Money mrp = Money.parse("100.00");   // printed on a strip of 15
+        assertThat(PackMath.withinMrp(15, Money.parse("100.00"), mrp, 15)).isTrue();
+        assertThat(PackMath.withinMrp(15, Money.parse("100.01"), mrp, 15)).isFalse();
+        assertThat(PackMath.withinMrp(14, Money.parse("93.24"), mrp, 15)).isTrue();
+        assertThat(PackMath.withinMrp(14, Money.parse("93.25"), mrp, 15)).isFalse();
+        assertThat(PackMath.withinMrp(1, Money.parse("-1"), mrp, 15)).isFalse();
+    }
 }

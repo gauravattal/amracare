@@ -12,6 +12,7 @@
 #   DEV-031 medicine list (edited, never deleted) and prescriptions (insert-only): tenant-isolated
 #   DEV-032 prescription PDFs and links: insert-only; a link's code hash opens only that link and its document
 #   DEV-033 lab tests, orders, results and reviews: tenant-isolated; results and reviews insert-only; no DELETE
+#   DEV-035 suppliers, purchase orders, GRN and average cost: tenant-isolated; GRN insert-only; no DELETE
 #   DEV-036 stock balances, ledger and pending issues: tenant-isolated; ledger insert-only; balances never below zero; no DELETE
 #   DEV-034 stock items, packs, batches, locations: tenant-isolated; batches never change; base units fixed; no DELETE
 #   DEV-028 a waiting-room display link reads only its own display row
@@ -208,3 +209,26 @@ app -c "BEGIN; $A; UPDATE stock_pending_issue SET qty_units = 1; COMMIT;" >/dev/
 app -q -c "BEGIN; $A; SELECT qty_units FROM stock_balance FOR UPDATE; UPDATE stock_balance SET qty_units = qty_units - 10, updated_at = now(); COMMIT;" >/dev/null 2>&1 || fail "a balance could not be locked and reduced"
 app -q -c "BEGIN; $A; UPDATE stock_pending_issue SET settled_at = now(), settled_group = gen_random_uuid(); COMMIT;" >/dev/null 2>&1 || fail "a pending issue could not be settled"
 echo "ok  stock balances, movements and pending issues tenant-isolated; ledger insert-only; never below zero; no DELETE (DEV-036)"
+
+# DEV-035 supplier, purchase_order, purchase_order_line, grn, grn_line, stock_item_cost
+SU='00000000-0000-7000-8000-00000000b601'; PO='00000000-0000-7000-8000-00000000b602'; GR='00000000-0000-7000-8000-00000000b603'
+app -q -c "BEGIN; $A; INSERT INTO supplier (id, tenant_id, name, created_at, created_by) VALUES ('$SU', '$TA', 'Supplier', now(), 'check');
+  INSERT INTO purchase_order (id, tenant_id, facility_id, number, supplier_id, status, ordered_at, ordered_by, ordered_name) VALUES ('$PO', '$TA', '$FA', 'PO/1', '$SU', 'ORDERED', now(), 'check', 'Check');
+  INSERT INTO purchase_order_line (id, tenant_id, order_id, line_no, item_id, pack_id, qty_packs) VALUES (gen_random_uuid(), '$TA', '$PO', 1, '$SI', '$SP', 2);
+  INSERT INTO grn (id, tenant_id, facility_id, number, supplier_id, order_id, location_id, invoice_no, invoice_date, total_paise, group_id, received_at, received_by, received_name)
+    VALUES ('$GR', '$TA', '$FA', 'GRN/1', '$SU', '$PO', '$LOC', 'INV1', current_date, 1000, gen_random_uuid(), now(), 'check', 'Check');
+  INSERT INTO grn_line (id, tenant_id, grn_id, line_no, item_id, batch_id, pack_id, qty_packs, free_packs, units, free_units, rate_paise, discount_pct, gst_rate, amount_paise, unit_cost_paise)
+    VALUES (gen_random_uuid(), '$TA', '$GR', 1, '$SI', '$BAT', '$SP', 1, 0, 10, 0, 1000, 0, 0, 1000, 100);
+  INSERT INTO stock_item_cost VALUES ('$TA', '$FA', '$SI', 100, now()); COMMIT;" >/dev/null
+sp() { app -At -c "BEGIN; $1; SELECT (SELECT count(*) FROM supplier) || '/' || (SELECT count(*) FROM purchase_order) || '/' || (SELECT count(*) FROM purchase_order_line) || '/' || (SELECT count(*) FROM grn) || '/' || (SELECT count(*) FROM grn_line) || '/' || (SELECT count(*) FROM stock_item_cost); COMMIT;" | grep -E '^[0-9/]+$'; }
+got="$(sp "$A") $(sp "SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'")"
+[ "$got" = "1/1/1/1/1/1 0/0/0/0/0/0" ] || fail "purchases isolation: $got (want 1/1/1/1/1/1 0/0/0/0/0/0)"
+for t in supplier purchase_order purchase_order_line grn grn_line stock_item_cost; do
+  app -c "BEGIN; $A; DELETE FROM $t; COMMIT;" >/dev/null 2>&1 && fail "the app role could delete from $t"
+done
+app -c "BEGIN; $A; UPDATE grn SET total_paise = 1; COMMIT;" >/dev/null 2>&1 && fail "a GRN could be changed"
+app -c "BEGIN; $A; UPDATE grn_line SET amount_paise = 1; COMMIT;" >/dev/null 2>&1 && fail "a GRN line could be changed"
+app -c "BEGIN; $A; UPDATE purchase_order_line SET qty_packs = 9; COMMIT;" >/dev/null 2>&1 && fail "an order line's quantity could be changed"
+app -c "BEGIN; $A; INSERT INTO grn (id, tenant_id, facility_id, number, supplier_id, location_id, invoice_no, invoice_date, total_paise, group_id, received_at, received_by, received_name) VALUES (gen_random_uuid(), '$TA', '$FA', 'GRN/2', '$SU', '$LOC', 'inv1', current_date, 1, gen_random_uuid(), now(), 'c', 'C'); COMMIT;" >/dev/null 2>&1 && fail "one invoice could be received twice"
+app -q -c "BEGIN; $A; UPDATE purchase_order_line SET received_units = 20; UPDATE purchase_order SET status = 'RECEIVED', version = version + 1; UPDATE stock_item_cost SET avg_unit_cost_paise = 90, updated_at = now(); COMMIT;" >/dev/null 2>&1 || fail "receipt bookkeeping could not be updated"
+echo "ok  suppliers, purchase orders, GRN and average cost tenant-isolated; GRN insert-only; one invoice once; no DELETE (DEV-035)"

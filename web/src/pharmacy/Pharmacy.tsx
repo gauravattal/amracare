@@ -13,6 +13,7 @@ import {
 } from '../api/generated/amracare';
 import { fill } from '../appointments/appointments';
 import { t, type Key, type Lang } from '../i18n';
+import { Purchases } from './Purchases';
 import { BASE_UNITS, balanceText, baseUnitText, changeError, conversionText, mrpOk, packsText, stockProblem, type BaseUnit, type StockAction } from './stock';
 
 export function Pharmacy({ lang, permissions }: { lang: Lang; permissions: readonly string[] }) {
@@ -25,6 +26,7 @@ export function Pharmacy({ lang, permissions }: { lang: Lang; permissions: reado
     <>
       <Items lang={lang} canManage={canManage} canBatch={canBatch} canReceive={canAdjust} onStock={() => setStamp((n) => n + 1)} />
       <StockHere lang={lang} canAdjust={canAdjust} canIssue={canIssue} stamp={stamp} />
+      {canAdjust && <Purchases lang={lang} onStock={() => setStamp((n) => n + 1)} />}
       <PendingIssues lang={lang} stamp={stamp} />
       {canManage && <Locations lang={lang} />}
     </>

@@ -52,6 +52,22 @@ public class NumberSeries {
     }
 
     /**
+     * Sets up a series with a default prefix if the branch has none yet, inside the caller's transaction, and never
+     * fails when it is already there (DEV-035: GRN and purchase-order numbers work before an admin sets them up).
+     * If another series of the branch already uses the prefix, nothing is set up and {@link #next} says so.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void ensure(UUID tenantId, UUID facilityId, String series, String defaultPrefix) {
+        if (!SERIES.matcher(series).matches() || !DocumentNumber.PREFIX.matcher(defaultPrefix).matches()) throw new IllegalArgumentException(series);
+        TenantScope.apply(jdbc, tenantId);
+        jdbc.sql("""
+                INSERT INTO number_series_config (tenant_id, facility_id, series, prefix)
+                SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM number_series_config WHERE tenant_id = ? AND facility_id = ? AND prefix = ?)
+                ON CONFLICT (tenant_id, facility_id, series) DO NOTHING""")
+            .params(tenantId, facilityId, series, defaultPrefix, tenantId, facilityId, defaultPrefix).update();
+    }
+
+    /**
      * The next number for this branch and series, in the financial year of documentDate (India time).
      * Must run inside the caller's transaction (MANDATORY), so the number is given back if the document is not saved.
      */

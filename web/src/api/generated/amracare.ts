@@ -226,6 +226,15 @@ export interface CancelLabItem {
   reason: string;
 }
 
+export interface CancelOrder {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+  version: number;
+}
+
 export interface CancelToken {
   /**
      * @minLength 0
@@ -704,6 +713,122 @@ export interface FromMedicinesResult {
   alreadyThere: number;
 }
 
+export interface GrnLine {
+  amount: string;
+  batchId: string;
+  batchNo: string;
+  discountPct: string;
+  expiryMonth: string;
+  freePacks: number;
+  freeUnits: number;
+  gstRate: string;
+  itemId: string;
+  itemName: string;
+  lineNo: number;
+  mrp: string;
+  mrpPackName: string;
+  packName: string;
+  qtyPacks: number;
+  rate: string;
+  /** Cost of one base unit, free units included, rupees with up to 4 decimals */
+  unitCost: string;
+  units: number;
+}
+
+export interface Grn {
+  id: string;
+  invoiceDate: string;
+  invoiceNo: string;
+  labelCount: number;
+  lines: GrnLine[];
+  locationId: string;
+  locationName: string;
+  number: string;
+  orderId?: string;
+  orderNumber?: string;
+  receivedAt: string;
+  receivedName: string;
+  supplierId: string;
+  supplierName: string;
+  total: string;
+}
+
+export interface GrnLineInput {
+  /**
+     * @minLength 1
+     * @pattern [0-9A-Za-z/.-]{1,30}
+     */
+  batchNo: string;
+  /** @pattern [0-9]{1,3}(\.[0-9]{1,2})? */
+  discountPct?: string;
+  /**
+     * Expiry month as printed, e.g. 2028-06
+     * @minLength 1
+     * @pattern 20[0-9]{2}-(0[1-9]|1[0-2])
+     */
+  expiry: string;
+  /**
+     * EC-26: free packs, at zero cost
+     * @minimum 0
+     * @maximum 100000
+     */
+  freePacks?: number;
+  /**
+     * @minLength 1
+     * @pattern [0-9]{1,3}(\.[0-9]{1,2})?
+     */
+  gstRate: string;
+  itemId: string;
+  /**
+     * @minLength 0
+     * @maxLength 80
+     */
+  manufacturer?: string;
+  /**
+     * MRP printed on the pack named by mrpPackId
+     * @minLength 1
+     * @pattern [0-9]{1,8}(\.[0-9]{1,2})?
+     */
+  mrp: string;
+  mrpPackId: string;
+  /** The purchase order line this receives, if any */
+  orderLineId?: string;
+  packId: string;
+  /**
+     * @minimum 0
+     * @maximum 100000
+     */
+  qtyPacks: number;
+  /**
+     * Price of one pack before discount and GST
+     * @minLength 1
+     * @pattern [0-9]{1,8}(\.[0-9]{1,2})?
+     */
+  rate: string;
+}
+
+export interface GrnInput {
+  invoiceDate: string;
+  /**
+     * @minLength 0
+     * @maxLength 40
+     */
+  invoiceNo: string;
+  /**
+     * The invoice's total, GST included; checked against the lines (₹1 round-off allowed)
+     * @pattern [0-9]{1,8}(\.[0-9]{1,2})?
+     */
+  invoiceTotal?: string;
+  /**
+     * @minItems 1
+     * @maxItems 200
+     */
+  lines: GrnLineInput[];
+  locationId: string;
+  orderId?: string;
+  supplierId: string;
+}
+
 export interface IssueStock {
   /** A batch to take from; leave out to take the soonest-expiring batches first */
   batchId?: string;
@@ -719,6 +844,12 @@ export interface IssueStock {
      * @maxLength 300
      */
   reason?: string;
+}
+
+export interface ItemCost {
+  /** Average cost of one base unit at this branch, rupees */
+  averageUnitCost?: string;
+  itemId: string;
 }
 
 export interface JumpTo {
@@ -1518,6 +1649,73 @@ export interface NewWaitlistEntry {
      * @maxLength 120
      */
   sessionKey: string;
+}
+
+export type OrderStatus = typeof OrderStatus[keyof typeof OrderStatus];
+
+
+export const OrderStatus = {
+  ORDERED: 'ORDERED',
+  PART_RECEIVED: 'PART_RECEIVED',
+  RECEIVED: 'RECEIVED',
+  CANCELLED: 'CANCELLED',
+} as const;
+
+export interface OrderLine {
+  id: string;
+  itemId: string;
+  itemName: string;
+  lineNo: number;
+  orderedUnits: number;
+  packId: string;
+  packName: string;
+  packUnits: number;
+  qtyPacks: number;
+  rate?: string;
+  receivedUnits: number;
+}
+
+export interface Order {
+  cancelReason?: string;
+  id: string;
+  lines: OrderLine[];
+  note?: string;
+  number: string;
+  orderedAt: string;
+  orderedName: string;
+  status: OrderStatus;
+  supplierId: string;
+  supplierName: string;
+  version: number;
+}
+
+export interface OrderLineInput {
+  itemId: string;
+  packId: string;
+  /**
+     * @minimum 1
+     * @maximum 100000
+     */
+  qtyPacks: number;
+  /**
+     * Expected price of one pack before GST
+     * @pattern [0-9]{1,8}(\.[0-9]{1,2})?
+     */
+  rate?: string;
+}
+
+export interface OrderInput {
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  lines: OrderLineInput[];
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  note?: string;
+  supplierId: string;
 }
 
 export interface Pack {
@@ -2602,6 +2800,38 @@ export interface StockResult {
   pendingQty: number;
 }
 
+export interface Supplier {
+  active: boolean;
+  address?: string;
+  gstin?: string;
+  id: string;
+  name: string;
+  phone?: string;
+  version: number;
+}
+
+export interface SupplierInput {
+  active?: boolean;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  address?: string;
+  /**
+     * 15-character GSTIN, e.g. 27AAAAA0000A1Z5
+     * @pattern [0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]
+     */
+  gstin?: string;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  name: string;
+  /** @pattern [0-9]{10} */
+  phone?: string;
+  version?: number;
+}
+
 export interface TransferStock {
   batchId: string;
   fromLocationId: string;
@@ -2774,6 +3004,10 @@ export type ListPatientVitalsParams = {
   limit?: number;
 };
 
+export type ListPurchaseOrdersParams = {
+  openOnly?: boolean;
+};
+
 export type GetQueueParams = {
   sessionKey: string;
 };
@@ -2824,6 +3058,11 @@ export type ListStockMovementsParams = {
 
 export type ListPendingIssuesParams = {
   includeSettled?: boolean;
+};
+
+export type ListSuppliersParams = {
+  q?: string;
+  includeInactive?: boolean;
 };
 
 export type GetTriageParams = {
@@ -4823,6 +5062,256 @@ export const listPrescriptionShares = async (id: string, options?: Parameters<ty
 
 
 
+export type listGrnsResponse200 = {
+  data: Grn[]
+  status: 200
+}
+
+export type listGrnsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listGrnsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listGrnsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listGrnsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listGrnsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listGrnsResponseSuccess = (listGrnsResponse200) & {
+  headers: Headers;
+};
+export type listGrnsResponseError = (listGrnsResponse400 | listGrnsResponse401 | listGrnsResponse403 | listGrnsResponse422 | listGrnsResponse500) & {
+  headers: Headers;
+};
+
+export type listGrnsResponse = (listGrnsResponseSuccess | listGrnsResponseError)
+
+export const getListGrnsUrl = () => {
+
+
+
+
+  return `/api/grns`
+}
+
+/**
+ * @summary Recent goods receipts of the working branch
+ */
+export const listGrns = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listGrnsResponse> => {
+
+  return apiFetch<listGrnsResponse>(getListGrnsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type receiveGoodsResponse200 = {
+  data: Grn
+  status: 200
+}
+
+export type receiveGoodsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type receiveGoodsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type receiveGoodsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type receiveGoodsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type receiveGoodsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type receiveGoodsResponseSuccess = (receiveGoodsResponse200) & {
+  headers: Headers;
+};
+export type receiveGoodsResponseError = (receiveGoodsResponse400 | receiveGoodsResponse401 | receiveGoodsResponse403 | receiveGoodsResponse422 | receiveGoodsResponse500) & {
+  headers: Headers;
+};
+
+export type receiveGoodsResponse = (receiveGoodsResponseSuccess | receiveGoodsResponseError)
+
+export const getReceiveGoodsUrl = () => {
+
+
+
+
+  return `/api/grns`
+}
+
+/**
+ * @summary Receive a supplier's invoice into stock: batches, free goods, average cost (STOCK_ADJUST)
+ */
+export const receiveGoods = async (grnInput: GrnInput, options?: Parameters<typeof apiFetch>[1]): Promise<receiveGoodsResponse> => {
+
+  return apiFetch<receiveGoodsResponse>(getReceiveGoodsUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', grnInput, options?.headers)
+  }
+);}
+
+
+
+export type getGrnResponse200 = {
+  data: Grn
+  status: 200
+}
+
+export type getGrnResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getGrnResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getGrnResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getGrnResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getGrnResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getGrnResponseSuccess = (getGrnResponse200) & {
+  headers: Headers;
+};
+export type getGrnResponseError = (getGrnResponse400 | getGrnResponse401 | getGrnResponse403 | getGrnResponse422 | getGrnResponse500) & {
+  headers: Headers;
+};
+
+export type getGrnResponse = (getGrnResponseSuccess | getGrnResponseError)
+
+export const getGetGrnUrl = (id: string,) => {
+
+
+
+
+  return `/api/grns/${id}`
+}
+
+/**
+ * @summary One goods receipt
+ */
+export const getGrn = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getGrnResponse> => {
+
+  return apiFetch<getGrnResponse>(getGetGrnUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type grnLabelsResponse200 = {
+  data: string
+  status: 200
+}
+
+export type grnLabelsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type grnLabelsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type grnLabelsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type grnLabelsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type grnLabelsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type grnLabelsResponseSuccess = (grnLabelsResponse200) & {
+  headers: Headers;
+};
+export type grnLabelsResponseError = (grnLabelsResponse400 | grnLabelsResponse401 | grnLabelsResponse403 | grnLabelsResponse422 | grnLabelsResponse500) & {
+  headers: Headers;
+};
+
+export type grnLabelsResponse = (grnLabelsResponseSuccess | grnLabelsResponseError)
+
+export const getGrnLabelsUrl = (id: string,) => {
+
+
+
+
+  return `/api/grns/${id}/labels`
+}
+
+/**
+ * @summary Our own labels for every pack received: item, batch, expiry, MRP (EC-31), as a page to print
+ */
+export const grnLabels = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<grnLabelsResponse> => {
+
+  return apiFetch<grnLabelsResponse>(getGrnLabelsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type cancelLabItemResponse200 = {
   data: LabItem
   status: 200
@@ -6528,6 +7017,262 @@ export const listPatientVitals = async (id: string,
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type listPurchaseOrdersResponse200 = {
+  data: Order[]
+  status: 200
+}
+
+export type listPurchaseOrdersResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listPurchaseOrdersResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listPurchaseOrdersResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listPurchaseOrdersResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listPurchaseOrdersResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listPurchaseOrdersResponseSuccess = (listPurchaseOrdersResponse200) & {
+  headers: Headers;
+};
+export type listPurchaseOrdersResponseError = (listPurchaseOrdersResponse400 | listPurchaseOrdersResponse401 | listPurchaseOrdersResponse403 | listPurchaseOrdersResponse422 | listPurchaseOrdersResponse500) & {
+  headers: Headers;
+};
+
+export type listPurchaseOrdersResponse = (listPurchaseOrdersResponseSuccess | listPurchaseOrdersResponseError)
+
+export const getListPurchaseOrdersUrl = (params?: ListPurchaseOrdersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/purchase-orders?${stringifiedParams}` : `/api/purchase-orders`
+}
+
+/**
+ * @summary Purchase orders of the working branch, newest first
+ */
+export const listPurchaseOrders = async (params?: ListPurchaseOrdersParams, options?: Parameters<typeof apiFetch>[1]): Promise<listPurchaseOrdersResponse> => {
+
+  return apiFetch<listPurchaseOrdersResponse>(getListPurchaseOrdersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type placePurchaseOrderResponse200 = {
+  data: Order
+  status: 200
+}
+
+export type placePurchaseOrderResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type placePurchaseOrderResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type placePurchaseOrderResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type placePurchaseOrderResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type placePurchaseOrderResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type placePurchaseOrderResponseSuccess = (placePurchaseOrderResponse200) & {
+  headers: Headers;
+};
+export type placePurchaseOrderResponseError = (placePurchaseOrderResponse400 | placePurchaseOrderResponse401 | placePurchaseOrderResponse403 | placePurchaseOrderResponse422 | placePurchaseOrderResponse500) & {
+  headers: Headers;
+};
+
+export type placePurchaseOrderResponse = (placePurchaseOrderResponseSuccess | placePurchaseOrderResponseError)
+
+export const getPlacePurchaseOrderUrl = () => {
+
+
+
+
+  return `/api/purchase-orders`
+}
+
+/**
+ * @summary Place a purchase order (STOCK_ADJUST)
+ */
+export const placePurchaseOrder = async (orderInput: OrderInput, options?: Parameters<typeof apiFetch>[1]): Promise<placePurchaseOrderResponse> => {
+
+  return apiFetch<placePurchaseOrderResponse>(getPlacePurchaseOrderUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', orderInput, options?.headers)
+  }
+);}
+
+
+
+export type getPurchaseOrderResponse200 = {
+  data: Order
+  status: 200
+}
+
+export type getPurchaseOrderResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getPurchaseOrderResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getPurchaseOrderResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getPurchaseOrderResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getPurchaseOrderResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getPurchaseOrderResponseSuccess = (getPurchaseOrderResponse200) & {
+  headers: Headers;
+};
+export type getPurchaseOrderResponseError = (getPurchaseOrderResponse400 | getPurchaseOrderResponse401 | getPurchaseOrderResponse403 | getPurchaseOrderResponse422 | getPurchaseOrderResponse500) & {
+  headers: Headers;
+};
+
+export type getPurchaseOrderResponse = (getPurchaseOrderResponseSuccess | getPurchaseOrderResponseError)
+
+export const getGetPurchaseOrderUrl = (id: string,) => {
+
+
+
+
+  return `/api/purchase-orders/${id}`
+}
+
+/**
+ * @summary One purchase order with what has been received
+ */
+export const getPurchaseOrder = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getPurchaseOrderResponse> => {
+
+  return apiFetch<getPurchaseOrderResponse>(getGetPurchaseOrderUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type cancelPurchaseOrderResponse200 = {
+  data: Order
+  status: 200
+}
+
+export type cancelPurchaseOrderResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type cancelPurchaseOrderResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type cancelPurchaseOrderResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type cancelPurchaseOrderResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type cancelPurchaseOrderResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type cancelPurchaseOrderResponseSuccess = (cancelPurchaseOrderResponse200) & {
+  headers: Headers;
+};
+export type cancelPurchaseOrderResponseError = (cancelPurchaseOrderResponse400 | cancelPurchaseOrderResponse401 | cancelPurchaseOrderResponse403 | cancelPurchaseOrderResponse422 | cancelPurchaseOrderResponse500) & {
+  headers: Headers;
+};
+
+export type cancelPurchaseOrderResponse = (cancelPurchaseOrderResponseSuccess | cancelPurchaseOrderResponseError)
+
+export const getCancelPurchaseOrderUrl = (id: string,) => {
+
+
+
+
+  return `/api/purchase-orders/${id}/cancel`
+}
+
+/**
+ * @summary Cancel an order with nothing received (STOCK_ADJUST)
+ */
+export const cancelPurchaseOrder = async (id: string,
+    cancelOrder: CancelOrder, options?: Parameters<typeof apiFetch>[1]): Promise<cancelPurchaseOrderResponse> => {
+
+  return apiFetch<cancelPurchaseOrderResponse>(getCancelPurchaseOrderUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', cancelOrder, options?.headers)
   }
 );}
 
@@ -8553,6 +9298,69 @@ export const convertStockQuantity = async (id: string,
 
 
 
+export type getItemCostResponse200 = {
+  data: ItemCost
+  status: 200
+}
+
+export type getItemCostResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getItemCostResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getItemCostResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getItemCostResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getItemCostResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getItemCostResponseSuccess = (getItemCostResponse200) & {
+  headers: Headers;
+};
+export type getItemCostResponseError = (getItemCostResponse400 | getItemCostResponse401 | getItemCostResponse403 | getItemCostResponse422 | getItemCostResponse500) & {
+  headers: Headers;
+};
+
+export type getItemCostResponse = (getItemCostResponseSuccess | getItemCostResponseError)
+
+export const getGetItemCostUrl = (id: string,) => {
+
+
+
+
+  return `/api/stock-items/${id}/cost`
+}
+
+/**
+ * @summary The item's average cost of one unit at the working branch (EC-26)
+ */
+export const getItemCost = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getItemCostResponse> => {
+
+  return apiFetch<getItemCostResponse>(getGetItemCostUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type addStockPackResponse200 = {
   data: StockItem
   status: 200
@@ -9450,6 +10258,199 @@ export const transferStock = async (transferStockBody: TransferStock, options?: 
   {
     ...options,
     ...jsonRequestOptions('POST', transferStockBody, options?.headers)
+  }
+);}
+
+
+
+export type listSuppliersResponse200 = {
+  data: Supplier[]
+  status: 200
+}
+
+export type listSuppliersResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listSuppliersResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listSuppliersResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listSuppliersResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listSuppliersResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listSuppliersResponseSuccess = (listSuppliersResponse200) & {
+  headers: Headers;
+};
+export type listSuppliersResponseError = (listSuppliersResponse400 | listSuppliersResponse401 | listSuppliersResponse403 | listSuppliersResponse422 | listSuppliersResponse500) & {
+  headers: Headers;
+};
+
+export type listSuppliersResponse = (listSuppliersResponseSuccess | listSuppliersResponseError)
+
+export const getListSuppliersUrl = (params?: ListSuppliersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/suppliers?${stringifiedParams}` : `/api/suppliers`
+}
+
+/**
+ * @summary Suppliers, by name
+ */
+export const listSuppliers = async (params?: ListSuppliersParams, options?: Parameters<typeof apiFetch>[1]): Promise<listSuppliersResponse> => {
+
+  return apiFetch<listSuppliersResponse>(getListSuppliersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addSupplierResponse200 = {
+  data: Supplier
+  status: 200
+}
+
+export type addSupplierResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addSupplierResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addSupplierResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addSupplierResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addSupplierResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addSupplierResponseSuccess = (addSupplierResponse200) & {
+  headers: Headers;
+};
+export type addSupplierResponseError = (addSupplierResponse400 | addSupplierResponse401 | addSupplierResponse403 | addSupplierResponse422 | addSupplierResponse500) & {
+  headers: Headers;
+};
+
+export type addSupplierResponse = (addSupplierResponseSuccess | addSupplierResponseError)
+
+export const getAddSupplierUrl = () => {
+
+
+
+
+  return `/api/suppliers`
+}
+
+/**
+ * @summary Add a supplier (STOCK_ADJUST or DRUG_MANAGE)
+ */
+export const addSupplier = async (supplierInput: SupplierInput, options?: Parameters<typeof apiFetch>[1]): Promise<addSupplierResponse> => {
+
+  return apiFetch<addSupplierResponse>(getAddSupplierUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', supplierInput, options?.headers)
+  }
+);}
+
+
+
+export type updateSupplierResponse200 = {
+  data: Supplier
+  status: 200
+}
+
+export type updateSupplierResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type updateSupplierResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type updateSupplierResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type updateSupplierResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type updateSupplierResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type updateSupplierResponseSuccess = (updateSupplierResponse200) & {
+  headers: Headers;
+};
+export type updateSupplierResponseError = (updateSupplierResponse400 | updateSupplierResponse401 | updateSupplierResponse403 | updateSupplierResponse422 | updateSupplierResponse500) & {
+  headers: Headers;
+};
+
+export type updateSupplierResponse = (updateSupplierResponseSuccess | updateSupplierResponseError)
+
+export const getUpdateSupplierUrl = (id: string,) => {
+
+
+
+
+  return `/api/suppliers/${id}`
+}
+
+/**
+ * @summary Change or switch off a supplier (send the version you read)
+ */
+export const updateSupplier = async (id: string,
+    supplierInput: SupplierInput, options?: Parameters<typeof apiFetch>[1]): Promise<updateSupplierResponse> => {
+
+  return apiFetch<updateSupplierResponse>(getUpdateSupplierUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', supplierInput, options?.headers)
   }
 );}
 

@@ -82,6 +82,7 @@ public class Seeder {
         log.info("seed: {} lab tests added (DEV-033 starter list)", labTests.importStarter(DemoHospital.TENANT, "seed").added());
         log.info("seed: {} stock items added (DEV-034, one per medicine)", stockItems.importFromMedicines(DemoHospital.TENANT, "seed").added());
         log.info("seed: {} stock locations added (DEV-034)", addStockLocations());
+        log.info("seed: {} suppliers added (DEV-035)", addSuppliers());
         int staff = 0;
         List<String> patientPhones = List.of();
         if (props.keycloakSet()) {
@@ -139,6 +140,18 @@ public class Seeder {
                 }
             }
             return n;
+        });
+    }
+
+    /** DEV-035: two made-up suppliers for demos and tests, once. */
+    private int addSuppliers() {
+        return tx.execute(st -> {
+            TenantScope.apply(jdbc, DemoHospital.TENANT);
+            if (jdbc.sql("SELECT count(*) FROM supplier").query(Integer.class).single() > 0) return 0;
+            for (String[] su : new String[][]{{"Amravati Medical Agencies", "27AAPFU0939F1ZV", "9822000001"}, {"Vidarbha Pharma Distributors", null, "9822000002"}})
+                jdbc.sql("INSERT INTO supplier (id, tenant_id, name, gstin, phone, created_at, created_by) VALUES (?, ?, ?, ?, ?, now(), 'seed')")
+                    .params(Ids.newId(), DemoHospital.TENANT, su[0], su[1], su[2]).update();
+            return 2;
         });
     }
 

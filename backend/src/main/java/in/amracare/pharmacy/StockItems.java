@@ -160,6 +160,34 @@ public class StockItems {
         return item(itemId);
     }
 
+    /**
+     * DEV-035 for a goods receipt: the item's batch with this number, made if new. An existing batch is used only when
+     * its expiry month and MRP match the invoice (EC-27: one MRP per batch; batches never change).
+     */
+    UUID batchFor(UUID tenant, UUID itemId, String batchNo, YearMonth expiryMonth, Money mrp, UUID mrpPackId, String manufacturer, String by) {
+        String no = batchNo.strip().toUpperCase(Locale.ROOT);
+        LocalDate expiry = expiryMonth.atEndOfMonth();
+        record Old(UUID id, LocalDate expiry, long mrp, UUID pack) {}
+        var old = jdbc.sql("SELECT id, expiry_date, mrp_paise, mrp_pack_id FROM stock_batch WHERE item_id = ? AND upper(batch_no) = ?").params(itemId, no)
+            .query((rs, n) -> new Old(rs.getObject(1, UUID.class), rs.getObject(2, LocalDate.class), rs.getLong(3), rs.getObject(4, UUID.class))).optional();
+        if (old.isPresent()) {
+            Old o = old.get();
+            if (!o.expiry().equals(expiry)) throw new UserError("batch-expiry-differs", "Batch " + no + " is already recorded with expiry " + YearMonth.from(o.expiry()) + ".");
+            if (o.mrp() != mrp.paise() || !o.pack().equals(mrpPackId))
+                throw new UserError("batch-mrp-differs", "Batch " + no + " is already recorded with another MRP. A different MRP needs its own batch.");
+            return o.id();
+        }
+        if (expiry.isBefore(today())) throw new UserError("batch-expired", "Batch " + no + " has already expired.");
+        boolean packOk = jdbc.sql("SELECT count(*) FROM stock_pack WHERE id = ? AND item_id = ?").params(mrpPackId, itemId).query(Long.class).single() == 1;
+        if (!packOk) throw new UserError("pack-not-found", "That pack is not one of this item's packs.");
+        UUID id = Ids.newId();
+        jdbc.sql("""
+            INSERT INTO stock_batch (id, tenant_id, item_id, batch_no, expiry_date, mrp_paise, mrp_pack_id, manufacturer, created_at, created_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")
+            .params(id, tenant, itemId, no, expiry, mrp.paise(), mrpPackId, blank(manufacturer), Timestamp.from(clock.instant()), by).update();
+        return id;
+    }
+
     /** DEV-034 done-when: qty of a pack (or base units) in base units, as packs and loose units, and with a batch, the price. */
     @Transactional
     public Conversion convert(CurrentUser user, UUID branch, UUID itemId, long qty, UUID packId, UUID batchId) {
@@ -327,6 +355,9 @@ public class StockItems {
         return new Location(rs.getObject("id", UUID.class), rs.getObject("facility_id", UUID.class), rs.getString("name"),
             LocationKind.valueOf(rs.getString("kind")), rs.getBoolean("active"), rs.getInt("version"));
     }
+
+    /** A pack's id, name and size, for purchases. */
+    record PackRow(UUID id, String name, int units) {}
 
     static String rupees(Money m) { return BigDecimal.valueOf(m.paise(), 2).toPlainString(); }
 
