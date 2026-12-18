@@ -164,10 +164,45 @@ export async function fakeStock(page: Page): Promise<FakeStock> {
   const alerts = [{ id: 'al-1', prescriptionId: 'rx-1', patientName: 'Sunita Wankhade', newVersion: 2, dispensedVersion: 1, reason: 'Fewer days', createdAt: '2027-03-10T05:10:00Z' }];
   const writeOffs: Record<string, unknown>[] = [{ id: 'w-0', locationId: 'l-1', locationName: 'Main store', itemId: 's-pcm', itemName: 'Paracetamol 250 mg/5 ml syrup',
     batchId: 'b-sy1', batchNo: 'SY1', qty: 2, reason: 'Bottle broken', requestedAt: '2027-03-10T04:00:00Z', requestedName: 'Pankaj', status: 'PENDING' }];
-  await page.route(/\/api\/(dispense-queue|dispense-alerts|dispensations|h1-register|write-offs|stock-batches)/, async (route) => {
+  // DEV-038 returns, counts, setting
+  const returnable = { dispensationId: 'ds-9', number: 'DSP/26-27/000009', dispensedAt: '2027-03-09T05:30:00Z', patientName: 'Sunita Wankhade', lastReturnDay: '2027-03-16',
+    withinWindow: true, lines: [{ dispensationLineId: 'dl-1', itemId: 's-amox', itemName: 'Amoxicillin 500 mg capsule', batchId: 'b-x', batchNo: 'AM9', expiryMonth: '2028-06',
+      baseUnit: 'CAPSULE', qty: 25, returned: 0, price: '175.00', sealedPackUnits: 10, sealedPackName: 'Strip', restockable: true }] };
+  const counts: Record<string, unknown>[] = [{ id: 'sc-0', locationId: 'l-2', locationName: 'Pharmacy counter', status: 'SUBMITTED', startedAt: '2027-03-10T04:00:00Z',
+    startedName: 'Pankaj', submittedAt: '2027-03-10T04:30:00Z', submittedName: 'Pankaj', version: 2,
+    lines: [{ id: 'cl-0', itemId: 's-pcm', itemName: 'Paracetamol 250 mg/5 ml syrup', batchId: 'b-sy1', batchNo: 'SY1', expiryMonth: '2028-01', baseUnit: 'BOTTLE', expected: 12, counted: 11, difference: -1 }] }];
+  let windowDays = 7;
+  await page.route(/\/api\/(dispense-queue|dispense-alerts|dispensations|h1-register|write-offs|stock-batches|dispense-returns|stock-counts|pharmacy-setting)/, async (route) => {
     const req = route.request();
     reg.requests.push(req);
     const path = new URL(req.url()).pathname;
+    if (path === '/api/pharmacy-setting') { if (req.method() === 'PUT') windowDays = req.postDataJSON().returnWindowDays; return route.fulfill({ json: { returnWindowDays: windowDays } }); }
+    if (path === '/api/dispense-returns/returnable') return route.fulfill({ json: returnable });
+    if (path === '/api/dispense-returns' && req.method() === 'POST') return route.fulfill({ status: 201, json: { id: 'cn-1', number: 'CN/26-27/000001', dispensationId: 'ds-9',
+      dispensationNumber: 'DSP/26-27/000009', patientName: 'Sunita Wankhade', locationName: 'Main store', credit: '140.00', reason: req.postDataJSON().reason,
+      returnedAt: '2027-03-10T06:00:00Z', returnedName: 'Pankaj', lines: [] } });
+    if (path === '/api/dispense-returns/cn-1/credit-note') return route.fulfill({ contentType: 'text/html', body: '<!DOCTYPE html><html><body><h1>Credit note CN/26-27/000001</h1></body></html>' });
+    if (path === '/api/stock-counts' && req.method() === 'GET') return route.fulfill({ json: counts });
+    if (path === '/api/stock-counts') {
+      const l = locations.find((x) => x.id === req.postDataJSON().locationId)!;
+      const lines = [...bal.entries()].filter(([k, q]) => k.startsWith(`${l.id}|`) && q > 0).map(([k], i) => {
+        const { it, b } = findBatch(k.split('|')[1])!;
+        return { id: `cl-n${i}`, itemId: it.id, itemName: it.name, batchId: b.id, batchNo: b.batchNo, expiryMonth: b.expiryMonth, baseUnit: it.baseUnit, expected: null, counted: null, difference: null };
+      });
+      const c = { id: 'sc-1', locationId: l.id, locationName: l.name, status: 'OPEN', startedAt: '2027-03-10T05:00:00Z', startedName: 'Pankaj', version: 1, lines };
+      counts.unshift(c);
+      return route.fulfill({ status: 201, json: c });
+    }
+    const cm = path.match(/^\/api\/stock-counts\/([^/]+)\/(entries|submit|decide|cancel)$/);
+    if (cm) {
+      const c = counts.find((x) => x.id === cm[1]) as { status: string; version: number; locationId: string; lines: Record<string, unknown>[] };
+      const b = req.postDataJSON();
+      if (cm[2] === 'entries') for (const e of b.entries) { const l = c.lines.find((x) => x.id === e.lineId)!; l.counted = e.counted; }
+      if (cm[2] === 'submit') { c.status = 'SUBMITTED'; c.version++; for (const l of c.lines) { const q = bal.get(`${c.locationId}|${l.batchId}`) ?? 0; l.expected = q; l.difference = Number(l.counted) - q; } }
+      if (cm[2] === 'decide') { c.status = b.approve ? 'APPROVED' : 'REJECTED'; c.version++; }
+      if (cm[2] === 'cancel') { c.status = 'CANCELLED'; c.version++; }
+      return route.fulfill({ json: c });
+    }
     if (path === '/api/dispense-queue') return route.fulfill({ json: [rx] });
     if (path === '/api/dispense-queue/rx-1') return route.fulfill({ json: rx });
     if (path === '/api/dispense-alerts') return route.fulfill({ json: alerts });

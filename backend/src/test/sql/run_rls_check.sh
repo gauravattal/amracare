@@ -12,6 +12,7 @@
 #   DEV-031 medicine list (edited, never deleted) and prescriptions (insert-only): tenant-isolated
 #   DEV-032 prescription PDFs and links: insert-only; a link's code hash opens only that link and its document
 #   DEV-033 lab tests, orders, results and reviews: tenant-isolated; results and reviews insert-only; no DELETE
+#   DEV-038 pharmacy setting, returns, stock counts: tenant-isolated; returns insert-only; one open count per location; no DELETE
 #   DEV-037 dispensations, recalls, alerts, write-offs: tenant-isolated; dispensations and recalls insert-only; no DELETE
 #   DEV-035 suppliers, purchase orders, GRN and average cost: tenant-isolated; GRN insert-only; no DELETE
 #   DEV-036 stock balances, ledger and pending issues: tenant-isolated; ledger insert-only; balances never below zero; no DELETE
@@ -257,3 +258,25 @@ app -c "BEGIN; $A; UPDATE stock_write_off SET qty_units = 5; COMMIT;" >/dev/null
 app -c "BEGIN; $A; INSERT INTO stock_location (id, tenant_id, facility_id, name, kind, created_at, created_by) VALUES (gen_random_uuid(), '$TA', '$FA', 'Bin', 'BIN', now(), 'c'); COMMIT;" >/dev/null 2>&1 && fail "an unknown location kind was accepted"
 app -q -c "BEGIN; $A; UPDATE dispense_alert SET resolved_at = now(), resolved_by = 'c', resolved_name = 'C', resolution = 'Checked'; UPDATE stock_write_off SET status = 'REJECTED', decided_at = now(), decided_by = 'd', decided_name = 'D'; INSERT INTO stock_location (id, tenant_id, facility_id, name, kind, created_at, created_by) VALUES (gen_random_uuid(), '$TA', '$FA', 'Quarantine', 'QUARANTINE', now(), 'c'); COMMIT;" >/dev/null 2>&1 || fail "alerts, write-off decisions or a quarantine location could not be saved"
 echo "ok  recalls, dispensations, alerts and write-offs tenant-isolated; dispensations and recalls insert-only; quarantine kind allowed; no DELETE (DEV-037)"
+
+# DEV-038 pharmacy_setting, dispense_return, dispense_return_line, stock_count, stock_count_line
+RT='00000000-0000-7000-8000-00000000b801'; SC='00000000-0000-7000-8000-00000000b802'
+DL=$(app -At -c "BEGIN; $A; SELECT id FROM dispensation_line LIMIT 1; COMMIT;" | grep -E '^[0-9a-f-]{36}$')
+app -q -c "BEGIN; $A; INSERT INTO pharmacy_setting VALUES ('$TA', 7, now(), 'c');
+  INSERT INTO dispense_return (id, tenant_id, facility_id, number, dispensation_id, location_id, credit_paise, reason, group_id, returned_at, returned_by, returned_name)
+    VALUES ('$RT', '$TA', '$FA', 'CN/1', '$DS', '$LOC', 100, 'Back', gen_random_uuid(), now(), 'c', 'C');
+  INSERT INTO dispense_return_line (id, tenant_id, return_id, dispensation_line_id, item_id, batch_id, qty_units, credit_paise) VALUES (gen_random_uuid(), '$TA', '$RT', '$DL', '$SI', '$BAT', 10, 100);
+  INSERT INTO stock_count (id, tenant_id, facility_id, location_id, status, started_at, started_by, started_name) VALUES ('$SC', '$TA', '$FA', '$LOC', 'OPEN', now(), 'c', 'C');
+  INSERT INTO stock_count_line (id, tenant_id, count_id, item_id, batch_id, expected_units) VALUES (gen_random_uuid(), '$TA', '$SC', '$SI', '$BAT', 0); COMMIT;" >/dev/null
+sr() { app -At -c "BEGIN; $1; SELECT (SELECT count(*) FROM pharmacy_setting) || '/' || (SELECT count(*) FROM dispense_return) || '/' || (SELECT count(*) FROM dispense_return_line) || '/' || (SELECT count(*) FROM stock_count) || '/' || (SELECT count(*) FROM stock_count_line); COMMIT;" | grep -E '^[0-9/]+$'; }
+got="$(sr "$A") $(sr "SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'")"
+[ "$got" = "1/1/1/1/1 0/0/0/0/0" ] || fail "returns and counts isolation: $got (want 1/1/1/1/1 0/0/0/0/0)"
+for t in pharmacy_setting dispense_return dispense_return_line stock_count stock_count_line; do
+  app -c "BEGIN; $A; DELETE FROM $t; COMMIT;" >/dev/null 2>&1 && fail "the app role could delete from $t"
+done
+app -c "BEGIN; $A; UPDATE dispense_return SET credit_paise = 1; COMMIT;" >/dev/null 2>&1 && fail "a credit note could be changed"
+app -c "BEGIN; $A; UPDATE dispense_return_line SET qty_units = 1; COMMIT;" >/dev/null 2>&1 && fail "a returned line could be changed"
+app -c "BEGIN; $A; UPDATE stock_count_line SET expected_units = 5; COMMIT;" >/dev/null 2>&1 && fail "a count's expected units could be changed"
+app -c "BEGIN; $A; INSERT INTO stock_count (id, tenant_id, facility_id, location_id, status, started_at, started_by, started_name) VALUES (gen_random_uuid(), '$TA', '$FA', '$LOC', 'OPEN', now(), 'c', 'C'); COMMIT;" >/dev/null 2>&1 && fail "two counts could be open at one location"
+app -q -c "BEGIN; $A; UPDATE stock_count_line SET counted_units = 0; UPDATE stock_count SET status = 'CANCELLED', version = version + 1; UPDATE pharmacy_setting SET return_window_days = 3, updated_at = now(), updated_by = 'c'; COMMIT;" >/dev/null 2>&1 || fail "counts or the setting could not be updated"
+echo "ok  pharmacy setting, returns and stock counts tenant-isolated; returns insert-only; one open count per location; no DELETE (DEV-038)"

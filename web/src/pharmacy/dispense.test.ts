@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiProblem } from '../api/client';
-import { dispenseProblem, doseText, toGive } from './dispense';
+import { dispenseProblem, doseText, returnError, toGive } from './dispense';
 import { changeError } from './stock';
 
 describe('dispensing on the web (DEV-037)', () => {
@@ -19,5 +19,13 @@ describe('dispensing on the web (DEV-037)', () => {
     expect(changeError('writeoff', '5', '', '', 'a')).toBe('errReasonNeeded');
     expect(changeError('writeoff', '5', 'Broken', '', 'a')).toBeNull();
     expect(changeError('writeoff', '-5', 'Broken', '', 'a')).toBe('errRxInput');
+  });
+  it('checks a return before sending it (DEV-038)', () => {
+    expect(returnError('', 25, 10)).toBeNull();
+    expect(returnError('20', 25, 10)).toBeNull();
+    expect(returnError('5', 25, 10)).toBe('errNotSealed');
+    expect(returnError('30', 25, 10)).toBe('errReturnTooMany');
+    expect(returnError('2.5', 25, 1)).toBe('errRxInput');
+    expect(dispenseProblem(new ApiProblem(422, { code: 'location-counting' }), 'en')).toMatch(/being counted/);
   });
 });

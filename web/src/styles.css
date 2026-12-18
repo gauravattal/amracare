@@ -249,3 +249,7 @@ input[type="file"] { min-height: var(--tap); font: inherit; }
 .calc legend { font-weight: 600; padding: 0 0.25rem; }
 .calc-result { font-weight: 700; font-size: 1.05rem; min-height: 1.5em; }
 .stock-qty { font-weight: 700; }
+.count-table { width: 100%; border-collapse: collapse; table-layout: fixed; overflow-wrap: anywhere; }
+fieldset.calc { min-width: 0; }
+.count-table th, .count-table td { text-align: left; padding: 0.25rem 0.5rem; border-bottom: 1px solid var(--line, #ddd); }
+.count-table input { width: 100%; max-width: 6rem; }

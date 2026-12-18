@@ -280,6 +280,42 @@ public class StockLedger {
         }
     }
 
+    boolean counting(UUID locationId) {
+        return jdbc.sql("SELECT count(*) FROM stock_count WHERE location_id = ? AND status IN ('OPEN', 'SUBMITTED')").param(locationId).query(Long.class).single() > 0;
+    }
+
+    /** DEV-038: the exclusive side of the location lock, for starting a count (waits for movements being saved there). */
+    void lockForCount(UUID locationId) {
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))").param(locationId.toString()).query((rs, n) -> 1).list();
+    }
+
+    /** DEV-038: an approved count's difference for one batch (the location is frozen, so the balance is what was expected). */
+    void countAdjustInternal(UUID tenant, Loc loc, Bat b, long delta, String reason, UUID countId, UUID group, String by, String byName) {
+        if (delta == 0) return;
+        long after;
+        if (delta > 0) {
+            after = jdbc.sql("""
+                INSERT INTO stock_balance (tenant_id, location_id, batch_id, item_id, qty_units, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT (location_id, batch_id) DO UPDATE SET qty_units = stock_balance.qty_units + EXCLUDED.qty_units, updated_at = EXCLUDED.updated_at
+                RETURNING qty_units""").params(tenant, loc.id(), b.id(), b.itemId(), delta, now()).query(Long.class).single();
+        } else {
+            long have = lockOne(loc.id(), b.id());
+            if (have + delta < 0) throw short_(have, b.batchNo());
+            after = decrease(loc.id(), b.id(), -delta);
+        }
+        movement(tenant, loc, b, Kind.ADJUSTMENT, delta, after, null, reason, "count", countId, group, by, byName);
+    }
+
+    /** DEV-038 EC-28: a sealed pack given back goes into its original batch. */
+    void returnInternal(UUID tenant, Loc loc, Bat b, long qty, String reason, UUID returnId, UUID group, String by, String byName) {
+        long after = jdbc.sql("""
+                INSERT INTO stock_balance (tenant_id, location_id, batch_id, item_id, qty_units, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT (location_id, batch_id) DO UPDATE SET qty_units = stock_balance.qty_units + EXCLUDED.qty_units, updated_at = EXCLUDED.updated_at
+                RETURNING qty_units""").params(tenant, loc.id(), b.id(), b.itemId(), qty, now()).query(Long.class).single();
+        movement(tenant, loc, b, Kind.RETURN, qty, after, null, reason, "return", returnId, group, by, byName);
+        settlePending(tenant, loc, b.itemId(), group, by, byName);
+    }
+
     boolean recalled(UUID batchId) {
         return jdbc.sql("SELECT count(*) FROM stock_batch_recall WHERE batch_id = ?").param(batchId).query(Long.class).single() > 0;
     }
@@ -364,6 +400,11 @@ public class StockLedger {
 
     private void movement(UUID tenant, Loc loc, Bat b, Kind kind, long qty, long after, BigDecimal unitCostPaise, String reason, String refType,
                           UUID refId, UUID group, String by, String byName) {
+        // DEV-038 EC-29: a location being counted is frozen. Movements take a shared lock on the location and a count's
+        // start takes it exclusively, so a count's snapshot never misses a movement that is still being saved.
+        jdbc.sql("SELECT pg_advisory_xact_lock_shared(hashtextextended(?, 0))").param(loc.id().toString()).query((rs, n) -> 1).list();
+        if (!"count".equals(refType) && counting(loc.id()))
+            throw new UserError("location-counting", loc.name() + " is being counted. Stock there cannot change until the count is approved, rejected or cancelled.");
         jdbc.sql("""
             INSERT INTO stock_movement (id, tenant_id, facility_id, location_id, item_id, batch_id, kind, qty_units, balance_after, unit_cost_paise,
                                         reason, ref_type, ref_id, group_id, at, by_user, by_name)

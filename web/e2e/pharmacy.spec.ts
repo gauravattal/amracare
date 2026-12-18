@@ -8,7 +8,7 @@ import { fakeKeycloak, PHARMACIST, RECEPTION } from './fake-keycloak';
 import { fakeStock } from './fake-stock';
 
 test.use({ serviceWorkers: 'block' });
-const ADMIN = { ...RECEPTION, userId: 'ajay', roles: ['admin'], permissions: ['PATIENT_READ', 'SETTINGS_MANAGE', 'DRUG_MANAGE', 'LAB_MANAGE', 'STOCK_READ', 'STOCK_APPROVE'] };
+const ADMIN = { ...RECEPTION, userId: 'ajay', roles: ['admin'], permissions: ['PATIENT_READ', 'SETTINGS_MANAGE', 'DRUG_MANAGE', 'LAB_MANAGE', 'STOCK_READ', 'STOCK_APPROVE'] };   // SETTINGS_MANAGE too: pharmacy settings
 
 test('the pharmacist converts strips, boxes and loose capsules and prices them from a batch', async ({ page }) => {
   await fakeKeycloak(page, PHARMACIST);
@@ -283,4 +283,72 @@ test('the admin approves or rejects a write-off', async ({ page }) => {
   await expect(wo.getByRole('listitem').first()).toContainText('Approved');
   expect(reg.requests.find((r) => r.url().endsWith('/api/write-offs/w-0/decide'))!.postDataJSON()).toEqual({ approve: true });
   await expectAccessible(page, 'write-offs');
+});
+
+test('the pharmacist takes back sealed packs with a credit note and counts a location blind (DEV-038)', async ({ page }) => {
+  await fakeKeycloak(page, PHARMACIST);
+  const reg = await fakeStock(page);
+  await page.goto('/pharmacy');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  const rt = page.getByRole('region', { name: 'Returns' });
+  await rt.getByLabel('Dispensing number').fill('DSP/26-27/000009');
+  await rt.getByRole('button', { name: 'Find' }).click();
+  const form = rt.getByRole('form', { name: 'Return for DSP/26-27/000009' });
+  await expect(form).toContainText('returns until 2027-03-16');
+  const qty = form.getByLabel('Amoxicillin 500 mg capsule · AM9: 25 given, 0 back (capsule(s); whole Strips of 10 only)');
+  await qty.fill('5');
+  await form.getByLabel('Reason').fill('Course changed');
+  await form.getByRole('button', { name: 'Take back and make a credit note' }).click();
+  await expect(rt.getByRole('alert')).toHaveText('Only sealed packs come back: enter whole packs.');
+  await qty.fill('20');
+  await expectAccessible(page, 'returns');
+  await form.getByRole('button', { name: 'Take back and make a credit note' }).click();
+  await expect(rt.getByRole('status')).toHaveText('Credit note CN/26-27/000001: ₹140.00.');
+  expect(reg.requests.find((r) => r.method() === 'POST' && r.url().endsWith('/api/dispense-returns'))!.postDataJSON())
+    .toEqual({ dispensationId: 'ds-9', reason: 'Course changed', lines: [{ dispensationLineId: 'dl-1', qty: 20 }] });
+  const popup = page.waitForEvent('popup');
+  await rt.getByRole('button', { name: 'Print the credit note' }).click();
+  await (await popup).waitForLoadState();
+
+  // stock to count, then a blind count of the main store
+  await page.getByRole('button', { name: 'Open: Amoxicillin 500 mg capsule' }).click();
+  const batch = page.getByRole('form', { name: 'Add batch: Amoxicillin 500 mg capsule' });
+  await batch.getByLabel('Batch number').fill('AM1');
+  await batch.getByLabel('Expiry month').fill('2028-06');
+  await batch.getByLabel('MRP (₹)').fill('70');
+  await batch.getByRole('button', { name: 'Add batch' }).click();
+  const add = page.getByRole('form', { name: 'Add opening stock: Amoxicillin 500 mg capsule' });
+  await add.getByLabel('Units (capsule(s))').fill('50');
+  await add.getByRole('button', { name: 'Add opening stock' }).click();
+  const sc = page.getByRole('region', { name: 'Stock counts' });
+  await sc.getByRole('button', { name: 'Start a count' }).click();
+  const card = sc.getByRole('group', { name: 'Main store · Counting' });
+  await expect(card.getByRole('columnheader', { name: 'Expected' })).toHaveCount(0);
+  await card.getByLabel('Counted: Amoxicillin 500 mg capsule AM1 (capsule(s))').fill('48');
+  await card.getByRole('button', { name: 'Finish counting' }).click();
+  const waiting = sc.getByRole('group', { name: 'Main store · Waiting for approval' });
+  await expect(waiting.getByRole('row').filter({ hasText: 'AM1' })).toContainText('5048-2');
+  await expect(waiting.getByRole('button', { name: /^Approve/ })).toHaveCount(0);
+  await expectAccessible(page, 'stock count');
+});
+
+test('the admin approves a count and sets the return window (DEV-038)', async ({ page }) => {
+  await fakeKeycloak(page, { ...ADMIN, permissions: [...ADMIN.permissions, 'SETTINGS_MANAGE'] });
+  const reg = await fakeStock(page);
+  await page.goto('/pharmacy');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  const sc = page.getByRole('region', { name: 'Stock counts' });
+  await expect(sc.getByRole('button', { name: 'Start a count' })).toHaveCount(0);
+  const card = sc.getByRole('group', { name: 'Pharmacy counter · Waiting for approval' });
+  await expect(card.getByRole('row').filter({ hasText: 'SY1' })).toContainText('1211-1');
+  await card.getByRole('button', { name: 'Approve and adjust Pharmacy counter' }).click();
+  await expect(sc.getByRole('group', { name: 'Pharmacy counter · Approved' })).toBeVisible();
+  expect(reg.requests.find((r) => r.url().endsWith('/api/stock-counts/sc-0/decide'))!.postDataJSON()).toEqual({ approve: true, version: 2 });
+  const ps = page.getByRole('form', { name: 'Pharmacy settings' });
+  await expect(ps.getByLabel('Days to return sealed packs')).toHaveValue('7');
+  await ps.getByLabel('Days to return sealed packs').fill('3');
+  await ps.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('region', { name: 'Pharmacy settings' }).getByRole('status')).toHaveText('Changes saved.');
+  expect(reg.requests.find((r) => r.method() === 'PUT' && r.url().endsWith('/api/pharmacy-setting'))!.postDataJSON()).toEqual({ returnWindowDays: 3 });
+  await expectAccessible(page, 'counts admin');
 });

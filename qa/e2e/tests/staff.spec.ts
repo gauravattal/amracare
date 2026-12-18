@@ -131,4 +131,17 @@ test('a deep link survives the real login', async ({ page }) => {
   const register = await h1;
   await expect(register.locator('h1')).toContainText('Schedule H1 register');
   await register.close();
+
+  // DEV-038: a count of the dispensing counter on the real backend, finished and then cancelled (the location is free again)
+  const sc = page.getByRole('region', { name: 'Stock counts' });
+  await sc.getByLabel('Location').selectOption({ label: 'Pharmacy counter' });
+  await sc.getByRole('button', { name: 'Start a count' }).click();
+  const card = sc.getByRole('group', { name: 'Pharmacy counter · Counting' });
+  await expect(card).toBeVisible();
+  for (const input of await card.getByRole('textbox').all()) await input.fill('0');
+  await card.getByRole('button', { name: 'Finish counting' }).click();
+  const waiting = sc.getByRole('group', { name: 'Pharmacy counter · Waiting for approval' });
+  await expect(waiting).toBeVisible();
+  await waiting.getByRole('button', { name: 'Cancel the count' }).click();
+  await expect(sc.getByRole('group', { name: 'Pharmacy counter · Cancelled' }).first()).toBeVisible();
 });

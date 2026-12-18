@@ -24,7 +24,20 @@ const CODES: Record<string, Key> = {
   'location-quarantine': 'errQuarantine', 'stock-insufficient': 'errStockShort', 'not-whole-packs': 'stNotWhole',
   'substitution-reason': 'errSubReason', 'substitute-differs': 'errSubDiffers', 'approver-same-person': 'errSamePerson',
   'write-off-decided': 'errWriteOffDecided',
+  'not-sealed': 'errNotSealed', 'return-too-many': 'errReturnTooMany', 'return-window-passed': 'errReturnWindow', 'return-batch-unusable': 'errReturnBatch',
+  'dispensation-not-found': 'errDispNotFound', 'location-counting': 'errCounting', 'count-open': 'errCountOpen', 'count-incomplete': 'errCountIncomplete',
+  'count-changed': 'errCountChanged', 'count-not-open': 'errCountChanged', 'count-not-submitted': 'errCountChanged',
 };
+
+/** Units to return as typed: a whole multiple of the sealed pack, at most what is left; null when fine. */
+export function returnError(qty: string, left: number, packUnits: number): Key | null {
+  if (qty.trim() === '') return null;
+  const n = Number(qty);
+  if (!Number.isInteger(n) || n < 0) return 'errRxInput';
+  if (n > left) return 'errReturnTooMany';
+  if (n % packUnits !== 0) return 'errNotSealed';
+  return null;
+}
 export function dispenseProblem(e: unknown, lang: Lang): string {
   if (e instanceof ApiProblem) {
     if (e.status === 403) return t('errForbidden', lang);

@@ -17,6 +17,7 @@ import { t, type Key, type Lang } from '../i18n';
 import { Dispense } from './Dispense';
 import { dispenseProblem } from './dispense';
 import { Purchases } from './Purchases';
+import { PharmacySettings, ReturnsDesk, StockCounts } from './Returns';
 import { BASE_UNITS, balanceText, baseUnitText, changeError, conversionText, mrpOk, packsText, stockProblem, type BaseUnit, type StockAction } from './stock';
 
 export function Pharmacy({ lang, permissions }: { lang: Lang; permissions: readonly string[] }) {
@@ -35,6 +36,9 @@ export function Pharmacy({ lang, permissions }: { lang: Lang; permissions: reado
       {canAdjust && <Purchases lang={lang} onStock={() => setStamp((n) => n + 1)} />}
       <PendingIssues lang={lang} stamp={stamp} />
       {(canAdjust || canApprove) && <WriteOffs lang={lang} canApprove={canApprove} stamp={stamp} onStock={() => setStamp((n) => n + 1)} />}
+      {canDispense && <ReturnsDesk lang={lang} onStock={() => setStamp((n) => n + 1)} />}
+      {(canAdjust || canApprove) && <StockCounts lang={lang} canCount={canAdjust} canApprove={canApprove} onStock={() => setStamp((n) => n + 1)} />}
+      {permissions.includes('SETTINGS_MANAGE') && <PharmacySettings lang={lang} />}
       {canManage && <Locations lang={lang} />}
     </>
   );

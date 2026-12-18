@@ -280,6 +280,93 @@ export interface Conversion {
   whole: boolean;
 }
 
+export interface CountDecision {
+  approve: boolean;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  note?: string;
+  version: number;
+}
+
+export interface CountEntry {
+  /** Or a batch found that was not on the list */
+  batchId?: string;
+  /**
+     * @minimum 0
+     * @maximum 10000000
+     */
+  counted: number;
+  /** A line of the count */
+  lineId?: string;
+}
+
+export interface CountEntries {
+  /**
+     * @minItems 1
+     * @maxItems 500
+     */
+  entries: CountEntry[];
+}
+
+export type CountLineBaseUnit = typeof CountLineBaseUnit[keyof typeof CountLineBaseUnit];
+
+
+export const CountLineBaseUnit = {
+  TABLET: 'TABLET',
+  CAPSULE: 'CAPSULE',
+  BOTTLE: 'BOTTLE',
+  VIAL: 'VIAL',
+  AMPOULE: 'AMPOULE',
+  TUBE: 'TUBE',
+  SACHET: 'SACHET',
+  INHALER: 'INHALER',
+  PIECE: 'PIECE',
+  PAIR: 'PAIR',
+  ML: 'ML',
+} as const;
+
+export interface CountLine {
+  baseUnit: CountLineBaseUnit;
+  batchId: string;
+  batchNo: string;
+  counted?: number;
+  /** counted − expected, once submitted */
+  difference?: number;
+  /** Hidden while the count is open (a blind count) */
+  expected?: number;
+  expiryMonth: string;
+  id: string;
+  itemId: string;
+  itemName: string;
+}
+
+export interface CountVersion {
+  version: number;
+}
+
+export interface ReturnedLine {
+  batchNo: string;
+  credit: string;
+  itemName: string;
+  qty: number;
+}
+
+export interface CreditNote {
+  credit: string;
+  dispensationId: string;
+  dispensationNumber: string;
+  id: string;
+  lines: ReturnedLine[];
+  locationName: string;
+  number: string;
+  patientName?: string;
+  reason: string;
+  returnedAt: string;
+  returnedName: string;
+}
+
 export interface DispensedLine {
   batchId: string;
   batchNo: string;
@@ -2063,6 +2150,15 @@ export interface Pending {
   settledAt?: string;
 }
 
+export interface PharmacySetting {
+  /**
+     * Days after dispensing in which sealed packs may be returned
+     * @minimum 0
+     * @maximum 90
+     */
+  returnWindowDays: number;
+}
+
 export type PrescriptionState = typeof PrescriptionState[keyof typeof PrescriptionState];
 
 
@@ -2386,6 +2482,76 @@ export interface RestartNumbering {
      */
   sessionKey: string;
   version: number;
+}
+
+export interface ReturnLineInput {
+  dispensationLineId: string;
+  /**
+     * @minimum 1
+     * @maximum 1000000
+     */
+  qty: number;
+}
+
+export interface ReturnInput {
+  dispensationId: string;
+  /**
+     * @minItems 1
+     * @maxItems 30
+     */
+  lines: ReturnLineInput[];
+  /** Where the packs go back; the dispensing location when left out */
+  locationId?: string;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+}
+
+export type ReturnableLineBaseUnit = typeof ReturnableLineBaseUnit[keyof typeof ReturnableLineBaseUnit];
+
+
+export const ReturnableLineBaseUnit = {
+  TABLET: 'TABLET',
+  CAPSULE: 'CAPSULE',
+  BOTTLE: 'BOTTLE',
+  VIAL: 'VIAL',
+  AMPOULE: 'AMPOULE',
+  TUBE: 'TUBE',
+  SACHET: 'SACHET',
+  INHALER: 'INHALER',
+  PIECE: 'PIECE',
+  PAIR: 'PAIR',
+  ML: 'ML',
+} as const;
+
+export interface ReturnableLine {
+  baseUnit: ReturnableLineBaseUnit;
+  batchId: string;
+  batchNo: string;
+  dispensationLineId: string;
+  expiryMonth: string;
+  itemId: string;
+  itemName: string;
+  price: string;
+  qty: number;
+  /** False when the batch has expired or was recalled */
+  restockable: boolean;
+  returned: number;
+  sealedPackName: string;
+  /** Returns must be a multiple of this (a sealed pack) */
+  sealedPackUnits: number;
+}
+
+export interface Returnable {
+  dispensationId: string;
+  dispensedAt: string;
+  lastReturnDay: string;
+  lines: ReturnableLine[];
+  number: string;
+  patientName?: string;
+  withinWindow: boolean;
 }
 
 export interface ReviewLabResult {
@@ -2824,6 +2990,10 @@ export interface SettingChange {
   fallback: SettingChangeFallback;
 }
 
+export interface StartCount {
+  locationId: string;
+}
+
 export interface StartEncounter {
   tokenId: string;
 }
@@ -2831,6 +3001,33 @@ export interface StartEncounter {
 export interface StarterResult {
   added: number;
   alreadyThere: number;
+}
+
+export type StockCountStatus = typeof StockCountStatus[keyof typeof StockCountStatus];
+
+
+export const StockCountStatus = {
+  OPEN: 'OPEN',
+  SUBMITTED: 'SUBMITTED',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  CANCELLED: 'CANCELLED',
+} as const;
+
+export interface StockCount {
+  decidedAt?: string;
+  decidedName?: string;
+  decisionNote?: string;
+  id: string;
+  lines: CountLine[];
+  locationId: string;
+  locationName: string;
+  startedAt: string;
+  startedName: string;
+  status: StockCountStatus;
+  submittedAt?: string;
+  submittedName?: string;
+  version: number;
 }
 
 export type StockItemBaseUnit = typeof StockItemBaseUnit[keyof typeof StockItemBaseUnit];
@@ -3161,6 +3358,14 @@ export type ListDispensationsParams = {
 
 export type ListDispenseQueueParams = {
   day: string;
+};
+
+export type ListCreditNotesParams = {
+  dispensationId?: string;
+};
+
+export type GetReturnableParams = {
+  ref: string;
 };
 
 export type ListDoctorsParams = {
@@ -3901,6 +4106,270 @@ export const getGetRxToDispenseUrl = (prescriptionId: string,) => {
 export const getRxToDispense = async (prescriptionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<getRxToDispenseResponse> => {
 
   return apiFetch<getRxToDispenseResponse>(getGetRxToDispenseUrl(prescriptionId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listCreditNotesResponse200 = {
+  data: CreditNote[]
+  status: 200
+}
+
+export type listCreditNotesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listCreditNotesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listCreditNotesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listCreditNotesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listCreditNotesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listCreditNotesResponseSuccess = (listCreditNotesResponse200) & {
+  headers: Headers;
+};
+export type listCreditNotesResponseError = (listCreditNotesResponse400 | listCreditNotesResponse401 | listCreditNotesResponse403 | listCreditNotesResponse422 | listCreditNotesResponse500) & {
+  headers: Headers;
+};
+
+export type listCreditNotesResponse = (listCreditNotesResponseSuccess | listCreditNotesResponseError)
+
+export const getListCreditNotesUrl = (params?: ListCreditNotesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/dispense-returns?${stringifiedParams}` : `/api/dispense-returns`
+}
+
+/**
+ * @summary Recent returns (credit notes) at the working branch, or one dispensing's
+ */
+export const listCreditNotes = async (params?: ListCreditNotesParams, options?: Parameters<typeof apiFetch>[1]): Promise<listCreditNotesResponse> => {
+
+  return apiFetch<listCreditNotesResponse>(getListCreditNotesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type returnMedicinesResponse200 = {
+  data: CreditNote
+  status: 200
+}
+
+export type returnMedicinesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type returnMedicinesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type returnMedicinesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type returnMedicinesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type returnMedicinesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type returnMedicinesResponseSuccess = (returnMedicinesResponse200) & {
+  headers: Headers;
+};
+export type returnMedicinesResponseError = (returnMedicinesResponse400 | returnMedicinesResponse401 | returnMedicinesResponse403 | returnMedicinesResponse422 | returnMedicinesResponse500) & {
+  headers: Headers;
+};
+
+export type returnMedicinesResponse = (returnMedicinesResponseSuccess | returnMedicinesResponseError)
+
+export const getReturnMedicinesUrl = () => {
+
+
+
+
+  return `/api/dispense-returns`
+}
+
+/**
+ * @summary EC-28: take back sealed packs within the window into their batch, with a credit note (DISPENSE)
+ */
+export const returnMedicines = async (returnInput: ReturnInput, options?: Parameters<typeof apiFetch>[1]): Promise<returnMedicinesResponse> => {
+
+  return apiFetch<returnMedicinesResponse>(getReturnMedicinesUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', returnInput, options?.headers)
+  }
+);}
+
+
+
+export type getReturnableResponse200 = {
+  data: Returnable
+  status: 200
+}
+
+export type getReturnableResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getReturnableResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getReturnableResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getReturnableResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getReturnableResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getReturnableResponseSuccess = (getReturnableResponse200) & {
+  headers: Headers;
+};
+export type getReturnableResponseError = (getReturnableResponse400 | getReturnableResponse401 | getReturnableResponse403 | getReturnableResponse422 | getReturnableResponse500) & {
+  headers: Headers;
+};
+
+export type getReturnableResponse = (getReturnableResponseSuccess | getReturnableResponseError)
+
+export const getGetReturnableUrl = (params: GetReturnableParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/dispense-returns/returnable?${stringifiedParams}` : `/api/dispense-returns/returnable`
+}
+
+/**
+ * @summary What may be given back for a dispensing (ref: its id or number, e.g. DSP/26-27/000012)
+ */
+export const getReturnable = async (params: GetReturnableParams, options?: Parameters<typeof apiFetch>[1]): Promise<getReturnableResponse> => {
+
+  return apiFetch<getReturnableResponse>(getGetReturnableUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type printCreditNoteResponse200 = {
+  data: string
+  status: 200
+}
+
+export type printCreditNoteResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type printCreditNoteResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type printCreditNoteResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type printCreditNoteResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type printCreditNoteResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type printCreditNoteResponseSuccess = (printCreditNoteResponse200) & {
+  headers: Headers;
+};
+export type printCreditNoteResponseError = (printCreditNoteResponse400 | printCreditNoteResponse401 | printCreditNoteResponse403 | printCreditNoteResponse422 | printCreditNoteResponse500) & {
+  headers: Headers;
+};
+
+export type printCreditNoteResponse = (printCreditNoteResponseSuccess | printCreditNoteResponseError)
+
+export const getPrintCreditNoteUrl = (id: string,) => {
+
+
+
+
+  return `/api/dispense-returns/${id}/credit-note`
+}
+
+/**
+ * @summary The credit note as a page to print
+ */
+export const printCreditNote = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<printCreditNoteResponse> => {
+
+  return apiFetch<printCreditNoteResponse>(getPrintCreditNoteUrl(id),
   {
     ...options,
     method: 'GET'
@@ -7792,6 +8261,130 @@ export const listPatientVitals = async (id: string,
 
 
 
+export type getPharmacySettingResponse200 = {
+  data: PharmacySetting
+  status: 200
+}
+
+export type getPharmacySettingResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getPharmacySettingResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getPharmacySettingResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getPharmacySettingResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getPharmacySettingResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getPharmacySettingResponseSuccess = (getPharmacySettingResponse200) & {
+  headers: Headers;
+};
+export type getPharmacySettingResponseError = (getPharmacySettingResponse400 | getPharmacySettingResponse401 | getPharmacySettingResponse403 | getPharmacySettingResponse422 | getPharmacySettingResponse500) & {
+  headers: Headers;
+};
+
+export type getPharmacySettingResponse = (getPharmacySettingResponseSuccess | getPharmacySettingResponseError)
+
+export const getGetPharmacySettingUrl = () => {
+
+
+
+
+  return `/api/pharmacy-setting`
+}
+
+/**
+ * @summary The hospital's pharmacy settings (return window)
+ */
+export const getPharmacySetting = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getPharmacySettingResponse> => {
+
+  return apiFetch<getPharmacySettingResponse>(getGetPharmacySettingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type setPharmacySettingResponse200 = {
+  data: PharmacySetting
+  status: 200
+}
+
+export type setPharmacySettingResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type setPharmacySettingResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type setPharmacySettingResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type setPharmacySettingResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type setPharmacySettingResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type setPharmacySettingResponseSuccess = (setPharmacySettingResponse200) & {
+  headers: Headers;
+};
+export type setPharmacySettingResponseError = (setPharmacySettingResponse400 | setPharmacySettingResponse401 | setPharmacySettingResponse403 | setPharmacySettingResponse422 | setPharmacySettingResponse500) & {
+  headers: Headers;
+};
+
+export type setPharmacySettingResponse = (setPharmacySettingResponseSuccess | setPharmacySettingResponseError)
+
+export const getSetPharmacySettingUrl = () => {
+
+
+
+
+  return `/api/pharmacy-setting`
+}
+
+/**
+ * @summary Change the return window (SETTINGS_MANAGE)
+ */
+export const setPharmacySetting = async (pharmacySetting: PharmacySetting, options?: Parameters<typeof apiFetch>[1]): Promise<setPharmacySettingResponse> => {
+
+  return apiFetch<setPharmacySettingResponse>(getSetPharmacySettingUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', pharmacySetting, options?.headers)
+  }
+);}
+
+
+
 export type listPurchaseOrdersResponse200 = {
   data: Order[]
   status: 200
@@ -9609,6 +10202,441 @@ export const recallBatch = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('POST', recallInput, options?.headers)
+  }
+);}
+
+
+
+export type listStockCountsResponse200 = {
+  data: StockCount[]
+  status: 200
+}
+
+export type listStockCountsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listStockCountsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listStockCountsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listStockCountsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listStockCountsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listStockCountsResponseSuccess = (listStockCountsResponse200) & {
+  headers: Headers;
+};
+export type listStockCountsResponseError = (listStockCountsResponse400 | listStockCountsResponse401 | listStockCountsResponse403 | listStockCountsResponse422 | listStockCountsResponse500) & {
+  headers: Headers;
+};
+
+export type listStockCountsResponse = (listStockCountsResponseSuccess | listStockCountsResponseError)
+
+export const getListStockCountsUrl = () => {
+
+
+
+
+  return `/api/stock-counts`
+}
+
+/**
+ * @summary Stock counts at the working branch, open ones first
+ */
+export const listStockCounts = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listStockCountsResponse> => {
+
+  return apiFetch<listStockCountsResponse>(getListStockCountsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type startStockCountResponse200 = {
+  data: StockCount
+  status: 200
+}
+
+export type startStockCountResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type startStockCountResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type startStockCountResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type startStockCountResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type startStockCountResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type startStockCountResponseSuccess = (startStockCountResponse200) & {
+  headers: Headers;
+};
+export type startStockCountResponseError = (startStockCountResponse400 | startStockCountResponse401 | startStockCountResponse403 | startStockCountResponse422 | startStockCountResponse500) & {
+  headers: Headers;
+};
+
+export type startStockCountResponse = (startStockCountResponseSuccess | startStockCountResponseError)
+
+export const getStartStockCountUrl = () => {
+
+
+
+
+  return `/api/stock-counts`
+}
+
+/**
+ * @summary EC-29: start counting a location; it is frozen until the count ends (STOCK_ADJUST)
+ */
+export const startStockCount = async (startCount: StartCount, options?: Parameters<typeof apiFetch>[1]): Promise<startStockCountResponse> => {
+
+  return apiFetch<startStockCountResponse>(getStartStockCountUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', startCount, options?.headers)
+  }
+);}
+
+
+
+export type getStockCountResponse200 = {
+  data: StockCount
+  status: 200
+}
+
+export type getStockCountResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getStockCountResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getStockCountResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getStockCountResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getStockCountResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getStockCountResponseSuccess = (getStockCountResponse200) & {
+  headers: Headers;
+};
+export type getStockCountResponseError = (getStockCountResponse400 | getStockCountResponse401 | getStockCountResponse403 | getStockCountResponse422 | getStockCountResponse500) & {
+  headers: Headers;
+};
+
+export type getStockCountResponse = (getStockCountResponseSuccess | getStockCountResponseError)
+
+export const getGetStockCountUrl = (id: string,) => {
+
+
+
+
+  return `/api/stock-counts/${id}`
+}
+
+/**
+ * @summary One stock count (expected numbers hidden while it is open)
+ */
+export const getStockCount = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getStockCountResponse> => {
+
+  return apiFetch<getStockCountResponse>(getGetStockCountUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type cancelStockCountResponse200 = {
+  data: StockCount
+  status: 200
+}
+
+export type cancelStockCountResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type cancelStockCountResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type cancelStockCountResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type cancelStockCountResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type cancelStockCountResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type cancelStockCountResponseSuccess = (cancelStockCountResponse200) & {
+  headers: Headers;
+};
+export type cancelStockCountResponseError = (cancelStockCountResponse400 | cancelStockCountResponse401 | cancelStockCountResponse403 | cancelStockCountResponse422 | cancelStockCountResponse500) & {
+  headers: Headers;
+};
+
+export type cancelStockCountResponse = (cancelStockCountResponseSuccess | cancelStockCountResponseError)
+
+export const getCancelStockCountUrl = (id: string,) => {
+
+
+
+
+  return `/api/stock-counts/${id}/cancel`
+}
+
+/**
+ * @summary Cancel a count; nothing changes and the location is free again (STOCK_ADJUST)
+ */
+export const cancelStockCount = async (id: string,
+    countVersion: CountVersion, options?: Parameters<typeof apiFetch>[1]): Promise<cancelStockCountResponse> => {
+
+  return apiFetch<cancelStockCountResponse>(getCancelStockCountUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', countVersion, options?.headers)
+  }
+);}
+
+
+
+export type decideStockCountResponse200 = {
+  data: StockCount
+  status: 200
+}
+
+export type decideStockCountResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type decideStockCountResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type decideStockCountResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type decideStockCountResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type decideStockCountResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type decideStockCountResponseSuccess = (decideStockCountResponse200) & {
+  headers: Headers;
+};
+export type decideStockCountResponseError = (decideStockCountResponse400 | decideStockCountResponse401 | decideStockCountResponse403 | decideStockCountResponse422 | decideStockCountResponse500) & {
+  headers: Headers;
+};
+
+export type decideStockCountResponse = (decideStockCountResponseSuccess | decideStockCountResponseError)
+
+export const getDecideStockCountUrl = (id: string,) => {
+
+
+
+
+  return `/api/stock-counts/${id}/decide`
+}
+
+/**
+ * @summary Approve (stock is adjusted) or reject the differences (STOCK_APPROVE, not the person who started it)
+ */
+export const decideStockCount = async (id: string,
+    countDecision: CountDecision, options?: Parameters<typeof apiFetch>[1]): Promise<decideStockCountResponse> => {
+
+  return apiFetch<decideStockCountResponse>(getDecideStockCountUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', countDecision, options?.headers)
+  }
+);}
+
+
+
+export type recordStockCountResponse200 = {
+  data: StockCount
+  status: 200
+}
+
+export type recordStockCountResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type recordStockCountResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type recordStockCountResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type recordStockCountResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type recordStockCountResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type recordStockCountResponseSuccess = (recordStockCountResponse200) & {
+  headers: Headers;
+};
+export type recordStockCountResponseError = (recordStockCountResponse400 | recordStockCountResponse401 | recordStockCountResponse403 | recordStockCountResponse422 | recordStockCountResponse500) & {
+  headers: Headers;
+};
+
+export type recordStockCountResponse = (recordStockCountResponseSuccess | recordStockCountResponseError)
+
+export const getRecordStockCountUrl = (id: string,) => {
+
+
+
+
+  return `/api/stock-counts/${id}/entries`
+}
+
+/**
+ * @summary Enter counted units for lines, or for batches found that were not listed
+ */
+export const recordStockCount = async (id: string,
+    countEntries: CountEntries, options?: Parameters<typeof apiFetch>[1]): Promise<recordStockCountResponse> => {
+
+  return apiFetch<recordStockCountResponse>(getRecordStockCountUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', countEntries, options?.headers)
+  }
+);}
+
+
+
+export type submitStockCountResponse200 = {
+  data: StockCount
+  status: 200
+}
+
+export type submitStockCountResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type submitStockCountResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type submitStockCountResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type submitStockCountResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type submitStockCountResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type submitStockCountResponseSuccess = (submitStockCountResponse200) & {
+  headers: Headers;
+};
+export type submitStockCountResponseError = (submitStockCountResponse400 | submitStockCountResponse401 | submitStockCountResponse403 | submitStockCountResponse422 | submitStockCountResponse500) & {
+  headers: Headers;
+};
+
+export type submitStockCountResponse = (submitStockCountResponseSuccess | submitStockCountResponseError)
+
+export const getSubmitStockCountUrl = (id: string,) => {
+
+
+
+
+  return `/api/stock-counts/${id}/submit`
+}
+
+/**
+ * @summary Finish counting; the differences wait for approval
+ */
+export const submitStockCount = async (id: string,
+    countVersion: CountVersion, options?: Parameters<typeof apiFetch>[1]): Promise<submitStockCountResponse> => {
+
+  return apiFetch<submitStockCountResponse>(getSubmitStockCountUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', countVersion, options?.headers)
   }
 );}
 
