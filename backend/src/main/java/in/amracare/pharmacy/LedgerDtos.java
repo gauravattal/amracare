@@ -47,7 +47,9 @@ public final class LedgerDtos {
     public record Balance(@NotNull UUID locationId, @NotNull String locationName, @NotNull UUID itemId, @NotNull String itemName,
                           @NotNull BaseUnit baseUnit, @NotNull UUID batchId, @NotNull String batchNo, @NotNull LocalDate expiryDate,
                           @NotNull Boolean expired, @NotNull Long qty, @NotNull List<ConversionPart> parts, @NotNull String mrp,
-                          @NotNull String mrpPackName, @NotNull String unitPrice) {}
+                          @NotNull String mrpPackName, @NotNull String unitPrice,
+                          @Schema(description = "DEV-037: the batch was recalled") @NotNull Boolean recalled,
+                          @Schema(description = "DEV-037: held in the branch's quarantine location") @NotNull Boolean quarantine) {}
 
     public record Pending(@NotNull UUID id, @NotNull UUID locationId, @NotNull String locationName, @NotNull UUID itemId,
                           @NotNull String itemName, @NotNull Long qty, @NotNull String reason, UUID patientId, @NotNull Instant flaggedAt,

@@ -22,6 +22,16 @@ export interface AdjustStock {
   reason: string;
 }
 
+export interface Alert {
+  createdAt: string;
+  dispensedVersion: number;
+  id: string;
+  newVersion: number;
+  patientName: string;
+  prescriptionId: string;
+  reason?: string;
+}
+
 /**
  * After check-in: BOOKED keeps the slot's place, WALK_IN joins the walk-in queue (EC-14)
  */
@@ -118,6 +128,10 @@ export interface Balance {
   mrpPackName: string;
   parts: ConversionPart[];
   qty: number;
+  /** DEV-037: held in the branch's quarantine location */
+  quarantine: boolean;
+  /** DEV-037: the batch was recalled */
+  recalled: boolean;
   unitPrice: string;
 }
 
@@ -264,6 +278,70 @@ export interface Conversion {
   units: number;
   /** False when the item cannot be split below its smallest pack */
   whole: boolean;
+}
+
+export interface DispensedLine {
+  batchId: string;
+  batchNo: string;
+  expiryMonth: string;
+  itemId: string;
+  itemName: string;
+  lineNo: number;
+  parts: ConversionPart[];
+  price: string;
+  qty: number;
+  rxLine?: number;
+  schedule: string;
+  substitutedFor?: string;
+  substitutionReason?: string;
+}
+
+export interface Dispensation {
+  dispensedAt: string;
+  dispensedName: string;
+  id: string;
+  lines: DispensedLine[];
+  locationName: string;
+  number: string;
+  patientName?: string;
+  prescriptionId?: string;
+  total: string;
+  version?: number;
+}
+
+export interface DispenseLineInput {
+  /** The scanned or chosen batch; leave out for the soonest expiry */
+  batchId?: string;
+  itemId: string;
+  /**
+     * @minimum 1
+     * @maximum 1000000
+     */
+  qty: number;
+  /**
+     * The prescription line this fills
+     * @minimum 1
+     * @maximum 30
+     */
+  rxLine?: number;
+  /**
+     * Needed when the item is not the prescribed medicine
+     * @minLength 0
+     * @maxLength 300
+     */
+  substitutionReason?: string;
+}
+
+export interface DispenseInput {
+  /**
+     * @minItems 1
+     * @maxItems 30
+     */
+  lines: DispenseLineInput[];
+  locationId: string;
+  prescriptionId?: string;
+  /** @minimum 1 */
+  version?: number;
 }
 
 export type DisplayLanguage = typeof DisplayLanguage[keyof typeof DisplayLanguage];
@@ -829,6 +907,18 @@ export interface GrnInput {
   supplierId: string;
 }
 
+export interface H1Row {
+  batchNo: string;
+  date: string;
+  doctorName: string;
+  doctorRegNo?: string;
+  itemName: string;
+  number: string;
+  patientName: string;
+  patientNumber?: string;
+  qty: number;
+}
+
 export interface IssueStock {
   /** A batch to take from; leave out to take the soonest-expiring batches first */
   batchId?: string;
@@ -1170,6 +1260,7 @@ export const LocationKind = {
   STORE: 'STORE',
   DISPENSARY: 'DISPENSARY',
   WARD: 'WARD',
+  QUARANTINE: 'QUARANTINE',
 } as const;
 
 export interface Location {
@@ -1188,6 +1279,7 @@ export const LocationInputKind = {
   STORE: 'STORE',
   DISPENSARY: 'DISPENSARY',
   WARD: 'WARD',
+  QUARANTINE: 'QUARANTINE',
 } as const;
 
 export interface LocationInput {
@@ -2159,6 +2251,11 @@ export interface ProblemDetail {
   [key: string]: unknown;
  }
 
+export interface QuarantineResult {
+  batches: number;
+  units: number;
+}
+
 export interface QueueAction {
   /**
      * @minLength 0
@@ -2231,6 +2328,14 @@ export interface Reading {
   worstLevel: ReadingWorstLevel;
 }
 
+export interface RecallInput {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+}
+
 export interface ReceiveStock {
   batchId: string;
   locationId: string;
@@ -2258,6 +2363,14 @@ export interface RemoveWaitlistEntry {
      * @maxLength 300
      */
   reason: string;
+}
+
+export interface ResolveAlert {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  note: string;
 }
 
 export interface RestartNumbering {
@@ -2449,6 +2562,45 @@ export interface RxCheckResult {
   weightKg?: number;
 }
 
+export type RxLineBaseUnit = typeof RxLineBaseUnit[keyof typeof RxLineBaseUnit];
+
+
+export const RxLineBaseUnit = {
+  TABLET: 'TABLET',
+  CAPSULE: 'CAPSULE',
+  BOTTLE: 'BOTTLE',
+  VIAL: 'VIAL',
+  AMPOULE: 'AMPOULE',
+  TUBE: 'TUBE',
+  SACHET: 'SACHET',
+  INHALER: 'INHALER',
+  PIECE: 'PIECE',
+  PAIR: 'PAIR',
+  ML: 'ML',
+} as const;
+
+export interface RxLine {
+  allowLoose?: boolean;
+  baseUnit?: RxLineBaseUnit;
+  /** Units already given for this line, all versions */
+  dispensedQty: number;
+  dose: number;
+  doseUnit: string;
+  drugId: string;
+  drugName: string;
+  durationDays?: number;
+  form: string;
+  frequency: string;
+  instructions?: string;
+  line: number;
+  /** The stock item for this medicine, if the pharmacy has one */
+  stockItemId?: string;
+  stockItemName?: string;
+  strength: string;
+  /** Units for the whole course when it can be worked out (tablets and capsules with a duration) */
+  suggestedQty?: number;
+}
+
 export interface RxShare {
   expiresAt: string;
   language: string;
@@ -2457,6 +2609,22 @@ export interface RxShare {
   sentAt: string;
   /** 'system' for the automatic send after signing, else the staff member */
   sentBy: string;
+  version: number;
+}
+
+export interface RxToDispense {
+  /** EC-19: changed after it was dispensed; check before giving more */
+  changedAfterDispensing: boolean;
+  /** The newest version anything was dispensed for */
+  dispensedVersion?: number;
+  doctorName: string;
+  lines: RxLine[];
+  patientId: string;
+  patientName: string;
+  patientNumber?: string;
+  prescriptionId: string;
+  reason?: string;
+  signedAt: string;
   version: number;
 }
 
@@ -2936,6 +3104,65 @@ export interface VoidVitals {
   reason: string;
 }
 
+export type WriteOffStatus = typeof WriteOffStatus[keyof typeof WriteOffStatus];
+
+
+export const WriteOffStatus = {
+  PENDING: 'PENDING',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+} as const;
+
+export interface WriteOff {
+  batchId: string;
+  batchNo: string;
+  decidedAt?: string;
+  decidedName?: string;
+  decisionNote?: string;
+  id: string;
+  itemId: string;
+  itemName: string;
+  locationId: string;
+  locationName: string;
+  qty: number;
+  reason: string;
+  requestedAt: string;
+  requestedName: string;
+  status: WriteOffStatus;
+}
+
+export interface WriteOffDecision {
+  approve: boolean;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  note?: string;
+}
+
+export interface WriteOffInput {
+  batchId: string;
+  locationId: string;
+  /**
+     * @minimum 1
+     * @maximum 10000000
+     */
+  qty: number;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+}
+
+export type ListDispensationsParams = {
+  prescriptionId?: string;
+};
+
+export type ListDispenseQueueParams = {
+  day: string;
+};
+
 export type ListDoctorsParams = {
   includeInactive?: boolean;
 };
@@ -2964,6 +3191,16 @@ export const GetPrescriptionPdfLang = {
   mr: 'mr',
   hi: 'hi',
 } as const;
+
+export type ListH1RegisterParams = {
+  from: string;
+  to: string;
+};
+
+export type PrintH1RegisterParams = {
+  from: string;
+  to: string;
+};
 
 export type UploadLabResultParams = {
   uploadId: string;
@@ -3067,6 +3304,10 @@ export type ListSuppliersParams = {
 
 export type GetTriageParams = {
   sessionKey: string;
+};
+
+export type ListWriteOffsParams = {
+  pendingOnly?: boolean;
 };
 
 const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
@@ -3274,6 +3515,395 @@ export const checkInAppointment = async (id: string, options?: Parameters<typeof
   {
     ...options,
     method: 'POST'
+
+
+  }
+);}
+
+
+
+export type listDispensationsResponse200 = {
+  data: Dispensation[]
+  status: 200
+}
+
+export type listDispensationsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listDispensationsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listDispensationsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listDispensationsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listDispensationsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listDispensationsResponseSuccess = (listDispensationsResponse200) & {
+  headers: Headers;
+};
+export type listDispensationsResponseError = (listDispensationsResponse400 | listDispensationsResponse401 | listDispensationsResponse403 | listDispensationsResponse422 | listDispensationsResponse500) & {
+  headers: Headers;
+};
+
+export type listDispensationsResponse = (listDispensationsResponseSuccess | listDispensationsResponseError)
+
+export const getListDispensationsUrl = (params?: ListDispensationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/dispensations?${stringifiedParams}` : `/api/dispensations`
+}
+
+/**
+ * @summary Recent dispensations at the working branch, or one prescription's
+ */
+export const listDispensations = async (params?: ListDispensationsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listDispensationsResponse> => {
+
+  return apiFetch<listDispensationsResponse>(getListDispensationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type dispenseResponse200 = {
+  data: Dispensation
+  status: 200
+}
+
+export type dispenseResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type dispenseResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type dispenseResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type dispenseResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type dispenseResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type dispenseResponseSuccess = (dispenseResponse200) & {
+  headers: Headers;
+};
+export type dispenseResponseError = (dispenseResponse400 | dispenseResponse401 | dispenseResponse403 | dispenseResponse422 | dispenseResponse500) & {
+  headers: Headers;
+};
+
+export type dispenseResponse = (dispenseResponseSuccess | dispenseResponseError)
+
+export const getDispenseUrl = () => {
+
+
+
+
+  return `/api/dispensations`
+}
+
+/**
+ * @summary Give medicines (DISPENSE): against a prescription's newest version, or without one for unscheduled items
+ */
+export const dispense = async (dispenseInput: DispenseInput, options?: Parameters<typeof apiFetch>[1]): Promise<dispenseResponse> => {
+
+  return apiFetch<dispenseResponse>(getDispenseUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', dispenseInput, options?.headers)
+  }
+);}
+
+
+
+export type listDispenseAlertsResponse200 = {
+  data: Alert[]
+  status: 200
+}
+
+export type listDispenseAlertsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listDispenseAlertsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listDispenseAlertsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listDispenseAlertsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listDispenseAlertsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listDispenseAlertsResponseSuccess = (listDispenseAlertsResponse200) & {
+  headers: Headers;
+};
+export type listDispenseAlertsResponseError = (listDispenseAlertsResponse400 | listDispenseAlertsResponse401 | listDispenseAlertsResponse403 | listDispenseAlertsResponse422 | listDispenseAlertsResponse500) & {
+  headers: Headers;
+};
+
+export type listDispenseAlertsResponse = (listDispenseAlertsResponseSuccess | listDispenseAlertsResponseError)
+
+export const getListDispenseAlertsUrl = () => {
+
+
+
+
+  return `/api/dispense-alerts`
+}
+
+/**
+ * @summary EC-19: prescriptions changed after they were dispensed, not yet checked
+ */
+export const listDispenseAlerts = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listDispenseAlertsResponse> => {
+
+  return apiFetch<listDispenseAlertsResponse>(getListDispenseAlertsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type resolveDispenseAlertResponse200 = {
+  data: void
+  status: 200
+}
+
+export type resolveDispenseAlertResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type resolveDispenseAlertResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type resolveDispenseAlertResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type resolveDispenseAlertResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type resolveDispenseAlertResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type resolveDispenseAlertResponseSuccess = (resolveDispenseAlertResponse200) & {
+  headers: Headers;
+};
+export type resolveDispenseAlertResponseError = (resolveDispenseAlertResponse400 | resolveDispenseAlertResponse401 | resolveDispenseAlertResponse403 | resolveDispenseAlertResponse422 | resolveDispenseAlertResponse500) & {
+  headers: Headers;
+};
+
+export type resolveDispenseAlertResponse = (resolveDispenseAlertResponseSuccess | resolveDispenseAlertResponseError)
+
+export const getResolveDispenseAlertUrl = (id: string,) => {
+
+
+
+
+  return `/api/dispense-alerts/${id}/resolve`
+}
+
+/**
+ * @summary Mark a changed prescription as checked, with what was done
+ */
+export const resolveDispenseAlert = async (id: string,
+    resolveAlert: ResolveAlert, options?: Parameters<typeof apiFetch>[1]): Promise<resolveDispenseAlertResponse> => {
+
+  return apiFetch<resolveDispenseAlertResponse>(getResolveDispenseAlertUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', resolveAlert, options?.headers)
+  }
+);}
+
+
+
+export type listDispenseQueueResponse200 = {
+  data: RxToDispense[]
+  status: 200
+}
+
+export type listDispenseQueueResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listDispenseQueueResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listDispenseQueueResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listDispenseQueueResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listDispenseQueueResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listDispenseQueueResponseSuccess = (listDispenseQueueResponse200) & {
+  headers: Headers;
+};
+export type listDispenseQueueResponseError = (listDispenseQueueResponse400 | listDispenseQueueResponse401 | listDispenseQueueResponse403 | listDispenseQueueResponse422 | listDispenseQueueResponse500) & {
+  headers: Headers;
+};
+
+export type listDispenseQueueResponse = (listDispenseQueueResponseSuccess | listDispenseQueueResponseError)
+
+export const getListDispenseQueueUrl = (params: ListDispenseQueueParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/dispense-queue?${stringifiedParams}` : `/api/dispense-queue`
+}
+
+/**
+ * @summary Prescriptions signed at the working branch on a day (India time), with what has been given
+ */
+export const listDispenseQueue = async (params: ListDispenseQueueParams, options?: Parameters<typeof apiFetch>[1]): Promise<listDispenseQueueResponse> => {
+
+  return apiFetch<listDispenseQueueResponse>(getListDispenseQueueUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getRxToDispenseResponse200 = {
+  data: RxToDispense
+  status: 200
+}
+
+export type getRxToDispenseResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getRxToDispenseResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getRxToDispenseResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getRxToDispenseResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getRxToDispenseResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getRxToDispenseResponseSuccess = (getRxToDispenseResponse200) & {
+  headers: Headers;
+};
+export type getRxToDispenseResponseError = (getRxToDispenseResponse400 | getRxToDispenseResponse401 | getRxToDispenseResponse403 | getRxToDispenseResponse422 | getRxToDispenseResponse500) & {
+  headers: Headers;
+};
+
+export type getRxToDispenseResponse = (getRxToDispenseResponseSuccess | getRxToDispenseResponseError)
+
+export const getGetRxToDispenseUrl = (prescriptionId: string,) => {
+
+
+
+
+  return `/api/dispense-queue/${prescriptionId}`
+}
+
+/**
+ * @summary One prescription's newest signed version, for dispensing
+ */
+export const getRxToDispense = async (prescriptionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<getRxToDispenseResponse> => {
+
+  return apiFetch<getRxToDispenseResponse>(getGetRxToDispenseUrl(prescriptionId),
+  {
+    ...options,
+    method: 'GET'
 
 
   }
@@ -5302,6 +5932,146 @@ export const getGrnLabelsUrl = (id: string,) => {
 export const grnLabels = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<grnLabelsResponse> => {
 
   return apiFetch<grnLabelsResponse>(getGrnLabelsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listH1RegisterResponse200 = {
+  data: H1Row[]
+  status: 200
+}
+
+export type listH1RegisterResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listH1RegisterResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listH1RegisterResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listH1RegisterResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listH1RegisterResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listH1RegisterResponseSuccess = (listH1RegisterResponse200) & {
+  headers: Headers;
+};
+export type listH1RegisterResponseError = (listH1RegisterResponse400 | listH1RegisterResponse401 | listH1RegisterResponse403 | listH1RegisterResponse422 | listH1RegisterResponse500) & {
+  headers: Headers;
+};
+
+export type listH1RegisterResponse = (listH1RegisterResponseSuccess | listH1RegisterResponseError)
+
+export const getListH1RegisterUrl = (params: ListH1RegisterParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/h1-register?${stringifiedParams}` : `/api/h1-register`
+}
+
+/**
+ * @summary Schedule H1 register entries between two dates (India time)
+ */
+export const listH1Register = async (params: ListH1RegisterParams, options?: Parameters<typeof apiFetch>[1]): Promise<listH1RegisterResponse> => {
+
+  return apiFetch<listH1RegisterResponse>(getListH1RegisterUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type printH1RegisterResponse200 = {
+  data: string
+  status: 200
+}
+
+export type printH1RegisterResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type printH1RegisterResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type printH1RegisterResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type printH1RegisterResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type printH1RegisterResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type printH1RegisterResponseSuccess = (printH1RegisterResponse200) & {
+  headers: Headers;
+};
+export type printH1RegisterResponseError = (printH1RegisterResponse400 | printH1RegisterResponse401 | printH1RegisterResponse403 | printH1RegisterResponse422 | printH1RegisterResponse500) & {
+  headers: Headers;
+};
+
+export type printH1RegisterResponse = (printH1RegisterResponseSuccess | printH1RegisterResponseError)
+
+export const getPrintH1RegisterUrl = (params: PrintH1RegisterParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/h1-register/print?${stringifiedParams}` : `/api/h1-register/print`
+}
+
+/**
+ * @summary The Schedule H1 register as a page to print
+ */
+export const printH1Register = async (params: PrintH1RegisterParams, options?: Parameters<typeof apiFetch>[1]): Promise<printH1RegisterResponse> => {
+
+  return apiFetch<printH1RegisterResponse>(getPrintH1RegisterUrl(params),
   {
     ...options,
     method: 'GET'
@@ -8782,6 +9552,68 @@ export const setNotificationSettings = async (settingChange: SettingChange, opti
 
 
 
+export type recallBatchResponse200 = {
+  data: QuarantineResult
+  status: 200
+}
+
+export type recallBatchResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type recallBatchResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type recallBatchResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type recallBatchResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type recallBatchResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type recallBatchResponseSuccess = (recallBatchResponse200) & {
+  headers: Headers;
+};
+export type recallBatchResponseError = (recallBatchResponse400 | recallBatchResponse401 | recallBatchResponse403 | recallBatchResponse422 | recallBatchResponse500) & {
+  headers: Headers;
+};
+
+export type recallBatchResponse = (recallBatchResponseSuccess | recallBatchResponseError)
+
+export const getRecallBatchUrl = (id: string,) => {
+
+
+
+
+  return `/api/stock-batches/${id}/recall`
+}
+
+/**
+ * @summary EC-24: recall a batch; its stock at every branch moves to quarantine (STOCK_ADJUST)
+ */
+export const recallBatch = async (id: string,
+    recallInput: RecallInput, options?: Parameters<typeof apiFetch>[1]): Promise<recallBatchResponse> => {
+
+  return apiFetch<recallBatchResponse>(getRecallBatchUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', recallInput, options?.headers)
+  }
+);}
+
+
+
 export type searchStockItemsResponse200 = {
   data: StockItem[]
   status: 200
@@ -10141,6 +10973,69 @@ export const listPendingIssues = async (params?: ListPendingIssuesParams, option
 
 
 
+export type quarantineExpiredResponse200 = {
+  data: QuarantineResult
+  status: 200
+}
+
+export type quarantineExpiredResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type quarantineExpiredResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type quarantineExpiredResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type quarantineExpiredResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type quarantineExpiredResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type quarantineExpiredResponseSuccess = (quarantineExpiredResponse200) & {
+  headers: Headers;
+};
+export type quarantineExpiredResponseError = (quarantineExpiredResponse400 | quarantineExpiredResponse401 | quarantineExpiredResponse403 | quarantineExpiredResponse422 | quarantineExpiredResponse500) & {
+  headers: Headers;
+};
+
+export type quarantineExpiredResponse = (quarantineExpiredResponseSuccess | quarantineExpiredResponseError)
+
+export const getQuarantineExpiredUrl = () => {
+
+
+
+
+  return `/api/stock/quarantine-expired`
+}
+
+/**
+ * @summary EC-24: move every expired batch at the working branch to quarantine (STOCK_ADJUST)
+ */
+export const quarantineExpired = async ( options?: Parameters<typeof apiFetch>[1]): Promise<quarantineExpiredResponse> => {
+
+  return apiFetch<quarantineExpiredResponse>(getQuarantineExpiredUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
 export type receiveStockResponse200 = {
   data: StockResult
   status: 200
@@ -10893,5 +11788,198 @@ export const removeFromWaitlist = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('POST', removeWaitlistEntry, options?.headers)
+  }
+);}
+
+
+
+export type listWriteOffsResponse200 = {
+  data: WriteOff[]
+  status: 200
+}
+
+export type listWriteOffsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listWriteOffsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listWriteOffsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listWriteOffsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listWriteOffsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listWriteOffsResponseSuccess = (listWriteOffsResponse200) & {
+  headers: Headers;
+};
+export type listWriteOffsResponseError = (listWriteOffsResponse400 | listWriteOffsResponse401 | listWriteOffsResponse403 | listWriteOffsResponse422 | listWriteOffsResponse500) & {
+  headers: Headers;
+};
+
+export type listWriteOffsResponse = (listWriteOffsResponseSuccess | listWriteOffsResponseError)
+
+export const getListWriteOffsUrl = (params?: ListWriteOffsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/write-offs?${stringifiedParams}` : `/api/write-offs`
+}
+
+/**
+ * @summary Write-off requests at the working branch
+ */
+export const listWriteOffs = async (params?: ListWriteOffsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listWriteOffsResponse> => {
+
+  return apiFetch<listWriteOffsResponse>(getListWriteOffsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type requestWriteOffResponse200 = {
+  data: WriteOff
+  status: 200
+}
+
+export type requestWriteOffResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type requestWriteOffResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type requestWriteOffResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type requestWriteOffResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type requestWriteOffResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type requestWriteOffResponseSuccess = (requestWriteOffResponse200) & {
+  headers: Headers;
+};
+export type requestWriteOffResponseError = (requestWriteOffResponse400 | requestWriteOffResponse401 | requestWriteOffResponse403 | requestWriteOffResponse422 | requestWriteOffResponse500) & {
+  headers: Headers;
+};
+
+export type requestWriteOffResponse = (requestWriteOffResponseSuccess | requestWriteOffResponseError)
+
+export const getRequestWriteOffUrl = () => {
+
+
+
+
+  return `/api/write-offs`
+}
+
+/**
+ * @summary Ask to write off stock (STOCK_ADJUST); someone with STOCK_APPROVE decides
+ */
+export const requestWriteOff = async (writeOffInput: WriteOffInput, options?: Parameters<typeof apiFetch>[1]): Promise<requestWriteOffResponse> => {
+
+  return apiFetch<requestWriteOffResponse>(getRequestWriteOffUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', writeOffInput, options?.headers)
+  }
+);}
+
+
+
+export type decideWriteOffResponse200 = {
+  data: WriteOff
+  status: 200
+}
+
+export type decideWriteOffResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type decideWriteOffResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type decideWriteOffResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type decideWriteOffResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type decideWriteOffResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type decideWriteOffResponseSuccess = (decideWriteOffResponse200) & {
+  headers: Headers;
+};
+export type decideWriteOffResponseError = (decideWriteOffResponse400 | decideWriteOffResponse401 | decideWriteOffResponse403 | decideWriteOffResponse422 | decideWriteOffResponse500) & {
+  headers: Headers;
+};
+
+export type decideWriteOffResponse = (decideWriteOffResponseSuccess | decideWriteOffResponseError)
+
+export const getDecideWriteOffUrl = (id: string,) => {
+
+
+
+
+  return `/api/write-offs/${id}/decide`
+}
+
+/**
+ * @summary Approve (stock goes out) or reject a write-off (STOCK_APPROVE, not the person who asked)
+ */
+export const decideWriteOff = async (id: string,
+    writeOffDecision: WriteOffDecision, options?: Parameters<typeof apiFetch>[1]): Promise<decideWriteOffResponse> => {
+
+  return apiFetch<decideWriteOffResponse>(getDecideWriteOffUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', writeOffDecision, options?.headers)
   }
 );}

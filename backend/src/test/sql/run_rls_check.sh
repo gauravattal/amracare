@@ -12,6 +12,7 @@
 #   DEV-031 medicine list (edited, never deleted) and prescriptions (insert-only): tenant-isolated
 #   DEV-032 prescription PDFs and links: insert-only; a link's code hash opens only that link and its document
 #   DEV-033 lab tests, orders, results and reviews: tenant-isolated; results and reviews insert-only; no DELETE
+#   DEV-037 dispensations, recalls, alerts, write-offs: tenant-isolated; dispensations and recalls insert-only; no DELETE
 #   DEV-035 suppliers, purchase orders, GRN and average cost: tenant-isolated; GRN insert-only; no DELETE
 #   DEV-036 stock balances, ledger and pending issues: tenant-isolated; ledger insert-only; balances never below zero; no DELETE
 #   DEV-034 stock items, packs, batches, locations: tenant-isolated; batches never change; base units fixed; no DELETE
@@ -232,3 +233,27 @@ app -c "BEGIN; $A; UPDATE purchase_order_line SET qty_packs = 9; COMMIT;" >/dev/
 app -c "BEGIN; $A; INSERT INTO grn (id, tenant_id, facility_id, number, supplier_id, location_id, invoice_no, invoice_date, total_paise, group_id, received_at, received_by, received_name) VALUES (gen_random_uuid(), '$TA', '$FA', 'GRN/2', '$SU', '$LOC', 'inv1', current_date, 1, gen_random_uuid(), now(), 'c', 'C'); COMMIT;" >/dev/null 2>&1 && fail "one invoice could be received twice"
 app -q -c "BEGIN; $A; UPDATE purchase_order_line SET received_units = 20; UPDATE purchase_order SET status = 'RECEIVED', version = version + 1; UPDATE stock_item_cost SET avg_unit_cost_paise = 90, updated_at = now(); COMMIT;" >/dev/null 2>&1 || fail "receipt bookkeeping could not be updated"
 echo "ok  suppliers, purchase orders, GRN and average cost tenant-isolated; GRN insert-only; one invoice once; no DELETE (DEV-035)"
+
+# DEV-037 stock_batch_recall, dispensation, dispensation_line, dispense_alert, stock_write_off
+RXP='00000000-0000-7000-8000-00000000f002'; DS='00000000-0000-7000-8000-00000000b701'
+app -q -c "BEGIN; $A; INSERT INTO stock_batch_recall (id, tenant_id, batch_id, reason, recalled_at, recalled_by, recalled_name) VALUES (gen_random_uuid(), '$TA', '$BAT', 'Recall', now(), 'c', 'C');
+  INSERT INTO dispensation (id, tenant_id, facility_id, number, prescription_id, prescription_version, location_id, total_paise, group_id, dispensed_at, dispensed_by, dispensed_name)
+    VALUES ('$DS', '$TA', '$FA', 'DSP/1', '$RXP', 1, '$LOC', 350, gen_random_uuid(), now(), 'c', 'C');
+  INSERT INTO dispensation_line (id, tenant_id, dispensation_id, line_no, rx_line, item_id, item_name, schedule, batch_id, qty_units, price_paise)
+    VALUES (gen_random_uuid(), '$TA', '$DS', 1, 1, '$SI', 'Paracetamol', 'NONE', '$BAT', 10, 350);
+  INSERT INTO dispense_alert (id, tenant_id, facility_id, prescription_id, new_version, dispensed_version, created_at) VALUES (gen_random_uuid(), '$TA', '$FA', '$RXP', 2, 1, now());
+  INSERT INTO stock_write_off (id, tenant_id, facility_id, location_id, batch_id, qty_units, reason, requested_at, requested_by, requested_name, status)
+    VALUES (gen_random_uuid(), '$TA', '$FA', '$LOC', '$BAT', 1, 'Broken', now(), 'c', 'C', 'PENDING'); COMMIT;" >/dev/null
+sd() { app -At -c "BEGIN; $1; SELECT (SELECT count(*) FROM stock_batch_recall) || '/' || (SELECT count(*) FROM dispensation) || '/' || (SELECT count(*) FROM dispensation_line) || '/' || (SELECT count(*) FROM dispense_alert) || '/' || (SELECT count(*) FROM stock_write_off); COMMIT;" | grep -E '^[0-9/]+$'; }
+got="$(sd "$A") $(sd "SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'")"
+[ "$got" = "1/1/1/1/1 0/0/0/0/0" ] || fail "dispensing isolation: $got (want 1/1/1/1/1 0/0/0/0/0)"
+for t in stock_batch_recall dispensation dispensation_line dispense_alert stock_write_off; do
+  app -c "BEGIN; $A; DELETE FROM $t; COMMIT;" >/dev/null 2>&1 && fail "the app role could delete from $t"
+done
+app -c "BEGIN; $A; UPDATE dispensation SET total_paise = 1; COMMIT;" >/dev/null 2>&1 && fail "a dispensation could be changed"
+app -c "BEGIN; $A; UPDATE dispensation_line SET price_paise = 1; COMMIT;" >/dev/null 2>&1 && fail "a dispensed line could be changed"
+app -c "BEGIN; $A; UPDATE stock_batch_recall SET reason = 'x'; COMMIT;" >/dev/null 2>&1 && fail "a recall could be changed"
+app -c "BEGIN; $A; UPDATE stock_write_off SET qty_units = 5; COMMIT;" >/dev/null 2>&1 && fail "a write-off's quantity could be changed"
+app -c "BEGIN; $A; INSERT INTO stock_location (id, tenant_id, facility_id, name, kind, created_at, created_by) VALUES (gen_random_uuid(), '$TA', '$FA', 'Bin', 'BIN', now(), 'c'); COMMIT;" >/dev/null 2>&1 && fail "an unknown location kind was accepted"
+app -q -c "BEGIN; $A; UPDATE dispense_alert SET resolved_at = now(), resolved_by = 'c', resolved_name = 'C', resolution = 'Checked'; UPDATE stock_write_off SET status = 'REJECTED', decided_at = now(), decided_by = 'd', decided_name = 'D'; INSERT INTO stock_location (id, tenant_id, facility_id, name, kind, created_at, created_by) VALUES (gen_random_uuid(), '$TA', '$FA', 'Quarantine', 'QUARANTINE', now(), 'c'); COMMIT;" >/dev/null 2>&1 || fail "alerts, write-off decisions or a quarantine location could not be saved"
+echo "ok  recalls, dispensations, alerts and write-offs tenant-isolated; dispensations and recalls insert-only; quarantine kind allowed; no DELETE (DEV-037)"

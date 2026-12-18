@@ -122,4 +122,13 @@ test('a deep link survives the real login', async ({ page }) => {
   await expect(labels.locator('.label')).toHaveCount(2);
   await expect(labels.locator('.label').first()).toContainText(`Batch ${batchNo} · Exp 12/2030`);
   await labels.close();
+
+  // DEV-037: the dispensing desk is there and the Schedule H1 register prints from the real backend
+  const disp = page.getByRole('region', { name: 'Dispense prescriptions' });
+  await expect(disp.getByLabel('Signed on')).toBeVisible();
+  const h1 = page.waitForEvent('popup');
+  await disp.getByRole('button', { name: 'Print the H1 register' }).click();
+  const register = await h1;
+  await expect(register.locator('h1')).toContainText('Schedule H1 register');
+  await register.close();
 });

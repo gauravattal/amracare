@@ -56,14 +56,14 @@ export function balanceText(b: Pick<Balance, 'qty' | 'parts' | 'baseUnit'>, lang
   return partsText({ units: b.qty, parts: b.parts, whole: true }, b.baseUnit, lang);
 }
 
-export type StockAction = 'issue' | 'adjust' | 'transfer';
+export type StockAction = 'issue' | 'adjust' | 'transfer' | 'writeoff';
 
 /** Checks a change before it is sent: a whole number of units, a reason for corrections, two places for a move. */
 export function changeError(a: StockAction, qty: string, reason: string, to: string, from: string): Key | null {
   const n = Number(qty.trim());
   if (!/^-?\d+$/.test(qty.trim()) || n === 0) return 'errRxInput';
   if (a !== 'adjust' && n < 0) return 'errRxInput';
-  if (a === 'adjust' && !reason.trim()) return 'errReasonNeeded';
+  if ((a === 'adjust' || a === 'writeoff') && !reason.trim()) return 'errReasonNeeded';
   if (a === 'transfer' && (!to || to === from)) return 'errSameLocation';
   return null;
 }

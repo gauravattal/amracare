@@ -120,7 +120,11 @@ public class StockLedger {
         if (in.fromLocationId().equals(in.toLocationId())) throw new UserError("same-location", "Choose two different locations.");
         Loc from = location(in.fromLocationId(), branch), to = location(in.toLocationId(), branch);
         Bat b = batch(in.batchId());
-        if (b.expired(today())) throw new UserError("batch-expired", "Batch " + b.batchNo() + " has expired; it can only be written off.");
+        if (from.quarantine()) throw new UserError("location-quarantine", "Stock in quarantine is never moved back; it can only be written off.");
+        if (!to.quarantine()) {
+            if (b.expired(today())) throw new UserError("batch-expired", "Batch " + b.batchNo() + " has expired; it can only be written off.");
+            if (recalled(b.id())) throw new UserError("batch-recalled", "Batch " + b.batchNo() + " has been recalled; it can only be written off.");
+        }
         UUID group = Ids.newId();
         String by = user.userId(), name = StaffNames.of(user), reason = blank(in.reason());
         // lock both rows in a fixed order (location id), so two opposite transfers cannot wait on each other
@@ -175,7 +179,8 @@ public class StockLedger {
         LocalDate today = today();
         return jdbc.sql("""
                 SELECT b.location_id, l.name AS loc, b.item_id, i.name AS item, i.base_unit, b.batch_id, sb.batch_no, sb.expiry_date, b.qty_units,
-                       sb.mrp_paise, p.name AS mrp_pack, p.units AS mrp_units
+                       sb.mrp_paise, p.name AS mrp_pack, p.units AS mrp_units, l.kind AS loc_kind,
+                       EXISTS (SELECT 1 FROM stock_batch_recall r WHERE r.batch_id = b.batch_id) AS recalled
                   FROM stock_balance b JOIN stock_location l ON l.id = b.location_id JOIN stock_item i ON i.id = b.item_id
                   JOIN stock_batch sb ON sb.id = b.batch_id JOIN stock_pack p ON p.id = sb.mrp_pack_id
                  WHERE l.facility_id = ? AND (?::uuid IS NULL OR b.item_id = ?) AND (?::uuid IS NULL OR b.location_id = ?) AND (? OR b.qty_units > 0)
@@ -188,14 +193,15 @@ public class StockLedger {
                 LocalDate exp = rs.getObject("expiry_date", LocalDate.class);
                 return new Balance(rs.getObject("location_id", UUID.class), rs.getString("loc"), item, rs.getString("item"),
                     BaseUnit.valueOf(rs.getString("base_unit")), rs.getObject("batch_id", UUID.class), rs.getString("batch_no"), exp, exp.isBefore(today), qty,
-                    parts(item, qty), StockItems.rupees(mrp), rs.getString("mrp_pack"), StockItems.rupees(PackMath.unitPrice(mrp, rs.getInt("mrp_units"))));
+                    parts(item, qty), StockItems.rupees(mrp), rs.getString("mrp_pack"), StockItems.rupees(PackMath.unitPrice(mrp, rs.getInt("mrp_units"))),
+                    rs.getBoolean("recalled"), "QUARANTINE".equals(rs.getString("loc_kind")));
             }).list();
     }
 
     /** EC-23: batches of an item at a location that can be taken now (in stock, not expired), soonest expiry first. */
     @Transactional
     public List<Balance> available(CurrentUser user, UUID branch, UUID itemId, UUID locationId) {
-        return balances(user, branch, itemId, locationId, false).stream().filter(b -> !b.expired()).sorted(Comparator.comparing(Balance::expiryDate)).toList();
+        return balances(user, branch, itemId, locationId, false).stream().filter(b -> !b.expired() && !b.recalled() && !b.quarantine()).sorted(Comparator.comparing(Balance::expiryDate)).toList();
     }
 
     @Transactional
@@ -222,15 +228,17 @@ public class StockLedger {
 
     // ---------------------------------------------------------------- helpers
 
-    record Loc(UUID id, UUID facilityId, String name) {}
+    record Loc(UUID id, UUID facilityId, String name, String kind) {
+        boolean quarantine() { return "QUARANTINE".equals(kind); }
+    }
     record Bat(UUID id, UUID itemId, String batchNo, LocalDate expiry) {
         boolean expired(LocalDate today) { return expiry.isBefore(today); }
     }
     private record Row(UUID batchId, String batchNo, long qty) {}
 
     Loc location(UUID id, UUID branch) {
-        Loc l = jdbc.sql("SELECT id, facility_id, name, active FROM stock_location WHERE id = ?").param(id)
-            .query((rs, n) -> rs.getBoolean("active") ? new Loc(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3)) : null).optional()
+        Loc l = jdbc.sql("SELECT id, facility_id, name, active, kind FROM stock_location WHERE id = ?").param(id)
+            .query((rs, n) -> rs.getBoolean("active") ? new Loc(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getString(5)) : null).optional()
             .orElseThrow(() -> new UserError("location-not-found", "That stock location was not found."));
         if (l == null) throw new UserError("location-inactive", "That stock location is switched off.");
         if (branch != null && !l.facilityId().equals(branch)) throw new UserError("location-other-branch", "That stock location belongs to another branch.");
@@ -247,10 +255,12 @@ public class StockLedger {
     private void take(UUID tenant, Loc loc, UUID itemId, UUID batchId, long qty, Kind kind, String reason, String refType, UUID refId,
                       UUID group, String by, String byName) {
         requireWhole(itemId, qty);
+        if (loc.quarantine()) throw new UserError("location-quarantine", "Stock in quarantine is never given out; it can only be written off.");
         if (batchId != null) {
             Bat b = batch(batchId);
             if (!b.itemId().equals(itemId)) throw new UserError("batch-not-found", "That batch is not one of this item's batches.");
             if (b.expired(today())) throw new UserError("batch-expired", "Batch " + b.batchNo() + " has expired; it can only be written off.");
+            if (recalled(b.id())) throw new UserError("batch-recalled", "Batch " + b.batchNo() + " has been recalled; it can only be written off.");
             long have = lockOne(loc.id(), b.id());
             if (have < qty) throw short_(have, b.batchNo());
             long after = decrease(loc.id(), b.id(), qty);
@@ -270,11 +280,41 @@ public class StockLedger {
         }
     }
 
+    boolean recalled(UUID batchId) {
+        return jdbc.sql("SELECT count(*) FROM stock_batch_recall WHERE batch_id = ?").param(batchId).query(Long.class).single() > 0;
+    }
+
+    /**
+     * DEV-037 EC-24: moves all of a batch at a location into the branch's quarantine location (expired or recalled
+     * stock included). Returns the units moved; 0 when there were none.
+     */
+    long quarantineInternal(UUID tenant, Loc from, Loc quarantine, Bat b, String reason, UUID group, String by, String byName) {
+        long have = lockOne(from.id(), b.id());
+        if (have == 0) return 0;
+        long outAfter = decrease(from.id(), b.id(), have);
+        movement(tenant, from, b, Kind.TRANSFER_OUT, -have, outAfter, null, reason, "quarantine", null, group, by, byName);
+        long inAfter = jdbc.sql("""
+                INSERT INTO stock_balance (tenant_id, location_id, batch_id, item_id, qty_units, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT (location_id, batch_id) DO UPDATE SET qty_units = stock_balance.qty_units + EXCLUDED.qty_units, updated_at = EXCLUDED.updated_at
+                RETURNING qty_units""").params(tenant, quarantine.id(), b.id(), b.itemId(), have, now()).query(Long.class).single();
+        movement(tenant, quarantine, b, Kind.TRANSFER_IN, have, inAfter, null, reason, "quarantine", null, group, by, byName);
+        return have;
+    }
+
+    /** DEV-037 EC-24: an approved write-off takes stock out whatever its expiry or recall. */
+    void writeOffInternal(UUID tenant, Loc loc, Bat b, long qty, String reason, UUID refId, UUID group, String by, String byName) {
+        long have = lockOne(loc.id(), b.id());
+        if (have < qty) throw short_(have, b.batchNo());
+        long after = decrease(loc.id(), b.id(), qty);
+        movement(tenant, loc, b, Kind.WRITE_OFF, -qty, after, null, reason, "write-off", refId, group, by, byName);
+    }
+
     /** In-stock, unexpired balances of an item at a location, locked, soonest expiry first then batch id. */
     private List<Row> lockAvailable(UUID locationId, UUID itemId) {
         return jdbc.sql("""
                 SELECT b.batch_id, sb.batch_no, b.qty_units FROM stock_balance b JOIN stock_batch sb ON sb.id = b.batch_id
                  WHERE b.location_id = ? AND b.item_id = ? AND b.qty_units > 0 AND sb.expiry_date >= ?
+                   AND NOT EXISTS (SELECT 1 FROM stock_batch_recall r WHERE r.batch_id = b.batch_id)
                  ORDER BY sb.expiry_date, b.batch_id FOR UPDATE OF b""")
             .params(locationId, itemId, today()).query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getString(2), rs.getLong(3))).list();
     }

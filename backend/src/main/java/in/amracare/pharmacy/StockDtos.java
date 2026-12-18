@@ -22,7 +22,7 @@ public final class StockDtos {
     @Schema(name = "DrugSchedule")
     public enum Schedule { NONE, G, H, H1, X }
 
-    public enum LocationKind { STORE, DISPENSARY, WARD }
+    public enum LocationKind { STORE, DISPENSARY, WARD, QUARANTINE }
 
     public record Pack(@NotNull UUID id, @NotNull String name, @NotNull Integer units, String barcode, @NotNull Boolean active) {}
 

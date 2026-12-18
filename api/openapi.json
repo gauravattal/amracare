@@ -39,6 +39,9 @@
     "description" : "Waiting-room displays: token numbers on a TV",
     "name" : "displays"
   }, {
+    "description" : "Dispensing against prescriptions, recalls, quarantine, write-offs and the Schedule H1 register",
+    "name" : "dispensing"
+  }, {
     "description" : "OPD visits and versioned clinical notes",
     "name" : "encounters"
   }, {
@@ -301,6 +304,476 @@
         },
         "summary" : "The patient has arrived (EC-14: on time keeps the slot's place)",
         "tags" : [ "appointments" ]
+      }
+    },
+    "/api/dispensations" : {
+      "get" : {
+        "operationId" : "listDispensations",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "prescriptionId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Dispensation"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Recent dispensations at the working branch, or one prescription's",
+        "tags" : [ "dispensing" ]
+      },
+      "post" : {
+        "operationId" : "dispense",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DispenseInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Dispensation"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Give medicines (DISPENSE): against a prescription's newest version, or without one for unscheduled items",
+        "tags" : [ "dispensing" ]
+      }
+    },
+    "/api/dispense-alerts" : {
+      "get" : {
+        "operationId" : "listDispenseAlerts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Alert"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "EC-19: prescriptions changed after they were dispensed, not yet checked",
+        "tags" : [ "dispensing" ]
+      }
+    },
+    "/api/dispense-alerts/{id}/resolve" : {
+      "post" : {
+        "operationId" : "resolveDispenseAlert",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ResolveAlert"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Mark a changed prescription as checked, with what was done",
+        "tags" : [ "dispensing" ]
+      }
+    },
+    "/api/dispense-queue" : {
+      "get" : {
+        "operationId" : "listDispenseQueue",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "day",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/RxToDispense"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Prescriptions signed at the working branch on a day (India time), with what has been given",
+        "tags" : [ "dispensing" ]
+      }
+    },
+    "/api/dispense-queue/{prescriptionId}" : {
+      "get" : {
+        "operationId" : "getRxToDispense",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "prescriptionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RxToDispense"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "One prescription's newest signed version, for dispensing",
+        "tags" : [ "dispensing" ]
       }
     },
     "/api/display/{code}" : {
@@ -2898,6 +3371,181 @@
         },
         "summary" : "Our own labels for every pack received: item, batch, expiry, MRP (EC-31), as a page to print",
         "tags" : [ "purchases" ]
+      }
+    },
+    "/api/h1-register" : {
+      "get" : {
+        "operationId" : "listH1Register",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "from",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/H1Row"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Schedule H1 register entries between two dates (India time)",
+        "tags" : [ "dispensing" ]
+      }
+    },
+    "/api/h1-register/print" : {
+      "get" : {
+        "operationId" : "printH1Register",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "from",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/html" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The Schedule H1 register as a page to print",
+        "tags" : [ "dispensing" ]
       }
     },
     "/api/lab-items/{id}/cancel" : {
@@ -7430,6 +8078,94 @@
         "tags" : [ "settings" ]
       }
     },
+    "/api/stock-batches/{id}/recall" : {
+      "post" : {
+        "operationId" : "recallBatch",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecallInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuarantineResult"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "EC-24: recall a batch; its stock at every branch moves to quarantine (STOCK_ADJUST)",
+        "tags" : [ "dispensing" ]
+      }
+    },
     "/api/stock-items" : {
       "get" : {
         "operationId" : "searchStockItems",
@@ -9199,6 +9935,75 @@
         "tags" : [ "stock-ledger" ]
       }
     },
+    "/api/stock/quarantine-expired" : {
+      "post" : {
+        "operationId" : "quarantineExpired",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuarantineResult"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "EC-24: move every expired batch at the working branch to quarantine (STOCK_ADJUST)",
+        "tags" : [ "dispensing" ]
+      }
+    },
     "/api/stock/receive" : {
       "post" : {
         "operationId" : "receiveStock",
@@ -10177,6 +10982,252 @@
         "summary" : "Take a patient off the waitlist",
         "tags" : [ "appointments" ]
       }
+    },
+    "/api/write-offs" : {
+      "get" : {
+        "operationId" : "listWriteOffs",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "pendingOnly",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/WriteOff"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Write-off requests at the working branch",
+        "tags" : [ "dispensing" ]
+      },
+      "post" : {
+        "operationId" : "requestWriteOff",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WriteOffInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WriteOff"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Ask to write off stock (STOCK_ADJUST); someone with STOCK_APPROVE decides",
+        "tags" : [ "dispensing" ]
+      }
+    },
+    "/api/write-offs/{id}/decide" : {
+      "post" : {
+        "operationId" : "decideWriteOff",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WriteOffDecision"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WriteOff"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Approve (stock goes out) or reject a write-off (STOCK_APPROVE, not the person who asked)",
+        "tags" : [ "dispensing" ]
+      }
     }
   },
   "components" : {
@@ -10206,6 +11257,38 @@
           }
         },
         "required" : [ "batchId", "delta", "locationId", "reason" ]
+      },
+      "Alert" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "dispensedVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "newVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "patientName" : {
+            "type" : "string"
+          },
+          "prescriptionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "dispensedVersion", "id", "newVersion", "patientName", "prescriptionId" ]
       },
       "Appointment" : {
         "type" : "object",
@@ -10350,11 +11433,19 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "quarantine" : {
+            "type" : "boolean",
+            "description" : "DEV-037: held in the branch's quarantine location"
+          },
+          "recalled" : {
+            "type" : "boolean",
+            "description" : "DEV-037: the batch was recalled"
+          },
           "unitPrice" : {
             "type" : "string"
           }
         },
-        "required" : [ "baseUnit", "batchId", "batchNo", "expired", "expiryDate", "itemId", "itemName", "locationId", "locationName", "mrp", "mrpPackName", "parts", "qty", "unitPrice" ]
+        "required" : [ "baseUnit", "batchId", "batchNo", "expired", "expiryDate", "itemId", "itemName", "locationId", "locationName", "mrp", "mrpPackName", "parts", "qty", "quarantine", "recalled", "unitPrice" ]
       },
       "Batch" : {
         "type" : "object",
@@ -10638,6 +11729,163 @@
           }
         },
         "required" : [ "count" ]
+      },
+      "Dispensation" : {
+        "type" : "object",
+        "properties" : {
+          "dispensedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "dispensedName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DispensedLine"
+            }
+          },
+          "locationName" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "patientName" : {
+            "type" : "string"
+          },
+          "prescriptionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "total" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "dispensedAt", "dispensedName", "id", "lines", "locationName", "number", "total" ]
+      },
+      "DispenseInput" : {
+        "type" : "object",
+        "properties" : {
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DispenseLineInput"
+            },
+            "maxItems" : 30,
+            "minItems" : 1
+          },
+          "locationId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "prescriptionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          }
+        },
+        "required" : [ "lines", "locationId" ]
+      },
+      "DispenseLineInput" : {
+        "type" : "object",
+        "properties" : {
+          "batchId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "The scanned or chosen batch; leave out for the soonest expiry"
+          },
+          "itemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "qty" : {
+            "type" : "integer",
+            "format" : "int64",
+            "maximum" : 1000000,
+            "minimum" : 1
+          },
+          "rxLine" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "The prescription line this fills",
+            "maximum" : 30,
+            "minimum" : 1
+          },
+          "substitutionReason" : {
+            "type" : "string",
+            "description" : "Needed when the item is not the prescribed medicine",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "itemId", "qty" ]
+      },
+      "DispensedLine" : {
+        "type" : "object",
+        "properties" : {
+          "batchId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "batchNo" : {
+            "type" : "string"
+          },
+          "expiryMonth" : {
+            "type" : "string"
+          },
+          "itemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "itemName" : {
+            "type" : "string"
+          },
+          "lineNo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "parts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ConversionPart"
+            }
+          },
+          "price" : {
+            "type" : "string"
+          },
+          "qty" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "rxLine" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "schedule" : {
+            "type" : "string"
+          },
+          "substitutedFor" : {
+            "type" : "string"
+          },
+          "substitutionReason" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "batchId", "batchNo", "expiryMonth", "itemId", "itemName", "lineNo", "parts", "price", "qty", "schedule" ]
       },
       "Display" : {
         "type" : "object",
@@ -11422,6 +12670,41 @@
         },
         "required" : [ "batchNo", "expiry", "gstRate", "itemId", "mrp", "mrpPackId", "packId", "qtyPacks", "rate" ]
       },
+      "H1Row" : {
+        "type" : "object",
+        "properties" : {
+          "batchNo" : {
+            "type" : "string"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "doctorName" : {
+            "type" : "string"
+          },
+          "doctorRegNo" : {
+            "type" : "string"
+          },
+          "itemName" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "patientName" : {
+            "type" : "string"
+          },
+          "patientNumber" : {
+            "type" : "string"
+          },
+          "qty" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "batchNo", "date", "doctorName", "itemName", "number", "patientName", "qty" ]
+      },
       "IssueStock" : {
         "type" : "object",
         "properties" : {
@@ -11817,7 +13100,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "STORE", "DISPENSARY", "WARD" ]
+            "enum" : [ "STORE", "DISPENSARY", "WARD", "QUARANTINE" ]
           },
           "name" : {
             "type" : "string"
@@ -11837,7 +13120,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "STORE", "DISPENSARY", "WARD" ]
+            "enum" : [ "STORE", "DISPENSARY", "WARD", "QUARANTINE" ]
           },
           "name" : {
             "type" : "string",
@@ -13109,6 +14392,20 @@
         },
         "required" : [ "code", "status", "title", "type" ]
       },
+      "QuarantineResult" : {
+        "type" : "object",
+        "properties" : {
+          "batches" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "units" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "batches", "units" ]
+      },
       "QueueAction" : {
         "type" : "object",
         "properties" : {
@@ -13302,6 +14599,17 @@
         },
         "required" : [ "ageEstimated", "assessment", "facilityId", "id", "patientId", "recordedAt", "recordedBy", "worstLevel" ]
       },
+      "RecallInput" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "reason" ]
+      },
       "ReceiveStock" : {
         "type" : "object",
         "properties" : {
@@ -13343,6 +14651,17 @@
           }
         },
         "required" : [ "reason" ]
+      },
+      "ResolveAlert" : {
+        "type" : "object",
+        "properties" : {
+          "note" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "note" ]
       },
       "RestartNumbering" : {
         "type" : "object",
@@ -13700,6 +15019,70 @@
         },
         "required" : [ "dose", "drugId", "frequency" ]
       },
+      "RxLine" : {
+        "type" : "object",
+        "properties" : {
+          "allowLoose" : {
+            "type" : "boolean"
+          },
+          "baseUnit" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "BOTTLE", "VIAL", "AMPOULE", "TUBE", "SACHET", "INHALER", "PIECE", "PAIR", "ML" ]
+          },
+          "dispensedQty" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Units already given for this line, all versions"
+          },
+          "dose" : {
+            "type" : "number"
+          },
+          "doseUnit" : {
+            "type" : "string"
+          },
+          "drugId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "drugName" : {
+            "type" : "string"
+          },
+          "durationDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "form" : {
+            "type" : "string"
+          },
+          "frequency" : {
+            "type" : "string"
+          },
+          "instructions" : {
+            "type" : "string"
+          },
+          "line" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stockItemId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "The stock item for this medicine, if the pharmacy has one"
+          },
+          "stockItemName" : {
+            "type" : "string"
+          },
+          "strength" : {
+            "type" : "string"
+          },
+          "suggestedQty" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Units for the whole course when it can be worked out (tablets and capsules with a duration)"
+          }
+        },
+        "required" : [ "dispensedQty", "dose", "doseUnit", "drugId", "drugName", "form", "frequency", "line", "strength" ]
+      },
       "RxShare" : {
         "type" : "object",
         "properties" : {
@@ -13728,6 +15111,55 @@
           }
         },
         "required" : [ "expiresAt", "language", "sentAt", "sentBy", "version" ]
+      },
+      "RxToDispense" : {
+        "type" : "object",
+        "properties" : {
+          "changedAfterDispensing" : {
+            "type" : "boolean",
+            "description" : "EC-19: changed after it was dispensed; check before giving more"
+          },
+          "dispensedVersion" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "The newest version anything was dispensed for"
+          },
+          "doctorName" : {
+            "type" : "string"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RxLine"
+            }
+          },
+          "patientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "patientName" : {
+            "type" : "string"
+          },
+          "patientNumber" : {
+            "type" : "string"
+          },
+          "prescriptionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "signedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "changedAfterDispensing", "doctorName", "lines", "patientId", "patientName", "prescriptionId", "signedAt", "version" ]
       },
       "RxVersion" : {
         "type" : "object",
@@ -14670,6 +16102,104 @@
           }
         },
         "required" : [ "createdAt", "id", "patientId", "patientName", "patientNumber", "sessionKey", "status" ]
+      },
+      "WriteOff" : {
+        "type" : "object",
+        "properties" : {
+          "batchId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "batchNo" : {
+            "type" : "string"
+          },
+          "decidedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "decidedName" : {
+            "type" : "string"
+          },
+          "decisionNote" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "itemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "itemName" : {
+            "type" : "string"
+          },
+          "locationId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "locationName" : {
+            "type" : "string"
+          },
+          "qty" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "requestedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "requestedName" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "APPROVED", "REJECTED" ]
+          }
+        },
+        "required" : [ "batchId", "batchNo", "id", "itemId", "itemName", "locationId", "locationName", "qty", "reason", "requestedAt", "requestedName", "status" ]
+      },
+      "WriteOffDecision" : {
+        "type" : "object",
+        "properties" : {
+          "approve" : {
+            "type" : "boolean"
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "approve" ]
+      },
+      "WriteOffInput" : {
+        "type" : "object",
+        "properties" : {
+          "batchId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "locationId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "qty" : {
+            "type" : "integer",
+            "format" : "int64",
+            "maximum" : 10000000,
+            "minimum" : 1
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "batchId", "locationId", "qty", "reason" ]
       }
     },
     "securitySchemes" : {

@@ -1,13 +1,14 @@
 // DEV-034 the pharmacy's item master in the browser, against fake-stock.ts: strips, boxes and loose capsules convert,
 // batches price loose units from the MRP, bottles are whole, admins keep locations. DEV-036: opening stock, balances in
-// packs, take out, correct, move; a shortage reads as such; emergency issues waiting for stock are listed.
+// packs, take out, correct, move; a shortage reads as such; emergency issues waiting for stock are listed. DEV-035 goods
+// receipt and labels. DEV-037 dispensing against the newest prescription, the H1 register, write-offs and recalls.
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from './a11y';
 import { fakeKeycloak, PHARMACIST, RECEPTION } from './fake-keycloak';
 import { fakeStock } from './fake-stock';
 
 test.use({ serviceWorkers: 'block' });
-const ADMIN = { ...RECEPTION, userId: 'ajay', roles: ['admin'], permissions: ['PATIENT_READ', 'SETTINGS_MANAGE', 'DRUG_MANAGE', 'LAB_MANAGE', 'STOCK_READ'] };
+const ADMIN = { ...RECEPTION, userId: 'ajay', roles: ['admin'], permissions: ['PATIENT_READ', 'SETTINGS_MANAGE', 'DRUG_MANAGE', 'LAB_MANAGE', 'STOCK_READ', 'STOCK_APPROVE'] };
 
 test('the pharmacist converts strips, boxes and loose capsules and prices them from a batch', async ({ page }) => {
   await fakeKeycloak(page, PHARMACIST);
@@ -203,4 +204,83 @@ test('the pharmacist receives a supplier invoice with free packs and prints our 
   await l2.getByLabel('MRP (₹)').fill('70');
   await grn.getByRole('button', { name: 'Receive into stock' }).click();
   await expect(grn.getByRole('alert')).toHaveText('This invoice from this supplier has already been received.');
+});
+
+test('the pharmacist dispenses a changed prescription, prints the H1 register, asks for a write-off and recalls a batch (DEV-037)', async ({ page }) => {
+  await fakeKeycloak(page, PHARMACIST);
+  const reg = await fakeStock(page);
+  await page.goto('/pharmacy');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  const disp = page.getByRole('region', { name: 'Dispense prescriptions' });
+  await expect(disp.getByRole('region', { name: 'Changed after dispensing: check these' }))
+    .toContainText('Sunita Wankhade: version 1 was given, the doctor signed version 2 · Fewer days');
+
+  // stock to give from: a batch and opening stock of 30
+  await page.getByRole('button', { name: 'Open: Amoxicillin 500 mg capsule' }).click();
+  const batch = page.getByRole('form', { name: 'Add batch: Amoxicillin 500 mg capsule' });
+  await batch.getByLabel('Batch number').fill('AM1');
+  await batch.getByLabel('Expiry month').fill('2028-06');
+  await batch.getByLabel('MRP (₹)').fill('70');
+  await batch.getByRole('button', { name: 'Add batch' }).click();
+  const add = page.getByRole('form', { name: 'Add opening stock: Amoxicillin 500 mg capsule' });
+  await add.getByLabel('Units (capsule(s))').fill('30');
+  await add.getByRole('button', { name: 'Add opening stock' }).click();
+  await expect(add.getByRole('status')).toHaveText('Saved. 30 capsule(s) now here.');
+
+  await disp.getByRole('list', { name: 'Dispense prescriptions' }).getByRole('button', { name: 'Open: Sunita Wankhade' }).click();
+  const form = disp.getByRole('form', { name: 'Dispense for Sunita Wankhade' });
+  await expect(form).toContainText('Version 1 was given before. Check what changed before giving more.');
+  await expect(form.getByLabel('Give from')).toHaveValue('l-2');   // the dispensing counter first
+  await form.getByLabel('Give from').selectOption({ label: 'Main store' });
+  const line = form.getByRole('group', { name: '1. Amoxicillin 500 mg capsule' });
+  await expect(line).toContainText('1 capsule · three times a day · 5 days');
+  await expect(line.getByLabel('Units (capsule)')).toHaveValue('15');
+  await expect(line.getByLabel('Batch')).toContainText('AM1 · 2028-06 · 3 Strip');
+  await expectAccessible(page, 'dispense');
+  await form.getByRole('button', { name: 'Give medicines' }).click();
+  const done = disp.getByRole('region', { name: 'Medicines given' });
+  await expect(done.getByRole('status')).toHaveText('DSP/26-27/000001 given: ₹105.00.');
+  await expect(done).toContainText('Amoxicillin 500 mg capsule: 15 from batch AM1 (expires 2028-06) · ₹105.00');
+  const body = reg.requests.find((r) => r.method() === 'POST' && r.url().endsWith('/api/dispensations'))!.postDataJSON();
+  expect(body).toEqual({ prescriptionId: 'rx-1', version: 2, locationId: 'l-1', lines: [{ rxLine: 1, itemId: 's-amox', qty: 15 }] });
+  await done.getByRole('button', { name: 'Back to the list' }).click();
+
+  const popup = page.waitForEvent('popup');
+  await disp.getByRole('button', { name: 'Print the H1 register' }).click();
+  await (await popup).waitForLoadState();
+  expect(reg.requests.some((r) => r.url().includes('/api/h1-register/print?from='))).toBe(true);
+
+  // a write-off waits for approval
+  const here = page.getByRole('region', { name: 'Stock here' });
+  await here.getByRole('button', { name: 'Change: Amoxicillin 500 mg capsule AM1' }).click();
+  const change = page.getByRole('form', { name: 'Change: Amoxicillin 500 mg capsule AM1' });
+  await change.getByLabel('Ask to write off').check();
+  await change.getByLabel('Units (capsule(s))').fill('5');
+  await change.getByLabel('Reason').fill('Strips torn');
+  await change.getByRole('button', { name: 'Save the change' }).click();
+  await expect(here.getByRole('status')).toHaveText('Write-off asked; it waits for approval.');
+  const wo = page.getByRole('region', { name: 'Write-offs' });
+  await expect(wo.getByRole('listitem').filter({ hasText: 'Strips torn' })).toContainText('Waiting for approval');
+  await expect(wo.getByRole('button', { name: /^Approve/ })).toHaveCount(0);
+
+  // a recall moves the batch to quarantine
+  await page.getByRole('button', { name: 'Recall batch: AM1' }).click();
+  await page.getByLabel('Recall reason').fill('Manufacturer recall');
+  await page.getByRole('button', { name: 'Recall AM1' }).click();
+  await expect(page.locator('.stock-detail').getByRole('status').filter({ hasText: 'Recalled' })).toHaveText('Recalled. 15 units moved to quarantine.');
+  await expect(page.getByRole('region', { name: 'Stock here' })).toContainText('Nothing in stock at this location.');
+});
+
+test('the admin approves or rejects a write-off', async ({ page }) => {
+  await fakeKeycloak(page, ADMIN);
+  const reg = await fakeStock(page);
+  await page.goto('/pharmacy');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('region', { name: 'Dispense prescriptions' })).toHaveCount(0);
+  const wo = page.getByRole('region', { name: 'Write-offs' });
+  await expect(wo).toContainText('Paracetamol 250 mg/5 ml syrup · SY1 · 2 · Main store · Bottle broken · Pankaj');
+  await wo.getByRole('button', { name: 'Approve: Paracetamol 250 mg/5 ml syrup SY1' }).click();
+  await expect(wo.getByRole('listitem').first()).toContainText('Approved');
+  expect(reg.requests.find((r) => r.url().endsWith('/api/write-offs/w-0/decide'))!.postDataJSON()).toEqual({ approve: true });
+  await expectAccessible(page, 'write-offs');
 });

@@ -96,7 +96,9 @@ class StockItemsIT extends DatabaseIT {
         // a batch: MRP printed on the strip; loose capsules at MRP ÷ 10, never above MRP
         var withBatch = ok(send("POST", "/api/stock-items/" + id + "/batches", "pat.pharmacist",
             Map.of("batchNo", "am2701x", "expiry", "2028-06", "mrp", "71.50", "mrpPackId", strip, "manufacturer", "Example Pharma"))).body();
-        var batch = withBatch.get("batches").get(0);
+        JsonNode batch = null;   // other tests may have added batches of this item
+        for (var b : withBatch.get("batches")) if (b.get("batchNo").asString().equals("AM2701X")) batch = b;
+        assertThat(batch).isNotNull();
         assertThat(batch.get("batchNo").asString()).isEqualTo("AM2701X");
         assertThat(batch.get("expiryDate").asString()).isEqualTo("2028-06-30");
         assertThat(batch.get("expiryMonth").asString()).isEqualTo("2028-06");
