@@ -159,7 +159,11 @@ test('the doctor runs a queue that updates live; another desk calling next shows
   const pdf = page.waitForResponse((r) => r.url().includes('/prescription/pdf'));
   const popup = page.waitForEvent('popup');
   await rx.getByRole('button', { name: 'Print or save PDF' }).click();
-  const res = await pdf;
+  const shown = await pdf;
+  expect(shown.status()).toBe(200);
+  // the page turned that answer into a blob for the new tab, so fetch the same PDF again with the doctor's sign-in
+  const sent = shown.request().headers();
+  const res = await page.request.get(shown.url(), { headers: { authorization: sent['authorization'], 'x-facility-id': sent['x-facility-id'] ?? '' } });
   expect(res.status()).toBe(200);
   expect(res.headers()['content-type']).toContain('application/pdf');
   const body = await res.body();
