@@ -135,6 +135,17 @@ public class Vitals {
         return new TriageView(lineup.session(), lineup.queueVersion(), lines);
     }
 
+    /** DEV-031: the newest weight taken for a patient since a time (not entered in error). No permission check. */
+    record Weight(java.math.BigDecimal kg, Instant at) {}
+    Optional<Weight> latestWeight(UUID tenantId, UUID patientId, Instant since) {
+        TenantScope.apply(jdbc, tenantId);
+        return jdbc.sql("""
+                SELECT weight_kg, recorded_at FROM vitals WHERE patient_id = ? AND voided_at IS NULL AND weight_kg IS NOT NULL
+                   AND recorded_at >= ? ORDER BY recorded_at DESC LIMIT 1""")
+            .params(patientId, Timestamp.from(since))
+            .query((rs, n) -> new Weight(rs.getBigDecimal("weight_kg"), rs.getTimestamp("recorded_at").toInstant())).optional();
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private static void requireRead(CurrentUser user, UUID facility) {

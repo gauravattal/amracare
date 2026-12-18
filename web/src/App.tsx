@@ -9,6 +9,7 @@ import { auth, currentUser, displayName, finishSignIn, returnPath, signIn, signO
 import { pickBranch, saveBranch } from './branch';
 import { LANG_NAMES, LANGS, saveLang, savedLang, t, type Key, type Lang } from './i18n';
 import { menuFor, screenFor, type MenuItem } from './menu';
+import { Medicines } from './formulary/Medicines';
 import { Settings } from './settings/Settings';
 import { Queue } from './queue/Queue';
 import { Triage } from './clinical/Triage';
@@ -296,6 +297,7 @@ function ScreenBody({ screen, lang, items, link, permissions, branchId, branches
   if (screen.id === 'queue') return <Queue key={branchId ?? ''} lang={lang} branchId={branchId} />;
   if (screen.id === 'triage') return <Triage key={branchId ?? ''} lang={lang} branchId={branchId} />;
   if (screen.id === 'opd') return <DoctorDesk key={branchId ?? ''} lang={lang} branchId={branchId} permissions={permissions} />;
+  if (screen.id === 'medicines') return <Medicines key={branchId ?? ''} lang={lang} />;
   if (screen.id === 'schedules') return <Schedules key={branchId ?? ''} lang={lang} permissions={permissions} branches={branches} branchId={branchId} />;
   return <p className="placeholder">{t('comingSoon', lang)}</p>;
 }

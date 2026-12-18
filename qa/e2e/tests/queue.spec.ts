@@ -4,6 +4,7 @@
 // DEV-028: the admin also makes a waiting-room display link; a fresh browser with no sign-in shows the numbers.
 // DEV-029: on the OPD / Doctor desk the doctor records vitals in °F and sees the flags.
 // DEV-030: the doctor starts the consultation, signs the visit note, and an amendment needs a reason.
+// DEV-031: the doctor prescribes from the seeded medicine list and signs; a change is a new version with a reason.
 import { expect, test } from '@playwright/test';
 import { seed, signIn, staffToken, WEB } from './env';
 
@@ -131,4 +132,24 @@ test('the doctor runs a queue that updates live; another desk calling next shows
   await expect(note.locator('h4 .pill')).toHaveText('Signed, amended');
   await note.getByText(/^Versions \(3\)/).click();
   await expect(note.locator('.note-versions li').nth(1)).toContainText('Viral fever');
+
+  // DEV-031: a prescription from the demo hospital's starter medicine list; the checks run on the server
+  const rx = desk.getByRole('region', { name: /^Prescription/ });
+  await rx.getByRole('button', { name: 'Write prescription' }).click();
+  await rx.getByLabel('Add medicine').fill('paracetamol');
+  await rx.getByRole('button', { name: 'Paracetamol 650 mg tablet' }).click();
+  await rx.getByLabel('Dose (tablet(s))').fill('2');
+  await rx.getByLabel('How often').selectOption('QID');
+  await expect(rx.locator('.flag.critical')).toContainText('Above the most anyone may take: 5200 mg a day, highest 4000 mg.');
+  await rx.getByLabel('Dose (tablet(s))').fill('1');
+  await rx.getByLabel('How often').selectOption('TDS');
+  await expect(rx.locator('.flag.critical')).toHaveCount(0);
+  await rx.getByRole('button', { name: 'Sign prescription' }).click();
+  await expect(rx.locator('h4 .pill')).toHaveText('Signed');
+  await expect(rx.getByRole('table')).toContainText('1 tablet(s) · Three times a day (TDS) · 5 days · After food');
+  await rx.getByRole('button', { name: 'Change prescription' }).click();
+  await rx.getByLabel('Days (empty: until told)').fill('3');
+  await rx.getByLabel('Reason for the change (the pharmacy sees it)').fill('Shorter course');
+  await rx.getByRole('button', { name: 'Sign new version' }).click();
+  await expect(rx.locator('h4 .pill')).toHaveText('Signed, changed');
 });

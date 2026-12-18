@@ -14,6 +14,8 @@ public enum Permission {
     APPOINTMENT_MANAGE,
     /** Hospital settings, such as how patients without the app get messages (DEV-026A). */
     SETTINGS_MANAGE,
+    /** Add and change medicines in the hospital's list (DEV-031). */
+    DRUG_MANAGE,
     VITALS_WRITE, BED_MANAGE, DISCHARGE_SIGN,
     STOCK_READ, STOCK_ADJUST, DISPENSE,
     BILL_CREATE, PAYMENT_COLLECT, BILL_DISCOUNT, BILL_CANCEL,

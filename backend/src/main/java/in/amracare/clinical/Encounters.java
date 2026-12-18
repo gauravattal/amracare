@@ -171,10 +171,11 @@ public class Encounters {
 
     // ---------------------------------------------------------------- helpers
 
-    private record Head(UUID id, UUID patientId, UUID tokenId, String sessionKey, UUID facilityId, String doctorName,
+    record Head(UUID id, UUID patientId, UUID tokenId, String sessionKey, UUID facilityId, String doctorName,
                         Instant careStartedAt, String startedBy) {}
 
-    private Head head(UUID id) {
+    /** The visit's fixed facts; the caller has applied the tenant scope. */
+    Head head(UUID id) {
         return jdbc.sql("SELECT * FROM encounter WHERE id = ?").param(id).query((rs, n) -> new Head(rs.getObject("id", UUID.class),
                 rs.getObject("patient_id", UUID.class), rs.getObject("queue_token_id", UUID.class), rs.getString("session_key"),
                 rs.getObject("facility_id", UUID.class), rs.getString("doctor_name"), rs.getTimestamp("care_started_at").toInstant(),

@@ -20,11 +20,12 @@ import java.util.UUID;
 @RequestMapping(produces = MediaType.APPLICATION_JSON_VALUE)
 class EncounterController {
     private final Encounters encounters;
+    private final Prescriptions prescriptions;
     private final CurrentUserProvider users;
     private final WorkingBranch branch;
 
-    EncounterController(Encounters encounters, CurrentUserProvider users, WorkingBranch branch) {
-        this.encounters = encounters; this.users = users; this.branch = branch;
+    EncounterController(Encounters encounters, Prescriptions prescriptions, CurrentUserProvider users, WorkingBranch branch) {
+        this.encounters = encounters; this.prescriptions = prescriptions; this.users = users; this.branch = branch;
     }
 
     private CurrentUser user() { return users.current().orElseThrow(() -> new TokenClaims.InvalidToken("no signed-in user")); }
@@ -49,6 +50,27 @@ class EncounterController {
     @Idempotent
     @Operation(operationId = "saveNote", summary = "Save the note as a new version: a draft, signed, or an amendment of a signed note")
     Encounter save(@PathVariable UUID id, @Valid @RequestBody SaveNote in) { return encounters.save(user(), id, in); }
+
+    // DEV-031 prescriptions
+
+    @GetMapping("/api/encounters/{id}/prescription")
+    @Operation(operationId = "getPrescription", summary = "The visit's prescription with every version; 404 when none was written")
+    PrescriptionDtos.Prescription prescription(@PathVariable UUID id) {
+        return prescriptions.get(user(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    @PostMapping(value = "/api/encounters/{id}/prescription/check", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(operationId = "checkPrescription", summary = "Run the safety checks (allergy, dose by weight, duplicates) on a list without saving")
+    PrescriptionDtos.RxCheckResult check(@PathVariable UUID id, @Valid @RequestBody PrescriptionDtos.RxCheckRequest in) {
+        return prescriptions.check(user(), id, in);
+    }
+
+    @PostMapping(value = "/api/encounters/{id}/prescription", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Idempotent
+    @Operation(operationId = "savePrescription", summary = "Save the prescription as a new version: a draft, signed, or a signed revision with a reason")
+    PrescriptionDtos.Prescription savePrescription(@PathVariable UUID id, @Valid @RequestBody PrescriptionDtos.SaveRx in) {
+        return prescriptions.save(user(), id, in);
+    }
 
     @GetMapping("/api/encounters/unsigned")
     @Operation(operationId = "listUnsignedEncounters", summary = "Visits at the working branch whose note is not signed yet, oldest first (EC-21)")

@@ -10,10 +10,11 @@ import {
 } from '../api/generated/amracare';
 import { fill } from '../appointments/appointments';
 import { t, type Lang } from '../i18n';
+import { RxPanel } from './Prescription';
 import { formOf, isBlank, isSigned, lateText, NOTE_FIELDS, noteProblem, sameText, stateText, textOf, visitLine, whenText, type NoteForm } from './notes';
 
-export function VisitNote({ lang, tokenId, encounterId, canWrite, onChange }: {
-  lang: Lang; tokenId?: string; encounterId?: string; canWrite: boolean; onChange?: () => void;
+export function VisitNote({ lang, tokenId, encounterId, canWrite, canPrescribe = false, onChange }: {
+  lang: Lang; tokenId?: string; encounterId?: string; canWrite: boolean; canPrescribe?: boolean; onChange?: () => void;
 }) {
   const [enc, setEnc] = useState<Encounter | null | undefined>(undefined);   // undefined: loading; null: not started
   const [form, setForm] = useState<NoteForm>(formOf());
@@ -121,6 +122,7 @@ export function VisitNote({ lang, tokenId, encounterId, canWrite, onChange }: {
           </ol>
         </details>
       )}
+      <RxPanel key={enc.id} lang={lang} encounterId={enc.id} canWrite={canPrescribe} />
     </section>
   );
 }

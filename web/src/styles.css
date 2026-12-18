@@ -215,3 +215,19 @@ li.attention { border-left: 4px solid #b91c1c; padding-left: 0.5rem; }
 .note-view dd { margin: 0; white-space: pre-wrap; }
 .note-versions { margin: 0.25rem 0 0; padding-left: 1.25rem; display: grid; gap: 0.35rem; }
 .unsigned { margin-bottom: 1rem; }
+
+/* DEV-031 prescriptions and the medicine list */
+.rx { display: grid; gap: 0.6rem; border-top: 1px solid var(--line); padding-top: 0.75rem; }
+.rx-edit { display: grid; gap: 0.75rem; }
+.rx-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.rx-line { display: grid; gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.rx-line.stop { border: 2px solid #b91c1c; }
+.rx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.5rem 0.75rem; }
+.rx-grid select { max-width: none; }
+.rx-issues { list-style: none; margin: 0.25rem 0 0; padding: 0; display: grid; gap: 0.3rem; }
+.rx-issues .flag { border-radius: 8px; }
+.rx-found { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+.rx-found .btn { width: 100%; justify-content: flex-start; text-align: left; }
+.rx-table { width: 100%; border-collapse: collapse; }
+.rx-table th, .rx-table td { text-align: left; vertical-align: top; padding: 0.5rem; border-bottom: 1px solid var(--line); }
+.drug-form .rx-grid input { width: 100%; }

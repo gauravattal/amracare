@@ -26,7 +26,7 @@ export const DOCTOR = {
   permissions: ['PATIENT_READ', 'PATIENT_READ_CLINICAL', 'VITALS_WRITE', 'QUEUE_MANAGE', 'SCHEDULE_READ', 'APPOINTMENT_MANAGE', 'CONSULT_WRITE', 'PRESCRIPTION_WRITE', 'DISCHARGE_SIGN', 'STOCK_READ'],
 };
 export const PHARMACIST = {
-  ...RECEPTION, userId: 'pankaj', roles: ['pharmacist'], permissions: ['PATIENT_READ', 'STOCK_READ', 'STOCK_ADJUST', 'DISPENSE'],
+  ...RECEPTION, userId: 'pankaj', roles: ['pharmacist'], permissions: ['PATIENT_READ', 'DRUG_MANAGE', 'STOCK_READ', 'STOCK_ADJUST', 'DISPENSE'],
   facilityIds: [BRANCH_MAIN.id], facilities: [BRANCH_MAIN],
 };
 

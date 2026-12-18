@@ -9,6 +9,7 @@
 #   DEV-026 appointments and the waitlist likewise ("delete" at the desk is a cancel)
 #   DEV-029 vitals: values never change, only "entered in error"
 #   DEV-030 encounters and clinical notes: tenant-isolated; no UPDATE and no DELETE, so a signed note never changes
+#   DEV-031 medicine list (edited, never deleted) and prescriptions (insert-only): tenant-isolated
 #   DEV-028 a waiting-room display link reads only its own display row
 #   DEV-027 the token queue is tenant-isolated, never deletes, and never repeats a number in a session
 #   DEV-026A the app inbox opens only to its own verified phone (read, mark read); the message setting is tenant-isolated
@@ -124,3 +125,17 @@ app -c "BEGIN; $A; DELETE FROM encounter; COMMIT;" 2>/dev/null && fail "the app 
 app -c "BEGIN; $A; INSERT INTO clinical_note_version (id, tenant_id, encounter_id, version, status, written_at, written_by, written_by_name) SELECT gen_random_uuid(), tenant_id, id, 2, 'DRAFT', now(), 'check', 'x' FROM encounter; COMMIT;" 2>/dev/null \
   && fail "an empty note version was accepted"
 echo "ok  encounter and clinical_note_version tenant-isolated; only new versions, no UPDATE, no DELETE (DEV-030)"
+
+# DEV-031 drug and prescriptions: tenant-isolated; a drug can be changed but not deleted; prescriptions only grow
+app -q -c "BEGIN; $A; INSERT INTO drug (id, tenant_id, generic_name, form, strength, dose_unit, ingredients, created_by) VALUES ('00000000-0000-7000-8000-00000000f001', '00000000-0000-7000-8000-00000000000a', 'Paracetamol', 'TABLET', '500 mg', 'TABLET', '{paracetamol}', 'check'); INSERT INTO prescription (id, tenant_id, facility_id, encounter_id, patient_id, created_at, created_by) SELECT '00000000-0000-7000-8000-00000000f002', tenant_id, facility_id, id, patient_id, now(), 'check' FROM encounter WHERE id = '00000000-0000-7000-8000-00000000e001'; INSERT INTO prescription_version (id, tenant_id, prescription_id, version, status, written_at, written_by, written_by_name) VALUES ('00000000-0000-7000-8000-00000000f003', '00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-00000000f002', 1, 'SIGNED', now(), 'check', 'Dr. Check'); INSERT INTO prescription_item (id, tenant_id, version_id, line, drug_id, drug_name, form, strength, ingredients, dose, dose_unit, frequency, route, timing) VALUES ('00000000-0000-7000-8000-00000000f004', '00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-00000000f003', 1, '00000000-0000-7000-8000-00000000f001', 'Paracetamol 500 mg tablet', 'TABLET', '500 mg', '{paracetamol}', 1, 'TABLET', 'TDS', 'ORAL', 'ANY'); COMMIT;" >/dev/null
+rq() { app -At -c "BEGIN; $1; SELECT (SELECT count(*) FROM drug) || '/' || (SELECT count(*) FROM prescription) || '/' || (SELECT count(*) FROM prescription_version) || '/' || (SELECT count(*) FROM prescription_item); COMMIT;" | grep -E '^[0-9/]+$'; }
+got="$(rq "$A") $(rq "SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'")"
+[ "$got" = "1/1/1/1 0/0/0/0" ] || fail "drug and prescription isolation: $got (want 1/1/1/1 0/0/0/0)"
+app -q -c "BEGIN; $A; UPDATE drug SET active = false, version = version + 1; COMMIT;" >/dev/null 2>&1 || fail "a drug could not be switched off"
+app -c "BEGIN; $A; UPDATE drug SET tenant_id = tenant_id; COMMIT;" >/dev/null 2>&1 && fail "a drug's hospital could be changed"
+app -c "BEGIN; $A; DELETE FROM drug; COMMIT;" >/dev/null 2>&1 && fail "the app role could delete a drug"
+for t in prescription prescription_version prescription_item; do
+  app -c "BEGIN; $A; UPDATE $t SET tenant_id = tenant_id; COMMIT;" >/dev/null 2>&1 && fail "the app role could change $t"
+  app -c "BEGIN; $A; DELETE FROM $t; COMMIT;" >/dev/null 2>&1 && fail "the app role could delete from $t"
+done
+echo "ok  drug and prescriptions tenant-isolated; drugs switched off, never deleted; prescriptions insert-only (DEV-031)"

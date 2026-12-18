@@ -75,7 +75,7 @@ test('a deep link survives the login, and a screen without permission is refused
 
   await page.goto('/billing');
   await expect(page.getByRole('heading', { name: 'You do not have access to this screen.' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Menu' }).getByRole('link')).toHaveText(['Home', 'Pharmacy & store']);
+  await expect(page.getByRole('navigation', { name: 'Menu' }).getByRole('link')).toHaveText(['Home', 'Pharmacy & store', 'Medicines']);
 });
 
 test('language switch inside the app (Hindi) and the login page gets the language', async ({ page }) => {

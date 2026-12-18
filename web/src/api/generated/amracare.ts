@@ -226,6 +226,172 @@ export interface DoctorUpdate {
   version: number;
 }
 
+export type DrugDefaultRoute = typeof DrugDefaultRoute[keyof typeof DrugDefaultRoute];
+
+
+export const DrugDefaultRoute = {
+  ORAL: 'ORAL',
+  IV: 'IV',
+  IM: 'IM',
+  SC: 'SC',
+  TOPICAL: 'TOPICAL',
+  INHALED: 'INHALED',
+  EYE: 'EYE',
+  EAR: 'EAR',
+  NASAL: 'NASAL',
+  RECTAL: 'RECTAL',
+  OTHER: 'OTHER',
+} as const;
+
+export type DrugDoseUnit = typeof DrugDoseUnit[keyof typeof DrugDoseUnit];
+
+
+export const DrugDoseUnit = {
+  TABLET: 'TABLET',
+  CAPSULE: 'CAPSULE',
+  ML: 'ML',
+  MG: 'MG',
+  DROP: 'DROP',
+  PUFF: 'PUFF',
+  SACHET: 'SACHET',
+  APPLICATION: 'APPLICATION',
+  UNIT: 'UNIT',
+} as const;
+
+export type DrugForm = typeof DrugForm[keyof typeof DrugForm];
+
+
+export const DrugForm = {
+  TABLET: 'TABLET',
+  CAPSULE: 'CAPSULE',
+  SYRUP: 'SYRUP',
+  DROPS: 'DROPS',
+  INJECTION: 'INJECTION',
+  INHALER: 'INHALER',
+  CREAM: 'CREAM',
+  SACHET: 'SACHET',
+  OTHER: 'OTHER',
+} as const;
+
+export interface Drug {
+  active: boolean;
+  /** Most mg in a day for anyone */
+  adultMaxMgDay?: number;
+  brandName?: string;
+  /** Children (under 18): usual total mg per kg per day, highest */
+  childMgPerKgDayMax?: number;
+  /** Children (under 18): usual total mg per kg per day, lowest */
+  childMgPerKgDayMin?: number;
+  classes: string[];
+  defaultRoute: DrugDefaultRoute;
+  doseUnit: DrugDoseUnit;
+  form: DrugForm;
+  genericName: string;
+  id: string;
+  ingredients: string[];
+  /** How the drug reads on a prescription, e.g. "Amoxicillin (Mox) 500 mg capsule" */
+  label: string;
+  /** mg of the first ingredient in one dose unit */
+  mgPerUnit?: number;
+  strength: string;
+  version: number;
+}
+
+export type DrugInputDefaultRoute = typeof DrugInputDefaultRoute[keyof typeof DrugInputDefaultRoute];
+
+
+export const DrugInputDefaultRoute = {
+  ORAL: 'ORAL',
+  IV: 'IV',
+  IM: 'IM',
+  SC: 'SC',
+  TOPICAL: 'TOPICAL',
+  INHALED: 'INHALED',
+  EYE: 'EYE',
+  EAR: 'EAR',
+  NASAL: 'NASAL',
+  RECTAL: 'RECTAL',
+  OTHER: 'OTHER',
+} as const;
+
+export type DrugInputDoseUnit = typeof DrugInputDoseUnit[keyof typeof DrugInputDoseUnit];
+
+
+export const DrugInputDoseUnit = {
+  TABLET: 'TABLET',
+  CAPSULE: 'CAPSULE',
+  ML: 'ML',
+  MG: 'MG',
+  DROP: 'DROP',
+  PUFF: 'PUFF',
+  SACHET: 'SACHET',
+  APPLICATION: 'APPLICATION',
+  UNIT: 'UNIT',
+} as const;
+
+export type DrugInputForm = typeof DrugInputForm[keyof typeof DrugInputForm];
+
+
+export const DrugInputForm = {
+  TABLET: 'TABLET',
+  CAPSULE: 'CAPSULE',
+  SYRUP: 'SYRUP',
+  DROPS: 'DROPS',
+  INJECTION: 'INJECTION',
+  INHALER: 'INHALER',
+  CREAM: 'CREAM',
+  SACHET: 'SACHET',
+  OTHER: 'OTHER',
+} as const;
+
+export interface DrugInput {
+  /** Leave out when adding; false switches the drug off (it is never deleted) */
+  active?: boolean;
+  /** @minimum 0.01 */
+  adultMaxMgDay?: number;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  brandName?: string;
+  /** @minimum 0.001 */
+  childMgPerKgDayMax?: number;
+  /** @minimum 0.001 */
+  childMgPerKgDayMin?: number;
+  /**
+     * @minItems 0
+     * @maxItems 10
+     * @items.minLength 0
+     * @items.maxLength 60
+     */
+  classes?: string[];
+  defaultRoute?: DrugInputDefaultRoute;
+  doseUnit: DrugInputDoseUnit;
+  form: DrugInputForm;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  genericName: string;
+  /**
+     * Lower-cased on save; the generic name is used when empty
+     * @minItems 0
+     * @maxItems 10
+     * @items.minLength 0
+     * @items.maxLength 60
+     */
+  ingredients?: string[];
+  /** @minimum 0.001 */
+  mgPerUnit?: number;
+  /**
+     * @minLength 0
+     * @maxLength 60
+     */
+  strength: string;
+  /** When changing: the version the screen showed */
+  version?: number;
+}
+
 export type DuplicateQuerySex = typeof DuplicateQuerySex[keyof typeof DuplicateQuerySex];
 
 
@@ -1137,6 +1303,169 @@ export interface PatientUpdate {
   version: number;
 }
 
+export type PrescriptionState = typeof PrescriptionState[keyof typeof PrescriptionState];
+
+
+export const PrescriptionState = {
+  DRAFT: 'DRAFT',
+  SIGNED: 'SIGNED',
+  REVISED: 'REVISED',
+} as const;
+
+export type RxItemDoseUnit = typeof RxItemDoseUnit[keyof typeof RxItemDoseUnit];
+
+
+export const RxItemDoseUnit = {
+  TABLET: 'TABLET',
+  CAPSULE: 'CAPSULE',
+  ML: 'ML',
+  MG: 'MG',
+  DROP: 'DROP',
+  PUFF: 'PUFF',
+  SACHET: 'SACHET',
+  APPLICATION: 'APPLICATION',
+  UNIT: 'UNIT',
+} as const;
+
+/**
+ * OD once a day, BD twice, TDS three times, QID four times, HS at bedtime, SOS when needed (up to 3 a day), STAT once now, WEEKLY once a week
+ */
+export type RxItemFrequency = typeof RxItemFrequency[keyof typeof RxItemFrequency];
+
+
+export const RxItemFrequency = {
+  OD: 'OD',
+  BD: 'BD',
+  TDS: 'TDS',
+  QID: 'QID',
+  HS: 'HS',
+  SOS: 'SOS',
+  STAT: 'STAT',
+  WEEKLY: 'WEEKLY',
+} as const;
+
+export type RxIssueCode = typeof RxIssueCode[keyof typeof RxIssueCode];
+
+
+export const RxIssueCode = {
+  ALLERGY_INGREDIENT: 'ALLERGY_INGREDIENT',
+  ALLERGY_CLASS: 'ALLERGY_CLASS',
+  DOSE_ABOVE_RANGE: 'DOSE_ABOVE_RANGE',
+  DOSE_ABOVE_MAX: 'DOSE_ABOVE_MAX',
+  DOSE_BELOW_RANGE: 'DOSE_BELOW_RANGE',
+  WEIGHT_MISSING: 'WEIGHT_MISSING',
+  DUPLICATE_IN_PRESCRIPTION: 'DUPLICATE_IN_PRESCRIPTION',
+  DUPLICATE_ACTIVE: 'DUPLICATE_ACTIVE',
+} as const;
+
+/**
+ * STOP needs a reason to override before signing; WARN is shown
+ */
+export type RxIssueSeverity = typeof RxIssueSeverity[keyof typeof RxIssueSeverity];
+
+
+export const RxIssueSeverity = {
+  STOP: 'STOP',
+  WARN: 'WARN',
+} as const;
+
+export interface RxIssue {
+  code: RxIssueCode;
+  /** DOSE_*: the prescribed total mg a day */
+  dailyMg?: number;
+  /** DOSE_*: the limit passed (highest or lowest mg a day) */
+  limitMg?: number;
+  /** DUPLICATE_ACTIVE: who prescribed the other medicine */
+  otherDoctor?: string;
+  /** STOP needs a reason to override before signing; WARN is shown */
+  severity: RxIssueSeverity;
+  /** The allergy (ALLERGY_*), or the other medicine (DUPLICATE_*) */
+  subject?: string;
+}
+
+export type RxItemRoute = typeof RxItemRoute[keyof typeof RxItemRoute];
+
+
+export const RxItemRoute = {
+  ORAL: 'ORAL',
+  IV: 'IV',
+  IM: 'IM',
+  SC: 'SC',
+  TOPICAL: 'TOPICAL',
+  INHALED: 'INHALED',
+  EYE: 'EYE',
+  EAR: 'EAR',
+  NASAL: 'NASAL',
+  RECTAL: 'RECTAL',
+  OTHER: 'OTHER',
+} as const;
+
+export type RxItemTiming = typeof RxItemTiming[keyof typeof RxItemTiming];
+
+
+export const RxItemTiming = {
+  AFTER_FOOD: 'AFTER_FOOD',
+  BEFORE_FOOD: 'BEFORE_FOOD',
+  ANY: 'ANY',
+} as const;
+
+export interface RxItem {
+  dose: number;
+  doseUnit: RxItemDoseUnit;
+  drugId: string;
+  drugName: string;
+  durationDays?: number;
+  form: string;
+  /** OD once a day, BD twice, TDS three times, QID four times, HS at bedtime, SOS when needed (up to 3 a day), STAT once now, WEEKLY once a week */
+  frequency: RxItemFrequency;
+  ingredients: string[];
+  instructions?: string;
+  /** What the checks found when this version was saved */
+  issues: RxIssue[];
+  line: number;
+  overrideReason?: string;
+  route: RxItemRoute;
+  strength: string;
+  timing: RxItemTiming;
+}
+
+export type RxVersionStatus = typeof RxVersionStatus[keyof typeof RxVersionStatus];
+
+
+export const RxVersionStatus = {
+  DRAFT: 'DRAFT',
+  SIGNED: 'SIGNED',
+} as const;
+
+export interface RxVersion {
+  ageMonths?: number;
+  items: RxItem[];
+  reason?: string;
+  status: RxVersionStatus;
+  version: number;
+  weightAt?: string;
+  weightKg?: number;
+  writtenAt: string;
+  writtenBy: string;
+  writtenByName: string;
+}
+
+export interface Prescription {
+  /** The newest version */
+  current: RxVersion;
+  encounterId: string;
+  facilityId: string;
+  id: string;
+  patientId: string;
+  /** Saving now needs a reason (it was signed) */
+  reasonNeeded: boolean;
+  /** The newest signed version (the one in force) */
+  signed?: RxVersion;
+  state: PrescriptionState;
+  /** All versions, newest first */
+  versions: RxVersion[];
+}
+
 /**
  * Only for code=invalid-input: field → message
  */
@@ -1300,6 +1629,129 @@ export interface RuleEnd {
   fromDate: string;
 }
 
+/**
+ * OD once a day, BD twice, TDS three times, QID four times, HS at bedtime, SOS when needed (up to 3 a day), STAT once now, WEEKLY once a week
+ */
+export type RxItemInputFrequency = typeof RxItemInputFrequency[keyof typeof RxItemInputFrequency];
+
+
+export const RxItemInputFrequency = {
+  OD: 'OD',
+  BD: 'BD',
+  TDS: 'TDS',
+  QID: 'QID',
+  HS: 'HS',
+  SOS: 'SOS',
+  STAT: 'STAT',
+  WEEKLY: 'WEEKLY',
+} as const;
+
+/**
+ * Default: the medicine's usual route
+ */
+export type RxItemInputRoute = typeof RxItemInputRoute[keyof typeof RxItemInputRoute];
+
+
+export const RxItemInputRoute = {
+  ORAL: 'ORAL',
+  IV: 'IV',
+  IM: 'IM',
+  SC: 'SC',
+  TOPICAL: 'TOPICAL',
+  INHALED: 'INHALED',
+  EYE: 'EYE',
+  EAR: 'EAR',
+  NASAL: 'NASAL',
+  RECTAL: 'RECTAL',
+  OTHER: 'OTHER',
+} as const;
+
+/**
+ * Default: ANY
+ */
+export type RxItemInputTiming = typeof RxItemInputTiming[keyof typeof RxItemInputTiming];
+
+
+export const RxItemInputTiming = {
+  AFTER_FOOD: 'AFTER_FOOD',
+  BEFORE_FOOD: 'BEFORE_FOOD',
+  ANY: 'ANY',
+} as const;
+
+export interface RxItemInput {
+  /**
+     * In the medicine's dose unit (tablets, ml, mg…)
+     * @minimum 0.001
+     */
+  dose: number;
+  drugId: string;
+  /**
+     * Days; leave out to continue until told
+     * @minimum 1
+     * @maximum 365
+     */
+  durationDays?: number;
+  /** OD once a day, BD twice, TDS three times, QID four times, HS at bedtime, SOS when needed (up to 3 a day), STAT once now, WEEKLY once a week */
+  frequency: RxItemInputFrequency;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  instructions?: string;
+  /**
+     * EC-17/EC-18: why a hard stop is overridden; needed to sign
+     * @minLength 0
+     * @maxLength 300
+     */
+  overrideReason?: string;
+  /** Default: the medicine's usual route */
+  route?: RxItemInputRoute;
+  /** Default: ANY */
+  timing?: RxItemInputTiming;
+}
+
+export interface RxCheckRequest {
+  /**
+     * @minItems 0
+     * @maxItems 30
+     */
+  items: RxItemInput[];
+}
+
+export type RxCheckedLineDoseUnit = typeof RxCheckedLineDoseUnit[keyof typeof RxCheckedLineDoseUnit];
+
+
+export const RxCheckedLineDoseUnit = {
+  TABLET: 'TABLET',
+  CAPSULE: 'CAPSULE',
+  ML: 'ML',
+  MG: 'MG',
+  DROP: 'DROP',
+  PUFF: 'PUFF',
+  SACHET: 'SACHET',
+  APPLICATION: 'APPLICATION',
+  UNIT: 'UNIT',
+} as const;
+
+export interface RxCheckedLine {
+  doseUnit: RxCheckedLineDoseUnit;
+  drugId: string;
+  drugName: string;
+  issues: RxIssue[];
+  line: number;
+  /** A hard stop without an override reason: signing is refused */
+  needsOverride: boolean;
+}
+
+export interface RxCheckResult {
+  ageMonths?: number;
+  allergies: string[];
+  lines: RxCheckedLine[];
+  weightAt?: string;
+  /** The weight the checks used (vitals in the last 30 days) */
+  weightKg?: number;
+}
+
 export interface SaveNote {
   /**
      * The newest version the screen showed (0 for none): someone else's save in between is refused
@@ -1315,6 +1767,27 @@ export interface SaveNote {
   /** Sign now (the note then cannot change; later changes are amendments) */
   sign?: boolean;
   text: NoteText;
+}
+
+export interface SaveRx {
+  /**
+     * The newest version the screen showed (0 for none)
+     * @minimum 0
+     */
+  baseVersion: number;
+  /**
+     * @minItems 1
+     * @maxItems 30
+     */
+  items: RxItemInput[];
+  /**
+     * Needed to change a signed prescription (EC-19)
+     * @minLength 0
+     * @maxLength 500
+     */
+  reason?: string;
+  /** Sign now; a signed prescription is locked and later changes are new signed versions */
+  sign?: boolean;
 }
 
 export type ScheduleExceptionKind = typeof ScheduleExceptionKind[keyof typeof ScheduleExceptionKind];
@@ -1479,6 +1952,11 @@ export interface StartEncounter {
   tokenId: string;
 }
 
+export interface StarterResult {
+  added: number;
+  alreadyThere: number;
+}
+
 export type TriageLineKind = typeof TriageLineKind[keyof typeof TriageLineKind];
 
 
@@ -1574,6 +2052,12 @@ export type ListDoctorsParams = {
 export type ListScheduleExceptionsParams = {
   from: string;
   to: string;
+};
+
+export type SearchDrugsParams = {
+  q?: string;
+  includeInactive?: boolean;
+  limit?: number;
 };
 
 export type SearchPatientsParams = {
@@ -2469,6 +2953,325 @@ export const listScheduleRules = async (id: string, options?: Parameters<typeof 
 
 
 
+export type searchDrugsResponse200 = {
+  data: Drug[]
+  status: 200
+}
+
+export type searchDrugsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type searchDrugsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type searchDrugsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type searchDrugsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type searchDrugsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type searchDrugsResponseSuccess = (searchDrugsResponse200) & {
+  headers: Headers;
+};
+export type searchDrugsResponseError = (searchDrugsResponse400 | searchDrugsResponse401 | searchDrugsResponse403 | searchDrugsResponse422 | searchDrugsResponse500) & {
+  headers: Headers;
+};
+
+export type searchDrugsResponse = (searchDrugsResponseSuccess | searchDrugsResponseError)
+
+export const getSearchDrugsUrl = (params?: SearchDrugsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/drugs?${stringifiedParams}` : `/api/drugs`
+}
+
+/**
+ * @summary Find medicines by generic name, brand or ingredient; names starting with the words first
+ */
+export const searchDrugs = async (params?: SearchDrugsParams, options?: Parameters<typeof apiFetch>[1]): Promise<searchDrugsResponse> => {
+
+  return apiFetch<searchDrugsResponse>(getSearchDrugsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addDrugResponse201 = {
+  data: Drug
+  status: 201
+}
+
+export type addDrugResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addDrugResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addDrugResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addDrugResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addDrugResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addDrugResponseSuccess = (addDrugResponse201) & {
+  headers: Headers;
+};
+export type addDrugResponseError = (addDrugResponse400 | addDrugResponse401 | addDrugResponse403 | addDrugResponse422 | addDrugResponse500) & {
+  headers: Headers;
+};
+
+export type addDrugResponse = (addDrugResponseSuccess | addDrugResponseError)
+
+export const getAddDrugUrl = () => {
+
+
+
+
+  return `/api/drugs`
+}
+
+/**
+ * @summary Add a medicine to the list (DRUG_MANAGE)
+ */
+export const addDrug = async (drugInput: DrugInput, options?: Parameters<typeof apiFetch>[1]): Promise<addDrugResponse> => {
+
+  return apiFetch<addDrugResponse>(getAddDrugUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', drugInput, options?.headers)
+  }
+);}
+
+
+
+export type addStarterDrugsResponse200 = {
+  data: StarterResult
+  status: 200
+}
+
+export type addStarterDrugsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addStarterDrugsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addStarterDrugsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addStarterDrugsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addStarterDrugsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addStarterDrugsResponseSuccess = (addStarterDrugsResponse200) & {
+  headers: Headers;
+};
+export type addStarterDrugsResponseError = (addStarterDrugsResponse400 | addStarterDrugsResponse401 | addStarterDrugsResponse403 | addStarterDrugsResponse422 | addStarterDrugsResponse500) & {
+  headers: Headers;
+};
+
+export type addStarterDrugsResponse = (addStarterDrugsResponseSuccess | addStarterDrugsResponseError)
+
+export const getAddStarterDrugsUrl = () => {
+
+
+
+
+  return `/api/drugs/starter`
+}
+
+/**
+ * @summary Add AmraCare's starter list of common OPD medicines; ones already there are skipped
+ */
+export const addStarterDrugs = async ( options?: Parameters<typeof apiFetch>[1]): Promise<addStarterDrugsResponse> => {
+
+  return apiFetch<addStarterDrugsResponse>(getAddStarterDrugsUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type getDrugResponse200 = {
+  data: Drug
+  status: 200
+}
+
+export type getDrugResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getDrugResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getDrugResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getDrugResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getDrugResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getDrugResponseSuccess = (getDrugResponse200) & {
+  headers: Headers;
+};
+export type getDrugResponseError = (getDrugResponse400 | getDrugResponse401 | getDrugResponse403 | getDrugResponse422 | getDrugResponse500) & {
+  headers: Headers;
+};
+
+export type getDrugResponse = (getDrugResponseSuccess | getDrugResponseError)
+
+export const getGetDrugUrl = (id: string,) => {
+
+
+
+
+  return `/api/drugs/${id}`
+}
+
+/**
+ * @summary One medicine
+ */
+export const getDrug = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getDrugResponse> => {
+
+  return apiFetch<getDrugResponse>(getGetDrugUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updateDrugResponse200 = {
+  data: Drug
+  status: 200
+}
+
+export type updateDrugResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type updateDrugResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type updateDrugResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type updateDrugResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type updateDrugResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type updateDrugResponseSuccess = (updateDrugResponse200) & {
+  headers: Headers;
+};
+export type updateDrugResponseError = (updateDrugResponse400 | updateDrugResponse401 | updateDrugResponse403 | updateDrugResponse422 | updateDrugResponse500) & {
+  headers: Headers;
+};
+
+export type updateDrugResponse = (updateDrugResponseSuccess | updateDrugResponseError)
+
+export const getUpdateDrugUrl = (id: string,) => {
+
+
+
+
+  return `/api/drugs/${id}`
+}
+
+/**
+ * @summary Change a medicine or switch it off (DRUG_MANAGE); needs the version the screen showed
+ */
+export const updateDrug = async (id: string,
+    drugInput: DrugInput, options?: Parameters<typeof apiFetch>[1]): Promise<updateDrugResponse> => {
+
+  return apiFetch<updateDrugResponse>(getUpdateDrugUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', drugInput, options?.headers)
+  }
+);}
+
+
+
 export type startEncounterResponse201 = {
   data: Encounter
   status: 201
@@ -2776,6 +3579,193 @@ export const saveNote = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('POST', saveNoteBody, options?.headers)
+  }
+);}
+
+
+
+export type getPrescriptionResponse200 = {
+  data: Prescription
+  status: 200
+}
+
+export type getPrescriptionResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getPrescriptionResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getPrescriptionResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getPrescriptionResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getPrescriptionResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getPrescriptionResponseSuccess = (getPrescriptionResponse200) & {
+  headers: Headers;
+};
+export type getPrescriptionResponseError = (getPrescriptionResponse400 | getPrescriptionResponse401 | getPrescriptionResponse403 | getPrescriptionResponse422 | getPrescriptionResponse500) & {
+  headers: Headers;
+};
+
+export type getPrescriptionResponse = (getPrescriptionResponseSuccess | getPrescriptionResponseError)
+
+export const getGetPrescriptionUrl = (id: string,) => {
+
+
+
+
+  return `/api/encounters/${id}/prescription`
+}
+
+/**
+ * @summary The visit's prescription with every version; 404 when none was written
+ */
+export const getPrescription = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getPrescriptionResponse> => {
+
+  return apiFetch<getPrescriptionResponse>(getGetPrescriptionUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type savePrescriptionResponse200 = {
+  data: Prescription
+  status: 200
+}
+
+export type savePrescriptionResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type savePrescriptionResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type savePrescriptionResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type savePrescriptionResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type savePrescriptionResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type savePrescriptionResponseSuccess = (savePrescriptionResponse200) & {
+  headers: Headers;
+};
+export type savePrescriptionResponseError = (savePrescriptionResponse400 | savePrescriptionResponse401 | savePrescriptionResponse403 | savePrescriptionResponse422 | savePrescriptionResponse500) & {
+  headers: Headers;
+};
+
+export type savePrescriptionResponse = (savePrescriptionResponseSuccess | savePrescriptionResponseError)
+
+export const getSavePrescriptionUrl = (id: string,) => {
+
+
+
+
+  return `/api/encounters/${id}/prescription`
+}
+
+/**
+ * @summary Save the prescription as a new version: a draft, signed, or a signed revision with a reason
+ */
+export const savePrescription = async (id: string,
+    saveRx: SaveRx, options?: Parameters<typeof apiFetch>[1]): Promise<savePrescriptionResponse> => {
+
+  return apiFetch<savePrescriptionResponse>(getSavePrescriptionUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', saveRx, options?.headers)
+  }
+);}
+
+
+
+export type checkPrescriptionResponse200 = {
+  data: RxCheckResult
+  status: 200
+}
+
+export type checkPrescriptionResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type checkPrescriptionResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type checkPrescriptionResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type checkPrescriptionResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type checkPrescriptionResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type checkPrescriptionResponseSuccess = (checkPrescriptionResponse200) & {
+  headers: Headers;
+};
+export type checkPrescriptionResponseError = (checkPrescriptionResponse400 | checkPrescriptionResponse401 | checkPrescriptionResponse403 | checkPrescriptionResponse422 | checkPrescriptionResponse500) & {
+  headers: Headers;
+};
+
+export type checkPrescriptionResponse = (checkPrescriptionResponseSuccess | checkPrescriptionResponseError)
+
+export const getCheckPrescriptionUrl = (id: string,) => {
+
+
+
+
+  return `/api/encounters/${id}/prescription/check`
+}
+
+/**
+ * @summary Run the safety checks (allergy, dose by weight, duplicates) on a list without saving
+ */
+export const checkPrescription = async (id: string,
+    rxCheckRequest: RxCheckRequest, options?: Parameters<typeof apiFetch>[1]): Promise<checkPrescriptionResponse> => {
+
+  return apiFetch<checkPrescriptionResponse>(getCheckPrescriptionUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', rxCheckRequest, options?.headers)
   }
 );}
 

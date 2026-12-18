@@ -27,6 +27,9 @@
     "description" : "OPD token queue: tokens, calling patients, missed turns, emergencies, doctor late or absent",
     "name" : "queue"
   }, {
+    "description" : "The hospital's medicine list",
+    "name" : "drugs"
+  }, {
     "description" : "Hospital settings",
     "name" : "settings"
   }, {
@@ -1101,6 +1104,414 @@
         "tags" : [ "schedules" ]
       }
     },
+    "/api/drugs" : {
+      "get" : {
+        "operationId" : "searchDrugs",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : ""
+          }
+        }, {
+          "in" : "query",
+          "name" : "includeInactive",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Drug"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Find medicines by generic name, brand or ingredient; names starting with the words first",
+        "tags" : [ "drugs" ]
+      },
+      "post" : {
+        "operationId" : "addDrug",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DrugInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Drug"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Add a medicine to the list (DRUG_MANAGE)",
+        "tags" : [ "drugs" ]
+      }
+    },
+    "/api/drugs/starter" : {
+      "post" : {
+        "operationId" : "addStarterDrugs",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StarterResult"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Add AmraCare's starter list of common OPD medicines; ones already there are skipped",
+        "tags" : [ "drugs" ]
+      }
+    },
+    "/api/drugs/{id}" : {
+      "get" : {
+        "operationId" : "getDrug",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Drug"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "One medicine",
+        "tags" : [ "drugs" ]
+      },
+      "put" : {
+        "operationId" : "updateDrug",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DrugInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Drug"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Change a medicine or switch it off (DRUG_MANAGE); needs the version the screen showed",
+        "tags" : [ "drugs" ]
+      }
+    },
     "/api/encounters" : {
       "post" : {
         "operationId" : "startEncounter",
@@ -1493,6 +1904,258 @@
           }
         },
         "summary" : "Save the note as a new version: a draft, signed, or an amendment of a signed note",
+        "tags" : [ "encounters" ]
+      }
+    },
+    "/api/encounters/{id}/prescription" : {
+      "get" : {
+        "operationId" : "getPrescription",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Prescription"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The visit's prescription with every version; 404 when none was written",
+        "tags" : [ "encounters" ]
+      },
+      "post" : {
+        "operationId" : "savePrescription",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SaveRx"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Prescription"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Save the prescription as a new version: a draft, signed, or a signed revision with a reason",
+        "tags" : [ "encounters" ]
+      }
+    },
+    "/api/encounters/{id}/prescription/check" : {
+      "post" : {
+        "operationId" : "checkPrescription",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RxCheckRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RxCheckResult"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Run the safety checks (allergy, dose by weight, duplicates) on a list without saving",
         "tags" : [ "encounters" ]
       }
     },
@@ -5624,6 +6287,155 @@
         },
         "required" : [ "active", "fullName", "slotMinutes", "specialty", "version" ]
       },
+      "Drug" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "adultMaxMgDay" : {
+            "type" : "number",
+            "description" : "Most mg in a day for anyone"
+          },
+          "brandName" : {
+            "type" : "string"
+          },
+          "childMgPerKgDayMax" : {
+            "type" : "number",
+            "description" : "Children (under 18): usual total mg per kg per day, highest"
+          },
+          "childMgPerKgDayMin" : {
+            "type" : "number",
+            "description" : "Children (under 18): usual total mg per kg per day, lowest"
+          },
+          "classes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "defaultRoute" : {
+            "type" : "string",
+            "enum" : [ "ORAL", "IV", "IM", "SC", "TOPICAL", "INHALED", "EYE", "EAR", "NASAL", "RECTAL", "OTHER" ]
+          },
+          "doseUnit" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "ML", "MG", "DROP", "PUFF", "SACHET", "APPLICATION", "UNIT" ]
+          },
+          "form" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "SYRUP", "DROPS", "INJECTION", "INHALER", "CREAM", "SACHET", "OTHER" ]
+          },
+          "genericName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "ingredients" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "label" : {
+            "type" : "string",
+            "description" : "How the drug reads on a prescription, e.g. \"Amoxicillin (Mox) 500 mg capsule\""
+          },
+          "mgPerUnit" : {
+            "type" : "number",
+            "description" : "mg of the first ingredient in one dose unit"
+          },
+          "strength" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "active", "classes", "defaultRoute", "doseUnit", "form", "genericName", "id", "ingredients", "label", "strength", "version" ]
+      },
+      "DrugInput" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean",
+            "description" : "Leave out when adding; false switches the drug off (it is never deleted)"
+          },
+          "adultMaxMgDay" : {
+            "type" : "number",
+            "minimum" : 0.01
+          },
+          "brandName" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "childMgPerKgDayMax" : {
+            "type" : "number",
+            "minimum" : 0.001
+          },
+          "childMgPerKgDayMin" : {
+            "type" : "number",
+            "minimum" : 0.001
+          },
+          "classes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 60,
+              "minLength" : 0
+            },
+            "maxItems" : 10,
+            "minItems" : 0
+          },
+          "defaultRoute" : {
+            "type" : "string",
+            "enum" : [ "ORAL", "IV", "IM", "SC", "TOPICAL", "INHALED", "EYE", "EAR", "NASAL", "RECTAL", "OTHER" ]
+          },
+          "doseUnit" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "ML", "MG", "DROP", "PUFF", "SACHET", "APPLICATION", "UNIT" ]
+          },
+          "form" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "SYRUP", "DROPS", "INJECTION", "INHALER", "CREAM", "SACHET", "OTHER" ]
+          },
+          "genericName" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "ingredients" : {
+            "type" : "array",
+            "description" : "Lower-cased on save; the generic name is used when empty",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 60,
+              "minLength" : 0
+            },
+            "maxItems" : 10,
+            "minItems" : 0
+          },
+          "mgPerUnit" : {
+            "type" : "number",
+            "minimum" : 0.001
+          },
+          "strength" : {
+            "type" : "string",
+            "maxLength" : 60,
+            "minLength" : 0
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "When changing: the version the screen showed"
+          }
+        },
+        "required" : [ "doseUnit", "form", "genericName", "strength" ]
+      },
       "DuplicateQuery" : {
         "type" : "object",
         "properties" : {
@@ -6710,6 +7522,51 @@
         },
         "required" : [ "fullName", "preferredLanguage", "sex", "version" ]
       },
+      "Prescription" : {
+        "type" : "object",
+        "properties" : {
+          "current" : {
+            "$ref" : "#/components/schemas/RxVersion",
+            "description" : "The newest version"
+          },
+          "encounterId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "facilityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "patientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reasonNeeded" : {
+            "type" : "boolean",
+            "description" : "Saving now needs a reason (it was signed)"
+          },
+          "signed" : {
+            "$ref" : "#/components/schemas/RxVersion",
+            "description" : "The newest signed version (the one in force)"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "SIGNED", "REVISED" ]
+          },
+          "versions" : {
+            "type" : "array",
+            "description" : "All versions, newest first",
+            "items" : {
+              "$ref" : "#/components/schemas/RxVersion"
+            }
+          }
+        },
+        "required" : [ "current", "encounterId", "facilityId", "id", "patientId", "reasonNeeded", "state", "versions" ]
+      },
       "ProblemDetail" : {
         "type" : "object",
         "additionalProperties" : true,
@@ -7085,6 +7942,270 @@
         },
         "required" : [ "fromDate" ]
       },
+      "RxCheckRequest" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RxItemInput"
+            },
+            "maxItems" : 30,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "items" ]
+      },
+      "RxCheckResult" : {
+        "type" : "object",
+        "properties" : {
+          "ageMonths" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "allergies" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RxCheckedLine"
+            }
+          },
+          "weightAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "weightKg" : {
+            "type" : "number",
+            "description" : "The weight the checks used (vitals in the last 30 days)"
+          }
+        },
+        "required" : [ "allergies", "lines" ]
+      },
+      "RxCheckedLine" : {
+        "type" : "object",
+        "properties" : {
+          "doseUnit" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "ML", "MG", "DROP", "PUFF", "SACHET", "APPLICATION", "UNIT" ]
+          },
+          "drugId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "drugName" : {
+            "type" : "string"
+          },
+          "issues" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RxIssue"
+            }
+          },
+          "line" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "needsOverride" : {
+            "type" : "boolean",
+            "description" : "A hard stop without an override reason: signing is refused"
+          }
+        },
+        "required" : [ "doseUnit", "drugId", "drugName", "issues", "line", "needsOverride" ]
+      },
+      "RxIssue" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "enum" : [ "ALLERGY_INGREDIENT", "ALLERGY_CLASS", "DOSE_ABOVE_RANGE", "DOSE_ABOVE_MAX", "DOSE_BELOW_RANGE", "WEIGHT_MISSING", "DUPLICATE_IN_PRESCRIPTION", "DUPLICATE_ACTIVE" ]
+          },
+          "dailyMg" : {
+            "type" : "number",
+            "description" : "DOSE_*: the prescribed total mg a day"
+          },
+          "limitMg" : {
+            "type" : "number",
+            "description" : "DOSE_*: the limit passed (highest or lowest mg a day)"
+          },
+          "otherDoctor" : {
+            "type" : "string",
+            "description" : "DUPLICATE_ACTIVE: who prescribed the other medicine"
+          },
+          "severity" : {
+            "type" : "string",
+            "description" : "STOP needs a reason to override before signing; WARN is shown",
+            "enum" : [ "STOP", "WARN" ]
+          },
+          "subject" : {
+            "type" : "string",
+            "description" : "The allergy (ALLERGY_*), or the other medicine (DUPLICATE_*)"
+          }
+        },
+        "required" : [ "code", "severity" ]
+      },
+      "RxItem" : {
+        "type" : "object",
+        "properties" : {
+          "dose" : {
+            "type" : "number"
+          },
+          "doseUnit" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "ML", "MG", "DROP", "PUFF", "SACHET", "APPLICATION", "UNIT" ]
+          },
+          "drugId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "drugName" : {
+            "type" : "string"
+          },
+          "durationDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "form" : {
+            "type" : "string"
+          },
+          "frequency" : {
+            "type" : "string",
+            "description" : "OD once a day, BD twice, TDS three times, QID four times, HS at bedtime, SOS when needed (up to 3 a day), STAT once now, WEEKLY once a week",
+            "enum" : [ "OD", "BD", "TDS", "QID", "HS", "SOS", "STAT", "WEEKLY" ]
+          },
+          "ingredients" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "instructions" : {
+            "type" : "string"
+          },
+          "issues" : {
+            "type" : "array",
+            "description" : "What the checks found when this version was saved",
+            "items" : {
+              "$ref" : "#/components/schemas/RxIssue"
+            }
+          },
+          "line" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "overrideReason" : {
+            "type" : "string"
+          },
+          "route" : {
+            "type" : "string",
+            "enum" : [ "ORAL", "IV", "IM", "SC", "TOPICAL", "INHALED", "EYE", "EAR", "NASAL", "RECTAL", "OTHER" ]
+          },
+          "strength" : {
+            "type" : "string"
+          },
+          "timing" : {
+            "type" : "string",
+            "enum" : [ "AFTER_FOOD", "BEFORE_FOOD", "ANY" ]
+          }
+        },
+        "required" : [ "dose", "doseUnit", "drugId", "drugName", "form", "frequency", "ingredients", "issues", "line", "route", "strength", "timing" ]
+      },
+      "RxItemInput" : {
+        "type" : "object",
+        "properties" : {
+          "dose" : {
+            "type" : "number",
+            "description" : "In the medicine's dose unit (tablets, ml, mg…)",
+            "minimum" : 0.001
+          },
+          "drugId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "durationDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Days; leave out to continue until told",
+            "maximum" : 365,
+            "minimum" : 1
+          },
+          "frequency" : {
+            "type" : "string",
+            "description" : "OD once a day, BD twice, TDS three times, QID four times, HS at bedtime, SOS when needed (up to 3 a day), STAT once now, WEEKLY once a week",
+            "enum" : [ "OD", "BD", "TDS", "QID", "HS", "SOS", "STAT", "WEEKLY" ]
+          },
+          "instructions" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "overrideReason" : {
+            "type" : "string",
+            "description" : "EC-17/EC-18: why a hard stop is overridden; needed to sign",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "route" : {
+            "type" : "string",
+            "description" : "Default: the medicine's usual route",
+            "enum" : [ "ORAL", "IV", "IM", "SC", "TOPICAL", "INHALED", "EYE", "EAR", "NASAL", "RECTAL", "OTHER" ]
+          },
+          "timing" : {
+            "type" : "string",
+            "description" : "Default: ANY",
+            "enum" : [ "AFTER_FOOD", "BEFORE_FOOD", "ANY" ]
+          }
+        },
+        "required" : [ "dose", "drugId", "frequency" ]
+      },
+      "RxVersion" : {
+        "type" : "object",
+        "properties" : {
+          "ageMonths" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RxItem"
+            }
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "SIGNED" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "weightAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "weightKg" : {
+            "type" : "number"
+          },
+          "writtenAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "writtenBy" : {
+            "type" : "string"
+          },
+          "writtenByName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items", "status", "version", "writtenAt", "writtenBy", "writtenByName" ]
+      },
       "SaveNote" : {
         "type" : "object",
         "properties" : {
@@ -7109,6 +8230,36 @@
           }
         },
         "required" : [ "baseVersion", "text" ]
+      },
+      "SaveRx" : {
+        "type" : "object",
+        "properties" : {
+          "baseVersion" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "The newest version the screen showed (0 for none)",
+            "minimum" : 0
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RxItemInput"
+            },
+            "maxItems" : 30,
+            "minItems" : 1
+          },
+          "reason" : {
+            "type" : "string",
+            "description" : "Needed to change a signed prescription (EC-19)",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "sign" : {
+            "type" : "boolean",
+            "description" : "Sign now; a signed prescription is locked and later changes are new signed versions"
+          }
+        },
+        "required" : [ "baseVersion", "items" ]
       },
       "ScheduleException" : {
         "type" : "object",
@@ -7431,6 +8582,20 @@
           }
         },
         "required" : [ "tokenId" ]
+      },
+      "StarterResult" : {
+        "type" : "object",
+        "properties" : {
+          "added" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "alreadyThere" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "added", "alreadyThere" ]
       },
       "Token" : {
         "type" : "object",
