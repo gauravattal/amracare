@@ -19,6 +19,8 @@ describe('menu', () => {
   });
     it('one matching permission is enough', () => expect(ids(['STOCK_ADJUST'])).toEqual(['pharmacy']));
   it('looking up stock alone is not a pharmacy desk', () => expect(ids(['STOCK_READ'])).toEqual([]));
+  it('keeping the medicine list opens the pharmacy (item master) and Medicines (DEV-034)', () =>
+    expect(ids(['DRUG_MANAGE'])).toEqual(['pharmacy', 'medicines']));
   it('keeps menu order whatever the permission order', () =>
     expect(ids(['AUDIT_VIEW', 'DISPENSE', 'PATIENT_REGISTER'])).toEqual(['reception', 'pharmacy', 'audit']));
   it('Settings for admins and owners (SETTINGS_MANAGE, DEV-026A)', () => {

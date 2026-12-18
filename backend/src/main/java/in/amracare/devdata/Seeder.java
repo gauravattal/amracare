@@ -42,15 +42,18 @@ public class Seeder {
     private final NumberSeries numbers;
     private final in.amracare.formulary.Formulary formulary;
     private final in.amracare.clinical.LabCatalogue labTests;
+    private final in.amracare.pharmacy.StockItems stockItems;
     private final SeedProperties props;
     private final Environment env;
     private final RestClient.Builder http;
     private final JsonMapper json;
 
     Seeder(JdbcClient jdbc, PlatformTransactionManager txManager, NumberSeries numbers, in.amracare.formulary.Formulary formulary,
-           in.amracare.clinical.LabCatalogue labTests, SeedProperties props, Environment env, RestClient.Builder http, JsonMapper json) {
+           in.amracare.clinical.LabCatalogue labTests, in.amracare.pharmacy.StockItems stockItems, SeedProperties props, Environment env,
+           RestClient.Builder http, JsonMapper json) {
         this.formulary = formulary;
         this.labTests = labTests;
+        this.stockItems = stockItems;
         this.jdbc = jdbc;
         this.tx = new TransactionTemplate(txManager);
         this.numbers = numbers;
@@ -77,6 +80,8 @@ public class Seeder {
         log.info("seed: {} appointments added", appointments);
         log.info("seed: {} medicines added (DEV-031 starter list)", formulary.importStarter(DemoHospital.TENANT, "seed").added());
         log.info("seed: {} lab tests added (DEV-033 starter list)", labTests.importStarter(DemoHospital.TENANT, "seed").added());
+        log.info("seed: {} stock items added (DEV-034, one per medicine)", stockItems.importFromMedicines(DemoHospital.TENANT, "seed").added());
+        log.info("seed: {} stock locations added (DEV-034)", addStockLocations());
         int staff = 0;
         List<String> patientPhones = List.of();
         if (props.keycloakSet()) {
@@ -117,6 +122,23 @@ public class Seeder {
             for (var b : DemoHospital.BRANCHES)
                 jdbc.sql("INSERT INTO facility (id, tenant_id, name, beds) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO NOTHING")
                     .params(b.id(), DemoHospital.TENANT, b.name(), b.beds()).update();
+        });
+    }
+
+    /** DEV-034: a store and a dispensing counter at each branch, once. */
+    private int addStockLocations() {
+        return tx.execute(st -> {
+            TenantScope.apply(jdbc, DemoHospital.TENANT);
+            if (jdbc.sql("SELECT count(*) FROM stock_location").query(Integer.class).single() > 0) return 0;
+            int n = 0;
+            for (UUID f : jdbc.sql("SELECT id FROM facility ORDER BY name").query(UUID.class).list()) {
+                for (String[] l : new String[][]{{"Main store", "STORE"}, {"Pharmacy counter", "DISPENSARY"}}) {
+                    jdbc.sql("INSERT INTO stock_location (id, tenant_id, facility_id, name, kind, created_at, created_by) VALUES (?, ?, ?, ?, ?, now(), 'seed')")
+                        .params(Ids.newId(), DemoHospital.TENANT, f, l[0], l[1]).update();
+                    n++;
+                }
+            }
+            return n;
         });
     }
 

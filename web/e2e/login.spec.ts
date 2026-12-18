@@ -1,6 +1,7 @@
 // DEV-014: sign in through (pretend) Keycloak, menu from /api/me, branch switch, languages, sign out.
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from './a11y';
+import { fakeStock } from './fake-stock';
 import { BRANCH_MAIN, BRANCH_RAJAPETH, fakeKeycloak, PHARMACIST, RECEPTION } from './fake-keycloak';
 
 test.use({ serviceWorkers: 'block' }); // installability has its own test (pwa.spec.ts)
@@ -67,11 +68,12 @@ test('branch choice is kept after reload, per user', async ({ page }) => {
 
 test('a deep link survives the login, and a screen without permission is refused', async ({ page }) => {
   await fakeKeycloak(page, PHARMACIST, 'Pankaj Ingle');
+  await fakeStock(page);
   await page.goto('/pharmacy');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL('/pharmacy');
   await expect(page.getByRole('heading', { name: 'Pharmacy & store' })).toBeVisible();
-  await expect(page.getByLabel('Branch')).toHaveCount(1);
+  await expect(page.getByLabel('Branch', { exact: true })).toHaveCount(1);
 
   await page.goto('/billing');
   await expect(page.getByRole('heading', { name: 'You do not have access to this screen.' })).toBeVisible();

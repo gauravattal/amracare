@@ -15,7 +15,7 @@ export const MENU: readonly MenuItem[] = [
   { id: 'schedules', path: '/schedules', label: 'schedules', anyOf: ['SCHEDULE_READ', 'SCHEDULE_MANAGE'] },   // DEV-025
   { id: 'ward', path: '/ward', label: 'ward', anyOf: ['BED_MANAGE'] },   // triage vitals have their own item (DEV-029)
   { id: 'lab', path: '/lab', label: 'lab', anyOf: ['LAB_RESULT_UPLOAD', 'LAB_MANAGE'] },   // DEV-033; doctors order and review on their desk
-  { id: 'pharmacy', path: '/pharmacy', label: 'pharmacy', anyOf: ['DISPENSE', 'STOCK_ADJUST'] },
+  { id: 'pharmacy', path: '/pharmacy', label: 'pharmacy', anyOf: ['DISPENSE', 'STOCK_ADJUST', 'DRUG_MANAGE'] },   // DEV-034: admins keep the item master
   { id: 'medicines', path: '/medicines', label: 'medicines', anyOf: ['DRUG_MANAGE'] },   // DEV-031
   { id: 'billing', path: '/billing', label: 'billing', anyOf: ['BILL_CREATE', 'PAYMENT_COLLECT'] },
   { id: 'claims', path: '/claims', label: 'claims', anyOf: ['CLAIM_MANAGE'] },

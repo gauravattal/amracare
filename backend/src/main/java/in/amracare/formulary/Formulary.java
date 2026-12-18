@@ -139,6 +139,14 @@ public class Formulary {
         return out;
     }
 
+    /** DEV-034: every medicine switched on, for making stock items. No permission check. */
+    @Transactional
+    public List<DrugFacts> allActive(UUID tenantId) {
+        TenantScope.apply(jdbc, tenantId);
+        return jdbc.sql("SELECT * FROM drug d WHERE d.active ORDER BY lower(d.generic_name), d.form, d.strength")
+            .query((rs, n) -> facts(drug(rs))).list();
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private record Clean(String generic, String brand, DrugForm form, String strength, DoseUnit unit, BigDecimal mgPerUnit,

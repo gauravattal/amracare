@@ -12,6 +12,7 @@
 #   DEV-031 medicine list (edited, never deleted) and prescriptions (insert-only): tenant-isolated
 #   DEV-032 prescription PDFs and links: insert-only; a link's code hash opens only that link and its document
 #   DEV-033 lab tests, orders, results and reviews: tenant-isolated; results and reviews insert-only; no DELETE
+#   DEV-034 stock items, packs, batches, locations: tenant-isolated; batches never change; base units fixed; no DELETE
 #   DEV-028 a waiting-room display link reads only its own display row
 #   DEV-027 the token queue is tenant-isolated, never deletes, and never repeats a number in a session
 #   DEV-026A the app inbox opens only to its own verified phone (read, mark read); the message setting is tenant-isolated
@@ -172,3 +173,18 @@ app -c "BEGIN; $A; UPDATE lab_test SET code = 'X'; COMMIT;" >/dev/null 2>&1 && f
 app -c "BEGIN; $A; UPDATE lab_order_item SET test_name = 'X'; COMMIT;" >/dev/null 2>&1 && fail "an ordered test's name could be changed"
 app -q -c "BEGIN; $A; UPDATE lab_test SET active = false, version = version + 1; COMMIT;" >/dev/null 2>&1 || fail "a lab test could not be switched off"
 echo "ok  lab tests, orders, results and reviews tenant-isolated; results and reviews insert-only; no DELETE (DEV-033)"
+
+# DEV-034 stock_location, stock_item, stock_pack, stock_batch
+SI='00000000-0000-7000-8000-00000000b501'; SP='00000000-0000-7000-8000-00000000b502'
+app -q -c "BEGIN; $A; INSERT INTO stock_location (id, tenant_id, facility_id, name, kind, created_at, created_by) VALUES (gen_random_uuid(), '00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000fa', 'Store', 'STORE', now(), 'check'); INSERT INTO stock_item (id, tenant_id, drug_id, name, kind, base_unit, allow_loose, gst_rate, created_at, created_by) VALUES ('$SI', '00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-00000000f001', 'Paracetamol 500 mg tablet', 'MEDICINE', 'TABLET', true, 5, now(), 'check'); INSERT INTO stock_pack (id, tenant_id, item_id, name, units, created_at, created_by) VALUES ('$SP', '00000000-0000-7000-8000-00000000000a', '$SI', 'Strip', 10, now(), 'check'); INSERT INTO stock_batch (id, tenant_id, item_id, batch_no, expiry_date, mrp_paise, mrp_pack_id, created_at, created_by) VALUES (gen_random_uuid(), '00000000-0000-7000-8000-00000000000a', '$SI', 'B1', '2030-01-31', 3500, '$SP', now(), 'check'); COMMIT;" >/dev/null
+sq() { app -At -c "BEGIN; $1; SELECT (SELECT count(*) FROM stock_location) || '/' || (SELECT count(*) FROM stock_item) || '/' || (SELECT count(*) FROM stock_pack) || '/' || (SELECT count(*) FROM stock_batch); COMMIT;" | grep -E '^[0-9/]+$'; }
+got="$(sq "$A") $(sq "SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'")"
+[ "$got" = "1/1/1/1 0/0/0/0" ] || fail "stock isolation: $got (want 1/1/1/1 0/0/0/0)"
+for t in stock_location stock_item stock_pack stock_batch; do
+  app -c "BEGIN; $A; DELETE FROM $t; COMMIT;" >/dev/null 2>&1 && fail "the app role could delete from $t"
+done
+app -c "BEGIN; $A; UPDATE stock_batch SET mrp_paise = 1; COMMIT;" >/dev/null 2>&1 && fail "a batch's MRP could be changed"
+app -c "BEGIN; $A; UPDATE stock_item SET base_unit = 'PIECE'; COMMIT;" >/dev/null 2>&1 && fail "an item's base unit could be changed"
+app -c "BEGIN; $A; UPDATE stock_pack SET units = 20; COMMIT;" >/dev/null 2>&1 && fail "a pack's size could be changed"
+app -q -c "BEGIN; $A; UPDATE stock_item SET active = false, version = version + 1; COMMIT;" >/dev/null 2>&1 || fail "an item could not be switched off"
+echo "ok  stock locations, items, packs and batches tenant-isolated; batches, base units and pack sizes never change; no DELETE (DEV-034)"

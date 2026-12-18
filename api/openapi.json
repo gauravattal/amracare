@@ -12,6 +12,27 @@
     "keycloak" : [ ]
   } ],
   "tags" : [ {
+    "description" : "OPD token queue: tokens, calling patients, missed turns, emergencies, doctor late or absent",
+    "name" : "queue"
+  }, {
+    "description" : "Lab tests and investigations: the list, orders, results and review",
+    "name" : "lab"
+  }, {
+    "description" : "Stock items, packs, batches and locations",
+    "name" : "stock"
+  }, {
+    "description" : "The hospital's medicine list",
+    "name" : "drugs"
+  }, {
+    "description" : "Hospital settings",
+    "name" : "settings"
+  }, {
+    "description" : "A patient's prescription PDF by its secret link",
+    "name" : "prescription-link"
+  }, {
+    "description" : "Patient register: search, registration, duplicates, merging",
+    "name" : "patients"
+  }, {
     "description" : "Waiting-room displays: token numbers on a TV",
     "name" : "displays"
   }, {
@@ -24,29 +45,11 @@
     "description" : "Booking, check-in, cancelling (deleting) appointments, and the waitlist",
     "name" : "appointments"
   }, {
-    "description" : "OPD token queue: tokens, calling patients, missed turns, emergencies, doctor late or absent",
-    "name" : "queue"
-  }, {
-    "description" : "Lab tests and investigations: the list, orders, results and review",
-    "name" : "lab"
-  }, {
-    "description" : "The hospital's medicine list",
-    "name" : "drugs"
-  }, {
-    "description" : "Hospital settings",
-    "name" : "settings"
-  }, {
     "description" : "Doctors, their OPD timetable, leave, and the sessions and slots that follow",
     "name" : "schedules"
   }, {
     "description" : "Who is signed in",
     "name" : "identity"
-  }, {
-    "description" : "A patient's prescription PDF by its secret link",
-    "name" : "prescription-link"
-  }, {
-    "description" : "Patient register: search, registration, duplicates, merging",
-    "name" : "patients"
   } ],
   "paths" : {
     "/api/appointments" : {
@@ -6792,6 +6795,1103 @@
         "tags" : [ "settings" ]
       }
     },
+    "/api/stock-items" : {
+      "get" : {
+        "operationId" : "searchStockItems",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : ""
+          }
+        }, {
+          "in" : "query",
+          "name" : "includeInactive",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 30
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/StockItem"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Stock items by name",
+        "tags" : [ "stock" ]
+      },
+      "post" : {
+        "operationId" : "addStockItem",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StockItemInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StockItem"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Add a stock item with its packs (DRUG_MANAGE)",
+        "tags" : [ "stock" ]
+      }
+    },
+    "/api/stock-items/by-barcode/{barcode}" : {
+      "get" : {
+        "operationId" : "getStockItemByBarcode",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "barcode",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StockItem"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The item whose pack has this barcode; 404 when none",
+        "tags" : [ "stock" ]
+      }
+    },
+    "/api/stock-items/from-medicines" : {
+      "post" : {
+        "operationId" : "addStockItemsFromMedicines",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FromMedicinesResult"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Make a stock item with the usual packs for every medicine that has none",
+        "tags" : [ "stock" ]
+      }
+    },
+    "/api/stock-items/{id}" : {
+      "get" : {
+        "operationId" : "getStockItem",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StockItem"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "A stock item with its packs and batches",
+        "tags" : [ "stock" ]
+      },
+      "put" : {
+        "operationId" : "updateStockItem",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StockItemInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StockItem"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Change a stock item or switch it off (DRUG_MANAGE); base unit and kind stay",
+        "tags" : [ "stock" ]
+      }
+    },
+    "/api/stock-items/{id}/batches" : {
+      "post" : {
+        "operationId" : "addStockBatch",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BatchInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StockItem"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Record a batch: number, expiry month and the MRP printed on a pack (DRUG_MANAGE or STOCK_ADJUST)",
+        "tags" : [ "stock" ]
+      }
+    },
+    "/api/stock-items/{id}/convert" : {
+      "get" : {
+        "operationId" : "convertStockQuantity",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "qty",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "packId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "batchId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Conversion"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "A quantity (of a pack, or base units) in base units, as packs and loose units, and priced with a batch",
+        "tags" : [ "stock" ]
+      }
+    },
+    "/api/stock-items/{id}/packs" : {
+      "post" : {
+        "operationId" : "addStockPack",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PackInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StockItem"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Add a pack size to an item (DRUG_MANAGE)",
+        "tags" : [ "stock" ]
+      }
+    },
+    "/api/stock-locations" : {
+      "get" : {
+        "operationId" : "listStockLocations",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "includeInactive",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Location"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The working branch's stock locations",
+        "tags" : [ "stock" ]
+      },
+      "post" : {
+        "operationId" : "addStockLocation",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LocationInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Location"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Add a stock location at the working branch (DRUG_MANAGE)",
+        "tags" : [ "stock" ]
+      }
+    },
+    "/api/stock-locations/{id}" : {
+      "put" : {
+        "operationId" : "updateStockLocation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LocationInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Location"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Rename a stock location or switch it off (DRUG_MANAGE)",
+        "tags" : [ "stock" ]
+      }
+    },
+    "/api/stock-packs/{id}" : {
+      "put" : {
+        "operationId" : "updateStockPack",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PackUpdate"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StockItem"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Rename a pack, set its barcode, or switch it off (DRUG_MANAGE)",
+        "tags" : [ "stock" ]
+      }
+    },
     "/api/triage" : {
       "get" : {
         "operationId" : "getTriage",
@@ -7454,6 +8554,81 @@
         },
         "required" : [ "bookedAt", "doctorId", "doctorName", "facilityId", "id", "patientId", "patientName", "patientNumber", "sessionDate", "sessionKey", "slotMinutes", "slotStart", "source", "status", "version" ]
       },
+      "Batch" : {
+        "type" : "object",
+        "properties" : {
+          "batchNo" : {
+            "type" : "string"
+          },
+          "expired" : {
+            "type" : "boolean"
+          },
+          "expiryDate" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Last day of the printed expiry month"
+          },
+          "expiryMonth" : {
+            "type" : "string",
+            "description" : "As printed, e.g. 2027-08"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "manufacturer" : {
+            "type" : "string"
+          },
+          "mrp" : {
+            "type" : "string",
+            "description" : "MRP printed on the pack, rupees"
+          },
+          "mrpPackId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "mrpPackName" : {
+            "type" : "string"
+          },
+          "unitPrice" : {
+            "type" : "string",
+            "description" : "One base unit: MRP ÷ units, rounded down to the paisa"
+          }
+        },
+        "required" : [ "batchNo", "expired", "expiryDate", "expiryMonth", "id", "mrp", "mrpPackId", "mrpPackName", "unitPrice" ]
+      },
+      "BatchInput" : {
+        "type" : "object",
+        "properties" : {
+          "batchNo" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "[0-9A-Za-z/.-]{1,30}"
+          },
+          "expiry" : {
+            "type" : "string",
+            "description" : "Expiry month as printed, e.g. 2027-08",
+            "minLength" : 1,
+            "pattern" : "20[0-9]{2}-(0[1-9]|1[0-2])"
+          },
+          "manufacturer" : {
+            "type" : "string",
+            "maxLength" : 80,
+            "minLength" : 0
+          },
+          "mrp" : {
+            "type" : "string",
+            "description" : "MRP printed on the pack, rupees, e.g. 35.00",
+            "minLength" : 1,
+            "pattern" : "[0-9]{1,7}(\\.[0-9]{1,2})?"
+          },
+          "mrpPackId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "batchNo", "expiry", "mrp", "mrpPackId" ]
+      },
       "Board" : {
         "type" : "object",
         "properties" : {
@@ -7605,6 +8780,47 @@
           }
         },
         "required" : [ "identityChecked", "method" ]
+      },
+      "Conversion" : {
+        "type" : "object",
+        "properties" : {
+          "parts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ConversionPart"
+            }
+          },
+          "price" : {
+            "type" : "string",
+            "description" : "With a batch: the price of these units, rupees"
+          },
+          "unitPrice" : {
+            "type" : "string"
+          },
+          "units" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "whole" : {
+            "type" : "boolean",
+            "description" : "False when the item cannot be split below its smallest pack"
+          }
+        },
+        "required" : [ "parts", "units", "whole" ]
+      },
+      "ConversionPart" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pack" : {
+            "type" : "string",
+            "description" : "Empty for loose base units"
+          }
+        },
+        "required" : [ "count" ]
       },
       "Display" : {
         "type" : "object",
@@ -8104,6 +9320,20 @@
         },
         "required" : [ "date", "doctorId", "end", "facilityId", "reason", "start" ]
       },
+      "FromMedicinesResult" : {
+        "type" : "object",
+        "properties" : {
+          "added" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "alreadyThere" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "added", "alreadyThere" ]
+      },
       "JumpTo" : {
         "type" : "object",
         "properties" : {
@@ -8438,6 +9668,56 @@
           }
         },
         "required" : [ "fromDate", "reason", "toDate" ]
+      },
+      "Location" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "facilityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "STORE", "DISPENSARY", "WARD" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "active", "facilityId", "id", "kind", "name", "version" ]
+      },
+      "LocationInput" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "STORE", "DISPENSARY", "WARD" ]
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 60,
+            "minLength" : 0
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "kind", "name" ]
       },
       "MeResponse" : {
         "type" : "object",
@@ -9021,6 +10301,68 @@
           }
         },
         "required" : [ "status", "text", "version", "writtenAt", "writtenBy", "writtenByName" ]
+      },
+      "Pack" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "barcode" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "units" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "active", "id", "name", "units" ]
+      },
+      "PackInput" : {
+        "type" : "object",
+        "properties" : {
+          "barcode" : {
+            "type" : "string",
+            "pattern" : "[0-9A-Za-z-]{4,40}"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0
+          },
+          "units" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100000,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "name", "units" ]
+      },
+      "PackUpdate" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "barcode" : {
+            "type" : "string",
+            "pattern" : "[0-9A-Za-z-]{4,40}"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "active", "name" ]
       },
       "PatientDetail" : {
         "type" : "object",
@@ -10407,6 +11749,124 @@
           }
         },
         "required" : [ "added", "alreadyThere" ]
+      },
+      "StockItem" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "allowLoose" : {
+            "type" : "boolean"
+          },
+          "baseUnit" : {
+            "type" : "string",
+            "enum" : [ "TABLET", "CAPSULE", "BOTTLE", "VIAL", "AMPOULE", "TUBE", "SACHET", "INHALER", "PIECE", "PAIR", "ML" ]
+          },
+          "batches" : {
+            "type" : "array",
+            "description" : "Soonest expiry first",
+            "items" : {
+              "$ref" : "#/components/schemas/Batch"
+            }
+          },
+          "drugId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "gstRate" : {
+            "type" : "number"
+          },
+          "hsnCode" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "MEDICINE", "CONSUMABLE", "OTHER" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "packs" : {
+            "type" : "array",
+            "description" : "Smallest first",
+            "items" : {
+              "$ref" : "#/components/schemas/Pack"
+            }
+          },
+          "schedule" : {
+            "type" : "string",
+            "enum" : [ "NONE", "G", "H", "H1", "X" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "active", "allowLoose", "baseUnit", "batches", "gstRate", "id", "kind", "name", "packs", "schedule", "version" ]
+      },
+      "StockItemInput" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean",
+            "description" : "When changing: false switches the item off"
+          },
+          "allowLoose" : {
+            "type" : "boolean"
+          },
+          "baseUnit" : {
+            "type" : "string",
+            "description" : "Fixed once the item exists",
+            "enum" : [ "TABLET", "CAPSULE", "BOTTLE", "VIAL", "AMPOULE", "TUBE", "SACHET", "INHALER", "PIECE", "PAIR", "ML" ]
+          },
+          "drugId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "For a medicine: the medicine in the hospital's list"
+          },
+          "gstRate" : {
+            "type" : "number",
+            "maximum" : 40,
+            "minimum" : 0
+          },
+          "hsnCode" : {
+            "type" : "string",
+            "pattern" : "[0-9]{4,8}"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "MEDICINE", "CONSUMABLE", "OTHER" ]
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 160,
+            "minLength" : 0
+          },
+          "packs" : {
+            "type" : "array",
+            "description" : "When adding: its packs (at least one)",
+            "items" : {
+              "$ref" : "#/components/schemas/PackInput"
+            },
+            "maxItems" : 6,
+            "minItems" : 0
+          },
+          "schedule" : {
+            "type" : "string",
+            "enum" : [ "NONE", "G", "H", "H1", "X" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "When changing: the version the screen showed"
+          }
+        },
+        "required" : [ "allowLoose", "baseUnit", "gstRate", "kind", "name" ]
       },
       "Token" : {
         "type" : "object",

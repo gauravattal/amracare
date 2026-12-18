@@ -61,4 +61,15 @@ test('a deep link survives the real login', async ({ page }) => {
   await page.locator('#kc-otp-form #kc-login').click();
   await expect(page).toHaveURL(`${WEB}/pharmacy`);
   await expect(page.getByRole('heading', { name: 'Pharmacy & store' })).toBeVisible();
+
+  // DEV-034: the seeded item master converts strips, boxes and loose capsules on the real backend
+  await page.getByLabel('Find a medicine').fill('amoxicillin 500');
+  await page.getByRole('button', { name: 'Open: Amoxicillin 500 mg capsule' }).click();
+  const calc = page.getByRole('group', { name: 'Quantity calculator' });
+  await calc.getByLabel('Quantity').fill('146');
+  await calc.getByLabel('Of').selectOption({ label: 'capsule(s)' });
+  await expect(calc.getByRole('status')).toHaveText('= 146 capsule(s) = 1 Box + 4 Strip + 6 capsule(s)');
+  await calc.getByLabel('Quantity').fill('3');
+  await calc.getByLabel('Of').selectOption({ label: 'Box (100)' });
+  await expect(calc.getByRole('status')).toHaveText('= 300 capsule(s) = 3 Box');
 });

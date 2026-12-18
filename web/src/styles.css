@@ -242,3 +242,9 @@ li.attention { border-left: 4px solid #b91c1c; padding-left: 0.5rem; }
 .lab-review { margin-bottom: 1rem; }
 .lab-form, .lab-upload { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem; background: var(--card); }
 input[type="file"] { min-height: var(--tap); font: inherit; }
+
+/* DEV-034 pharmacy item master */
+.stock-detail { border-top: 1px solid var(--line); padding-top: 0.5rem; }
+.calc { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.5rem 0.75rem; }
+.calc legend { font-weight: 600; padding: 0 0.25rem; }
+.calc-result { font-weight: 700; font-size: 1.05rem; min-height: 1.5em; }

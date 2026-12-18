@@ -65,6 +65,49 @@ export interface Appointment {
   version: number;
 }
 
+export interface Batch {
+  batchNo: string;
+  expired: boolean;
+  /** Last day of the printed expiry month */
+  expiryDate: string;
+  /** As printed, e.g. 2027-08 */
+  expiryMonth: string;
+  id: string;
+  manufacturer?: string;
+  /** MRP printed on the pack, rupees */
+  mrp: string;
+  mrpPackId: string;
+  mrpPackName: string;
+  /** One base unit: MRP ÷ units, rounded down to the paisa */
+  unitPrice: string;
+}
+
+export interface BatchInput {
+  /**
+     * @minLength 1
+     * @pattern [0-9A-Za-z/.-]{1,30}
+     */
+  batchNo: string;
+  /**
+     * Expiry month as printed, e.g. 2027-08
+     * @minLength 1
+     * @pattern 20[0-9]{2}-(0[1-9]|1[0-2])
+     */
+  expiry: string;
+  /**
+     * @minLength 0
+     * @maxLength 80
+     */
+  manufacturer?: string;
+  /**
+     * MRP printed on the pack, rupees, e.g. 35.00
+     * @minLength 1
+     * @pattern [0-9]{1,7}(\.[0-9]{1,2})?
+     */
+  mrp: string;
+  mrpPackId: string;
+}
+
 export type BoardLanguage = typeof BoardLanguage[keyof typeof BoardLanguage];
 
 
@@ -146,6 +189,22 @@ export const ConsentRecordMethod = {
 export interface ConsentRecord {
   identityChecked: boolean;
   method: ConsentRecordMethod;
+}
+
+export interface ConversionPart {
+  count: number;
+  /** Empty for loose base units */
+  pack?: string;
+}
+
+export interface Conversion {
+  parts: ConversionPart[];
+  /** With a batch: the price of these units, rupees */
+  price?: string;
+  unitPrice?: string;
+  units: number;
+  /** False when the item cannot be split below its smallest pack */
+  whole: boolean;
 }
 
 export type DisplayLanguage = typeof DisplayLanguage[keyof typeof DisplayLanguage];
@@ -574,6 +633,11 @@ export interface ExtraSession {
   start: string;
 }
 
+export interface FromMedicinesResult {
+  added: number;
+  alreadyThere: number;
+}
+
 export interface JumpTo {
   /**
      * @minimum 1
@@ -883,6 +947,44 @@ export interface Leave {
      */
   reason: string;
   toDate: string;
+}
+
+export type LocationKind = typeof LocationKind[keyof typeof LocationKind];
+
+
+export const LocationKind = {
+  STORE: 'STORE',
+  DISPENSARY: 'DISPENSARY',
+  WARD: 'WARD',
+} as const;
+
+export interface Location {
+  active: boolean;
+  facilityId: string;
+  id: string;
+  kind: LocationKind;
+  name: string;
+  version: number;
+}
+
+export type LocationInputKind = typeof LocationInputKind[keyof typeof LocationInputKind];
+
+
+export const LocationInputKind = {
+  STORE: 'STORE',
+  DISPENSARY: 'DISPENSARY',
+  WARD: 'WARD',
+} as const;
+
+export interface LocationInput {
+  active?: boolean;
+  kind: LocationInputKind;
+  /**
+     * @minLength 0
+     * @maxLength 60
+     */
+  name: string;
+  version?: number;
 }
 
 export interface MeResponse {
@@ -1299,6 +1401,40 @@ export interface NewWaitlistEntry {
      * @maxLength 120
      */
   sessionKey: string;
+}
+
+export interface Pack {
+  active: boolean;
+  barcode?: string;
+  id: string;
+  name: string;
+  units: number;
+}
+
+export interface PackInput {
+  /** @pattern [0-9A-Za-z-]{4,40} */
+  barcode?: string;
+  /**
+     * @minLength 0
+     * @maxLength 40
+     */
+  name: string;
+  /**
+     * @minimum 1
+     * @maximum 100000
+     */
+  units: number;
+}
+
+export interface PackUpdate {
+  active: boolean;
+  /** @pattern [0-9A-Za-z-]{4,40} */
+  barcode?: string;
+  /**
+     * @minLength 0
+     * @maxLength 40
+     */
+  name: string;
 }
 
 export type PatientDetailPhoneRelation = typeof PatientDetailPhoneRelation[keyof typeof PatientDetailPhoneRelation];
@@ -2179,6 +2315,133 @@ export interface StarterResult {
   alreadyThere: number;
 }
 
+export type StockItemBaseUnit = typeof StockItemBaseUnit[keyof typeof StockItemBaseUnit];
+
+
+export const StockItemBaseUnit = {
+  TABLET: 'TABLET',
+  CAPSULE: 'CAPSULE',
+  BOTTLE: 'BOTTLE',
+  VIAL: 'VIAL',
+  AMPOULE: 'AMPOULE',
+  TUBE: 'TUBE',
+  SACHET: 'SACHET',
+  INHALER: 'INHALER',
+  PIECE: 'PIECE',
+  PAIR: 'PAIR',
+  ML: 'ML',
+} as const;
+
+export type StockItemKind = typeof StockItemKind[keyof typeof StockItemKind];
+
+
+export const StockItemKind = {
+  MEDICINE: 'MEDICINE',
+  CONSUMABLE: 'CONSUMABLE',
+  OTHER: 'OTHER',
+} as const;
+
+export type StockItemSchedule = typeof StockItemSchedule[keyof typeof StockItemSchedule];
+
+
+export const StockItemSchedule = {
+  NONE: 'NONE',
+  G: 'G',
+  H: 'H',
+  H1: 'H1',
+  X: 'X',
+} as const;
+
+export interface StockItem {
+  active: boolean;
+  allowLoose: boolean;
+  baseUnit: StockItemBaseUnit;
+  /** Soonest expiry first */
+  batches: Batch[];
+  drugId?: string;
+  gstRate: number;
+  hsnCode?: string;
+  id: string;
+  kind: StockItemKind;
+  name: string;
+  /** Smallest first */
+  packs: Pack[];
+  schedule: StockItemSchedule;
+  version: number;
+}
+
+/**
+ * Fixed once the item exists
+ */
+export type StockItemInputBaseUnit = typeof StockItemInputBaseUnit[keyof typeof StockItemInputBaseUnit];
+
+
+export const StockItemInputBaseUnit = {
+  TABLET: 'TABLET',
+  CAPSULE: 'CAPSULE',
+  BOTTLE: 'BOTTLE',
+  VIAL: 'VIAL',
+  AMPOULE: 'AMPOULE',
+  TUBE: 'TUBE',
+  SACHET: 'SACHET',
+  INHALER: 'INHALER',
+  PIECE: 'PIECE',
+  PAIR: 'PAIR',
+  ML: 'ML',
+} as const;
+
+export type StockItemInputKind = typeof StockItemInputKind[keyof typeof StockItemInputKind];
+
+
+export const StockItemInputKind = {
+  MEDICINE: 'MEDICINE',
+  CONSUMABLE: 'CONSUMABLE',
+  OTHER: 'OTHER',
+} as const;
+
+export type StockItemInputSchedule = typeof StockItemInputSchedule[keyof typeof StockItemInputSchedule];
+
+
+export const StockItemInputSchedule = {
+  NONE: 'NONE',
+  G: 'G',
+  H: 'H',
+  H1: 'H1',
+  X: 'X',
+} as const;
+
+export interface StockItemInput {
+  /** When changing: false switches the item off */
+  active?: boolean;
+  allowLoose: boolean;
+  /** Fixed once the item exists */
+  baseUnit: StockItemInputBaseUnit;
+  /** For a medicine: the medicine in the hospital's list */
+  drugId?: string;
+  /**
+     * @minimum 0
+     * @maximum 40
+     */
+  gstRate: number;
+  /** @pattern [0-9]{4,8} */
+  hsnCode?: string;
+  kind: StockItemInputKind;
+  /**
+     * @minLength 0
+     * @maxLength 160
+     */
+  name: string;
+  /**
+     * When adding: its packs (at least one)
+     * @minItems 0
+     * @maxItems 6
+     */
+  packs?: PackInput[];
+  schedule?: StockItemInputSchedule;
+  /** When changing: the version the screen showed */
+  version?: number;
+}
+
 export type TriageLineKind = typeof TriageLineKind[keyof typeof TriageLineKind];
 
 
@@ -2349,6 +2612,22 @@ export type ListSessionsParams = {
   days?: number;
   doctorId?: string;
   allBranches?: boolean;
+};
+
+export type SearchStockItemsParams = {
+  q?: string;
+  includeInactive?: boolean;
+  limit?: number;
+};
+
+export type ConvertStockQuantityParams = {
+  qty: number;
+  packId?: string;
+  batchId?: string;
+};
+
+export type ListStockLocationsParams = {
+  includeInactive?: boolean;
 };
 
 export type GetTriageParams = {
@@ -7557,6 +7836,839 @@ export const setNotificationSettings = async (settingChange: SettingChange, opti
   {
     ...options,
     ...jsonRequestOptions('PUT', settingChange, options?.headers)
+  }
+);}
+
+
+
+export type searchStockItemsResponse200 = {
+  data: StockItem[]
+  status: 200
+}
+
+export type searchStockItemsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type searchStockItemsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type searchStockItemsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type searchStockItemsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type searchStockItemsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type searchStockItemsResponseSuccess = (searchStockItemsResponse200) & {
+  headers: Headers;
+};
+export type searchStockItemsResponseError = (searchStockItemsResponse400 | searchStockItemsResponse401 | searchStockItemsResponse403 | searchStockItemsResponse422 | searchStockItemsResponse500) & {
+  headers: Headers;
+};
+
+export type searchStockItemsResponse = (searchStockItemsResponseSuccess | searchStockItemsResponseError)
+
+export const getSearchStockItemsUrl = (params?: SearchStockItemsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/stock-items?${stringifiedParams}` : `/api/stock-items`
+}
+
+/**
+ * @summary Stock items by name
+ */
+export const searchStockItems = async (params?: SearchStockItemsParams, options?: Parameters<typeof apiFetch>[1]): Promise<searchStockItemsResponse> => {
+
+  return apiFetch<searchStockItemsResponse>(getSearchStockItemsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addStockItemResponse201 = {
+  data: StockItem
+  status: 201
+}
+
+export type addStockItemResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addStockItemResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addStockItemResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addStockItemResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addStockItemResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addStockItemResponseSuccess = (addStockItemResponse201) & {
+  headers: Headers;
+};
+export type addStockItemResponseError = (addStockItemResponse400 | addStockItemResponse401 | addStockItemResponse403 | addStockItemResponse422 | addStockItemResponse500) & {
+  headers: Headers;
+};
+
+export type addStockItemResponse = (addStockItemResponseSuccess | addStockItemResponseError)
+
+export const getAddStockItemUrl = () => {
+
+
+
+
+  return `/api/stock-items`
+}
+
+/**
+ * @summary Add a stock item with its packs (DRUG_MANAGE)
+ */
+export const addStockItem = async (stockItemInput: StockItemInput, options?: Parameters<typeof apiFetch>[1]): Promise<addStockItemResponse> => {
+
+  return apiFetch<addStockItemResponse>(getAddStockItemUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', stockItemInput, options?.headers)
+  }
+);}
+
+
+
+export type getStockItemByBarcodeResponse200 = {
+  data: StockItem
+  status: 200
+}
+
+export type getStockItemByBarcodeResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getStockItemByBarcodeResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getStockItemByBarcodeResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getStockItemByBarcodeResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getStockItemByBarcodeResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getStockItemByBarcodeResponseSuccess = (getStockItemByBarcodeResponse200) & {
+  headers: Headers;
+};
+export type getStockItemByBarcodeResponseError = (getStockItemByBarcodeResponse400 | getStockItemByBarcodeResponse401 | getStockItemByBarcodeResponse403 | getStockItemByBarcodeResponse422 | getStockItemByBarcodeResponse500) & {
+  headers: Headers;
+};
+
+export type getStockItemByBarcodeResponse = (getStockItemByBarcodeResponseSuccess | getStockItemByBarcodeResponseError)
+
+export const getGetStockItemByBarcodeUrl = (barcode: string,) => {
+
+
+
+
+  return `/api/stock-items/by-barcode/${barcode}`
+}
+
+/**
+ * @summary The item whose pack has this barcode; 404 when none
+ */
+export const getStockItemByBarcode = async (barcode: string, options?: Parameters<typeof apiFetch>[1]): Promise<getStockItemByBarcodeResponse> => {
+
+  return apiFetch<getStockItemByBarcodeResponse>(getGetStockItemByBarcodeUrl(barcode),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addStockItemsFromMedicinesResponse200 = {
+  data: FromMedicinesResult
+  status: 200
+}
+
+export type addStockItemsFromMedicinesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addStockItemsFromMedicinesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addStockItemsFromMedicinesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addStockItemsFromMedicinesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addStockItemsFromMedicinesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addStockItemsFromMedicinesResponseSuccess = (addStockItemsFromMedicinesResponse200) & {
+  headers: Headers;
+};
+export type addStockItemsFromMedicinesResponseError = (addStockItemsFromMedicinesResponse400 | addStockItemsFromMedicinesResponse401 | addStockItemsFromMedicinesResponse403 | addStockItemsFromMedicinesResponse422 | addStockItemsFromMedicinesResponse500) & {
+  headers: Headers;
+};
+
+export type addStockItemsFromMedicinesResponse = (addStockItemsFromMedicinesResponseSuccess | addStockItemsFromMedicinesResponseError)
+
+export const getAddStockItemsFromMedicinesUrl = () => {
+
+
+
+
+  return `/api/stock-items/from-medicines`
+}
+
+/**
+ * @summary Make a stock item with the usual packs for every medicine that has none
+ */
+export const addStockItemsFromMedicines = async ( options?: Parameters<typeof apiFetch>[1]): Promise<addStockItemsFromMedicinesResponse> => {
+
+  return apiFetch<addStockItemsFromMedicinesResponse>(getAddStockItemsFromMedicinesUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type getStockItemResponse200 = {
+  data: StockItem
+  status: 200
+}
+
+export type getStockItemResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getStockItemResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getStockItemResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getStockItemResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getStockItemResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getStockItemResponseSuccess = (getStockItemResponse200) & {
+  headers: Headers;
+};
+export type getStockItemResponseError = (getStockItemResponse400 | getStockItemResponse401 | getStockItemResponse403 | getStockItemResponse422 | getStockItemResponse500) & {
+  headers: Headers;
+};
+
+export type getStockItemResponse = (getStockItemResponseSuccess | getStockItemResponseError)
+
+export const getGetStockItemUrl = (id: string,) => {
+
+
+
+
+  return `/api/stock-items/${id}`
+}
+
+/**
+ * @summary A stock item with its packs and batches
+ */
+export const getStockItem = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getStockItemResponse> => {
+
+  return apiFetch<getStockItemResponse>(getGetStockItemUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updateStockItemResponse200 = {
+  data: StockItem
+  status: 200
+}
+
+export type updateStockItemResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type updateStockItemResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type updateStockItemResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type updateStockItemResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type updateStockItemResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type updateStockItemResponseSuccess = (updateStockItemResponse200) & {
+  headers: Headers;
+};
+export type updateStockItemResponseError = (updateStockItemResponse400 | updateStockItemResponse401 | updateStockItemResponse403 | updateStockItemResponse422 | updateStockItemResponse500) & {
+  headers: Headers;
+};
+
+export type updateStockItemResponse = (updateStockItemResponseSuccess | updateStockItemResponseError)
+
+export const getUpdateStockItemUrl = (id: string,) => {
+
+
+
+
+  return `/api/stock-items/${id}`
+}
+
+/**
+ * @summary Change a stock item or switch it off (DRUG_MANAGE); base unit and kind stay
+ */
+export const updateStockItem = async (id: string,
+    stockItemInput: StockItemInput, options?: Parameters<typeof apiFetch>[1]): Promise<updateStockItemResponse> => {
+
+  return apiFetch<updateStockItemResponse>(getUpdateStockItemUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', stockItemInput, options?.headers)
+  }
+);}
+
+
+
+export type addStockBatchResponse200 = {
+  data: StockItem
+  status: 200
+}
+
+export type addStockBatchResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addStockBatchResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addStockBatchResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addStockBatchResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addStockBatchResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addStockBatchResponseSuccess = (addStockBatchResponse200) & {
+  headers: Headers;
+};
+export type addStockBatchResponseError = (addStockBatchResponse400 | addStockBatchResponse401 | addStockBatchResponse403 | addStockBatchResponse422 | addStockBatchResponse500) & {
+  headers: Headers;
+};
+
+export type addStockBatchResponse = (addStockBatchResponseSuccess | addStockBatchResponseError)
+
+export const getAddStockBatchUrl = (id: string,) => {
+
+
+
+
+  return `/api/stock-items/${id}/batches`
+}
+
+/**
+ * @summary Record a batch: number, expiry month and the MRP printed on a pack (DRUG_MANAGE or STOCK_ADJUST)
+ */
+export const addStockBatch = async (id: string,
+    batchInput: BatchInput, options?: Parameters<typeof apiFetch>[1]): Promise<addStockBatchResponse> => {
+
+  return apiFetch<addStockBatchResponse>(getAddStockBatchUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', batchInput, options?.headers)
+  }
+);}
+
+
+
+export type convertStockQuantityResponse200 = {
+  data: Conversion
+  status: 200
+}
+
+export type convertStockQuantityResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type convertStockQuantityResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type convertStockQuantityResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type convertStockQuantityResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type convertStockQuantityResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type convertStockQuantityResponseSuccess = (convertStockQuantityResponse200) & {
+  headers: Headers;
+};
+export type convertStockQuantityResponseError = (convertStockQuantityResponse400 | convertStockQuantityResponse401 | convertStockQuantityResponse403 | convertStockQuantityResponse422 | convertStockQuantityResponse500) & {
+  headers: Headers;
+};
+
+export type convertStockQuantityResponse = (convertStockQuantityResponseSuccess | convertStockQuantityResponseError)
+
+export const getConvertStockQuantityUrl = (id: string,
+    params: ConvertStockQuantityParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/stock-items/${id}/convert?${stringifiedParams}` : `/api/stock-items/${id}/convert`
+}
+
+/**
+ * @summary A quantity (of a pack, or base units) in base units, as packs and loose units, and priced with a batch
+ */
+export const convertStockQuantity = async (id: string,
+    params: ConvertStockQuantityParams, options?: Parameters<typeof apiFetch>[1]): Promise<convertStockQuantityResponse> => {
+
+  return apiFetch<convertStockQuantityResponse>(getConvertStockQuantityUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addStockPackResponse200 = {
+  data: StockItem
+  status: 200
+}
+
+export type addStockPackResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addStockPackResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addStockPackResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addStockPackResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addStockPackResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addStockPackResponseSuccess = (addStockPackResponse200) & {
+  headers: Headers;
+};
+export type addStockPackResponseError = (addStockPackResponse400 | addStockPackResponse401 | addStockPackResponse403 | addStockPackResponse422 | addStockPackResponse500) & {
+  headers: Headers;
+};
+
+export type addStockPackResponse = (addStockPackResponseSuccess | addStockPackResponseError)
+
+export const getAddStockPackUrl = (id: string,) => {
+
+
+
+
+  return `/api/stock-items/${id}/packs`
+}
+
+/**
+ * @summary Add a pack size to an item (DRUG_MANAGE)
+ */
+export const addStockPack = async (id: string,
+    packInput: PackInput, options?: Parameters<typeof apiFetch>[1]): Promise<addStockPackResponse> => {
+
+  return apiFetch<addStockPackResponse>(getAddStockPackUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', packInput, options?.headers)
+  }
+);}
+
+
+
+export type listStockLocationsResponse200 = {
+  data: Location[]
+  status: 200
+}
+
+export type listStockLocationsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listStockLocationsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listStockLocationsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listStockLocationsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listStockLocationsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listStockLocationsResponseSuccess = (listStockLocationsResponse200) & {
+  headers: Headers;
+};
+export type listStockLocationsResponseError = (listStockLocationsResponse400 | listStockLocationsResponse401 | listStockLocationsResponse403 | listStockLocationsResponse422 | listStockLocationsResponse500) & {
+  headers: Headers;
+};
+
+export type listStockLocationsResponse = (listStockLocationsResponseSuccess | listStockLocationsResponseError)
+
+export const getListStockLocationsUrl = (params?: ListStockLocationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/stock-locations?${stringifiedParams}` : `/api/stock-locations`
+}
+
+/**
+ * @summary The working branch's stock locations
+ */
+export const listStockLocations = async (params?: ListStockLocationsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listStockLocationsResponse> => {
+
+  return apiFetch<listStockLocationsResponse>(getListStockLocationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addStockLocationResponse201 = {
+  data: Location
+  status: 201
+}
+
+export type addStockLocationResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addStockLocationResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addStockLocationResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addStockLocationResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addStockLocationResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addStockLocationResponseSuccess = (addStockLocationResponse201) & {
+  headers: Headers;
+};
+export type addStockLocationResponseError = (addStockLocationResponse400 | addStockLocationResponse401 | addStockLocationResponse403 | addStockLocationResponse422 | addStockLocationResponse500) & {
+  headers: Headers;
+};
+
+export type addStockLocationResponse = (addStockLocationResponseSuccess | addStockLocationResponseError)
+
+export const getAddStockLocationUrl = () => {
+
+
+
+
+  return `/api/stock-locations`
+}
+
+/**
+ * @summary Add a stock location at the working branch (DRUG_MANAGE)
+ */
+export const addStockLocation = async (locationInput: LocationInput, options?: Parameters<typeof apiFetch>[1]): Promise<addStockLocationResponse> => {
+
+  return apiFetch<addStockLocationResponse>(getAddStockLocationUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', locationInput, options?.headers)
+  }
+);}
+
+
+
+export type updateStockLocationResponse200 = {
+  data: Location
+  status: 200
+}
+
+export type updateStockLocationResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type updateStockLocationResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type updateStockLocationResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type updateStockLocationResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type updateStockLocationResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type updateStockLocationResponseSuccess = (updateStockLocationResponse200) & {
+  headers: Headers;
+};
+export type updateStockLocationResponseError = (updateStockLocationResponse400 | updateStockLocationResponse401 | updateStockLocationResponse403 | updateStockLocationResponse422 | updateStockLocationResponse500) & {
+  headers: Headers;
+};
+
+export type updateStockLocationResponse = (updateStockLocationResponseSuccess | updateStockLocationResponseError)
+
+export const getUpdateStockLocationUrl = (id: string,) => {
+
+
+
+
+  return `/api/stock-locations/${id}`
+}
+
+/**
+ * @summary Rename a stock location or switch it off (DRUG_MANAGE)
+ */
+export const updateStockLocation = async (id: string,
+    locationInput: LocationInput, options?: Parameters<typeof apiFetch>[1]): Promise<updateStockLocationResponse> => {
+
+  return apiFetch<updateStockLocationResponse>(getUpdateStockLocationUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', locationInput, options?.headers)
+  }
+);}
+
+
+
+export type updateStockPackResponse200 = {
+  data: StockItem
+  status: 200
+}
+
+export type updateStockPackResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type updateStockPackResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type updateStockPackResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type updateStockPackResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type updateStockPackResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type updateStockPackResponseSuccess = (updateStockPackResponse200) & {
+  headers: Headers;
+};
+export type updateStockPackResponseError = (updateStockPackResponse400 | updateStockPackResponse401 | updateStockPackResponse403 | updateStockPackResponse422 | updateStockPackResponse500) & {
+  headers: Headers;
+};
+
+export type updateStockPackResponse = (updateStockPackResponseSuccess | updateStockPackResponseError)
+
+export const getUpdateStockPackUrl = (id: string,) => {
+
+
+
+
+  return `/api/stock-packs/${id}`
+}
+
+/**
+ * @summary Rename a pack, set its barcode, or switch it off (DRUG_MANAGE)
+ */
+export const updateStockPack = async (id: string,
+    packUpdate: PackUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<updateStockPackResponse> => {
+
+  return apiFetch<updateStockPackResponse>(getUpdateStockPackUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', packUpdate, options?.headers)
   }
 );}
 
