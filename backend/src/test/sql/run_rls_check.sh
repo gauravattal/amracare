@@ -12,6 +12,7 @@
 #   DEV-031 medicine list (edited, never deleted) and prescriptions (insert-only): tenant-isolated
 #   DEV-032 prescription PDFs and links: insert-only; a link's code hash opens only that link and its document
 #   DEV-033 lab tests, orders, results and reviews: tenant-isolated; results and reviews insert-only; no DELETE
+#   DEV-036 stock balances, ledger and pending issues: tenant-isolated; ledger insert-only; balances never below zero; no DELETE
 #   DEV-034 stock items, packs, batches, locations: tenant-isolated; batches never change; base units fixed; no DELETE
 #   DEV-028 a waiting-room display link reads only its own display row
 #   DEV-027 the token queue is tenant-isolated, never deletes, and never repeats a number in a session
@@ -188,3 +189,22 @@ app -c "BEGIN; $A; UPDATE stock_item SET base_unit = 'PIECE'; COMMIT;" >/dev/nul
 app -c "BEGIN; $A; UPDATE stock_pack SET units = 20; COMMIT;" >/dev/null 2>&1 && fail "a pack's size could be changed"
 app -q -c "BEGIN; $A; UPDATE stock_item SET active = false, version = version + 1; COMMIT;" >/dev/null 2>&1 || fail "an item could not be switched off"
 echo "ok  stock locations, items, packs and batches tenant-isolated; batches, base units and pack sizes never change; no DELETE (DEV-034)"
+
+# DEV-036 stock_balance, stock_movement, stock_pending_issue
+LOC=$(app -At -c "BEGIN; $A; SELECT id FROM stock_location LIMIT 1; COMMIT;" | grep -E '^[0-9a-f-]{36}$')
+BAT=$(app -At -c "BEGIN; $A; SELECT id FROM stock_batch LIMIT 1; COMMIT;" | grep -E '^[0-9a-f-]{36}$')
+FA='00000000-0000-7000-8000-0000000000fa'; TA='00000000-0000-7000-8000-00000000000a'
+app -q -c "BEGIN; $A; INSERT INTO stock_balance VALUES ('$TA', '$LOC', '$BAT', '$SI', 10, now()); INSERT INTO stock_movement (id, tenant_id, facility_id, location_id, item_id, batch_id, kind, qty_units, balance_after, group_id, at, by_user, by_name) VALUES (gen_random_uuid(), '$TA', '$FA', '$LOC', '$SI', '$BAT', 'RECEIPT', 10, 10, gen_random_uuid(), now(), 'check', 'Check'); INSERT INTO stock_pending_issue (id, tenant_id, facility_id, location_id, item_id, qty_units, reason, flagged_at, flagged_by, flagged_name) VALUES (gen_random_uuid(), '$TA', '$FA', '$LOC', '$SI', 2, 'Ward', now(), 'check', 'Check'); COMMIT;" >/dev/null
+sl() { app -At -c "BEGIN; $1; SELECT (SELECT count(*) FROM stock_balance) || '/' || (SELECT count(*) FROM stock_movement) || '/' || (SELECT count(*) FROM stock_pending_issue); COMMIT;" | grep -E '^[0-9/]+$'; }
+got="$(sl "$A") $(sl "SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'")"
+[ "$got" = "1/1/1 0/0/0" ] || fail "stock ledger isolation: $got (want 1/1/1 0/0/0)"
+for t in stock_balance stock_movement stock_pending_issue; do
+  app -c "BEGIN; $A; DELETE FROM $t; COMMIT;" >/dev/null 2>&1 && fail "the app role could delete from $t"
+done
+app -c "BEGIN; $A; UPDATE stock_movement SET qty_units = 1; COMMIT;" >/dev/null 2>&1 && fail "a stock movement could be changed"
+app -c "BEGIN; $A; UPDATE stock_balance SET qty_units = -1; COMMIT;" >/dev/null 2>&1 && fail "a balance could go below zero"
+app -c "BEGIN; $A; UPDATE stock_balance SET batch_id = item_id; COMMIT;" >/dev/null 2>&1 && fail "a balance's batch could be changed"
+app -c "BEGIN; $A; UPDATE stock_pending_issue SET qty_units = 1; COMMIT;" >/dev/null 2>&1 && fail "a pending issue's quantity could be changed"
+app -q -c "BEGIN; $A; SELECT qty_units FROM stock_balance FOR UPDATE; UPDATE stock_balance SET qty_units = qty_units - 10, updated_at = now(); COMMIT;" >/dev/null 2>&1 || fail "a balance could not be locked and reduced"
+app -q -c "BEGIN; $A; UPDATE stock_pending_issue SET settled_at = now(), settled_group = gen_random_uuid(); COMMIT;" >/dev/null 2>&1 || fail "a pending issue could not be settled"
+echo "ok  stock balances, movements and pending issues tenant-isolated; ledger insert-only; never below zero; no DELETE (DEV-036)"

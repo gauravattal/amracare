@@ -1,7 +1,7 @@
 // DEV-034 the pharmacy's item master on the web: unit words, how a conversion reads, form checks and error words.
 // No React (tested in stock.test.ts). The server does the conversion and pricing (PackMath).
 import { ApiProblem } from '../api/client';
-import type { Conversion, StockItem } from '../api/generated/amracare';
+import type { Balance, Conversion, StockItem } from '../api/generated/amracare';
 import { fill } from '../appointments/appointments';
 import { t, type Key, type Lang } from '../i18n';
 
@@ -35,6 +35,8 @@ const CODES: Record<string, Key> = {
   'base-unit-fixed': 'errBaseUnitFixed', 'stock-item-exists': 'errStockItemExists', 'stock-item-changed': 'errDrugChanged',
   'location-exists': 'errLocationExists', 'location-changed': 'errDrugChanged', 'barcode-exists': 'errPackExists', 'pack-required': 'errPackRequired',
   'bad-quantity': 'errRxInput',
+  'stock-insufficient': 'errStockShort', 'not-whole-packs': 'stNotWhole', 'no-change': 'errNoChange', 'same-location': 'errSameLocation',
+  'location-inactive': 'errLocationOff', 'location-other-branch': 'errLocationOff',
 };
 export function stockProblem(e: unknown, lang: Lang): string {
   if (e instanceof ApiProblem) {
@@ -44,4 +46,24 @@ export function stockProblem(e: unknown, lang: Lang): string {
     if (e.status === 400) return t('errRxInput', lang);
   }
   return t('errGeneric', lang);
+}
+
+// DEV-036 balances and changes of stock (handbook 9r)
+
+/** "2 Strip + 3 capsule(s)", or "0 capsule(s)" for an empty balance. */
+export function balanceText(b: Pick<Balance, 'qty' | 'parts' | 'baseUnit'>, lang: Lang): string {
+  if (b.qty === 0 || b.parts.length === 0) return `0 ${baseUnitText(b.baseUnit, lang)}`;
+  return partsText({ units: b.qty, parts: b.parts, whole: true }, b.baseUnit, lang);
+}
+
+export type StockAction = 'issue' | 'adjust' | 'transfer';
+
+/** Checks a change before it is sent: a whole number of units, a reason for corrections, two places for a move. */
+export function changeError(a: StockAction, qty: string, reason: string, to: string, from: string): Key | null {
+  const n = Number(qty.trim());
+  if (!/^-?\d+$/.test(qty.trim()) || n === 0) return 'errRxInput';
+  if (a !== 'adjust' && n < 0) return 'errRxInput';
+  if (a === 'adjust' && !reason.trim()) return 'errReasonNeeded';
+  if (a === 'transfer' && (!to || to === from)) return 'errSameLocation';
+  return null;
 }

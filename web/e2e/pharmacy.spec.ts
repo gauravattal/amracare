@@ -1,5 +1,6 @@
 // DEV-034 the pharmacy's item master in the browser, against fake-stock.ts: strips, boxes and loose capsules convert,
-// batches price loose units from the MRP, bottles are whole, admins keep locations.
+// batches price loose units from the MRP, bottles are whole, admins keep locations. DEV-036: opening stock, balances in
+// packs, take out, correct, move; a shortage reads as such; emergency issues waiting for stock are listed.
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from './a11y';
 import { fakeKeycloak, PHARMACIST, RECEPTION } from './fake-keycloak';
@@ -78,4 +79,62 @@ test('a syrup bottle is never opened, and the admin keeps items and locations', 
   await locs.getByRole('button', { name: 'Switch off: Main store' }).click();
   await expect(locs.getByRole('listitem').filter({ hasText: 'Main store' })).toContainText('Switched off');
   await expectAccessible(page, 'pharmacy admin');
+});
+
+test('the pharmacist adds opening stock, sees it in packs, takes some out, corrects and moves it', async ({ page }) => {
+  await fakeKeycloak(page, PHARMACIST);
+  const reg = await fakeStock(page);
+  await page.goto('/pharmacy');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  const here = page.getByRole('region', { name: 'Stock here' });
+  await expect(here).toContainText('Nothing in stock at this location.');
+  await expect(page.getByRole('region', { name: 'Emergency issues waiting for stock' })).toContainText('Amoxicillin 500 mg capsule · 4 waiting · Main store · Ward 3 night');
+
+  await page.getByRole('button', { name: 'Open: Amoxicillin 500 mg capsule' }).click();
+  const batch = page.getByRole('form', { name: 'Add batch: Amoxicillin 500 mg capsule' });
+  await batch.getByLabel('Batch number').fill('AM1');
+  await batch.getByLabel('Expiry month').fill('2028-06');
+  await batch.getByLabel('MRP (₹)').fill('70');
+  await batch.getByRole('button', { name: 'Add batch' }).click();
+  const add = page.getByRole('form', { name: 'Add opening stock: Amoxicillin 500 mg capsule' });
+  await add.getByLabel('Units (capsule(s))').fill('146');
+  await add.getByLabel('Cost of one unit (₹, optional)').fill('4.25');
+  await add.getByRole('button', { name: 'Add opening stock' }).click();
+  await expect(add.getByRole('status')).toHaveText('Saved. 146 capsule(s) now here.');
+  const body = reg.requests.find((r) => r.url().endsWith('/api/stock/receive'))!.postDataJSON();
+  expect(body).toMatchObject({ locationId: 'l-1', qty: 146, unitCost: '4.25', reason: 'Opening stock' });
+
+  const row = here.getByRole('listitem').filter({ hasText: 'AM1' });
+  await expect(row).toContainText('1 Box + 4 Strip + 6 capsule(s)');
+  await expectAccessible(page, 'stock here');
+
+  await here.getByRole('button', { name: 'Change: Amoxicillin 500 mg capsule AM1' }).click();
+  const change = page.getByRole('form', { name: 'Change: Amoxicillin 500 mg capsule AM1' });
+  await change.getByLabel('Units (capsule(s))').fill('200');
+  await change.getByRole('button', { name: 'Save the change' }).click();
+  await expect(change.getByRole('alert')).toHaveText('Not enough stock in that batch here. Choose another batch or a smaller quantity.');
+  await change.getByLabel('Units (capsule(s))').fill('46');
+  await change.getByRole('button', { name: 'Save the change' }).click();
+  await expect(here.getByRole('status')).toHaveText('Saved. 100 capsule(s) now here.');
+  await expect(row).toContainText('1 Box');
+
+  await here.getByRole('button', { name: 'Change: Amoxicillin 500 mg capsule AM1' }).click();
+  await change.getByLabel('Correct the count').check();
+  await change.getByLabel('Units (capsule(s))').fill('-3');
+  await change.getByRole('button', { name: 'Save the change' }).click();
+  await expect(change.getByRole('alert')).toHaveText('Write a reason.');
+  await change.getByLabel('Reason').fill('Count found 3 less');
+  await change.getByRole('button', { name: 'Save the change' }).click();
+  await expect(row).toContainText('9 Strip + 7 capsule(s)');
+
+  await here.getByRole('button', { name: 'Change: Amoxicillin 500 mg capsule AM1' }).click();
+  await change.getByLabel('Move to another location').check();
+  await expect(change.getByLabel('Move to', { exact: true })).toHaveValue('l-2');
+  await change.getByLabel('Units (capsule(s))').fill('20');
+  await change.getByRole('button', { name: 'Save the change' }).click();
+  await expect(row).toContainText('7 Strip + 7 capsule(s)');
+  await here.getByLabel('Location').selectOption({ label: 'Pharmacy counter' });
+  await expect(here.getByRole('listitem').filter({ hasText: 'AM1' })).toContainText('2 Strip');
+  const t = reg.requests.find((r) => r.url().endsWith('/api/stock/transfer'))!.postDataJSON();
+  expect(t).toMatchObject({ fromLocationId: 'l-1', toLocationId: 'l-2', qty: 20 });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiProblem } from '../api/client';
-import { conversionText, mrpOk, packsText, stockProblem } from './stock';
+import { balanceText, changeError, conversionText, mrpOk, packsText, stockProblem } from './stock';
 
 describe('stock on the web', () => {
   it('reads a conversion the way the counter says it', () => {
@@ -16,5 +16,18 @@ describe('stock on the web', () => {
     expect(mrpOk('35.505')).toBe(false);
     expect(mrpOk('-1')).toBe(false);
     expect(stockProblem(new ApiProblem(422, { code: 'batch-expired' }), 'en')).toMatch(/expired/);
+  });
+  it('reads a balance and checks a change before sending it (DEV-036)', () => {
+    expect(balanceText({ qty: 23, baseUnit: 'CAPSULE', parts: [{ pack: 'Strip', count: 2 }, { count: 3 }] }, 'en')).toBe('2 Strip + 3 capsule(s)');
+    expect(balanceText({ qty: 0, baseUnit: 'CAPSULE', parts: [] }, 'en')).toBe('0 capsule(s)');
+    expect(changeError('issue', '10', '', '', 'a')).toBeNull();
+    expect(changeError('issue', '-1', '', '', 'a')).toBe('errRxInput');
+    expect(changeError('issue', '1.5', '', '', 'a')).toBe('errRxInput');
+    expect(changeError('adjust', '-3', '', '', 'a')).toBe('errReasonNeeded');
+    expect(changeError('adjust', '-3', 'Count', '', 'a')).toBeNull();
+    expect(changeError('adjust', '0', 'Count', '', 'a')).toBe('errRxInput');
+    expect(changeError('transfer', '5', '', 'a', 'a')).toBe('errSameLocation');
+    expect(changeError('transfer', '5', '', 'b', 'a')).toBeNull();
+    expect(stockProblem(new ApiProblem(422, { code: 'stock-insufficient' }), 'en')).toMatch(/Not enough stock/);
   });
 });

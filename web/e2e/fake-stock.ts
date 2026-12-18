@@ -1,4 +1,4 @@
-// A pretend item master for the DEV-034 browser tests; conversions follow the same rules as PackMath (tested in the
+// A pretend item master and stock ledger for the DEV-034 and DEV-036 browser tests; conversions follow the same rules as PackMath (tested in the
 // backend by PackMathTest and StockItemsIT).
 import type { Page, Request } from '@playwright/test';
 
@@ -13,7 +13,58 @@ export async function fakeStock(page: Page): Promise<FakeStock> {
     { id: 's-pcm', drugId: 'd-pcm', name: 'Paracetamol 250 mg/5 ml syrup', kind: 'MEDICINE', baseUnit: 'BOTTLE', allowLoose: false, schedule: 'NONE', hsnCode: '3004',
       gstRate: 5, active: true, version: 1, packs: [{ id: 'p-bottle', name: 'Bottle', units: 1, active: true }], batches: [] },
   ];
-  const locations = [{ id: 'l-1', facilityId: 'f', name: 'Main store', kind: 'STORE', active: true, version: 1 }];
+  const locations = [{ id: 'l-1', facilityId: 'f', name: 'Main store', kind: 'STORE', active: true, version: 1 },
+    { id: 'l-2', facilityId: 'f', name: 'Pharmacy counter', kind: 'DISPENSARY', active: true, version: 1 }];
+  const bal = new Map<string, number>();   // `${location}|${batch}` → units
+  const pending = [{ id: 'pi-1', locationId: 'l-1', locationName: 'Main store', itemId: 's-amox', itemName: 'Amoxicillin 500 mg capsule', qty: 4,
+    reason: 'Ward 3 night', flaggedAt: '2027-03-10T05:30:00Z', flaggedName: 'Nina Nurse' }];
+  const findBatch = (id: string) => { for (const it of items) { const b = it.batches.find((x) => x.id === id); if (b) return { it, b }; } return null; };
+  const parts = (it: Item, units: number) => {
+    let left = units;
+    const out: { pack?: string; count: number }[] = [];
+    for (const p of [...it.packs].filter((x) => x.units > 1).sort((a, c) => c.units - a.units)) { const n = Math.floor(left / p.units); if (n) { out.push({ pack: p.name, count: n }); left -= n * p.units; } }
+    if (left > 0 || out.length === 0) out.push({ count: left });
+    return out;
+  };
+  const move = (loc: string, batch: string, qty: number) => {
+    const k = `${loc}|${batch}`, after = (bal.get(k) ?? 0) + qty;
+    bal.set(k, after);
+    return { id: `m-${Date.now()}-${loc}`, locationId: loc, batchId: batch, qty, balanceAfter: after };
+  };
+  const short = () => ({ status: 422, json: { code: 'stock-insufficient', status: 422, title: 'Cannot do this' } });
+  await page.route(/\/api\/stock\//, async (route) => {
+    const req = route.request();
+    reg.requests.push(req);
+    const url = new URL(req.url());
+    const path = url.pathname;
+    if (path === '/api/stock/pending') return route.fulfill({ json: pending });
+    if (path === '/api/stock/balances') {
+      const loc = url.searchParams.get('locationId');
+      const rows = [...bal.entries()].filter(([k, q]) => k.startsWith(`${loc}|`) && q > 0).map(([k, q]) => {
+        const { it, b } = findBatch(k.split('|')[1])!;
+        const l = locations.find((x) => x.id === loc)!;
+        return { locationId: loc, locationName: l.name, itemId: it.id, itemName: it.name, baseUnit: it.baseUnit, batchId: b.id, batchNo: b.batchNo,
+          expiryDate: b.expiryDate, expired: false, qty: q, parts: parts(it, q), mrp: b.mrp, mrpPackName: b.mrpPackName, unitPrice: b.unitPrice };
+      });
+      return route.fulfill({ json: rows });
+    }
+    const b = req.postDataJSON();
+    if (path === '/api/stock/receive') return route.fulfill({ json: { groupId: 'g', movements: [move(b.locationId, b.batchId, b.qty)], pendingQty: 0 } });
+    if (path === '/api/stock/issue') {
+      if ((bal.get(`${b.locationId}|${b.batchId}`) ?? 0) < b.qty) return route.fulfill(short());
+      return route.fulfill({ json: { groupId: 'g', movements: [move(b.locationId, b.batchId, -b.qty)], pendingQty: 0 } });
+    }
+    if (path === '/api/stock/adjust') {
+      if (b.delta === 0) return route.fulfill({ status: 422, json: { code: 'no-change', status: 422 } });
+      if ((bal.get(`${b.locationId}|${b.batchId}`) ?? 0) + b.delta < 0) return route.fulfill(short());
+      return route.fulfill({ json: { groupId: 'g', movements: [move(b.locationId, b.batchId, b.delta)], pendingQty: 0 } });
+    }
+    if (path === '/api/stock/transfer') {
+      if ((bal.get(`${b.fromLocationId}|${b.batchId}`) ?? 0) < b.qty) return route.fulfill(short());
+      return route.fulfill({ json: { groupId: 'g', movements: [move(b.fromLocationId, b.batchId, -b.qty), move(b.toLocationId, b.batchId, b.qty)], pendingQty: 0 } });
+    }
+    return route.fulfill({ status: 404, json: {} });
+  });
   const paise = (s: string) => Math.round(Number(s) * 100);
   const rupees = (p: number) => (p / 100).toFixed(2);
   await page.route(/\/api\/(stock-items|stock-packs|stock-locations)/, async (route) => {

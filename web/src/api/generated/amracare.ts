@@ -6,6 +6,22 @@
  * OpenAPI spec version: v1
  */
 import { apiFetch } from '../client';
+export interface AdjustStock {
+  batchId: string;
+  /**
+     * Units to add (positive) or take away (negative)
+     * @minimum -10000000
+     * @maximum 10000000
+     */
+  delta: number;
+  locationId: string;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+}
+
 /**
  * After check-in: BOOKED keeps the slot's place, WALK_IN joins the walk-in queue (EC-14)
  */
@@ -63,6 +79,46 @@ export interface Appointment {
   /** DEV-027: the queue token given at check-in, if any */
   tokenNumber?: number;
   version: number;
+}
+
+export type BalanceBaseUnit = typeof BalanceBaseUnit[keyof typeof BalanceBaseUnit];
+
+
+export const BalanceBaseUnit = {
+  TABLET: 'TABLET',
+  CAPSULE: 'CAPSULE',
+  BOTTLE: 'BOTTLE',
+  VIAL: 'VIAL',
+  AMPOULE: 'AMPOULE',
+  TUBE: 'TUBE',
+  SACHET: 'SACHET',
+  INHALER: 'INHALER',
+  PIECE: 'PIECE',
+  PAIR: 'PAIR',
+  ML: 'ML',
+} as const;
+
+export interface ConversionPart {
+  count: number;
+  /** Empty for loose base units */
+  pack?: string;
+}
+
+export interface Balance {
+  baseUnit: BalanceBaseUnit;
+  batchId: string;
+  batchNo: string;
+  expired: boolean;
+  expiryDate: string;
+  itemId: string;
+  itemName: string;
+  locationId: string;
+  locationName: string;
+  mrp: string;
+  mrpPackName: string;
+  parts: ConversionPart[];
+  qty: number;
+  unitPrice: string;
 }
 
 export interface Batch {
@@ -189,12 +245,6 @@ export const ConsentRecordMethod = {
 export interface ConsentRecord {
   identityChecked: boolean;
   method: ConsentRecordMethod;
-}
-
-export interface ConversionPart {
-  count: number;
-  /** Empty for loose base units */
-  pack?: string;
 }
 
 export interface Conversion {
@@ -489,6 +539,22 @@ export interface DuplicateQuery {
   sex?: DuplicateQuerySex;
 }
 
+export interface EmergencyIssue {
+  itemId: string;
+  locationId: string;
+  patientId?: string;
+  /**
+     * @minimum 1
+     * @maximum 1000000
+     */
+  qty: number;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+}
+
 export type EncounterState = typeof EncounterState[keyof typeof EncounterState];
 
 
@@ -636,6 +702,23 @@ export interface ExtraSession {
 export interface FromMedicinesResult {
   added: number;
   alreadyThere: number;
+}
+
+export interface IssueStock {
+  /** A batch to take from; leave out to take the soonest-expiring batches first */
+  batchId?: string;
+  itemId: string;
+  locationId: string;
+  /**
+     * @minimum 1
+     * @maximum 10000000
+     */
+  qty: number;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason?: string;
 }
 
 export interface JumpTo {
@@ -1042,6 +1125,40 @@ export const MoveTokenDirection = {
 
 export interface MoveToken {
   direction: MoveTokenDirection;
+}
+
+export type MovementKind = typeof MovementKind[keyof typeof MovementKind];
+
+
+export const MovementKind = {
+  RECEIPT: 'RECEIPT',
+  ISSUE: 'ISSUE',
+  DISPENSE: 'DISPENSE',
+  RETURN: 'RETURN',
+  ADJUSTMENT: 'ADJUSTMENT',
+  TRANSFER_OUT: 'TRANSFER_OUT',
+  TRANSFER_IN: 'TRANSFER_IN',
+  WRITE_OFF: 'WRITE_OFF',
+  PENDING_SETTLED: 'PENDING_SETTLED',
+} as const;
+
+export interface Movement {
+  at: string;
+  balanceAfter: number;
+  batchId: string;
+  batchNo: string;
+  byName: string;
+  id: string;
+  itemId: string;
+  itemName: string;
+  kind: MovementKind;
+  locationId: string;
+  locationName: string;
+  qty: number;
+  reason?: string;
+  refId?: string;
+  refType?: string;
+  unitCost?: string;
 }
 
 /**
@@ -1642,6 +1759,20 @@ export interface PatientUpdate {
   version: number;
 }
 
+export interface Pending {
+  flaggedAt: string;
+  flaggedName: string;
+  id: string;
+  itemId: string;
+  itemName: string;
+  locationId: string;
+  locationName: string;
+  patientId?: string;
+  qty: number;
+  reason: string;
+  settledAt?: string;
+}
+
 export type PrescriptionState = typeof PrescriptionState[keyof typeof PrescriptionState];
 
 
@@ -1900,6 +2031,27 @@ export interface Reading {
   voidedBy?: string;
   weightKg?: number;
   worstLevel: ReadingWorstLevel;
+}
+
+export interface ReceiveStock {
+  batchId: string;
+  locationId: string;
+  /**
+     * @minimum 1
+     * @maximum 10000000
+     */
+  qty: number;
+  /**
+     * e.g. Opening stock
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+  /**
+     * Cost of one base unit, rupees, e.g. 3.2500
+     * @pattern [0-9]{1,8}(\.[0-9]{1,4})?
+     */
+  unitCost?: string;
 }
 
 export interface RemoveWaitlistEntry {
@@ -2442,6 +2594,30 @@ export interface StockItemInput {
   version?: number;
 }
 
+export interface StockResult {
+  groupId: string;
+  movements: Movement[];
+  pendingId?: string;
+  /** EC-30: units that were not in stock and wait as a pending issue */
+  pendingQty: number;
+}
+
+export interface TransferStock {
+  batchId: string;
+  fromLocationId: string;
+  /**
+     * @minimum 1
+     * @maximum 10000000
+     */
+  qty: number;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason?: string;
+  toLocationId: string;
+}
+
 export type TriageLineKind = typeof TriageLineKind[keyof typeof TriageLineKind];
 
 
@@ -2628,6 +2804,26 @@ export type ConvertStockQuantityParams = {
 
 export type ListStockLocationsParams = {
   includeInactive?: boolean;
+};
+
+export type ListAvailableStockParams = {
+  itemId: string;
+  locationId: string;
+};
+
+export type ListStockBalancesParams = {
+  itemId?: string;
+  locationId?: string;
+  includeEmpty?: boolean;
+};
+
+export type ListStockMovementsParams = {
+  itemId: string;
+  limit?: number;
+};
+
+export type ListPendingIssuesParams = {
+  includeSettled?: boolean;
 };
 
 export type GetTriageParams = {
@@ -8669,6 +8865,591 @@ export const updateStockPack = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('PUT', packUpdate, options?.headers)
+  }
+);}
+
+
+
+export type adjustStockResponse200 = {
+  data: StockResult
+  status: 200
+}
+
+export type adjustStockResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type adjustStockResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type adjustStockResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type adjustStockResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type adjustStockResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type adjustStockResponseSuccess = (adjustStockResponse200) & {
+  headers: Headers;
+};
+export type adjustStockResponseError = (adjustStockResponse400 | adjustStockResponse401 | adjustStockResponse403 | adjustStockResponse422 | adjustStockResponse500) & {
+  headers: Headers;
+};
+
+export type adjustStockResponse = (adjustStockResponseSuccess | adjustStockResponseError)
+
+export const getAdjustStockUrl = () => {
+
+
+
+
+  return `/api/stock/adjust`
+}
+
+/**
+ * @summary Correct a balance up or down with a reason (STOCK_ADJUST)
+ */
+export const adjustStock = async (adjustStockBody: AdjustStock, options?: Parameters<typeof apiFetch>[1]): Promise<adjustStockResponse> => {
+
+  return apiFetch<adjustStockResponse>(getAdjustStockUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', adjustStockBody, options?.headers)
+  }
+);}
+
+
+
+export type listAvailableStockResponse200 = {
+  data: Balance[]
+  status: 200
+}
+
+export type listAvailableStockResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listAvailableStockResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listAvailableStockResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listAvailableStockResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listAvailableStockResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listAvailableStockResponseSuccess = (listAvailableStockResponse200) & {
+  headers: Headers;
+};
+export type listAvailableStockResponseError = (listAvailableStockResponse400 | listAvailableStockResponse401 | listAvailableStockResponse403 | listAvailableStockResponse422 | listAvailableStockResponse500) & {
+  headers: Headers;
+};
+
+export type listAvailableStockResponse = (listAvailableStockResponseSuccess | listAvailableStockResponseError)
+
+export const getListAvailableStockUrl = (params: ListAvailableStockParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/stock/available?${stringifiedParams}` : `/api/stock/available`
+}
+
+/**
+ * @summary Batches of an item that can be taken now at a location, soonest expiry first (EC-23)
+ */
+export const listAvailableStock = async (params: ListAvailableStockParams, options?: Parameters<typeof apiFetch>[1]): Promise<listAvailableStockResponse> => {
+
+  return apiFetch<listAvailableStockResponse>(getListAvailableStockUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listStockBalancesResponse200 = {
+  data: Balance[]
+  status: 200
+}
+
+export type listStockBalancesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listStockBalancesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listStockBalancesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listStockBalancesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listStockBalancesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listStockBalancesResponseSuccess = (listStockBalancesResponse200) & {
+  headers: Headers;
+};
+export type listStockBalancesResponseError = (listStockBalancesResponse400 | listStockBalancesResponse401 | listStockBalancesResponse403 | listStockBalancesResponse422 | listStockBalancesResponse500) & {
+  headers: Headers;
+};
+
+export type listStockBalancesResponse = (listStockBalancesResponseSuccess | listStockBalancesResponseError)
+
+export const getListStockBalancesUrl = (params?: ListStockBalancesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/stock/balances?${stringifiedParams}` : `/api/stock/balances`
+}
+
+/**
+ * @summary Balances at the working branch by item, location and batch
+ */
+export const listStockBalances = async (params?: ListStockBalancesParams, options?: Parameters<typeof apiFetch>[1]): Promise<listStockBalancesResponse> => {
+
+  return apiFetch<listStockBalancesResponse>(getListStockBalancesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type emergencyIssueResponse200 = {
+  data: StockResult
+  status: 200
+}
+
+export type emergencyIssueResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type emergencyIssueResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type emergencyIssueResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type emergencyIssueResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type emergencyIssueResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type emergencyIssueResponseSuccess = (emergencyIssueResponse200) & {
+  headers: Headers;
+};
+export type emergencyIssueResponseError = (emergencyIssueResponse400 | emergencyIssueResponse401 | emergencyIssueResponse403 | emergencyIssueResponse422 | emergencyIssueResponse500) & {
+  headers: Headers;
+};
+
+export type emergencyIssueResponse = (emergencyIssueResponseSuccess | emergencyIssueResponseError)
+
+export const getEmergencyIssueUrl = () => {
+
+
+
+
+  return `/api/stock/emergency-issue`
+}
+
+/**
+ * @summary A ward's urgent need: issue what is in stock and flag the rest as pending (BED_MANAGE or STOCK_ADJUST)
+ */
+export const emergencyIssue = async (emergencyIssueBody: EmergencyIssue, options?: Parameters<typeof apiFetch>[1]): Promise<emergencyIssueResponse> => {
+
+  return apiFetch<emergencyIssueResponse>(getEmergencyIssueUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', emergencyIssueBody, options?.headers)
+  }
+);}
+
+
+
+export type issueStockResponse200 = {
+  data: StockResult
+  status: 200
+}
+
+export type issueStockResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type issueStockResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type issueStockResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type issueStockResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type issueStockResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type issueStockResponseSuccess = (issueStockResponse200) & {
+  headers: Headers;
+};
+export type issueStockResponseError = (issueStockResponse400 | issueStockResponse401 | issueStockResponse403 | issueStockResponse422 | issueStockResponse500) & {
+  headers: Headers;
+};
+
+export type issueStockResponse = (issueStockResponseSuccess | issueStockResponseError)
+
+export const getIssueStockUrl = () => {
+
+
+
+
+  return `/api/stock/issue`
+}
+
+/**
+ * @summary Take stock out of a location: one batch, or the soonest-expiring first (DISPENSE or STOCK_ADJUST)
+ */
+export const issueStock = async (issueStockBody: IssueStock, options?: Parameters<typeof apiFetch>[1]): Promise<issueStockResponse> => {
+
+  return apiFetch<issueStockResponse>(getIssueStockUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', issueStockBody, options?.headers)
+  }
+);}
+
+
+
+export type listStockMovementsResponse200 = {
+  data: Movement[]
+  status: 200
+}
+
+export type listStockMovementsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listStockMovementsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listStockMovementsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listStockMovementsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listStockMovementsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listStockMovementsResponseSuccess = (listStockMovementsResponse200) & {
+  headers: Headers;
+};
+export type listStockMovementsResponseError = (listStockMovementsResponse400 | listStockMovementsResponse401 | listStockMovementsResponse403 | listStockMovementsResponse422 | listStockMovementsResponse500) & {
+  headers: Headers;
+};
+
+export type listStockMovementsResponse = (listStockMovementsResponseSuccess | listStockMovementsResponseError)
+
+export const getListStockMovementsUrl = (params: ListStockMovementsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/stock/movements?${stringifiedParams}` : `/api/stock/movements`
+}
+
+/**
+ * @summary An item's movements at the working branch, newest first
+ */
+export const listStockMovements = async (params: ListStockMovementsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listStockMovementsResponse> => {
+
+  return apiFetch<listStockMovementsResponse>(getListStockMovementsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listPendingIssuesResponse200 = {
+  data: Pending[]
+  status: 200
+}
+
+export type listPendingIssuesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listPendingIssuesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listPendingIssuesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listPendingIssuesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listPendingIssuesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listPendingIssuesResponseSuccess = (listPendingIssuesResponse200) & {
+  headers: Headers;
+};
+export type listPendingIssuesResponseError = (listPendingIssuesResponse400 | listPendingIssuesResponse401 | listPendingIssuesResponse403 | listPendingIssuesResponse422 | listPendingIssuesResponse500) & {
+  headers: Headers;
+};
+
+export type listPendingIssuesResponse = (listPendingIssuesResponseSuccess | listPendingIssuesResponseError)
+
+export const getListPendingIssuesUrl = (params?: ListPendingIssuesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/stock/pending?${stringifiedParams}` : `/api/stock/pending`
+}
+
+/**
+ * @summary Emergency issues waiting for stock (EC-30)
+ */
+export const listPendingIssues = async (params?: ListPendingIssuesParams, options?: Parameters<typeof apiFetch>[1]): Promise<listPendingIssuesResponse> => {
+
+  return apiFetch<listPendingIssuesResponse>(getListPendingIssuesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type receiveStockResponse200 = {
+  data: StockResult
+  status: 200
+}
+
+export type receiveStockResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type receiveStockResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type receiveStockResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type receiveStockResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type receiveStockResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type receiveStockResponseSuccess = (receiveStockResponse200) & {
+  headers: Headers;
+};
+export type receiveStockResponseError = (receiveStockResponse400 | receiveStockResponse401 | receiveStockResponse403 | receiveStockResponse422 | receiveStockResponse500) & {
+  headers: Headers;
+};
+
+export type receiveStockResponse = (receiveStockResponseSuccess | receiveStockResponseError)
+
+export const getReceiveStockUrl = () => {
+
+
+
+
+  return `/api/stock/receive`
+}
+
+/**
+ * @summary Stock in without a purchase, e.g. opening stock (STOCK_ADJUST)
+ */
+export const receiveStock = async (receiveStockBody: ReceiveStock, options?: Parameters<typeof apiFetch>[1]): Promise<receiveStockResponse> => {
+
+  return apiFetch<receiveStockResponse>(getReceiveStockUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', receiveStockBody, options?.headers)
+  }
+);}
+
+
+
+export type transferStockResponse200 = {
+  data: StockResult
+  status: 200
+}
+
+export type transferStockResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type transferStockResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type transferStockResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type transferStockResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type transferStockResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type transferStockResponseSuccess = (transferStockResponse200) & {
+  headers: Headers;
+};
+export type transferStockResponseError = (transferStockResponse400 | transferStockResponse401 | transferStockResponse403 | transferStockResponse422 | transferStockResponse500) & {
+  headers: Headers;
+};
+
+export type transferStockResponse = (transferStockResponseSuccess | transferStockResponseError)
+
+export const getTransferStockUrl = () => {
+
+
+
+
+  return `/api/stock/transfer`
+}
+
+/**
+ * @summary Move a batch between two locations of the branch (STOCK_ADJUST)
+ */
+export const transferStock = async (transferStockBody: TransferStock, options?: Parameters<typeof apiFetch>[1]): Promise<transferStockResponse> => {
+
+  return apiFetch<transferStockResponse>(getTransferStockUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', transferStockBody, options?.headers)
   }
 );}
 

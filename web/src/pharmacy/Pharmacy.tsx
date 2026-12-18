@@ -2,29 +2,36 @@
 // each shows its base unit, packs and batches (expiry, MRP per pack, price of one unit) and a quantity calculator
 // (so many strips, boxes or loose units = base units = the fewest packs, priced from a batch). DRUG_MANAGE also makes
 // items for all medicines, adds other items and packs, and keeps the branch's stock locations; batches can also be
-// added with STOCK_ADJUST. Dispensing and stock come in DEV-036 and DEV-037.
+// added with STOCK_ADJUST. DEV-036 (handbook 9r): "Stock here" shows the balances at one location (packs + loose units,
+// soonest expiry first) and lets STOCK_ADJUST correct a count or move a batch, DISPENSE or STOCK_ADJUST take stock out;
+// opening stock is added per batch in the item; emergency issues waiting for stock are listed. Dispensing is DEV-037.
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import {
-  addStockBatch, addStockItem, addStockItemsFromMedicines, addStockLocation, addStockPack, convertStockQuantity, listStockLocations,
-  searchStockItems, updateStockLocation,
-  type Conversion, type FromMedicinesResult, type Location, type StockItem,
+  addStockBatch, addStockItem, addStockItemsFromMedicines, addStockLocation, addStockPack, adjustStock, convertStockQuantity, issueStock,
+  listPendingIssues, listStockBalances, listStockLocations, receiveStock, searchStockItems, transferStock, updateStockLocation,
+  type Balance, type Conversion, type FromMedicinesResult, type Location, type Pending, type StockItem, type StockResult,
 } from '../api/generated/amracare';
 import { fill } from '../appointments/appointments';
 import { t, type Key, type Lang } from '../i18n';
-import { BASE_UNITS, baseUnitText, conversionText, mrpOk, packsText, stockProblem, type BaseUnit } from './stock';
+import { BASE_UNITS, balanceText, baseUnitText, changeError, conversionText, mrpOk, packsText, stockProblem, type BaseUnit, type StockAction } from './stock';
 
 export function Pharmacy({ lang, permissions }: { lang: Lang; permissions: readonly string[] }) {
   const canManage = permissions.includes('DRUG_MANAGE');
-  const canBatch = canManage || permissions.includes('STOCK_ADJUST');
+  const canAdjust = permissions.includes('STOCK_ADJUST');
+  const canBatch = canManage || canAdjust;
+  const canIssue = canAdjust || permissions.includes('DISPENSE');
+  const [stamp, setStamp] = useState(0);
   return (
     <>
-      <Items lang={lang} canManage={canManage} canBatch={canBatch} />
+      <Items lang={lang} canManage={canManage} canBatch={canBatch} canReceive={canAdjust} onStock={() => setStamp((n) => n + 1)} />
+      <StockHere lang={lang} canAdjust={canAdjust} canIssue={canIssue} stamp={stamp} />
+      <PendingIssues lang={lang} stamp={stamp} />
       {canManage && <Locations lang={lang} />}
     </>
   );
 }
 
-function Items({ lang, canManage, canBatch }: { lang: Lang; canManage: boolean; canBatch: boolean }) {
+function Items({ lang, canManage, canBatch, canReceive, onStock }: { lang: Lang; canManage: boolean; canBatch: boolean; canReceive: boolean; onStock: () => void }) {
   const [q, setQ] = useState('');
   const [list, setList] = useState<StockItem[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -73,6 +80,7 @@ function Items({ lang, canManage, canBatch }: { lang: Lang; canManage: boolean; 
                   onClick={() => setOpen(open === it.id ? null : it.id)}>{t(open === it.id ? 'nClose' : 'nOpen', lang)}</button>
               </div>
               {open === it.id && <ItemDetail lang={lang} item={it} canManage={canManage} canBatch={canBatch} onChange={replace} />}
+              {open === it.id && canReceive && it.batches.some((b) => !b.expired) && <AddStock lang={lang} item={it} onDone={onStock} />}
             </li>
           ))}
         </ul>
@@ -255,6 +263,169 @@ function Locations({ lang }: { lang: Lang }) {
             {(['STORE', 'DISPENSARY', 'WARD'] as const).map((k) => <option key={k} value={k}>{t(`stLoc${k}` as Key, lang)}</option>)}</select></div>
         <button type="submit" className="btn">{t('stAddLocation', lang)}</button>
       </form>
+    </section>
+  );
+}
+
+/** Locations of the working branch that are switched on, once per screen. */
+function useLocations(): Location[] {
+  const [list, setList] = useState<Location[]>([]);
+  useEffect(() => { listStockLocations({}).then((r) => setList((r.data as Location[]).filter((l) => l.active))).catch(() => setList([])); }, []);
+  return list;
+}
+
+/** DEV-036 opening stock for one of the item's batches (STOCK_ADJUST). Purchases add stock through GRN (DEV-035). */
+function AddStock({ lang, item, onDone }: { lang: Lang; item: StockItem; onDone: () => void }) {
+  const locations = useLocations();
+  const batches = item.batches.filter((b) => !b.expired);
+  const [f, setF] = useState({ locationId: '', batchId: batches[0]?.id ?? '', qty: '', cost: '' });
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const id = useId();
+  const unit = item.baseUnit as BaseUnit;
+  const loc = f.locationId || locations[0]?.id || '';
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const n = Number(f.qty);
+    if (!loc || !Number.isInteger(n) || n < 1 || (f.cost.trim() && !/^\d{1,8}(\.\d{1,4})?$/.test(f.cost.trim()))) { setMsg({ ok: false, text: t('errRxInput', lang) }); return; }
+    try {
+      const r = (await receiveStock({ locationId: loc, batchId: f.batchId, qty: n, unitCost: f.cost.trim() || undefined, reason: t('stOpening', lang) })).data as StockResult;
+      const after = r.movements[r.movements.length - 1]?.balanceAfter ?? n;
+      setMsg({ ok: true, text: fill(t('stChanged', lang), { n: after, unit: baseUnitText(unit, lang) }) });
+      setF({ ...f, qty: '', cost: '' }); onDone();
+    } catch (x) { setMsg({ ok: false, text: stockProblem(x, lang) }); }
+  };
+  return (
+    <form className="stack lab-form" noValidate onSubmit={(e) => void submit(e)} aria-label={`${t('stAddStock', lang)}: ${item.name}`}>
+      <h3 className="plain">{t('stAddStock', lang)}</h3>
+      <div className="rx-grid">
+        <div className="field"><label htmlFor={`${id}-l`}>{t('stLocation', lang)}</label>
+          <select id={`${id}-l`} value={loc} onChange={(e) => setF({ ...f, locationId: e.target.value })}>
+            {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></div>
+        <div className="field"><label htmlFor={`${id}-b`}>{t('stBatch', lang)}</label>
+          <select id={`${id}-b`} value={f.batchId} onChange={(e) => setF({ ...f, batchId: e.target.value })}>
+            {batches.map((b) => <option key={b.id} value={b.id}>{b.batchNo} · {b.expiryMonth}</option>)}</select></div>
+        <div className="field"><label htmlFor={`${id}-q`}>{fill(t('stUnits', lang), { unit: baseUnitText(unit, lang) })}</label>
+          <input id={`${id}-q`} inputMode="numeric" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></div>
+        <div className="field"><label htmlFor={`${id}-c`}>{t('stUnitCost', lang)}</label>
+          <input id={`${id}-c`} inputMode="decimal" value={f.cost} onChange={(e) => setF({ ...f, cost: e.target.value })} /></div>
+      </div>
+      {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'success' : 'notice'}>{msg.text}</p>}
+      <div className="actions"><button type="submit" className="btn">{t('stAddStock', lang)}</button></div>
+    </form>
+  );
+}
+
+/** DEV-036 balances at one location; a row opens a change: take out, correct the count, or move. */
+function StockHere({ lang, canAdjust, canIssue, stamp }: { lang: Lang; canAdjust: boolean; canIssue: boolean; stamp: number }) {
+  const locations = useLocations();
+  const [locationId, setLocationId] = useState('');
+  const [list, setList] = useState<Balance[] | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const id = useId();
+  const loc = locationId || locations[0]?.id || '';
+  const load = useCallback(() => {
+    if (!loc) return;
+    listStockBalances({ locationId: loc }).then((r) => setList(r.data as Balance[])).catch(() => setList([]));
+  }, [loc]);
+  useEffect(load, [load, stamp]);
+  const actions: StockAction[] = [...(canIssue ? ['issue' as const] : []), ...(canAdjust ? ['adjust' as const, 'transfer' as const] : [])];
+  return (
+    <section className="panel stack" aria-labelledby={`${id}-h`}>
+      <h2 id={`${id}-h`}>{t('stStock', lang)}</h2>
+      <div className="field inline"><label htmlFor={`${id}-l`}>{t('stLocation', lang)}</label>
+        <select id={`${id}-l`} value={loc} onChange={(e) => { setLocationId(e.target.value); setOpen(null); setNote(null); }}>
+          {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></div>
+      {note && <p role="status" className="success">{note}</p>}
+      {list === null ? <p role="status" className="muted">{t('loading', lang)}</p> : list.length === 0 ? <p className="muted">{t('stNoStock', lang)}</p> : (
+        <ul className="results" aria-label={t('stStock', lang)}>
+          {list.map((b) => {
+            const key = `${b.batchId}`;
+            return (
+              <li key={key} className="stack">
+                <div className="row-between">
+                  <span><strong>{b.itemName}</strong> <span className="muted small">· {b.batchNo} · {b.expiryDate.slice(0, 7)}</span>
+                    {b.expired && <span className="flag critical">{t('stExpired', lang)}</span>}<br />
+                    <span className="stock-qty">{balanceText(b, lang)}</span> <span className="muted small">({b.qty} {baseUnitText(b.baseUnit, lang)})</span></span>
+                  {actions.length > 0 && !b.expired && (
+                    <button type="button" className="btn ghost" aria-expanded={open === key} aria-label={`${t('stChange', lang)}: ${b.itemName} ${b.batchNo}`}
+                      onClick={() => setOpen(open === key ? null : key)}>{t(open === key ? 'nClose' : 'stChange', lang)}</button>
+                  )}
+                </div>
+                {open === key && <StockChange lang={lang} balance={b} actions={actions} locations={locations}
+                  onDone={(text) => { setOpen(null); setNote(text); load(); }} />}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+const ACTION_WORD: Record<StockAction, Key> = { issue: 'stTakeOut', adjust: 'stCorrect', transfer: 'stMove' };
+
+function StockChange({ lang, balance, actions, locations, onDone }: {
+  lang: Lang; balance: Balance; actions: StockAction[]; locations: Location[]; onDone: (note: string) => void;
+}) {
+  const [a, setA] = useState<StockAction>(actions[0]);
+  const [qty, setQty] = useState('');
+  const [reason, setReason] = useState('');
+  const [to, setTo] = useState(locations.find((l) => l.id !== balance.locationId)?.id ?? '');
+  const [error, setError] = useState<string | null>(null);
+  const id = useId();
+  const unit = baseUnitText(balance.baseUnit, lang);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const bad = changeError(a, qty, reason, to, balance.locationId);
+    if (bad) { setError(t(bad, lang)); return; }
+    const n = Number(qty.trim()), why = reason.trim() || undefined;
+    try {
+      const r = (a === 'issue' ? await issueStock({ locationId: balance.locationId, itemId: balance.itemId, batchId: balance.batchId, qty: n, reason: why })
+        : a === 'adjust' ? await adjustStock({ locationId: balance.locationId, batchId: balance.batchId, delta: n, reason: why ?? '' })
+        : await transferStock({ fromLocationId: balance.locationId, toLocationId: to, batchId: balance.batchId, qty: n, reason: why })).data as StockResult;
+      const here = r.movements.find((m) => m.locationId === balance.locationId);
+      onDone(fill(t('stChanged', lang), { n: here?.balanceAfter ?? 0, unit }));
+    } catch (x) { setError(stockProblem(x, lang)); }
+  };
+  return (
+    <form className="stack lab-form" noValidate onSubmit={(e) => void submit(e)} aria-label={`${t('stChange', lang)}: ${balance.itemName} ${balance.batchNo}`}>
+      <fieldset className="choices"><legend className="sr-only">{t('stChange', lang)}</legend>
+        {actions.map((x) => <label key={x} className="choice"><input type="radio" name={`${id}-a`} checked={a === x} onChange={() => { setA(x); setError(null); }} /> {t(ACTION_WORD[x], lang)}</label>)}
+      </fieldset>
+      <div className="rx-grid">
+        <div className="field"><label htmlFor={`${id}-q`}>{fill(t('stUnits', lang), { unit })}</label>
+          <input id={`${id}-q`} inputMode={a === 'adjust' ? 'text' : 'numeric'} value={qty} onChange={(e) => setQty(e.target.value)}
+            aria-describedby={a === 'adjust' ? `${id}-hint` : undefined} /></div>
+        {a === 'transfer' && (
+          <div className="field"><label htmlFor={`${id}-to`}>{t('stMoveTo', lang)}</label>
+            <select id={`${id}-to`} value={to} onChange={(e) => setTo(e.target.value)}>
+              {locations.filter((l) => l.id !== balance.locationId).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></div>
+        )}
+        <div className="field"><label htmlFor={`${id}-r`}>{t('reason', lang)}</label>
+          <input id={`${id}-r`} value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /></div>
+      </div>
+      {a === 'adjust' && <p id={`${id}-hint`} className="muted small">{t('stDeltaHint', lang)}</p>}
+      {error && <p role="alert" className="notice">{error}</p>}
+      <div className="actions"><button type="submit" className="btn primary">{t('stDoChange', lang)}</button></div>
+    </form>
+  );
+}
+
+/** EC-30: emergency ward issues still waiting for stock at this branch. */
+function PendingIssues({ lang, stamp }: { lang: Lang; stamp: number }) {
+  const [list, setList] = useState<Pending[] | null>(null);
+  const id = useId();
+  useEffect(() => { listPendingIssues({}).then((r) => setList(r.data as Pending[])).catch(() => setList([])); }, [stamp]);
+  return (
+    <section className="panel stack" aria-labelledby={`${id}-h`}>
+      <h2 id={`${id}-h`}>{t('stPending', lang)}</h2>
+      <p className="muted small">{t('stPendingNote', lang)}</p>
+      {list === null ? null : list.length === 0 ? <p className="muted">{t('stNoPending', lang)}</p> : (
+        <ul className="note-versions" aria-labelledby={`${id}-h`}>
+          {list.map((p) => <li key={p.id}><span className="flag">{fill(t('stPendingLine', lang), { item: p.itemName, qty: p.qty, loc: p.locationName, reason: p.reason, who: p.flaggedName })}</span></li>)}
+        </ul>
+      )}
     </section>
   );
 }

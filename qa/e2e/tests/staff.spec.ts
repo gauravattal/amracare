@@ -72,4 +72,29 @@ test('a deep link survives the real login', async ({ page }) => {
   await calc.getByLabel('Quantity').fill('3');
   await calc.getByLabel('Of').selectOption({ label: 'Box (100)' });
   await expect(calc.getByRole('status')).toHaveText('= 300 capsule(s) = 3 Box');
+
+  // DEV-036: a batch, opening stock at the first location, the balance in packs, and taking some out
+  const batchNo = `QA${Date.now().toString(36).toUpperCase()}`;
+  const batch = page.getByRole('form', { name: 'Add batch: Amoxicillin 500 mg capsule' });
+  await batch.getByLabel('Batch number').fill(batchNo);
+  await batch.getByLabel('Expiry month').fill('2030-12');
+  await batch.getByLabel('MRP (₹)').fill('70');
+  await batch.getByRole('button', { name: 'Add batch' }).click();
+  const add = page.getByRole('form', { name: 'Add opening stock: Amoxicillin 500 mg capsule' });
+  await add.getByLabel('Batch').selectOption({ label: `${batchNo} · 2030-12` });
+  await add.getByLabel('Units (capsule(s))').fill('146');
+  await add.getByRole('button', { name: 'Add opening stock' }).click();
+  await expect(add.getByRole('status')).toHaveText('Saved. 146 capsule(s) now here.');
+  const here = page.getByRole('region', { name: 'Stock here' });
+  const row = here.getByRole('listitem').filter({ hasText: batchNo });
+  await expect(row).toContainText('1 Box + 4 Strip + 6 capsule(s)');
+  await here.getByRole('button', { name: `Change: Amoxicillin 500 mg capsule ${batchNo}` }).click();
+  const change = page.getByRole('form', { name: `Change: Amoxicillin 500 mg capsule ${batchNo}` });
+  await change.getByLabel('Units (capsule(s))').fill('147');
+  await change.getByRole('button', { name: 'Save the change' }).click();
+  await expect(change.getByRole('alert')).toContainText('Not enough stock');
+  await change.getByLabel('Units (capsule(s))').fill('46');
+  await change.getByRole('button', { name: 'Save the change' }).click();
+  await expect(here.getByRole('status')).toHaveText('Saved. 100 capsule(s) now here.');
+  await expect(row).toContainText('1 Box');
 });
