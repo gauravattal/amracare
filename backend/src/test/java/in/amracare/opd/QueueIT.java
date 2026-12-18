@@ -230,6 +230,7 @@ class QueueIT extends DatabaseIT {
         assertThat(messages(e1, "opd.queue_position")).isZero();
 
         // turn near: told once on reaching 2 ahead; tokens 1 to 3 were that close on arrival, so they are not told
+        clock.advance(Duration.ofMinutes(11));   // past the 10-minute limit after the position message (EC-65)
         ok(action("next", key, Map.of()));       // 7 called: 8, 1, 2, 3, 4 ...
         ok(action("next", key, Map.of()));       // 8 called: 1, 2, 3, 4 ...
         assertThat(messages(p.get(3), "opd.turn_near")).as("token 4: 3 ahead").isZero();
@@ -238,6 +239,43 @@ class QueueIT extends DatabaseIT {
         assertThat(messages(p.get(4), "opd.turn_near")).isZero();
         for (String x : List.of(p.get(0), p.get(1), p.get(2), e1, e2)) assertThat(messages(x, "opd.turn_near")).isZero();
         assertThat(audits("token.issued", key)).isEqualTo(8);
+    }
+
+    // ------------------------------------------------------------ EC-65 (DEV-028)
+
+    @Test void ec65_atMostOneQueueMessagePerTenMinutesAndNearIsLateNotLost() throws Exception {
+        String key = session("Dr. Throttle", "10:00", "13:00", true);
+        clock.setIst(MON.atTime(10, 0));
+        List<String> p = new ArrayList<>();
+        for (int i = 0; i < 6; i++) { p.add(patient("Throttle Walkin " + i)); token(key, p.get(i)); }
+        for (int i = 0; i < 2; i++) ok(post("/api/queue/tokens", Map.of("sessionKey", key, "patientId", patient("Throttle Emergency " + i), "emergency", true)));
+        for (String x : p) assertThat(messages(x, "opd.queue_position")).as("pushed back by two at 10:00").isEqualTo(1);
+
+        clock.setIst(MON.atTime(10, 3));                   // two more emergencies inside the window: nobody is told again
+        for (int i = 2; i < 4; i++) ok(post("/api/queue/tokens", Map.of("sessionKey", key, "patientId", patient("Throttle Emergency " + i), "emergency", true)));
+        for (String x : p) assertThat(messages(x, "opd.queue_position")).isEqualTo(1);
+
+        clock.setIst(MON.atTime(10, 5));                   // the line moves: token 4 reaches 1 ahead, but its near message waits
+        for (int i = 0; i < 6; i++) ok(action("next", key, Map.of()));
+        assertThat(waiting(queue(key))).containsExactly(3, 4, 5, 6);
+        assertThat(messages(p.get(3), "opd.turn_near")).as("held back inside the window").isZero();
+
+        clock.setIst(MON.atTime(10, 11));                  // the next change after the window sends it
+        ok(action("next", key, Map.of()));
+        assertThat(messages(p.get(3), "opd.turn_near")).isEqualTo(1);
+        assertThat(messages(p.get(4), "opd.turn_near")).isEqualTo(1);
+        ok(action("next", key, Map.of()));
+        assertThat(messages(p.get(3), "opd.turn_near")).as("still only once").isEqualTo(1);
+
+        // every phone: the queue messages (position and near) are at least 10 minutes apart
+        for (String x : p) {
+            List<Instant> times = asApp().sql("""
+                    SELECT created_at FROM notification_message WHERE patient_id = ?::uuid AND throttle_group = 'opd-queue'
+                       AND status <> 'skipped_throttled' ORDER BY created_at""").param(x)
+                .query((rs, n) -> rs.getTimestamp(1).toInstant()).list();
+            for (int i = 1; i < times.size(); i++)
+                assertThat(Duration.between(times.get(i - 1), times.get(i))).isGreaterThanOrEqualTo(Duration.ofMinutes(10));
+        }
     }
 
     // ------------------------------------------------------------ EC-13

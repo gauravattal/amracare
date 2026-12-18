@@ -1,6 +1,7 @@
 // DEV-027 on the real stack: an admin adds a one-off session for a new doctor covering the current time; the doctor's
 // login gives two demo patients tokens, calls the first, and the screen follows live (server-sent events through
 // Traefik) when another desk calls the next one over the API; a missed turn is put back and a call undone.
+// DEV-028: the admin also makes a waiting-room display link; a fresh browser with no sign-in shows the numbers.
 import { expect, test } from '@playwright/test';
 import { seed, signIn, staffToken, WEB } from './env';
 
@@ -35,6 +36,11 @@ test('the doctor runs a queue that updates live; another desk calling next shows
     data: { doctorId: (await doc.json()).id, facilityId: branch, date: from.date, start: from.time, end: to.time, slotMinutes: 10,
       room: 'OPD 9', reason: 'e2e queue test' } });
   expect(extra.status(), await extra.text()).toBe(201);
+  // DEV-028: a waiting-room display link for this branch
+  const display = await page.request.post(`${WEB}/api/displays`, { headers: { ...h, 'Idempotency-Key': `e2e-d-${Date.now()}` },
+    data: { name: 'E2E hall TV', language: 'en', announce: false } });
+  expect(display.status(), await display.text()).toBe(201);
+  const displayCode = (await display.json()).code as string;
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'Staff sign in' })).toBeVisible();
 
@@ -56,6 +62,16 @@ test('the doctor runs a queue that updates live; another desk calling next shows
   await expect(waiting.locator(':scope > li')).toHaveCount(2);
   await page.getByRole('button', { name: 'Call next' }).click();
   await expect(now).toContainText(p1.fullName);
+
+  // DEV-028: the TV in the waiting room, with no sign-in, shows the numbers and never the names
+  const tvContext = await page.context().browser()!.newContext();
+  const tv = await tvContext.newPage();
+  await tv.goto(`${WEB}/display/${displayCode}`);
+  const card = tv.getByRole('listitem').filter({ hasText: doctorName });
+  await expect(card.locator('.board-number')).toHaveText('1');
+  await expect(card).toContainText('2');
+  await expect(tv.locator('body')).not.toContainText(p1.fullName);
+  await tvContext.close();
 
   // another desk calls the next patient through the API: the screen follows without a reload
   const doctor = await staffToken(page);

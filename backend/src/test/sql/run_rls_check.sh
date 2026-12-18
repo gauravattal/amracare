@@ -7,6 +7,7 @@
 #   DEV-023 a child's record is read only through a consented guardian link, never by the phone it carries
 #   DEV-025 doctors, timetable and exceptions are tenant-isolated and never deleted
 #   DEV-026 appointments and the waitlist likewise ("delete" at the desk is a cancel)
+#   DEV-028 a waiting-room display link reads only its own display row
 #   DEV-027 the token queue is tenant-isolated, never deletes, and never repeats a number in a session
 #   DEV-026A the app inbox opens only to its own verified phone (read, mark read); the message setting is tenant-isolated
 # Needs PGHOST/PGPORT and a superuser in PGUSER; the roles from infra/db-init.sql use password "amracare".
@@ -85,3 +86,13 @@ app -c "BEGIN; $A; DELETE FROM queue_token; COMMIT;" 2>/dev/null && fail "the ap
 app -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; UPDATE queue_session SET next_number = 5; COMMIT;" >/dev/null 2>&1
 [ "$(own -At -c "BEGIN; $A; SELECT next_number FROM queue_session; COMMIT;" | grep -E '^[0-9]+$')" = "1" ] || fail "hospital B changed hospital A's token counter"
 echo "ok  queue_session and queue_token tenant-isolated, numbers unique per session, no DELETE (DEV-027)"
+
+# DEV-028 waiting-room displays: tenant-isolated; before the hospital is known, only the row matching the link's hash
+H=$(printf 'a%.0s' $(seq 1 64))
+app -q -c "BEGIN; $A; INSERT INTO queue_display (id, tenant_id, facility_id, name, language, code_hash, created_by) VALUES (gen_random_uuid(), '00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000fa', 'Hall TV', 'en', '$H', 'check'); COMMIT;" >/dev/null
+q() { app -At -c "BEGIN; $1; SELECT count(*) FROM queue_display; COMMIT;" | grep -E '^[0-9]+$'; }
+got="$(q "$A") $(q "SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'") $(q "SET LOCAL app.display_code='$H'") $(q "SET LOCAL app.display_code='$(printf 'b%.0s' $(seq 1 64))'") $(q "SELECT 'no setting'")"
+[ "$got" = "1 0 1 0 0" ] || fail "queue_display isolation: $got (want 1 0 1 0 0)"
+app -c "BEGIN; SET LOCAL app.display_code='$H'; UPDATE queue_display SET name='x'; COMMIT;" 2>/dev/null && fail "the display link could rename the display"
+app -c "BEGIN; $A; DELETE FROM queue_display; COMMIT;" 2>/dev/null && fail "the app role could delete a display"
+echo "ok  queue_display tenant-isolated; a link reads only its own row; no rename, no DELETE (DEV-028)"

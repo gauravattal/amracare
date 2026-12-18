@@ -65,6 +65,45 @@ export interface Appointment {
   version: number;
 }
 
+export type BoardLanguage = typeof BoardLanguage[keyof typeof BoardLanguage];
+
+
+export const BoardLanguage = {
+  en: 'en',
+  mr: 'mr',
+  hi: 'hi',
+} as const;
+
+export interface BoardLine {
+  /** When it was called; changes on every call, also a repeated one */
+  calledAt?: string;
+  closed: boolean;
+  doctorName: string;
+  end: string;
+  lateMinutes?: number;
+  /** The doctor is away and patients were moved to this doctor */
+  movedToDoctor?: string;
+  /** The next tokens in order (at most 6) */
+  next: number[];
+  /** The token with the doctor */
+  nowServing?: number;
+  room?: string;
+  sessionKey: string;
+  specialty: string;
+  start: string;
+  waitingCount: number;
+}
+
+export interface Board {
+  announce: boolean;
+  branch: string;
+  hospital: string;
+  language: BoardLanguage;
+  lines: BoardLine[];
+  /** India's time on the server */
+  now: string;
+}
+
 export interface Branch {
   id: string;
   name: string;
@@ -99,6 +138,35 @@ export const ConsentRecordMethod = {
 export interface ConsentRecord {
   identityChecked: boolean;
   method: ConsentRecordMethod;
+}
+
+export type DisplayLanguage = typeof DisplayLanguage[keyof typeof DisplayLanguage];
+
+
+export const DisplayLanguage = {
+  en: 'en',
+  mr: 'mr',
+  hi: 'hi',
+} as const;
+
+export interface Display {
+  announce: boolean;
+  createdAt: string;
+  createdBy: string;
+  facilityId: string;
+  facilityName: string;
+  id: string;
+  language: DisplayLanguage;
+  /** When the display last loaded its board */
+  lastSeenAt?: string;
+  name: string;
+  revokedAt?: string;
+}
+
+export interface DisplayCreated {
+  /** The secret for the link /display/<code>. Shown only now; only its hash is kept */
+  code: string;
+  display: Display;
 }
 
 export interface Doctor {
@@ -450,6 +518,25 @@ export interface NewAppointment {
   source?: NewAppointmentSource;
   /** Send the patient a message (app first, then the hospital's choice). Default: false for DESK, true otherwise */
   tellPatient?: boolean;
+}
+
+export type NewDisplayLanguage = typeof NewDisplayLanguage[keyof typeof NewDisplayLanguage];
+
+
+export const NewDisplayLanguage = {
+  en: 'en',
+  mr: 'mr',
+  hi: 'hi',
+} as const;
+
+export interface NewDisplay {
+  announce?: boolean;
+  language: NewDisplayLanguage;
+  /**
+     * @minLength 0
+     * @maxLength 80
+     */
+  name: string;
 }
 
 export interface NewDoctor {
@@ -1392,6 +1479,256 @@ export const getCheckInAppointmentUrl = (id: string,) => {
 export const checkInAppointment = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<checkInAppointmentResponse> => {
 
   return apiFetch<checkInAppointmentResponse>(getCheckInAppointmentUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type getDisplayBoardResponse200 = {
+  data: Board
+  status: 200
+}
+
+export type getDisplayBoardResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getDisplayBoardResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getDisplayBoardResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getDisplayBoardResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getDisplayBoardResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getDisplayBoardResponseSuccess = (getDisplayBoardResponse200) & {
+  headers: Headers;
+};
+export type getDisplayBoardResponseError = (getDisplayBoardResponse400 | getDisplayBoardResponse401 | getDisplayBoardResponse403 | getDisplayBoardResponse422 | getDisplayBoardResponse500) & {
+  headers: Headers;
+};
+
+export type getDisplayBoardResponse = (getDisplayBoardResponseSuccess | getDisplayBoardResponseError)
+
+export const getGetDisplayBoardUrl = (code: string,) => {
+
+
+
+
+  return `/api/display/${code}`
+}
+
+/**
+ * @summary The board a waiting-room display shows: token numbers only
+ */
+export const getDisplayBoard = async (code: string, options?: Parameters<typeof apiFetch>[1]): Promise<getDisplayBoardResponse> => {
+
+  return apiFetch<getDisplayBoardResponse>(getGetDisplayBoardUrl(code),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listDisplaysResponse200 = {
+  data: Display[]
+  status: 200
+}
+
+export type listDisplaysResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listDisplaysResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listDisplaysResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listDisplaysResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listDisplaysResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listDisplaysResponseSuccess = (listDisplaysResponse200) & {
+  headers: Headers;
+};
+export type listDisplaysResponseError = (listDisplaysResponse400 | listDisplaysResponse401 | listDisplaysResponse403 | listDisplaysResponse422 | listDisplaysResponse500) & {
+  headers: Headers;
+};
+
+export type listDisplaysResponse = (listDisplaysResponseSuccess | listDisplaysResponseError)
+
+export const getListDisplaysUrl = () => {
+
+
+
+
+  return `/api/displays`
+}
+
+/**
+ * @summary Waiting-room displays of the branches the user manages
+ */
+export const listDisplays = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listDisplaysResponse> => {
+
+  return apiFetch<listDisplaysResponse>(getListDisplaysUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createDisplayResponse201 = {
+  data: DisplayCreated
+  status: 201
+}
+
+export type createDisplayResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type createDisplayResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type createDisplayResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type createDisplayResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type createDisplayResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type createDisplayResponseSuccess = (createDisplayResponse201) & {
+  headers: Headers;
+};
+export type createDisplayResponseError = (createDisplayResponse400 | createDisplayResponse401 | createDisplayResponse403 | createDisplayResponse422 | createDisplayResponse500) & {
+  headers: Headers;
+};
+
+export type createDisplayResponse = (createDisplayResponseSuccess | createDisplayResponseError)
+
+export const getCreateDisplayUrl = () => {
+
+
+
+
+  return `/api/displays`
+}
+
+/**
+ * @summary A new display for the working branch; the answer holds its secret link code once
+ */
+export const createDisplay = async (newDisplay: NewDisplay, options?: Parameters<typeof apiFetch>[1]): Promise<createDisplayResponse> => {
+
+  return apiFetch<createDisplayResponse>(getCreateDisplayUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newDisplay, options?.headers)
+  }
+);}
+
+
+
+export type revokeDisplayResponse200 = {
+  data: Display
+  status: 200
+}
+
+export type revokeDisplayResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type revokeDisplayResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type revokeDisplayResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type revokeDisplayResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type revokeDisplayResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type revokeDisplayResponseSuccess = (revokeDisplayResponse200) & {
+  headers: Headers;
+};
+export type revokeDisplayResponseError = (revokeDisplayResponse400 | revokeDisplayResponse401 | revokeDisplayResponse403 | revokeDisplayResponse422 | revokeDisplayResponse500) & {
+  headers: Headers;
+};
+
+export type revokeDisplayResponse = (revokeDisplayResponseSuccess | revokeDisplayResponseError)
+
+export const getRevokeDisplayUrl = (id: string,) => {
+
+
+
+
+  return `/api/displays/${id}/revoke`
+}
+
+/**
+ * @summary Stop a display's link at once
+ */
+export const revokeDisplay = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<revokeDisplayResponse> => {
+
+  return apiFetch<revokeDisplayResponse>(getRevokeDisplayUrl(id),
   {
     ...options,
     method: 'POST'

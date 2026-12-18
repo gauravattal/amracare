@@ -12,6 +12,9 @@
     "keycloak" : [ ]
   } ],
   "tags" : [ {
+    "description" : "Waiting-room displays: token numbers on a TV",
+    "name" : "displays"
+  }, {
     "description" : "Booking, check-in, cancelling (deleting) appointments, and the waitlist",
     "name" : "appointments"
   }, {
@@ -274,6 +277,310 @@
         },
         "summary" : "The patient has arrived (EC-14: on time keeps the slot's place)",
         "tags" : [ "appointments" ]
+      }
+    },
+    "/api/display/{code}" : {
+      "get" : {
+        "operationId" : "getDisplayBoard",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Board"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The board a waiting-room display shows: token numbers only",
+        "tags" : [ "displays" ]
+      }
+    },
+    "/api/displays" : {
+      "get" : {
+        "operationId" : "listDisplays",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Display"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Waiting-room displays of the branches the user manages",
+        "tags" : [ "displays" ]
+      },
+      "post" : {
+        "operationId" : "createDisplay",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewDisplay"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DisplayCreated"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "A new display for the working branch; the answer holds its secret link code once",
+        "tags" : [ "displays" ]
+      }
+    },
+    "/api/displays/{id}/revoke" : {
+      "post" : {
+        "operationId" : "revokeDisplay",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Display"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Stop a display's link at once",
+        "tags" : [ "displays" ]
       }
     },
     "/api/doctors" : {
@@ -4199,6 +4506,95 @@
         },
         "required" : [ "bookedAt", "doctorId", "doctorName", "facilityId", "id", "patientId", "patientName", "patientNumber", "sessionDate", "sessionKey", "slotMinutes", "slotStart", "source", "status", "version" ]
       },
+      "Board" : {
+        "type" : "object",
+        "properties" : {
+          "announce" : {
+            "type" : "boolean"
+          },
+          "branch" : {
+            "type" : "string"
+          },
+          "hospital" : {
+            "type" : "string"
+          },
+          "language" : {
+            "type" : "string",
+            "enum" : [ "en", "mr", "hi" ]
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BoardLine"
+            }
+          },
+          "now" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "India's time on the server"
+          }
+        },
+        "required" : [ "announce", "branch", "hospital", "language", "lines", "now" ]
+      },
+      "BoardLine" : {
+        "type" : "object",
+        "properties" : {
+          "calledAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "When it was called; changes on every call, also a repeated one"
+          },
+          "closed" : {
+            "type" : "boolean"
+          },
+          "doctorName" : {
+            "type" : "string"
+          },
+          "end" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lateMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "movedToDoctor" : {
+            "type" : "string",
+            "description" : "The doctor is away and patients were moved to this doctor"
+          },
+          "next" : {
+            "type" : "array",
+            "description" : "The next tokens in order (at most 6)",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "nowServing" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "The token with the doctor"
+          },
+          "room" : {
+            "type" : "string"
+          },
+          "sessionKey" : {
+            "type" : "string"
+          },
+          "specialty" : {
+            "type" : "string"
+          },
+          "start" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "waitingCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "closed", "doctorName", "end", "next", "sessionKey", "specialty", "start", "waitingCount" ]
+      },
       "Branch" : {
         "type" : "object",
         "properties" : {
@@ -4250,6 +4646,62 @@
           }
         },
         "required" : [ "identityChecked", "method" ]
+      },
+      "Display" : {
+        "type" : "object",
+        "properties" : {
+          "announce" : {
+            "type" : "boolean"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "facilityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "facilityName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "language" : {
+            "type" : "string",
+            "enum" : [ "en", "mr", "hi" ]
+          },
+          "lastSeenAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "When the display last loaded its board"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "revokedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "announce", "createdAt", "createdBy", "facilityId", "facilityName", "id", "language", "name" ]
+      },
+      "DisplayCreated" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "description" : "The secret for the link /display/<code>. Shown only now; only its hash is kept"
+          },
+          "display" : {
+            "$ref" : "#/components/schemas/Display"
+          }
+        },
+        "required" : [ "code", "display" ]
       },
       "Doctor" : {
         "type" : "object",
@@ -4635,6 +5087,24 @@
           }
         },
         "required" : [ "patientId", "sessionKey", "slotStart" ]
+      },
+      "NewDisplay" : {
+        "type" : "object",
+        "properties" : {
+          "announce" : {
+            "type" : "boolean"
+          },
+          "language" : {
+            "type" : "string",
+            "enum" : [ "en", "mr", "hi" ]
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 80,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "language", "name" ]
       },
       "NewDoctor" : {
         "type" : "object",

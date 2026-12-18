@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { getNotificationSettings, setNotificationSettings, SettingFallback, type Setting } from '../api/generated/amracare';
 import { ApiProblem } from '../api/client';
 import { t, type Key, type Lang } from '../i18n';
+import { Displays } from './Displays';
 
 const CHOICES: readonly { value: SettingFallback; label: Key; hint: Key }[] = [
   { value: 'NONE', label: 'fallbackNone', hint: 'fallbackNoneHint' },
@@ -11,7 +12,7 @@ const CHOICES: readonly { value: SettingFallback; label: Key; hint: Key }[] = [
   { value: 'WHATSAPP_SMS', label: 'fallbackWhatsApp', hint: 'fallbackWhatsAppHint' },
 ];
 
-export function Settings({ lang }: { lang: Lang }) {
+export function Settings({ lang, branchName }: { lang: Lang; branchName: string }) {
   const [saved, setSaved] = useState<Setting | null>(null);
   const [choice, setChoice] = useState<SettingFallback>('NONE');
   const [busy, setBusy] = useState(false);
@@ -41,6 +42,7 @@ export function Settings({ lang }: { lang: Lang }) {
   }
 
   return (
+    <>
     <section aria-labelledby="msg-settings-h">
       <h2 id="msg-settings-h">{t('patientMessages', lang)}</h2>
       <p className="muted">{t('patientMessagesLead', lang)}</p>
@@ -64,6 +66,8 @@ export function Settings({ lang }: { lang: Lang }) {
         </form>
       )}
     </section>
+    <Displays lang={lang} branchName={branchName} />
+    </>
   );
 }
 

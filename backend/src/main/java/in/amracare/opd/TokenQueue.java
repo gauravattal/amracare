@@ -37,6 +37,8 @@ import java.util.*;
  *       front after other emergencies (EC-12).</li>
  *   <li>EC-12: after any change, a waiting patient pushed back by 2 or more places since they were last told is told
  *       again; anyone reaching {@code turn-near-ahead} gets "your turn is near" once.</li>
+ *   <li>EC-65 (DEV-028): these two share one limit, one per phone per 10 minutes; a held-back message is weighed again
+ *       at the next queue change after the window, so "your turn is near" is late at worst, never lost.</li>
  *   <li>EC-13: a called patient who is not there is put back after the next {@code recall-after} tokens; missed again,
  *       SKIPPED; still skipped when the session ends, NO_SHOW.</li>
  *   <li>EC-11: the doctor running late tells waiting and booked patients once per notice; moving the session to another
@@ -386,6 +388,35 @@ public class TokenQueue {
             counts.waitlisted(), told.size());
     }
 
+    // ================================================================ DEV-028 waiting-room display
+
+    /**
+     * One line of a waiting-room board: numbers only. Reads without creating the queue row; null for a session whose
+     * queue was never used and that has ended.
+     */
+    DisplayDtos.BoardLine boardLine(UUID tenantId, ScheduleDtos.Session s, LocalDateTime now) {
+        TenantScope.apply(jdbc, tenantId);
+        var st = jdbc.sql("SELECT late_minutes, moved_to FROM queue_session WHERE session_key = ?").param(s.key())
+            .query((rs, n) -> new Object[]{rs.getObject("late_minutes"), rs.getString("moved_to")}).optional().orElse(null);
+        if (st == null && !now.isBefore(s.end())) return null;
+        record Num(int number, String status, Instant calledAt) {}
+        List<Num> live = jdbc.sql("""
+                SELECT number, status, called_at FROM queue_token WHERE session_key = ? AND status IN ('CALLED','WAITING')
+                 ORDER BY sort_key, number""").param(s.key())
+            .query((rs, n) -> new Num(rs.getInt(1), rs.getString(2), rs.getTimestamp(3) == null ? null : rs.getTimestamp(3).toInstant()))
+            .list();
+        Num called = live.stream().filter(x -> x.status().equals("CALLED")).findFirst().orElse(null);
+        List<Integer> waiting = live.stream().filter(x -> x.status().equals("WAITING")).map(Num::number).toList();
+        if (called == null && waiting.isEmpty() && !now.isBefore(s.end())) return null;
+        String movedTo = st == null ? null : (String) st[1];
+        String movedDoctor = movedTo == null ? null : schedules.sessionByKey(tenantId, movedTo).map(ScheduleDtos.Session::doctorName).orElse(null);
+        TenantScope.apply(jdbc, tenantId);
+        return new DisplayDtos.BoardLine(s.key(), s.doctorName(), s.specialty(), s.room(), s.start(), s.end(),
+            called == null ? null : called.number(), called == null ? null : called.calledAt(),
+            waiting.subList(0, Math.min(6, waiting.size())), waiting.size(), st == null ? null : (Integer) st[0], movedDoctor,
+            movedTo != null || !now.isBefore(s.end()));
+    }
+
     // ================================================================ internals
 
     private ScheduleDtos.Session session(CurrentUser user, String key) {
@@ -508,16 +539,18 @@ public class TokenQueue {
                 continue;
             }
             if (ahead - t.notifiedAhead() >= 2) {                                     // EC-12: pushed back by 2 or more
-                tell(tenantId, t, "opd.queue_position", Map.of("token", String.valueOf(t.number()), "ahead", String.valueOf(ahead)),
-                    "position:" + t.id() + ":" + ahead + ":" + t.version());
-                jdbc.sql("UPDATE queue_token SET notified_ahead = ? WHERE id = ?").params(ahead, t.id()).update();
+                // EC-65: held back inside the 10-minute window; notified_ahead stays, so it is weighed again later
+                if (tell(tenantId, t, "opd.queue_position", Map.of("token", String.valueOf(t.number()), "ahead", String.valueOf(ahead)),
+                        "position:" + t.id() + ":" + ahead + ":" + t.version()))
+                    jdbc.sql("UPDATE queue_token SET notified_ahead = ? WHERE id = ?").params(ahead, t.id()).update();
             } else if (ahead < t.notifiedAhead()) {
                 jdbc.sql("UPDATE queue_token SET notified_ahead = ? WHERE id = ?").params(ahead, t.id()).update();
             }
             if (!t.nearNotified() && ahead <= props.turnNearAhead()) {
-                tell(tenantId, t, "opd.turn_near", Map.of("token", String.valueOf(t.number()), "ahead", String.valueOf(ahead),
-                    "room", s.room() == null || s.room().isBlank() ? s.doctorName() : s.room()), "near:" + t.id() + ":" + t.version());
-                jdbc.sql("UPDATE queue_token SET near_notified = true WHERE id = ?").param(t.id()).update();
+                // EC-65: inside the window it waits for the next queue change after the window (never lost)
+                if (tell(tenantId, t, "opd.turn_near", Map.of("token", String.valueOf(t.number()), "ahead", String.valueOf(ahead),
+                        "room", s.room() == null || s.room().isBlank() ? s.doctorName() : s.room()), "near:" + t.id() + ":" + t.version()))
+                    jdbc.sql("UPDATE queue_token SET near_notified = true WHERE id = ?").param(t.id()).update();
             }
         }
         int v = bump(tenantId, s.key());
@@ -530,10 +563,14 @@ public class TokenQueue {
             .param(key).query(Integer.class).single();
     }
 
-    private void tell(UUID tenantId, Row t, String template, Map<String, String> params, String dedup) {
+    /** Sends a queue message; false when EC-65 holds it back (a queue message went to this phone in the last 10 minutes). */
+    private boolean tell(UUID tenantId, Row t, String template, Map<String, String> params, String dedup) {
         var p = patients.contact(tenantId, t.patientId()).orElse(null);
-        if (p != null && p.phone() != null) send(tenantId, p, template, params, dedup);
         TenantScope.apply(jdbc, tenantId);
+        if (p == null || p.phone() == null) return true;                     // nobody to tell: nothing to wait for
+        if (notifications.throttledNow(tenantId, p.phone(), template)) { TenantScope.apply(jdbc, tenantId); return false; }
+        send(tenantId, p, template, params, dedup);
+        return true;
     }
 
     private void send(UUID tenantId, PatientRegistry.Contact p, String template, Map<String, String> extra, String dedup) {

@@ -274,7 +274,15 @@ public class Schedules {
         if (days < 1 || days > MAX_DAYS) throw new UserError("days-out-of-range", "Ask for 1 to " + MAX_DAYS + " days.");
         Set<UUID> branches = facility != null ? Set.of(facility) : Set.copyOf(user.facilityIds());
         for (UUID b : branches) Access.require(user, Permission.SCHEDULE_READ, b);
-        TenantScope.apply(jdbc, user.tenantId());
+        return sessionsInScope(user.tenantId(), branches, doctorId, from, days);
+    }
+
+    /**
+     * The sessions of these branches, without a signed-in user (DEV-028 waiting-room display; the caller has already
+     * decided what may be seen). Applies the hospital's TenantScope.
+     */
+    List<ScheduleDtos.Session> sessionsInScope(UUID tenantId, Set<UUID> branches, UUID doctorId, LocalDate from, int days) {
+        TenantScope.apply(jdbc, tenantId);
         LocalDate to = from.plusDays(days - 1);
         List<SessionCalendar.Rule> rules = jdbc.sql("""
             SELECT * FROM schedule_rule WHERE (CAST(:doctor AS uuid) IS NULL OR doctor_id = :doctor)

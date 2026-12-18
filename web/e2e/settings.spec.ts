@@ -41,3 +41,45 @@ test('reception has no Settings', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Messages to patients' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Settings' })).toHaveCount(0);
 });
+
+test('an admin creates a waiting-room display link, copies it once, and stops it', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await fakeKeycloak(page, ADMIN);
+  await page.route('**/api/settings/notifications', (route) => route.fulfill({ json: { fallback: 'NONE' } }));
+  const displays: Record<string, unknown>[] = [];
+  const posts: unknown[] = [];
+  await page.route(/\/api\/displays(\/|$)/, async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (req.method() === 'GET') return route.fulfill({ json: displays });
+    if (path === '/api/displays') {
+      posts.push(req.postDataJSON());
+      const d = { id: 'd-1', facilityId: 'f-1', facilityName: 'Main hospital', name: req.postDataJSON().name, language: req.postDataJSON().language,
+        announce: req.postDataJSON().announce, createdAt: '2027-01-04T04:00:00Z', createdBy: 'ajay' };
+      displays.push(d);
+      return route.fulfill({ status: 201, json: { display: d, code: 'C'.repeat(43) } });
+    }
+    displays[0] = { ...displays[0], revokedAt: '2027-01-04T05:00:00Z' };
+    return route.fulfill({ json: displays[0] });
+  });
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  const form = page.getByRole('form', { name: 'Create display link' });
+  await form.getByRole('button', { name: 'Create display link' }).click();
+  await expect(form.getByRole('alert')).toHaveText('Give the display a name.');
+  await form.getByLabel(/^Name/).fill('Ground floor TV');
+  await form.getByLabel('Language on the TV').selectOption('mr');
+  await form.getByRole('button', { name: 'Create display link' }).click();
+  expect(posts).toEqual([{ name: 'Ground floor TV', language: 'mr', announce: true }]);
+  const link = page.getByRole('region', { name: 'Ground floor TV' });
+  await expect(link.getByLabel('Display link')).toHaveValue(new RegExp(`/display/${'C'.repeat(43)}$`));
+  await expect(link).toContainText('shown only once');
+  await link.getByRole('button', { name: 'Copy link' }).click();
+  await expect(link.getByRole('status')).toHaveText('Copied.');
+  await expectAccessible(page, 'display link');
+  const list = page.getByRole('list', { name: 'Waiting-room displays' });
+  await expect(list).toContainText('Not opened yet');
+  await list.getByRole('button', { name: 'Stop this link Ground floor TV' }).click();
+  await list.getByRole('button', { name: 'Yes, stop it Ground floor TV' }).click();
+  await expect(list).toContainText('Stopped');
+});

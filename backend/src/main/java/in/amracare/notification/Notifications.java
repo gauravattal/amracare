@@ -13,6 +13,11 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Optional;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import org.springframework.beans.factory.ObjectProvider;
 import java.util.UUID;
 
 /**
@@ -32,9 +37,25 @@ public class Notifications {
     private final JdbcClient jdbc;
     private final TemplateCatalog templates;
     private final ApplicationEventPublisher events;
+    private final ObjectProvider<Clock> clock;   // the application clock (tests move it); EC-65 windows use it
 
-    Notifications(JdbcClient jdbc, TemplateCatalog templates, ApplicationEventPublisher events) {
-        this.jdbc = jdbc; this.templates = templates; this.events = events;
+    Notifications(JdbcClient jdbc, TemplateCatalog templates, ApplicationEventPublisher events, ObjectProvider<Clock> clock) {
+        this.jdbc = jdbc; this.templates = templates; this.events = events; this.clock = clock;
+    }
+
+    private Instant now() { return clock.getIfAvailable(Clock::systemUTC).instant(); }
+
+    /**
+     * EC-65, DEV-028: would a message of this template to this phone be throttled now? Lets a caller hold back a
+     * message it can send later (the queue's "your turn is near") instead of losing it.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean throttledNow(UUID tenantId, String phone, String templateCode) {
+        Template t = templates.find(templateCode).orElseThrow();
+        IndianMobile p = IndianMobile.parse(phone).orElse(null);
+        if (p == null) return false;
+        TenantScope.apply(jdbc, tenantId);
+        return isThrottled(tenantId, t, p);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -52,15 +73,15 @@ public class Notifications {
             if (existing.isPresent()) return existing.get();
         }
 
-        String status = isThrottled(r, t, phone) ? "skipped_throttled" : "queued";
+        String status = isThrottled(r.tenantId(), t, phone) ? "skipped_throttled" : "queued";
         UUID id = Ids.newId();
         int inserted = jdbc.sql("""
                 INSERT INTO notification_message
-                  (id, tenant_id, patient_id, phone, template_code, language, category, params, dedup_key, throttle_group, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)
+                  (id, tenant_id, patient_id, phone, template_code, language, category, params, dedup_key, throttle_group, status, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?)
                 ON CONFLICT (tenant_id, dedup_key) DO NOTHING""")
             .params(id, r.tenantId(), r.patientId(), phone.e164(), t.code(), r.lang().code(), t.category().code(),
-                    JSON.writeValueAsString(r.params()), r.dedupKey(), t.throttleGroup(), status)
+                    JSON.writeValueAsString(r.params()), r.dedupKey(), t.throttleGroup(), status, Timestamp.from(now()))
             .update();
         if (inserted == 0) return byDedupKey(r).orElseThrow();   // a parallel request with the same key won
         if (status.equals("queued")) events.publishEvent(new NotificationQueued(id, r.tenantId()));
@@ -80,15 +101,20 @@ public class Notifications {
             .query((rs, n) -> new QueuedNotification(rs.getObject("id", UUID.class), rs.getString("status"))).optional();
     }
 
-    /** EC-65: at most one message of a throttle group per phone per throttleMinutes, per hospital. */
-    private boolean isThrottled(NotificationRequest r, Template t, IndianMobile phone) {
+    /**
+     * EC-65: at most one message of a throttle group per phone per throttleMinutes, per hospital. Measured on the
+     * application clock (created_at is written from it), so tests can move time.
+     */
+    private boolean isThrottled(UUID tenantId, Template t, IndianMobile phone) {
         if (t.throttleGroup() == null || t.throttleMinutes() <= 0) return false;
+        Instant now = now();
         return jdbc.sql("""
                 SELECT count(*) FROM notification_message
                 WHERE tenant_id = ? AND phone = ? AND throttle_group = ?
                   AND status IN ('queued', 'sent', 'delivered', 'read')
-                  AND created_at > now() - make_interval(mins => ?)""")
-            .params(r.tenantId(), phone.e164(), t.throttleGroup(), t.throttleMinutes())
+                  AND created_at > ? AND created_at <= ?""")
+            .params(tenantId, phone.e164(), t.throttleGroup(),
+                Timestamp.from(now.minus(Duration.ofMinutes(t.throttleMinutes()))), Timestamp.from(now))
             .query(Long.class).single() > 0;
     }
 }

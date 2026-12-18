@@ -161,3 +161,29 @@ h3.plain { color: var(--navy); }
 .more summary { cursor: pointer; font-weight: 600; min-height: var(--tap); display: flex; align-items: center; }
 .mini-form { display: grid; gap: 0.5rem; margin: 0.75rem 0; max-width: 32rem; }
 .mini-form h4 { margin: 0.5rem 0 0; }
+
+/* DEV-028 waiting-room display (a TV: large, high contrast, readable from across the room) */
+.board { min-height: 100vh; margin: 0; padding: 2vh 2.5vw; background: #121b33; color: #fff; font-size: clamp(1rem, 1.6vw, 2rem); }
+.board-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; border-bottom: 2px solid #34436b; padding-bottom: 1vh; }
+.board-head h1 { margin: 0; font-size: 1.6em; color: #fff; }
+.board-clock { margin: 0; font-size: 2em; font-variant-numeric: tabular-nums; font-weight: 700; }
+.board-message { font-size: 1.6em; margin-top: 10vh; text-align: center; }
+.board-offline { background: #7a2e00; color: #fff; padding: 0.4em 0.8em; border-radius: 0.4em; display: inline-block; }
+.board-grid { list-style: none; padding: 0; margin: 2vh 0 0; display: grid; gap: 2vh 2vw; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22em), 1fr)); }
+.board-card { background: #1d2a4d; border-radius: 0.6em; padding: 1em 1.2em; border: 3px solid transparent; }
+.board-card.closed { opacity: 0.75; }
+.board-card h2 { margin: 0; font-size: 1.4em; color: #fff; }
+.board-sub { margin: 0.2em 0 0.6em; color: #c9d3ee; }
+.board-now { display: flex; align-items: baseline; gap: 0.6em; margin: 0; }
+.board-label { color: #c9d3ee; font-size: 0.9em; text-transform: uppercase; letter-spacing: 0.05em; min-width: 4em; }
+.board-number { font-size: 5em; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; color: #ffb066; }
+.board-next { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em; margin: 0.6em 0 0; }
+.board-chip { background: #34436b; border-radius: 0.3em; padding: 0.1em 0.5em; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 1.3em; }
+.board-more, .board-note { color: #ffd6b0; }
+.board-note { margin: 0.6em 0 0; font-weight: 600; }
+.board-card.called { border-color: #ffb066; animation: board-flash 1s ease-in-out 6; }
+@keyframes board-flash { 50% { background: #3a4a78; } }
+@media (prefers-reduced-motion: reduce) { .board-card.called { animation: none; } }
+.board-start { position: fixed; inset: auto 0 4vh 0; display: grid; justify-items: center; gap: 0.5em; text-align: center; }
+.board-start .btn { font-size: 1.2em; }
+.new-link input { width: 100%; }

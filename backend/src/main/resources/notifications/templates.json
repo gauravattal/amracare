@@ -151,6 +151,8 @@
     {
       "code": "opd.queue_position",
       "category": "service",
+      "throttleGroup": "opd-queue",
+      "throttleMinutes": 10,
       "whatsappName": "amracare_queue_position",
       "whatsappParams": [
         "hospital",
