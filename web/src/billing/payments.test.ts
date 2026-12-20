@@ -34,4 +34,10 @@ describe('payments at the counter', () => {
     expect(paymentProblem(new ApiProblem(422, { code: 'more-than-due' }), 'mr')).toMatch(/[\u0900-\u097F]/);
     expect(paymentProblem(new ApiProblem(403, { code: 'forbidden' }), 'hi')).toMatch(/[\u0900-\u097F]/);
   });
+  it('explains DEV-042 refusals', () => {
+    expect(paymentProblem(new ApiProblem(422, { code: 'refund-needs-transfer' }), 'en')).toMatch(/bank transfer/);
+    expect(paymentProblem(new ApiProblem(422, { code: 'approver-same-person' }), 'en')).toMatch(/Someone else/);
+    for (const code of ['credit-too-big', 'credit-note-decided', 'refund-not-approved', 'no-balance', 'more-than-balance', 'nothing-to-settle'])
+      expect(paymentProblem(new ApiProblem(422, { code }), 'hi')).toMatch(/[\u0900-\u097F]/);
+  });
 });

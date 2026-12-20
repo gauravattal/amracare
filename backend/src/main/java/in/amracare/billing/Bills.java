@@ -46,11 +46,13 @@ public class Bills {
     private final DispensedForBilling dispensed;
     private final Facilities facilities;
     private final ApplicationEventPublisher events;
+    private final Allocations allocations;
+    private final CreditNotes creditNotes;
 
     Bills(JdbcClient jdbc, AuditLog audit, Clock clock, NumberSeries numbers, PatientRegistry patients, DispensedForBilling dispensed,
-          Facilities facilities, ApplicationEventPublisher events) {
+          Facilities facilities, ApplicationEventPublisher events, Allocations allocations, CreditNotes creditNotes) {
         this.jdbc = jdbc; this.audit = audit; this.clock = clock; this.numbers = numbers; this.patients = patients; this.dispensed = dispensed;
-        this.facilities = facilities; this.events = events;
+        this.facilities = facilities; this.events = events; this.allocations = allocations; this.creditNotes = creditNotes;
     }
 
     @Transactional
@@ -149,9 +151,13 @@ public class Bills {
     public Bill cancel(CurrentUser user, UUID branch, UUID id, CancelBill in) {
         Access.require(user, Permission.BILL_CANCEL, branch);
         TenantScope.apply(jdbc, user.tenantId());
+        allocations.lockPatient(branch, head(id, branch, false).patient());   // EC-43: the patient's balance, then the bill
         var b = head(id, branch, true);
         if (!b.status().equals("FINAL")) throw new UserError("bill-not-final", "Only a final bill can be cancelled; change a draft instead.");
         if (b.version() != in.version()) throw new UserError("bill-changed", "This bill was changed. Reload and try again.");
+        if (jdbc.sql("SELECT count(*) FROM payment WHERE bill_id = ? AND status = 'PENDING'").param(id).query(Long.class).single() > 0)
+            throw new UserError("upi-pending", "A UPI payment is waiting on this bill. Check it, or stop it, first.");
+        creditNotes.cancelBill(user, branch, id, in.reason().strip());   // a CANCEL credit note; paid money to the balance
         jdbc.sql("UPDATE bill SET status = 'CANCELLED', cancelled_at = ?, cancelled_by = ?, cancelled_name = ?, cancel_reason = ?, version = version + 1 WHERE id = ?")
             .params(now(), user.userId(), StaffNames.of(user), in.reason().strip(), id).update();
         jdbc.sql("UPDATE bill_line SET released = true WHERE bill_id = ?").param(id).update();
@@ -193,6 +199,10 @@ public class Bills {
                 b.number() == null ? "" : " " + esc(b.number()), LocalDate.ofInstant(b.finalisedAt() == null ? b.createdAt() : b.finalisedAt(), IstClock.IST),
                 esc(b.patientName()), b.patientNumber() == null ? "" : " (" + esc(b.patientNumber()) + ")"));
         if (b.status() == Status.CANCELLED) s.append("<p class=\"cancel\">CANCELLED: ").append(esc(b.cancelReason() == null ? "" : b.cancelReason())).append("</p>");
+        TenantScope.apply(jdbc, user.tenantId());
+        for (String cn : jdbc.sql("SELECT number || ' (₹' || to_char(amount_paise / 100.0, 'FM9999999990.00') || ')' FROM bill_credit_note WHERE bill_id = ? AND status = 'APPROVED' ORDER BY decided_at")
+                .param(b.id()).query(String.class).list())
+            s.append("<p class=\"cancel\">Credit note ").append(esc(cn)).append("</p>");   // DEV-042: the bill stays as issued; credit notes are listed
         s.append("<table><thead><tr><th>Item</th><th>HSN/SAC</th><th class=\"r\">Qty</th><th class=\"r\">Rate ₹</th><th class=\"r\">Disc ₹</th><th class=\"r\">GST %</th><th class=\"r\">Amount ₹</th></tr></thead><tbody>\n");
         for (BillLine l : b.lines())
             s.append("<tr><td>").append(esc(l.description())).append("</td><td>").append(l.hsnSac() == null ? "" : esc(l.hsnSac())).append("</td><td class=\"r\">")

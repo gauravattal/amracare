@@ -58,4 +58,33 @@ public final class BillMath {
         long ro = roundOff(total);
         return new Totals(total, ro, total + ro, rows);
     }
+
+    /**
+     * DEV-042: shares a credit note's amount over the bill's GST rates in proportion to each rate's amount (largest
+     * remainder, so the parts add up exactly), then splits each part like a line. A credit note never exceeds the bill.
+     */
+    public static List<RateRow> creditSplit(List<RateRow> bill, long credit) {
+        long total = bill.stream().mapToLong(RateRow::amount).sum();
+        if (credit <= 0 || credit > total) throw new IllegalArgumentException("credit outside the bill");
+        long[] part = new long[bill.size()];
+        BigDecimal[] frac = new BigDecimal[bill.size()];
+        long given = 0;
+        for (int i = 0; i < bill.size(); i++) {
+            BigDecimal exact = BigDecimal.valueOf(credit).multiply(BigDecimal.valueOf(bill.get(i).amount())).divide(BigDecimal.valueOf(total), 10, RoundingMode.DOWN);
+            part[i] = exact.setScale(0, RoundingMode.DOWN).longValueExact();
+            frac[i] = exact.subtract(BigDecimal.valueOf(part[i]));
+            given += part[i];
+        }
+        Integer[] order = new Integer[bill.size()];
+        for (int i = 0; i < order.length; i++) order[i] = i;
+        java.util.Arrays.sort(order, (a, b) -> frac[b].compareTo(frac[a]) != 0 ? frac[b].compareTo(frac[a]) : Integer.compare(a, b));
+        for (int k = 0; given < credit; k++, given++) part[order[k % order.length]]++;
+        List<RateRow> out = new ArrayList<>();
+        for (int i = 0; i < bill.size(); i++) {
+            if (part[i] == 0) continue;
+            Line l = line(part[i], bill.get(i).rate());
+            out.add(new RateRow(l.rate(), l.taxable(), l.cgst(), l.sgst(), l.amount()));
+        }
+        return out;
+    }
 }

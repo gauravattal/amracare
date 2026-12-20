@@ -53,7 +53,18 @@ test('reception: password + WhatsApp code, own desks, both branches, sign out', 
   await expect(pay).toContainText('Waiting for UPI payment of ₹300.00');
   await pay.getByRole('button', { name: 'Mark paid (pretend)' }).click();
   await expect(pay.getByText(/^Received ₹300\.00\. Receipt /)).toBeVisible({ timeout: 20_000 });
-  await expect(pay.getByRole('status').first()).toHaveText('Payable ₹370.00 · paid ₹370.00 · due ₹0.00');
+  await expect(pay.getByRole('status').first()).toContainText('Payable ₹370.00 · paid ₹370.00 · due ₹0.00');
+  // DEV-042: an advance goes to the patient's balance, with a receipt from the real series
+  await page.getByRole('button', { name: 'Back to bills' }).click();
+  await page.getByLabel('Find the patient (name, number or mobile)').fill(patient.fullName);
+  await page.getByRole('button', { name: `Account: ${patient.fullName}` }).first().click();
+  const account = page.getByRole('region', { name: `Account: ${patient.fullName}` });
+  const before = Number((await account.getByRole('status').first().textContent())!.match(/Balance ₹([0-9.]+)/)![1]);
+  const advance = account.getByRole('group', { name: 'Take an advance' });
+  await advance.getByLabel('Amount (₹)').fill('500');
+  await advance.getByRole('button', { name: 'Take advance' }).click();
+  await expect(account.getByText(/^Received ₹500\.00\. Receipt [A-Z0-9]+\/\d{4}\/\d{6}\.$/)).toBeVisible();
+  await expect(account.getByRole('status').first()).toContainText(`Balance ₹${(before + 500).toFixed(2)}`);
 
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'Staff sign in' })).toBeVisible();

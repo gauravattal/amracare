@@ -13,6 +13,7 @@ import { fill } from '../appointments/appointments';
 import { t, type Key, type Lang } from '../i18n';
 import { billingProblem, inr, lineTotal, TAX_CATEGORIES } from './billing';
 import { PaymentsPanel } from './PaymentsPanel';
+import { AccountPanel, Approvals, BillingSettingsForm } from './AccountPanel';
 
 async function printHtml(url: string) {
   const blob = await apiBlob(url);
@@ -24,19 +25,26 @@ async function printHtml(url: string) {
 
 export function Billing({ lang, permissions }: { lang: Lang; permissions: readonly string[] }) {
   const canCreate = permissions.includes('BILL_CREATE');
+  const canAccount = ['PAYMENT_COLLECT', 'BILL_CANCEL'].some((p) => permissions.includes(p));
   const [open, setOpen] = useState<Bill | null>(null);
+  const [account, setAccount] = useState<string | null>(null);   // DEV-042: a patient's account
   const [stamp, setStamp] = useState(0);
+  const home = !open && !account;
   return (
     <>
-      {canCreate && !open && <NewBill lang={lang} onStarted={setOpen} />}
+      {home && (canCreate || canAccount) && <NewBill lang={lang} canCreate={canCreate} canAccount={canAccount} onStarted={setOpen} onAccount={setAccount} />}
+      {home && <Approvals lang={lang} permissions={permissions} />}
+      {account && <AccountPanel lang={lang} patientId={account} permissions={permissions} onClose={() => { setAccount(null); setStamp((n) => n + 1); }} />}
       {open && <BillEditor lang={lang} bill={open} permissions={permissions} onChange={setOpen} onClose={() => { setOpen(null); setStamp((n) => n + 1); }} />}
-      {!open && <RecentBills lang={lang} stamp={stamp} onOpen={setOpen} />}
-      {permissions.includes('SETTINGS_MANAGE') && !open && <Charges lang={lang} />}
+      {home && <RecentBills lang={lang} stamp={stamp} onOpen={setOpen} />}
+      {permissions.includes('SETTINGS_MANAGE') && home && <Charges lang={lang} />}
+      {permissions.includes('SETTINGS_MANAGE') && home && <BillingSettingsForm lang={lang} />}
     </>
   );
 }
 
-function NewBill({ lang, onStarted }: { lang: Lang; onStarted: (b: Bill) => void }) {
+function NewBill({ lang, canCreate, canAccount, onStarted, onAccount }: { lang: Lang; canCreate: boolean; canAccount: boolean; onStarted: (b: Bill) => void;
+  onAccount: (patientId: string) => void }) {
   const [q, setQ] = useState('');
   const [found, setFound] = useState<PatientSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -52,11 +60,14 @@ function NewBill({ lang, onStarted }: { lang: Lang; onStarted: (b: Bill) => void
   };
   return (
     <section className="panel stack" aria-labelledby={`${id}-h`}>
-      <h2 id={`${id}-h`}>{t('blNew', lang)}</h2>
+      <h2 id={`${id}-h`}>{t(canCreate ? 'blNew' : 'acFind', lang)}</h2>
       <div className="field"><label htmlFor={`${id}-q`}>{t('blFindPatient', lang)}</label><input id={`${id}-q`} type="search" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       {found.length > 0 && <ul className="results" aria-label={t('blFindPatient', lang)}>
         {found.map((p) => <li key={p.id}><span><strong>{p.fullName}</strong> · {p.number}{p.phone ? ` · ${p.phone}` : ''}</span>
-          <button type="button" className="btn" onClick={() => void start(p)}>{fill(t('blStartFor', lang), { name: p.fullName })}</button></li>)}
+          <span className="actions">
+            {canCreate && <button type="button" className="btn" onClick={() => void start(p)}>{fill(t('blStartFor', lang), { name: p.fullName })}</button>}
+            {canAccount && <button type="button" className="btn ghost" onClick={() => onAccount(p.id)}>{fill(t('acOpen', lang), { name: p.fullName })}</button>}
+          </span></li>)}
       </ul>}
       {error && <p role="alert" className="notice">{error}</p>}
     </section>

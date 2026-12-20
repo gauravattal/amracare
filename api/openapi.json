@@ -12,6 +12,9 @@
     "keycloak" : [ ]
   } ],
   "tags" : [ {
+    "description" : "Patient balances, advances, credit notes on bills and refunds",
+    "name" : "accounts"
+  }, {
     "description" : "Payments against bills, refunds and credit notes",
     "name" : "payments"
   }, {
@@ -316,6 +319,478 @@
         },
         "summary" : "The patient has arrived (EC-14: on time keeps the slot's place)",
         "tags" : [ "appointments" ]
+      }
+    },
+    "/api/bill-credit-notes" : {
+      "get" : {
+        "operationId" : "listWaitingBillCreditNotes",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/BillCreditNote"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Credit notes on bills waiting for approval at the branch",
+        "tags" : [ "accounts" ]
+      }
+    },
+    "/api/bill-credit-notes/{id}/approve" : {
+      "post" : {
+        "operationId" : "approveBillCreditNote",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Decision"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BillCreditNote"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Approve a credit note (BILL_DISCOUNT, not the person who asked); money paid beyond the new net goes to the balance",
+        "tags" : [ "accounts" ]
+      }
+    },
+    "/api/bill-credit-notes/{id}/print" : {
+      "get" : {
+        "operationId" : "printBillCreditNote",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/html" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "An approved credit note as a page to print, with its GST by rate",
+        "tags" : [ "accounts" ]
+      }
+    },
+    "/api/bill-credit-notes/{id}/reject" : {
+      "post" : {
+        "operationId" : "rejectBillCreditNote",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Decision"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BillCreditNote"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Reject a credit note (BILL_DISCOUNT, not the person who asked)",
+        "tags" : [ "accounts" ]
+      }
+    },
+    "/api/billing/settings" : {
+      "get" : {
+        "operationId" : "getBillingSettings",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BillingSettings"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The branch's billing settings (cash refund limit)",
+        "tags" : [ "accounts" ]
+      },
+      "put" : {
+        "operationId" : "saveBillingSettings",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BillingSettings"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BillingSettings"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Change the branch's cash refund limit (SETTINGS_MANAGE)",
+        "tags" : [ "accounts" ]
       }
     },
     "/api/bills" : {
@@ -889,6 +1364,94 @@
         "tags" : [ "billing" ]
       }
     },
+    "/api/bills/{id}/credit-notes" : {
+      "post" : {
+        "operationId" : "requestBillCreditNote",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreditNoteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BillCreditNote"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "EC-40: ask for a discount on a final bill as a credit note; someone else approves",
+        "tags" : [ "accounts" ]
+      }
+    },
     "/api/bills/{id}/finalise" : {
       "post" : {
         "operationId" : "finaliseBill",
@@ -1159,6 +1722,94 @@
         },
         "summary" : "Add dispensed medicines to a draft (each is on one bill only)",
         "tags" : [ "billing" ]
+      }
+    },
+    "/api/bills/{id}/payments/balance" : {
+      "post" : {
+        "operationId" : "payFromBalance",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UseBalance"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Account"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "EC-39: pay the bill from the patient's balance (an amount, or as much as possible)",
+        "tags" : [ "accounts" ]
       }
     },
     "/api/bills/{id}/payments/card" : {
@@ -7894,6 +8545,348 @@
         "tags" : [ "vitals" ]
       }
     },
+    "/api/patients/{patientId}/account" : {
+      "get" : {
+        "operationId" : "getPatientAccount",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "patientId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PatientAccount"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "EC-39: the patient's balance at the branch, open bills, payments, refunds and refund requests",
+        "tags" : [ "accounts" ]
+      }
+    },
+    "/api/patients/{patientId}/advances/card" : {
+      "post" : {
+        "operationId" : "advanceCard",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "patientId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CashOrCard"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Payment"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Take an advance by card machine (approval number needed)",
+        "tags" : [ "accounts" ]
+      }
+    },
+    "/api/patients/{patientId}/advances/cash" : {
+      "post" : {
+        "operationId" : "advanceCash",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "patientId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CashOrCard"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Payment"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Take an advance in cash (PAYMENT_COLLECT); it goes to the patient's balance with a receipt",
+        "tags" : [ "accounts" ]
+      }
+    },
+    "/api/patients/{patientId}/advances/upi" : {
+      "post" : {
+        "operationId" : "advanceUpi",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "patientId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpiStart"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UpiPayment"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Take an advance by UPI through the gateway (waits until paid)",
+        "tags" : [ "accounts" ]
+      }
+    },
     "/api/patients/{patientId}/credit-notes" : {
       "get" : {
         "operationId" : "listPatientCreditNotes",
@@ -7973,6 +8966,260 @@
         },
         "summary" : "The patient's credit notes at the working branch with what is left on each",
         "tags" : [ "payments" ]
+      }
+    },
+    "/api/patients/{patientId}/refund-requests" : {
+      "post" : {
+        "operationId" : "requestBankRefund",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "patientId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefundRequestInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RefundRequest"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "EC-42: ask to give the balance back by bank transfer; someone else approves",
+        "tags" : [ "accounts" ]
+      }
+    },
+    "/api/patients/{patientId}/refunds" : {
+      "post" : {
+        "operationId" : "refundPatientCash",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "patientId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CashRefund"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Refund"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "EC-42: give back the patient's balance in cash, up to the branch's limit (BILL_CANCEL)",
+        "tags" : [ "accounts" ]
+      }
+    },
+    "/api/patients/{patientId}/settle" : {
+      "post" : {
+        "operationId" : "settlePatientBills",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "patientId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Settled"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "EC-39: use the patient's balance on their open bills, oldest first",
+        "tags" : [ "accounts" ]
       }
     },
     "/api/payments/{id}/cancel" : {
@@ -9727,6 +10974,428 @@
         },
         "summary" : "EC-13: the called patient is not here; put back after the next tokens (missed twice: skipped)",
         "tags" : [ "queue" ]
+      }
+    },
+    "/api/refund-requests" : {
+      "get" : {
+        "operationId" : "listRefundRequests",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/RefundRequest"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Bank-transfer refund requests at the branch: OPEN (default), REQUESTED, APPROVED, REJECTED or PAID",
+        "tags" : [ "accounts" ]
+      }
+    },
+    "/api/refund-requests/{id}/approve" : {
+      "post" : {
+        "operationId" : "approveRefundRequest",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Decision"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RefundRequest"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Approve a bank-transfer refund (BILL_CANCEL, not the person who asked)",
+        "tags" : [ "accounts" ]
+      }
+    },
+    "/api/refund-requests/{id}/reject" : {
+      "post" : {
+        "operationId" : "rejectRefundRequest",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Decision"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RefundRequest"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Reject a bank-transfer refund; the money goes back to the balance",
+        "tags" : [ "accounts" ]
+      }
+    },
+    "/api/refund-requests/{id}/transferred" : {
+      "post" : {
+        "operationId" : "markRefundTransferred",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Transferred"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RefundRequest"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The bank transfer is done: record its reference and the numbered refund",
+        "tags" : [ "accounts" ]
+      }
+    },
+    "/api/refunds/{id}/voucher" : {
+      "get" : {
+        "operationId" : "printRefundVoucher",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/html" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "EC-42: a refund voucher with lines for the patient's and the cashier's signatures",
+        "tags" : [ "accounts" ]
       }
     },
     "/api/rx/{code}" : {
@@ -14771,13 +16440,27 @@
           "billStatus" : {
             "type" : "string"
           },
+          "creditNotes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BillCreditNote"
+            }
+          },
+          "credited" : {
+            "type" : "string",
+            "description" : "Approved credit notes (DEV-042)"
+          },
           "due" : {
             "type" : "string",
             "description" : "Still to collect (final bills)"
           },
+          "net" : {
+            "type" : "string",
+            "description" : "Payable less approved credit notes"
+          },
           "paid" : {
             "type" : "string",
-            "description" : "Paid less refunded"
+            "description" : "Allocated to this bill (DEV-042)"
           },
           "payable" : {
             "type" : "string"
@@ -14800,7 +16483,7 @@
           },
           "toRefund" : {
             "type" : "string",
-            "description" : "Collected beyond what is owed, to give back (a cancelled bill, a late UPI payment)"
+            "description" : "The patient's balance at the branch: money paid and not on a bill, to use on bills or give back"
           }
         },
         "required" : [ "billId", "billStatus", "due", "paid", "payable", "payments", "refunds", "toRefund" ]
@@ -15246,6 +16929,64 @@
         },
         "required" : [ "createdAt", "createdName", "id", "lines", "patientId", "patientName", "payable", "roundOff", "status", "taxSummary", "total", "version" ]
       },
+      "BillCreditNote" : {
+        "type" : "object",
+        "description" : "A credit note on a final bill. The bill itself never changes; its net is payable less approved credit notes.",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "billId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "billNumber" : {
+            "type" : "string"
+          },
+          "canDecide" : {
+            "type" : "boolean",
+            "description" : "Whether the signed-in user may approve or reject it (someone else asked)"
+          },
+          "decidedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "decidedName" : {
+            "type" : "string"
+          },
+          "decisionNote" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "DISCOUNT", "CANCEL" ]
+          },
+          "number" : {
+            "type" : "string",
+            "description" : "Given when approved"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "requestedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "requestedName" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "REQUESTED waits for someone else; PAID only for refund requests",
+            "enum" : [ "REQUESTED", "APPROVED", "REJECTED", "PAID" ]
+          }
+        },
+        "required" : [ "amount", "billId", "billNumber", "id", "kind", "reason", "requestedAt", "requestedName", "status" ]
+      },
       "BillLine" : {
         "type" : "object",
         "properties" : {
@@ -15302,6 +17043,17 @@
           }
         },
         "required" : [ "amount", "cgst", "description", "discount", "id", "lineNo", "qty", "sgst", "source", "taxRate", "taxable", "unitPrice" ]
+      },
+      "BillingSettings" : {
+        "type" : "object",
+        "properties" : {
+          "cashRefundLimit" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "[0-9]{1,8}(\\.[0-9]{1,2})?"
+          }
+        },
+        "required" : [ "cashRefundLimit" ]
       },
       "Board" : {
         "type" : "object",
@@ -15499,6 +17251,27 @@
           }
         },
         "required" : [ "amount" ]
+      },
+      "CashRefund" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "[0-9]{1,8}(\\.[0-9]{1,2})?"
+          },
+          "billId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "The bill it is about, if any"
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "amount", "reason" ]
       },
       "ChargeInput" : {
         "type" : "object",
@@ -15810,6 +17583,32 @@
           }
         },
         "required" : [ "credit", "id", "number", "remaining", "returnedAt" ]
+      },
+      "CreditNoteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "[0-9]{1,8}(\\.[0-9]{1,2})?"
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "amount", "reason" ]
+      },
+      "Decision" : {
+        "type" : "object",
+        "properties" : {
+          "note" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        }
       },
       "Dispensation" : {
         "type" : "object",
@@ -18011,6 +19810,32 @@
         },
         "required" : [ "status", "text", "version", "writtenAt", "writtenBy", "writtenByName" ]
       },
+      "OpenBill" : {
+        "type" : "object",
+        "properties" : {
+          "billId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "due" : {
+            "type" : "string"
+          },
+          "finalisedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "net" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "paid" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "billId", "due", "finalisedAt", "net", "number", "paid" ]
+      },
       "Order" : {
         "type" : "object",
         "properties" : {
@@ -18214,6 +20039,58 @@
           }
         },
         "required" : [ "active", "name" ]
+      },
+      "PatientAccount" : {
+        "type" : "object",
+        "properties" : {
+          "balance" : {
+            "type" : "string",
+            "description" : "Paid and not yet used: an advance the patient can spend on bills or get back"
+          },
+          "cashRefundLimit" : {
+            "type" : "string",
+            "description" : "Refunds above this go by bank transfer with approval"
+          },
+          "due" : {
+            "type" : "string"
+          },
+          "openBills" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OpenBill"
+            }
+          },
+          "patientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "patientName" : {
+            "type" : "string"
+          },
+          "payments" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Payment"
+            }
+          },
+          "pendingUpi" : {
+            "$ref" : "#/components/schemas/Payment",
+            "description" : "EC-37: a UPI advance waiting; take no other advance until it ends"
+          },
+          "refundRequests" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RefundRequest"
+            }
+          },
+          "refunds" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Refund"
+            }
+          }
+        },
+        "required" : [ "balance", "cashRefundLimit", "due", "openBills", "patientId", "patientName", "payments", "refundRequests", "refunds" ]
       },
       "PatientDetail" : {
         "type" : "object",
@@ -18490,8 +20367,16 @@
       "Payment" : {
         "type" : "object",
         "properties" : {
+          "allocated" : {
+            "type" : "string",
+            "description" : "Paid only: on a bill's account, what of it is on that bill; otherwise what is on bills and refunds"
+          },
           "amount" : {
             "type" : "string"
+          },
+          "billNumber" : {
+            "type" : "string",
+            "description" : "The bill it was taken at; none for an advance"
           },
           "cardReference" : {
             "type" : "string"
@@ -18535,6 +20420,10 @@
           "status" : {
             "type" : "string",
             "enum" : [ "PENDING", "PAID", "FAILED" ]
+          },
+          "unallocated" : {
+            "type" : "string",
+            "description" : "Paid only: what of it is still in the patient's balance"
           }
         },
         "required" : [ "amount", "createdAt", "createdName", "id", "method", "status" ]
@@ -18950,6 +20839,12 @@
           "amount" : {
             "type" : "string"
           },
+          "bankReference" : {
+            "type" : "string"
+          },
+          "billNumber" : {
+            "type" : "string"
+          },
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -18963,6 +20858,10 @@
           "id" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "method" : {
+            "type" : "string",
+            "description" : "CASH or BANK_TRANSFER"
           },
           "number" : {
             "type" : "string"
@@ -18988,6 +20887,109 @@
           }
         },
         "required" : [ "amount", "reason" ]
+      },
+      "RefundRequest" : {
+        "type" : "object",
+        "description" : "A bank-transfer refund: asked for, approved by someone else, then marked paid with the bank's reference",
+        "properties" : {
+          "accountName" : {
+            "type" : "string"
+          },
+          "accountNumber" : {
+            "type" : "string"
+          },
+          "amount" : {
+            "type" : "string"
+          },
+          "bankReference" : {
+            "type" : "string"
+          },
+          "billNumber" : {
+            "type" : "string"
+          },
+          "canDecide" : {
+            "type" : "boolean"
+          },
+          "decidedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "decidedName" : {
+            "type" : "string"
+          },
+          "decisionNote" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "ifsc" : {
+            "type" : "string"
+          },
+          "patientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "patientName" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "refundNumber" : {
+            "type" : "string"
+          },
+          "requestedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "requestedName" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "REQUESTED waits for someone else; PAID only for refund requests",
+            "enum" : [ "REQUESTED", "APPROVED", "REJECTED", "PAID" ]
+          }
+        },
+        "required" : [ "accountName", "accountNumber", "amount", "id", "ifsc", "patientId", "patientName", "reason", "requestedAt", "requestedName", "status" ]
+      },
+      "RefundRequestInput" : {
+        "type" : "object",
+        "properties" : {
+          "accountName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "accountNumber" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "[0-9]{9,18}"
+          },
+          "amount" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "[0-9]{1,8}(\\.[0-9]{1,2})?"
+          },
+          "billId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "The bill it is about, if any"
+          },
+          "ifsc" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "[A-Z]{4}0[A-Z0-9]{6}"
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "accountName", "accountNumber", "amount", "ifsc", "reason" ]
       },
       "RemoveLine" : {
         "type" : "object",
@@ -20135,6 +22137,21 @@
         },
         "required" : [ "fallback" ]
       },
+      "Settled" : {
+        "type" : "object",
+        "properties" : {
+          "bills" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OpenBill"
+            }
+          },
+          "used" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "bills", "used" ]
+      },
       "Slot" : {
         "type" : "object",
         "properties" : {
@@ -20578,6 +22595,17 @@
         },
         "required" : [ "batchId", "fromLocationId", "qty", "toLocationId" ]
       },
+      "Transferred" : {
+        "type" : "object",
+        "properties" : {
+          "bankReference" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "[A-Za-z0-9/-]{4,40}"
+          }
+        },
+        "required" : [ "bankReference" ]
+      },
       "TriageLine" : {
         "type" : "object",
         "properties" : {
@@ -20750,6 +22778,16 @@
           }
         },
         "required" : [ "amount" ]
+      },
+      "UseBalance" : {
+        "type" : "object",
+        "description" : "Optional amount; without it, as much as the balance and the bill allow",
+        "properties" : {
+          "amount" : {
+            "type" : "string",
+            "pattern" : "[0-9]{1,8}(\\.[0-9]{1,2})?"
+          }
+        }
       },
       "UseCreditNote" : {
         "type" : "object",

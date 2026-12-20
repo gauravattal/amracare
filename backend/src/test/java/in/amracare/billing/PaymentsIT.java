@@ -168,8 +168,8 @@ class PaymentsIT extends DatabaseIT {
         String gp4 = fake.pay(order4);
         assertThat(webhook(order4, gp4, "20.00", true)).isEqualTo(200);
         acc = account(b);
-        assertThat(acc.get("toRefund").asString()).isEqualTo("20.00");
-        assertThat(acc.get("paid").asString()).isEqualTo("390.00");
+        assertThat(acc.get("toRefund").asString()).isEqualTo("20.00");   // DEV-042: the late ₹20 is in the patient's balance
+        assertThat(acc.get("paid").asString()).isEqualTo("370.00");
         assertThat(send("POST", "/api/bills/" + b + "/payments/cash", "rita.reception", Map.of("amount", "1")).raw()).contains("more-than-due");
 
         // the excess is given back (BILL_CANCEL only), with its own number

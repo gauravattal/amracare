@@ -31,6 +31,9 @@ const CODES: Record<string, Key> = {
   'bill-not-final': 'pyErrNotFinal', 'upi-pending': 'pyErrPending', 'more-than-due': 'pyErrMoreThanDue', 'bad-amount': 'pyErrAmount',
   'card-reference-needed': 'pyErrCardRef', 'credit-note-used': 'pyErrNoteUsed', 'credit-note-other-patient': 'pyErrNoteOther',
   'credit-note-not-found': 'pyErrNoteOther', 'refund-too-big': 'pyErrRefund', 'payment-not-pending': 'pyErrNotPending', 'payment-not-paid': 'errGeneric',
+  'refund-needs-transfer': 'acErrNeedsTransfer', 'approver-same-person': 'acErrSamePerson', 'credit-too-big': 'acErrCreditTooBig', 'credit-note-decided': 'acErrDecided',
+  'refund-request-decided': 'acErrDecided', 'refund-not-approved': 'acErrNotApproved', 'no-balance': 'acErrNoBalance', 'more-than-balance': 'acErrMoreThanBalance',
+  'nothing-to-settle': 'acErrNothingToSettle',
 };
 export function paymentProblem(e: unknown, lang: Lang): string {
   if (e instanceof ApiProblem) {

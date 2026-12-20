@@ -112,8 +112,8 @@ test('the admin gives back the money on a cancelled bill, and a credit note in c
   await expect(pay.getByRole('group', { name: /Take payment/ })).toHaveCount(0);   // the admin does not collect
   await bill.getByLabel('Reason to cancel').fill('Wrong patient');
   await bill.getByRole('button', { name: 'Cancel bill B/2627/000007' }).click();
-  await expect(pay).toContainText('₹200.00 to give back');
-  const back = pay.getByRole('group', { name: 'Give money back on this bill' });
+  await expect(pay).toContainText("patient's balance ₹200.00");
+  const back = pay.getByRole('group', { name: "Give back from the patient's balance" });
   await back.getByLabel('Amount (₹)').fill('250');
   await back.getByRole('button', { name: 'Give back ₹250' }).click();
   await expect(back.getByRole('alert')).toHaveText('Enter an amount up to ₹200.00.');
@@ -121,7 +121,8 @@ test('the admin gives back the money on a cancelled bill, and a credit note in c
   await back.getByLabel('Reason').fill('Bill cancelled');
   await back.getByRole('button', { name: 'Give back ₹200' }).click();
   await expect(pay.getByText('Gave back ₹200. Refund RF/2627/000003.')).toBeVisible();
-  await expect(pay.getByRole('status').first()).toHaveText('Payable ₹200.00 · paid ₹0.00 · due ₹0.00');
+  await expect(pay.getByRole('status').first()).toHaveText('Payable ₹200.00 · paid ₹0.00 · due ₹0.00 · credit notes ₹200.00 · net ₹0.00');   // EC-43
+  await expect(pay.getByRole('list', { name: 'Credit notes on this bill' })).toContainText('Cancellation credit note BCN/2627/000001: ₹200.00 · Approved');
   await expect(pay.getByRole('row').filter({ hasText: 'RF/2627/000003' })).toContainText('Bill cancelled');
 
   const note = pay.getByRole('group', { name: 'Give credit note CN/2627/000005 back in cash' });

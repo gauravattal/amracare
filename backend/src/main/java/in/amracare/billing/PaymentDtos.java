@@ -22,17 +22,24 @@ public final class PaymentDtos {
     public record Payment(@NotNull UUID id, @Schema(description = "The receipt number, once paid") String number, @NotNull Method method,
                           @NotNull String amount, @NotNull Status status, String cardReference, String creditNoteNumber, String gatewayOrderId,
                           @Schema(description = "UPI only: fake (the pretend gateway) or cashfree") String gateway,
-                          @NotNull Instant createdAt, @NotNull String createdName, Instant paidAt, String failureReason) {}
+                          @NotNull Instant createdAt, @NotNull String createdName, Instant paidAt, String failureReason,
+                          @Schema(description = "The bill it was taken at; none for an advance") String billNumber,
+                          @Schema(description = "Paid only: on a bill's account, what of it is on that bill; otherwise what is on bills and refunds") String allocated,
+                          @Schema(description = "Paid only: what of it is still in the patient's balance") String unallocated) {}
 
     public record Refund(@NotNull UUID id, @NotNull String number, @NotNull String amount, @NotNull String reason, String creditNoteNumber,
-                         @NotNull Instant createdAt, @NotNull String createdName) {}
+                         @NotNull Instant createdAt, @NotNull String createdName,
+                         @Schema(description = "CASH or BANK_TRANSFER") String method, String bankReference, String billNumber) {}
 
     public record Account(@NotNull UUID billId, String billNumber, @NotNull String billStatus, @NotNull String payable,
-                          @Schema(description = "Paid less refunded") @NotNull String paid,
+                          @Schema(description = "Allocated to this bill (DEV-042)") @NotNull String paid,
                           @Schema(description = "Still to collect (final bills)") @NotNull String due,
-                          @Schema(description = "Collected beyond what is owed, to give back (a cancelled bill, a late UPI payment)") @NotNull String toRefund,
+                          @Schema(description = "The patient's balance at the branch: money paid and not on a bill, to use on bills or give back") @NotNull String toRefund,
                           @Schema(description = "EC-37: a UPI payment waiting; collect nothing else until it ends") Payment pendingUpi,
-                          @NotNull List<Payment> payments, @NotNull List<Refund> refunds) {}
+                          @NotNull List<Payment> payments, @NotNull List<Refund> refunds,
+                          @Schema(description = "Approved credit notes (DEV-042)") String credited,
+                          @Schema(description = "Payable less approved credit notes") String net,
+                          List<AccountDtos.BillCreditNote> creditNotes) {}
 
     public record CashOrCard(@NotBlank @Pattern(regexp = RUPEES) String amount,
                              @Schema(description = "The card machine's approval or reference number (card only)") @Size(max = 40) String cardReference) {}

@@ -79,4 +79,37 @@ class BillMathTest {
             assertThat(t.summary()).extracting(BillMath.RateRow::rate).doesNotHaveDuplicates();
         }
     }
+
+    @Test void aCreditNoteSharesItsAmountOverTheBillsRates() {
+        var bill = List.of(new BillMath.RateRow(new BigDecimal("0"), 30000, 0, 0, 30000), new BillMath.RateRow(new BigDecimal("18"), 5932, 534, 534, 7000));
+        var c = BillMath.creditSplit(bill, 3700);   // 10% of ₹370
+        assertThat(c).extracting(BillMath.RateRow::amount).containsExactly(3000L, 700L);
+        assertThat(c.get(1).taxable() + c.get(1).cgst() + c.get(1).sgst()).isEqualTo(700);
+        assertThat(BillMath.creditSplit(bill, 1)).extracting(BillMath.RateRow::amount).containsExactly(1L);
+        assertThatThrownBy(() -> BillMath.creditSplit(bill, 37001)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> BillMath.creditSplit(bill, 0)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test void randomCreditNotesAlwaysAddUpAndNeverExceedARate() {
+        var rnd = new Random(42);
+        BigDecimal[] rates = {new BigDecimal("0"), new BigDecimal("5"), new BigDecimal("12"), new BigDecimal("18"), new BigDecimal("28")};
+        for (int run = 0; run < 3000; run++) {
+            List<BillMath.RateRow> bill = new ArrayList<>();
+            for (BigDecimal r : rates) if (rnd.nextBoolean()) {
+                var l = BillMath.line(1 + rnd.nextInt(500_000), r);
+                bill.add(new BillMath.RateRow(l.rate(), l.taxable(), l.cgst(), l.sgst(), l.amount()));
+            }
+            if (bill.isEmpty()) continue;
+            long total = bill.stream().mapToLong(BillMath.RateRow::amount).sum();
+            long credit = 1 + (long) (rnd.nextDouble() * total);
+            credit = Math.min(credit, total);
+            var c = BillMath.creditSplit(bill, credit);
+            assertThat(c.stream().mapToLong(BillMath.RateRow::amount).sum()).isEqualTo(credit);
+            for (var row : c) {
+                assertThat(row.taxable() + row.cgst() + row.sgst()).isEqualTo(row.amount());
+                var orig = bill.stream().filter(b -> b.rate().compareTo(row.rate()) == 0).findFirst().orElseThrow();
+                assertThat(row.amount()).isLessThanOrEqualTo(orig.amount());
+            }
+        }
+    }
 }

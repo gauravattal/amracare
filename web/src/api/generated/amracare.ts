@@ -6,6 +6,50 @@
  * OpenAPI spec version: v1
  */
 import { apiFetch } from '../client';
+export type BillCreditNoteKind = typeof BillCreditNoteKind[keyof typeof BillCreditNoteKind];
+
+
+export const BillCreditNoteKind = {
+  DISCOUNT: 'DISCOUNT',
+  CANCEL: 'CANCEL',
+} as const;
+
+/**
+ * REQUESTED waits for someone else; PAID only for refund requests
+ */
+export type BillCreditNoteStatus = typeof BillCreditNoteStatus[keyof typeof BillCreditNoteStatus];
+
+
+export const BillCreditNoteStatus = {
+  REQUESTED: 'REQUESTED',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  PAID: 'PAID',
+} as const;
+
+/**
+ * A credit note on a final bill. The bill itself never changes; its net is payable less approved credit notes.
+ */
+export interface BillCreditNote {
+  amount: string;
+  billId: string;
+  billNumber: string;
+  /** Whether the signed-in user may approve or reject it (someone else asked) */
+  canDecide?: boolean;
+  decidedAt?: string;
+  decidedName?: string;
+  decisionNote?: string;
+  id: string;
+  kind: BillCreditNoteKind;
+  /** Given when approved */
+  number?: string;
+  reason: string;
+  requestedAt: string;
+  requestedName: string;
+  /** REQUESTED waits for someone else; PAID only for refund requests */
+  status: BillCreditNoteStatus;
+}
+
 export type PaymentMethod = typeof PaymentMethod[keyof typeof PaymentMethod];
 
 
@@ -26,7 +70,11 @@ export const PaymentStatus = {
 } as const;
 
 export interface Payment {
+  /** Paid only: on a bill's account, what of it is on that bill; otherwise what is on bills and refunds */
+  allocated?: string;
   amount: string;
+  /** The bill it was taken at; none for an advance */
+  billNumber?: string;
   cardReference?: string;
   createdAt: string;
   createdName: string;
@@ -41,14 +89,20 @@ export interface Payment {
   number?: string;
   paidAt?: string;
   status: PaymentStatus;
+  /** Paid only: what of it is still in the patient's balance */
+  unallocated?: string;
 }
 
 export interface Refund {
   amount: string;
+  bankReference?: string;
+  billNumber?: string;
   createdAt: string;
   createdName: string;
   creditNoteNumber?: string;
   id: string;
+  /** CASH or BANK_TRANSFER */
+  method?: string;
   number: string;
   reason: string;
 }
@@ -57,16 +111,21 @@ export interface Account {
   billId: string;
   billNumber?: string;
   billStatus: string;
+  creditNotes?: BillCreditNote[];
+  /** Approved credit notes (DEV-042) */
+  credited?: string;
   /** Still to collect (final bills) */
   due: string;
-  /** Paid less refunded */
+  /** Payable less approved credit notes */
+  net?: string;
+  /** Allocated to this bill (DEV-042) */
   paid: string;
   payable: string;
   payments: Payment[];
   /** EC-37: a UPI payment waiting; collect nothing else until it ends */
   pendingUpi?: Payment;
   refunds: Refund[];
-  /** Collected beyond what is owed, to give back (a cancelled bill, a late UPI payment) */
+  /** The patient's balance at the branch: money paid and not on a bill, to use on bills or give back */
   toRefund: string;
 }
 
@@ -397,6 +456,14 @@ export interface Bill {
   version: number;
 }
 
+export interface BillingSettings {
+  /**
+     * @minLength 1
+     * @pattern [0-9]{1,8}(\.[0-9]{1,2})?
+     */
+  cashRefundLimit: string;
+}
+
 export type BoardLanguage = typeof BoardLanguage[keyof typeof BoardLanguage];
 
 
@@ -505,6 +572,21 @@ export interface CashOrCard {
      * @maxLength 40
      */
   cardReference?: string;
+}
+
+export interface CashRefund {
+  /**
+     * @minLength 1
+     * @pattern [0-9]{1,8}(\.[0-9]{1,2})?
+     */
+  amount: string;
+  /** The bill it is about, if any */
+  billId?: string;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
 }
 
 export type ChargeInputKind = typeof ChargeInputKind[keyof typeof ChargeInputKind];
@@ -710,6 +792,27 @@ export interface CreditNoteBalance {
   number: string;
   remaining: string;
   returnedAt: string;
+}
+
+export interface CreditNoteRequest {
+  /**
+     * @minLength 1
+     * @pattern [0-9]{1,8}(\.[0-9]{1,2})?
+     */
+  amount: string;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+}
+
+export interface Decision {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  note?: string;
 }
 
 export interface DispensedLine {
@@ -2228,6 +2331,15 @@ export interface NewWaitlistEntry {
   sessionKey: string;
 }
 
+export interface OpenBill {
+  billId: string;
+  due: string;
+  finalisedAt: string;
+  net: string;
+  number: string;
+  paid: string;
+}
+
 export type OrderStatus = typeof OrderStatus[keyof typeof OrderStatus];
 
 
@@ -2327,6 +2439,60 @@ export interface PackUpdate {
      * @maxLength 40
      */
   name: string;
+}
+
+/**
+ * REQUESTED waits for someone else; PAID only for refund requests
+ */
+export type RefundRequestStatus = typeof RefundRequestStatus[keyof typeof RefundRequestStatus];
+
+
+export const RefundRequestStatus = {
+  REQUESTED: 'REQUESTED',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  PAID: 'PAID',
+} as const;
+
+/**
+ * A bank-transfer refund: asked for, approved by someone else, then marked paid with the bank's reference
+ */
+export interface RefundRequest {
+  accountName: string;
+  accountNumber: string;
+  amount: string;
+  bankReference?: string;
+  billNumber?: string;
+  canDecide?: boolean;
+  decidedAt?: string;
+  decidedName?: string;
+  decisionNote?: string;
+  id: string;
+  ifsc: string;
+  patientId: string;
+  patientName: string;
+  reason: string;
+  refundNumber?: string;
+  requestedAt: string;
+  requestedName: string;
+  /** REQUESTED waits for someone else; PAID only for refund requests */
+  status: RefundRequestStatus;
+}
+
+export interface PatientAccount {
+  /** Paid and not yet used: an advance the patient can spend on bills or get back */
+  balance: string;
+  /** Refunds above this go by bank transfer with approval */
+  cashRefundLimit: string;
+  due: string;
+  openBills: OpenBill[];
+  patientId: string;
+  patientName: string;
+  payments: Payment[];
+  /** EC-37: a UPI advance waiting; take no other advance until it ends */
+  pendingUpi?: Payment;
+  refundRequests: RefundRequest[];
+  refunds: Refund[];
 }
 
 export type PatientDetailPhoneRelation = typeof PatientDetailPhoneRelation[keyof typeof PatientDetailPhoneRelation];
@@ -2863,6 +3029,36 @@ export interface RefundInput {
      * @pattern [0-9]{1,8}(\.[0-9]{1,2})?
      */
   amount: string;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+}
+
+export interface RefundRequestInput {
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
+  accountName: string;
+  /**
+     * @minLength 1
+     * @pattern [0-9]{9,18}
+     */
+  accountNumber: string;
+  /**
+     * @minLength 1
+     * @pattern [0-9]{1,8}(\.[0-9]{1,2})?
+     */
+  amount: string;
+  /** The bill it is about, if any */
+  billId?: string;
+  /**
+     * @minLength 1
+     * @pattern [A-Z]{4}0[A-Z0-9]{6}
+     */
+  ifsc: string;
   /**
      * @minLength 0
      * @maxLength 300
@@ -3455,6 +3651,11 @@ export interface SettingChange {
   fallback: SettingChangeFallback;
 }
 
+export interface Settled {
+  bills: OpenBill[];
+  used: string;
+}
+
 export interface StartCount {
   locationId: string;
 }
@@ -3678,6 +3879,14 @@ export interface TransferStock {
   toLocationId: string;
 }
 
+export interface Transferred {
+  /**
+     * @minLength 1
+     * @pattern [A-Za-z0-9/-]{4,40}
+     */
+  bankReference: string;
+}
+
 export type TriageLineKind = typeof TriageLineKind[keyof typeof TriageLineKind];
 
 
@@ -3784,6 +3993,14 @@ export interface UpiStart {
      * @pattern [0-9]{1,8}(\.[0-9]{1,2})?
      */
   amount: string;
+}
+
+/**
+ * Optional amount; without it, as much as the balance and the bill allow
+ */
+export interface UseBalance {
+  /** @pattern [0-9]{1,8}(\.[0-9]{1,2})? */
+  amount?: string;
 }
 
 export interface UseCreditNote {
@@ -3962,6 +4179,10 @@ export type ListPurchaseOrdersParams = {
 
 export type GetQueueParams = {
   sessionKey: string;
+};
+
+export type ListRefundRequestsParams = {
+  status?: string;
 };
 
 export type GetSessionBookParams = {
@@ -4232,6 +4453,380 @@ export const checkInAppointment = async (id: string, options?: Parameters<typeof
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export type listWaitingBillCreditNotesResponse200 = {
+  data: BillCreditNote[]
+  status: 200
+}
+
+export type listWaitingBillCreditNotesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listWaitingBillCreditNotesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listWaitingBillCreditNotesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listWaitingBillCreditNotesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listWaitingBillCreditNotesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listWaitingBillCreditNotesResponseSuccess = (listWaitingBillCreditNotesResponse200) & {
+  headers: Headers;
+};
+export type listWaitingBillCreditNotesResponseError = (listWaitingBillCreditNotesResponse400 | listWaitingBillCreditNotesResponse401 | listWaitingBillCreditNotesResponse403 | listWaitingBillCreditNotesResponse422 | listWaitingBillCreditNotesResponse500) & {
+  headers: Headers;
+};
+
+export type listWaitingBillCreditNotesResponse = (listWaitingBillCreditNotesResponseSuccess | listWaitingBillCreditNotesResponseError)
+
+export const getListWaitingBillCreditNotesUrl = () => {
+
+
+
+
+  return `/api/bill-credit-notes`
+}
+
+/**
+ * @summary Credit notes on bills waiting for approval at the branch
+ */
+export const listWaitingBillCreditNotes = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listWaitingBillCreditNotesResponse> => {
+
+  return apiFetch<listWaitingBillCreditNotesResponse>(getListWaitingBillCreditNotesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type approveBillCreditNoteResponse200 = {
+  data: BillCreditNote
+  status: 200
+}
+
+export type approveBillCreditNoteResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type approveBillCreditNoteResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type approveBillCreditNoteResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type approveBillCreditNoteResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type approveBillCreditNoteResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type approveBillCreditNoteResponseSuccess = (approveBillCreditNoteResponse200) & {
+  headers: Headers;
+};
+export type approveBillCreditNoteResponseError = (approveBillCreditNoteResponse400 | approveBillCreditNoteResponse401 | approveBillCreditNoteResponse403 | approveBillCreditNoteResponse422 | approveBillCreditNoteResponse500) & {
+  headers: Headers;
+};
+
+export type approveBillCreditNoteResponse = (approveBillCreditNoteResponseSuccess | approveBillCreditNoteResponseError)
+
+export const getApproveBillCreditNoteUrl = (id: string,) => {
+
+
+
+
+  return `/api/bill-credit-notes/${id}/approve`
+}
+
+/**
+ * @summary Approve a credit note (BILL_DISCOUNT, not the person who asked); money paid beyond the new net goes to the balance
+ */
+export const approveBillCreditNote = async (id: string,
+    decision: Decision, options?: Parameters<typeof apiFetch>[1]): Promise<approveBillCreditNoteResponse> => {
+
+  return apiFetch<approveBillCreditNoteResponse>(getApproveBillCreditNoteUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', decision, options?.headers)
+  }
+);}
+
+
+
+export type printBillCreditNoteResponse200 = {
+  data: string
+  status: 200
+}
+
+export type printBillCreditNoteResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type printBillCreditNoteResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type printBillCreditNoteResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type printBillCreditNoteResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type printBillCreditNoteResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type printBillCreditNoteResponseSuccess = (printBillCreditNoteResponse200) & {
+  headers: Headers;
+};
+export type printBillCreditNoteResponseError = (printBillCreditNoteResponse400 | printBillCreditNoteResponse401 | printBillCreditNoteResponse403 | printBillCreditNoteResponse422 | printBillCreditNoteResponse500) & {
+  headers: Headers;
+};
+
+export type printBillCreditNoteResponse = (printBillCreditNoteResponseSuccess | printBillCreditNoteResponseError)
+
+export const getPrintBillCreditNoteUrl = (id: string,) => {
+
+
+
+
+  return `/api/bill-credit-notes/${id}/print`
+}
+
+/**
+ * @summary An approved credit note as a page to print, with its GST by rate
+ */
+export const printBillCreditNote = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<printBillCreditNoteResponse> => {
+
+  return apiFetch<printBillCreditNoteResponse>(getPrintBillCreditNoteUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type rejectBillCreditNoteResponse200 = {
+  data: BillCreditNote
+  status: 200
+}
+
+export type rejectBillCreditNoteResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type rejectBillCreditNoteResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type rejectBillCreditNoteResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type rejectBillCreditNoteResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type rejectBillCreditNoteResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type rejectBillCreditNoteResponseSuccess = (rejectBillCreditNoteResponse200) & {
+  headers: Headers;
+};
+export type rejectBillCreditNoteResponseError = (rejectBillCreditNoteResponse400 | rejectBillCreditNoteResponse401 | rejectBillCreditNoteResponse403 | rejectBillCreditNoteResponse422 | rejectBillCreditNoteResponse500) & {
+  headers: Headers;
+};
+
+export type rejectBillCreditNoteResponse = (rejectBillCreditNoteResponseSuccess | rejectBillCreditNoteResponseError)
+
+export const getRejectBillCreditNoteUrl = (id: string,) => {
+
+
+
+
+  return `/api/bill-credit-notes/${id}/reject`
+}
+
+/**
+ * @summary Reject a credit note (BILL_DISCOUNT, not the person who asked)
+ */
+export const rejectBillCreditNote = async (id: string,
+    decision: Decision, options?: Parameters<typeof apiFetch>[1]): Promise<rejectBillCreditNoteResponse> => {
+
+  return apiFetch<rejectBillCreditNoteResponse>(getRejectBillCreditNoteUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', decision, options?.headers)
+  }
+);}
+
+
+
+export type getBillingSettingsResponse200 = {
+  data: BillingSettings
+  status: 200
+}
+
+export type getBillingSettingsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getBillingSettingsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getBillingSettingsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getBillingSettingsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getBillingSettingsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getBillingSettingsResponseSuccess = (getBillingSettingsResponse200) & {
+  headers: Headers;
+};
+export type getBillingSettingsResponseError = (getBillingSettingsResponse400 | getBillingSettingsResponse401 | getBillingSettingsResponse403 | getBillingSettingsResponse422 | getBillingSettingsResponse500) & {
+  headers: Headers;
+};
+
+export type getBillingSettingsResponse = (getBillingSettingsResponseSuccess | getBillingSettingsResponseError)
+
+export const getGetBillingSettingsUrl = () => {
+
+
+
+
+  return `/api/billing/settings`
+}
+
+/**
+ * @summary The branch's billing settings (cash refund limit)
+ */
+export const getBillingSettings = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getBillingSettingsResponse> => {
+
+  return apiFetch<getBillingSettingsResponse>(getGetBillingSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type saveBillingSettingsResponse200 = {
+  data: BillingSettings
+  status: 200
+}
+
+export type saveBillingSettingsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type saveBillingSettingsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type saveBillingSettingsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type saveBillingSettingsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type saveBillingSettingsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type saveBillingSettingsResponseSuccess = (saveBillingSettingsResponse200) & {
+  headers: Headers;
+};
+export type saveBillingSettingsResponseError = (saveBillingSettingsResponse400 | saveBillingSettingsResponse401 | saveBillingSettingsResponse403 | saveBillingSettingsResponse422 | saveBillingSettingsResponse500) & {
+  headers: Headers;
+};
+
+export type saveBillingSettingsResponse = (saveBillingSettingsResponseSuccess | saveBillingSettingsResponseError)
+
+export const getSaveBillingSettingsUrl = () => {
+
+
+
+
+  return `/api/billing/settings`
+}
+
+/**
+ * @summary Change the branch's cash refund limit (SETTINGS_MANAGE)
+ */
+export const saveBillingSettings = async (billingSettings: BillingSettings, options?: Parameters<typeof apiFetch>[1]): Promise<saveBillingSettingsResponse> => {
+
+  return apiFetch<saveBillingSettingsResponse>(getSaveBillingSettingsUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', billingSettings, options?.headers)
   }
 );}
 
@@ -4688,6 +5283,68 @@ export const addBillCharge = async (id: string,
 
 
 
+export type requestBillCreditNoteResponse200 = {
+  data: BillCreditNote
+  status: 200
+}
+
+export type requestBillCreditNoteResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type requestBillCreditNoteResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type requestBillCreditNoteResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type requestBillCreditNoteResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type requestBillCreditNoteResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type requestBillCreditNoteResponseSuccess = (requestBillCreditNoteResponse200) & {
+  headers: Headers;
+};
+export type requestBillCreditNoteResponseError = (requestBillCreditNoteResponse400 | requestBillCreditNoteResponse401 | requestBillCreditNoteResponse403 | requestBillCreditNoteResponse422 | requestBillCreditNoteResponse500) & {
+  headers: Headers;
+};
+
+export type requestBillCreditNoteResponse = (requestBillCreditNoteResponseSuccess | requestBillCreditNoteResponseError)
+
+export const getRequestBillCreditNoteUrl = (id: string,) => {
+
+
+
+
+  return `/api/bills/${id}/credit-notes`
+}
+
+/**
+ * @summary EC-40: ask for a discount on a final bill as a credit note; someone else approves
+ */
+export const requestBillCreditNote = async (id: string,
+    creditNoteRequest: CreditNoteRequest, options?: Parameters<typeof apiFetch>[1]): Promise<requestBillCreditNoteResponse> => {
+
+  return apiFetch<requestBillCreditNoteResponse>(getRequestBillCreditNoteUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', creditNoteRequest, options?.headers)
+  }
+);}
+
+
+
 export type finaliseBillResponse200 = {
   data: Bill
   status: 200
@@ -4871,6 +5528,68 @@ export const addBillMedicines = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('POST', addDispensed, options?.headers)
+  }
+);}
+
+
+
+export type payFromBalanceResponse200 = {
+  data: Account
+  status: 200
+}
+
+export type payFromBalanceResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type payFromBalanceResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type payFromBalanceResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type payFromBalanceResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type payFromBalanceResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type payFromBalanceResponseSuccess = (payFromBalanceResponse200) & {
+  headers: Headers;
+};
+export type payFromBalanceResponseError = (payFromBalanceResponse400 | payFromBalanceResponse401 | payFromBalanceResponse403 | payFromBalanceResponse422 | payFromBalanceResponse500) & {
+  headers: Headers;
+};
+
+export type payFromBalanceResponse = (payFromBalanceResponseSuccess | payFromBalanceResponseError)
+
+export const getPayFromBalanceUrl = (id: string,) => {
+
+
+
+
+  return `/api/bills/${id}/payments/balance`
+}
+
+/**
+ * @summary EC-39: pay the bill from the patient's balance (an amount, or as much as possible)
+ */
+export const payFromBalance = async (id: string,
+    useBalance: UseBalance, options?: Parameters<typeof apiFetch>[1]): Promise<payFromBalanceResponse> => {
+
+  return apiFetch<payFromBalanceResponse>(getPayFromBalanceUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', useBalance, options?.headers)
   }
 );}
 
@@ -10101,6 +10820,255 @@ export const listPatientVitals = async (id: string,
 
 
 
+export type getPatientAccountResponse200 = {
+  data: PatientAccount
+  status: 200
+}
+
+export type getPatientAccountResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getPatientAccountResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getPatientAccountResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getPatientAccountResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getPatientAccountResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getPatientAccountResponseSuccess = (getPatientAccountResponse200) & {
+  headers: Headers;
+};
+export type getPatientAccountResponseError = (getPatientAccountResponse400 | getPatientAccountResponse401 | getPatientAccountResponse403 | getPatientAccountResponse422 | getPatientAccountResponse500) & {
+  headers: Headers;
+};
+
+export type getPatientAccountResponse = (getPatientAccountResponseSuccess | getPatientAccountResponseError)
+
+export const getGetPatientAccountUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/patients/${patientId}/account`
+}
+
+/**
+ * @summary EC-39: the patient's balance at the branch, open bills, payments, refunds and refund requests
+ */
+export const getPatientAccount = async (patientId: string, options?: Parameters<typeof apiFetch>[1]): Promise<getPatientAccountResponse> => {
+
+  return apiFetch<getPatientAccountResponse>(getGetPatientAccountUrl(patientId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type advanceCardResponse200 = {
+  data: Payment
+  status: 200
+}
+
+export type advanceCardResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type advanceCardResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type advanceCardResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type advanceCardResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type advanceCardResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type advanceCardResponseSuccess = (advanceCardResponse200) & {
+  headers: Headers;
+};
+export type advanceCardResponseError = (advanceCardResponse400 | advanceCardResponse401 | advanceCardResponse403 | advanceCardResponse422 | advanceCardResponse500) & {
+  headers: Headers;
+};
+
+export type advanceCardResponse = (advanceCardResponseSuccess | advanceCardResponseError)
+
+export const getAdvanceCardUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/patients/${patientId}/advances/card`
+}
+
+/**
+ * @summary Take an advance by card machine (approval number needed)
+ */
+export const advanceCard = async (patientId: string,
+    cashOrCard: CashOrCard, options?: Parameters<typeof apiFetch>[1]): Promise<advanceCardResponse> => {
+
+  return apiFetch<advanceCardResponse>(getAdvanceCardUrl(patientId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', cashOrCard, options?.headers)
+  }
+);}
+
+
+
+export type advanceCashResponse200 = {
+  data: Payment
+  status: 200
+}
+
+export type advanceCashResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type advanceCashResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type advanceCashResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type advanceCashResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type advanceCashResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type advanceCashResponseSuccess = (advanceCashResponse200) & {
+  headers: Headers;
+};
+export type advanceCashResponseError = (advanceCashResponse400 | advanceCashResponse401 | advanceCashResponse403 | advanceCashResponse422 | advanceCashResponse500) & {
+  headers: Headers;
+};
+
+export type advanceCashResponse = (advanceCashResponseSuccess | advanceCashResponseError)
+
+export const getAdvanceCashUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/patients/${patientId}/advances/cash`
+}
+
+/**
+ * @summary Take an advance in cash (PAYMENT_COLLECT); it goes to the patient's balance with a receipt
+ */
+export const advanceCash = async (patientId: string,
+    cashOrCard: CashOrCard, options?: Parameters<typeof apiFetch>[1]): Promise<advanceCashResponse> => {
+
+  return apiFetch<advanceCashResponse>(getAdvanceCashUrl(patientId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', cashOrCard, options?.headers)
+  }
+);}
+
+
+
+export type advanceUpiResponse200 = {
+  data: UpiPayment
+  status: 200
+}
+
+export type advanceUpiResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type advanceUpiResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type advanceUpiResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type advanceUpiResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type advanceUpiResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type advanceUpiResponseSuccess = (advanceUpiResponse200) & {
+  headers: Headers;
+};
+export type advanceUpiResponseError = (advanceUpiResponse400 | advanceUpiResponse401 | advanceUpiResponse403 | advanceUpiResponse422 | advanceUpiResponse500) & {
+  headers: Headers;
+};
+
+export type advanceUpiResponse = (advanceUpiResponseSuccess | advanceUpiResponseError)
+
+export const getAdvanceUpiUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/patients/${patientId}/advances/upi`
+}
+
+/**
+ * @summary Take an advance by UPI through the gateway (waits until paid)
+ */
+export const advanceUpi = async (patientId: string,
+    upiStart: UpiStart, options?: Parameters<typeof apiFetch>[1]): Promise<advanceUpiResponse> => {
+
+  return apiFetch<advanceUpiResponse>(getAdvanceUpiUrl(patientId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', upiStart, options?.headers)
+  }
+);}
+
+
+
 export type listPatientCreditNotesResponse200 = {
   data: CreditNoteBalance[]
   status: 200
@@ -10157,6 +11125,193 @@ export const listPatientCreditNotes = async (patientId: string, options?: Parame
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export type requestBankRefundResponse200 = {
+  data: RefundRequest
+  status: 200
+}
+
+export type requestBankRefundResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type requestBankRefundResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type requestBankRefundResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type requestBankRefundResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type requestBankRefundResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type requestBankRefundResponseSuccess = (requestBankRefundResponse200) & {
+  headers: Headers;
+};
+export type requestBankRefundResponseError = (requestBankRefundResponse400 | requestBankRefundResponse401 | requestBankRefundResponse403 | requestBankRefundResponse422 | requestBankRefundResponse500) & {
+  headers: Headers;
+};
+
+export type requestBankRefundResponse = (requestBankRefundResponseSuccess | requestBankRefundResponseError)
+
+export const getRequestBankRefundUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/patients/${patientId}/refund-requests`
+}
+
+/**
+ * @summary EC-42: ask to give the balance back by bank transfer; someone else approves
+ */
+export const requestBankRefund = async (patientId: string,
+    refundRequestInput: RefundRequestInput, options?: Parameters<typeof apiFetch>[1]): Promise<requestBankRefundResponse> => {
+
+  return apiFetch<requestBankRefundResponse>(getRequestBankRefundUrl(patientId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', refundRequestInput, options?.headers)
+  }
+);}
+
+
+
+export type refundPatientCashResponse200 = {
+  data: Refund
+  status: 200
+}
+
+export type refundPatientCashResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type refundPatientCashResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type refundPatientCashResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type refundPatientCashResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type refundPatientCashResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type refundPatientCashResponseSuccess = (refundPatientCashResponse200) & {
+  headers: Headers;
+};
+export type refundPatientCashResponseError = (refundPatientCashResponse400 | refundPatientCashResponse401 | refundPatientCashResponse403 | refundPatientCashResponse422 | refundPatientCashResponse500) & {
+  headers: Headers;
+};
+
+export type refundPatientCashResponse = (refundPatientCashResponseSuccess | refundPatientCashResponseError)
+
+export const getRefundPatientCashUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/patients/${patientId}/refunds`
+}
+
+/**
+ * @summary EC-42: give back the patient's balance in cash, up to the branch's limit (BILL_CANCEL)
+ */
+export const refundPatientCash = async (patientId: string,
+    cashRefund: CashRefund, options?: Parameters<typeof apiFetch>[1]): Promise<refundPatientCashResponse> => {
+
+  return apiFetch<refundPatientCashResponse>(getRefundPatientCashUrl(patientId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', cashRefund, options?.headers)
+  }
+);}
+
+
+
+export type settlePatientBillsResponse200 = {
+  data: Settled
+  status: 200
+}
+
+export type settlePatientBillsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type settlePatientBillsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type settlePatientBillsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type settlePatientBillsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type settlePatientBillsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type settlePatientBillsResponseSuccess = (settlePatientBillsResponse200) & {
+  headers: Headers;
+};
+export type settlePatientBillsResponseError = (settlePatientBillsResponse400 | settlePatientBillsResponse401 | settlePatientBillsResponse403 | settlePatientBillsResponse422 | settlePatientBillsResponse500) & {
+  headers: Headers;
+};
+
+export type settlePatientBillsResponse = (settlePatientBillsResponseSuccess | settlePatientBillsResponseError)
+
+export const getSettlePatientBillsUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/patients/${patientId}/settle`
+}
+
+/**
+ * @summary EC-39: use the patient's balance on their open bills, oldest first
+ */
+export const settlePatientBills = async (patientId: string, options?: Parameters<typeof apiFetch>[1]): Promise<settlePatientBillsResponse> => {
+
+  return apiFetch<settlePatientBillsResponse>(getSettlePatientBillsUrl(patientId),
+  {
+    ...options,
+    method: 'POST'
 
 
   }
@@ -11535,6 +12690,325 @@ export const skipToken = async (id: string, options?: Parameters<typeof apiFetch
   {
     ...options,
     method: 'POST'
+
+
+  }
+);}
+
+
+
+export type listRefundRequestsResponse200 = {
+  data: RefundRequest[]
+  status: 200
+}
+
+export type listRefundRequestsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listRefundRequestsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listRefundRequestsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listRefundRequestsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listRefundRequestsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listRefundRequestsResponseSuccess = (listRefundRequestsResponse200) & {
+  headers: Headers;
+};
+export type listRefundRequestsResponseError = (listRefundRequestsResponse400 | listRefundRequestsResponse401 | listRefundRequestsResponse403 | listRefundRequestsResponse422 | listRefundRequestsResponse500) & {
+  headers: Headers;
+};
+
+export type listRefundRequestsResponse = (listRefundRequestsResponseSuccess | listRefundRequestsResponseError)
+
+export const getListRefundRequestsUrl = (params?: ListRefundRequestsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/refund-requests?${stringifiedParams}` : `/api/refund-requests`
+}
+
+/**
+ * @summary Bank-transfer refund requests at the branch: OPEN (default), REQUESTED, APPROVED, REJECTED or PAID
+ */
+export const listRefundRequests = async (params?: ListRefundRequestsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listRefundRequestsResponse> => {
+
+  return apiFetch<listRefundRequestsResponse>(getListRefundRequestsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type approveRefundRequestResponse200 = {
+  data: RefundRequest
+  status: 200
+}
+
+export type approveRefundRequestResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type approveRefundRequestResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type approveRefundRequestResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type approveRefundRequestResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type approveRefundRequestResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type approveRefundRequestResponseSuccess = (approveRefundRequestResponse200) & {
+  headers: Headers;
+};
+export type approveRefundRequestResponseError = (approveRefundRequestResponse400 | approveRefundRequestResponse401 | approveRefundRequestResponse403 | approveRefundRequestResponse422 | approveRefundRequestResponse500) & {
+  headers: Headers;
+};
+
+export type approveRefundRequestResponse = (approveRefundRequestResponseSuccess | approveRefundRequestResponseError)
+
+export const getApproveRefundRequestUrl = (id: string,) => {
+
+
+
+
+  return `/api/refund-requests/${id}/approve`
+}
+
+/**
+ * @summary Approve a bank-transfer refund (BILL_CANCEL, not the person who asked)
+ */
+export const approveRefundRequest = async (id: string,
+    decision: Decision, options?: Parameters<typeof apiFetch>[1]): Promise<approveRefundRequestResponse> => {
+
+  return apiFetch<approveRefundRequestResponse>(getApproveRefundRequestUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', decision, options?.headers)
+  }
+);}
+
+
+
+export type rejectRefundRequestResponse200 = {
+  data: RefundRequest
+  status: 200
+}
+
+export type rejectRefundRequestResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type rejectRefundRequestResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type rejectRefundRequestResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type rejectRefundRequestResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type rejectRefundRequestResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type rejectRefundRequestResponseSuccess = (rejectRefundRequestResponse200) & {
+  headers: Headers;
+};
+export type rejectRefundRequestResponseError = (rejectRefundRequestResponse400 | rejectRefundRequestResponse401 | rejectRefundRequestResponse403 | rejectRefundRequestResponse422 | rejectRefundRequestResponse500) & {
+  headers: Headers;
+};
+
+export type rejectRefundRequestResponse = (rejectRefundRequestResponseSuccess | rejectRefundRequestResponseError)
+
+export const getRejectRefundRequestUrl = (id: string,) => {
+
+
+
+
+  return `/api/refund-requests/${id}/reject`
+}
+
+/**
+ * @summary Reject a bank-transfer refund; the money goes back to the balance
+ */
+export const rejectRefundRequest = async (id: string,
+    decision: Decision, options?: Parameters<typeof apiFetch>[1]): Promise<rejectRefundRequestResponse> => {
+
+  return apiFetch<rejectRefundRequestResponse>(getRejectRefundRequestUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', decision, options?.headers)
+  }
+);}
+
+
+
+export type markRefundTransferredResponse200 = {
+  data: RefundRequest
+  status: 200
+}
+
+export type markRefundTransferredResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type markRefundTransferredResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type markRefundTransferredResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type markRefundTransferredResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type markRefundTransferredResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type markRefundTransferredResponseSuccess = (markRefundTransferredResponse200) & {
+  headers: Headers;
+};
+export type markRefundTransferredResponseError = (markRefundTransferredResponse400 | markRefundTransferredResponse401 | markRefundTransferredResponse403 | markRefundTransferredResponse422 | markRefundTransferredResponse500) & {
+  headers: Headers;
+};
+
+export type markRefundTransferredResponse = (markRefundTransferredResponseSuccess | markRefundTransferredResponseError)
+
+export const getMarkRefundTransferredUrl = (id: string,) => {
+
+
+
+
+  return `/api/refund-requests/${id}/transferred`
+}
+
+/**
+ * @summary The bank transfer is done: record its reference and the numbered refund
+ */
+export const markRefundTransferred = async (id: string,
+    transferred: Transferred, options?: Parameters<typeof apiFetch>[1]): Promise<markRefundTransferredResponse> => {
+
+  return apiFetch<markRefundTransferredResponse>(getMarkRefundTransferredUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', transferred, options?.headers)
+  }
+);}
+
+
+
+export type printRefundVoucherResponse200 = {
+  data: string
+  status: 200
+}
+
+export type printRefundVoucherResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type printRefundVoucherResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type printRefundVoucherResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type printRefundVoucherResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type printRefundVoucherResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type printRefundVoucherResponseSuccess = (printRefundVoucherResponse200) & {
+  headers: Headers;
+};
+export type printRefundVoucherResponseError = (printRefundVoucherResponse400 | printRefundVoucherResponse401 | printRefundVoucherResponse403 | printRefundVoucherResponse422 | printRefundVoucherResponse500) & {
+  headers: Headers;
+};
+
+export type printRefundVoucherResponse = (printRefundVoucherResponseSuccess | printRefundVoucherResponseError)
+
+export const getPrintRefundVoucherUrl = (id: string,) => {
+
+
+
+
+  return `/api/refunds/${id}/voucher`
+}
+
+/**
+ * @summary EC-42: a refund voucher with lines for the patient's and the cashier's signatures
+ */
+export const printRefundVoucher = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<printRefundVoucherResponse> => {
+
+  return apiFetch<printRefundVoucherResponse>(getPrintRefundVoucherUrl(id),
+  {
+    ...options,
+    method: 'GET'
 
 
   }

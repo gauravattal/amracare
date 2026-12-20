@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import { apiBlob } from '../api/client';
 import {
-  cancelUpi, checkUpi, fakePay, getBillAccount, listPatientCreditNotes, payCard, payCash, payWithCreditNote, refundBill, refundCreditNote, startUpi,
+  approveBillCreditNote, cancelUpi, checkUpi, fakePay, payFromBalance, rejectBillCreditNote, requestBillCreditNote, getBillAccount, listPatientCreditNotes, payCard, payCash, payWithCreditNote, refundBill, refundCreditNote, startUpi,
   type Account, type Bill, type CreditNoteBalance, type Payment, type UpiPayment,
 } from '../api/generated/amracare';
 import { fill } from '../appointments/appointments';
@@ -13,12 +13,13 @@ import { t, type Key, type Lang } from '../i18n';
 import { inr } from './billing';
 import { amountOk, canCollect, canRefund, changeDue, isZero, paymentProblem, UPI_CHECK_MS } from './payments';
 
-type Method = 'CASH' | 'CARD' | 'UPI';
-const METHOD: Record<string, Key> = { CASH: 'pyCash', CARD: 'pyCard', UPI: 'pyUpi', CREDIT_NOTE: 'pyCreditNote' };
-const STATUS: Record<string, Key> = { PENDING: 'pyWaiting', PAID: 'pyPaid', FAILED: 'pyStopped' };
+export type Method = 'CASH' | 'CARD' | 'UPI';
+export const METHOD: Record<string, Key> = { CASH: 'pyCash', CARD: 'pyCard', UPI: 'pyUpi', CREDIT_NOTE: 'pyCreditNote' };
+export const STATUS: Record<string, Key> = { PENDING: 'pyWaiting', PAID: 'pyPaid', FAILED: 'pyStopped' };
 
-async function printReceipt(id: string) {
-  const blob = await apiBlob(`/api/payments/${id}/receipt`);
+/** Opens a printable page from the API (a receipt, a voucher, a credit note) and prints it. */
+export async function printPage(path: string) {
+  const blob = await apiBlob(path);
   const href = URL.createObjectURL(new Blob([blob], { type: 'text/html' }));
   const w = window.open(href, '_blank');
   if (w) w.addEventListener('load', () => w.print(), { once: true });
@@ -67,9 +68,14 @@ export function PaymentsPanel({ lang, bill, permissions }: { lang: Lang; bill: B
     <section className="stack" aria-labelledby={`${id}-h`}>
       <h3 id={`${id}-h`}>{t('pyTitle', lang)}</h3>
       <p role="status" className="bill-total">{fill(t('pySummary', lang), { payable: acc.payable, paid: acc.paid, due: acc.due })}
+        {acc.credited && !isZero(acc.credited) && <> · {fill(t('pyCredited', lang), { credited: acc.credited, net: acc.net ?? '' })}</>}
         {!isZero(acc.toRefund) && <> · <strong className="flag critical">{fill(t('pyToRefund', lang), { amount: acc.toRefund })}</strong></>}</p>
       {pending && <Waiting lang={lang} payment={pending} qr={qr?.payment.id === pending.id ? qr : null} act={act} canTake={canTake} />}
       {canTake && canCollect(acc) && <Collect lang={lang} acc={acc} act={act} onUpi={setQr} />}
+      {canTake && canCollect(acc) && !isZero(acc.toRefund) && (
+        <div className="actions"><button type="button" className="btn" onClick={() => void act(() => payFromBalance(bill.id, {}),
+          (r) => fill(t('pyBalanceUsed', lang), { due: (r as Account).due }))}>{fill(t('pyUseBalance', lang), { amount: inr(acc.toRefund) })}</button></div>
+      )}
       {canTake && canCollect(acc) && notes.length > 0 && (
         <ul className="results" aria-label={t('pyCreditNotes', lang)}>
           {notes.map((n) => <li key={n.id}><span>{fill(t('pyNoteLine', lang), { number: n.number, remaining: n.remaining })}</span>
@@ -83,6 +89,7 @@ export function PaymentsPanel({ lang, bill, permissions }: { lang: Lang; bill: B
         onGive={(amount, reason) => act(() => refundCreditNote(n.id, { amount, reason }), (r) => fill(t('pyRefunded', lang), { amount, number: (r as { number: string }).number }))} />)}
       {done && <p role="status" className="notice ok">{done}</p>}
       {error && <p role="alert" className="notice">{error}</p>}
+      <BillCredits lang={lang} acc={acc} permissions={permissions} act={act} />
       {(acc.payments.length > 0 || acc.refunds.length > 0) && (
         <table className="count-table bill-table">
           <caption>{t('pyHistory', lang)}</caption>
@@ -94,9 +101,11 @@ export function PaymentsPanel({ lang, bill, permissions }: { lang: Lang; bill: B
                 <td>{t(METHOD[p.method], lang)}{p.cardReference ? ` · ${p.cardReference}` : ''}{p.creditNoteNumber ? ` · ${p.creditNoteNumber}` : ''}</td>
                 <td>{p.amount}</td><td>{t(STATUS[p.status], lang)}{p.failureReason ? ` · ${p.failureReason}` : ''}</td>
                 <td>{p.status === 'PAID' && <button type="button" className="btn ghost" aria-label={`${t('pyPrint', lang)} ${p.number ?? ''}`}
-                  onClick={() => void printReceipt(p.id).catch((x) => setError(paymentProblem(x, lang)))}>{t('pyPrint', lang)}</button>}</td></tr>
+                  onClick={() => void printPage(`/api/payments/${p.id}/receipt`).catch((x) => setError(paymentProblem(x, lang)))}>{t('pyPrint', lang)}</button>}</td></tr>
             ))}
-            {acc.refunds.map((r) => <tr key={r.id}><th scope="row">{r.number}</th><td>{t('pyRefund', lang)} · {r.reason}</td><td>−{r.amount}</td><td>{t('pyPaid', lang)}</td><td /></tr>)}
+            {acc.refunds.map((r) => <tr key={r.id}><th scope="row">{r.number}</th><td>{t('pyRefund', lang)} · {r.reason}</td><td>−{r.amount}</td><td>{t('pyPaid', lang)}</td>
+              <td><button type="button" className="btn ghost" aria-label={`${t('pyVoucher', lang)} ${r.number}`}
+                onClick={() => void printPage(`/api/refunds/${r.id}/voucher`).catch((x) => setError(paymentProblem(x, lang)))}>{t('pyVoucher', lang)}</button></td></tr>)}
           </tbody>
         </table>
       )}
@@ -104,7 +113,49 @@ export function PaymentsPanel({ lang, bill, permissions }: { lang: Lang; bill: B
   );
 }
 
-type Act = (f: () => Promise<{ data: unknown }>, message?: (r: unknown) => string) => Promise<void>;
+const CN_STATUS: Record<string, Key> = { REQUESTED: 'acWaitingApproval', APPROVED: 'acApproved', REJECTED: 'acRejected', PAID: 'acTransferred' };
+
+/** EC-40: a discount after posting is a credit note someone else approves; the bill itself never changes. */
+function BillCredits({ lang, acc, permissions, act }: { lang: Lang; acc: Account; permissions: readonly string[]; act: Act }) {
+  const canAsk = acc.billStatus === 'FINAL' && ['BILL_CREATE', 'BILL_DISCOUNT'].some((p) => permissions.includes(p));
+  const [amount, setAmount] = useState('');
+  const [reason, setReason] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const id = useId();
+  const notes = acc.creditNotes ?? [];
+  if (!canAsk && notes.length === 0) return null;
+  return (
+    <div className="stack">
+      {notes.length > 0 && <ul className="results" aria-label={t('acBillCredits', lang)}>
+        {notes.map((n) => <li key={n.id} className="stack">
+          <span>{fill(t(n.kind === 'CANCEL' ? 'acCancelNote' : 'acDiscountNote', lang), { number: n.number ?? '—', amount: n.amount })} · {t(CN_STATUS[n.status], lang)} · {n.reason}
+            {n.decidedName ? ` · ${n.decidedName}` : ''}</span>
+          <div className="actions">
+            {n.canDecide && <button type="button" className="btn primary" onClick={() => void act(() => approveBillCreditNote(n.id, {}), () => t('acApprovedNow', lang))}>
+              {fill(t('acApproveCredit', lang), { amount: n.amount })}</button>}
+            {n.canDecide && <button type="button" className="btn ghost" onClick={() => void act(() => rejectBillCreditNote(n.id, {}), () => t('acRejectedNow', lang))}>
+              {t('acReject', lang)}</button>}
+            {n.status === 'APPROVED' && <button type="button" className="btn ghost" aria-label={`${t('acPrintCredit', lang)} ${n.number ?? ''}`}
+              onClick={() => void printPage(`/api/bill-credit-notes/${n.id}/print`)}>{t('acPrintCredit', lang)}</button>}
+          </div></li>)}
+      </ul>}
+      {canAsk && <fieldset className="stack calc">
+        <legend>{t('acAskCredit', lang)}</legend>
+        <div className="field inline"><label htmlFor={`${id}-a`}>{t('pyAmount', lang)}</label><input id={`${id}-a`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
+        <div className="field inline"><label htmlFor={`${id}-r`}>{t('pyRefundReason', lang)}</label><input id={`${id}-r`} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} /></div>
+        {problem && <p role="alert" className="notice">{problem}</p>}
+        <div className="actions"><button type="button" className="btn" onClick={() => {
+          if (!amountOk(amount, acc.net ?? acc.payable)) { setProblem(fill(t('pyErrUpTo', lang), { due: acc.net ?? acc.payable })); return; }
+          if (!reason.trim()) { setProblem(t('errReasonNeeded', lang)); return; }
+          setProblem(null);
+          void act(() => requestBillCreditNote(acc.billId, { amount: amount.trim(), reason: reason.trim() }), () => { setAmount(''); setReason(''); return t('acAsked', lang); });
+        }}>{t('acAskCreditButton', lang)}</button></div>
+      </fieldset>}
+    </div>
+  );
+}
+
+export type Act = (f: () => Promise<{ data: unknown }>, message?: (r: unknown) => string) => Promise<void>;
 
 function Collect({ lang, acc, act, onUpi }: { lang: Lang; acc: Account; act: Act; onUpi: (u: UpiPayment) => void }) {
   const [method, setMethod] = useState<Method>('CASH');
@@ -145,7 +196,7 @@ function Collect({ lang, acc, act, onUpi }: { lang: Lang; acc: Account; act: Act
   );
 }
 
-function Waiting({ lang, payment, qr, act, canTake }: { lang: Lang; payment: Payment; qr: UpiPayment | null; act: Act; canTake: boolean }) {
+export function Waiting({ lang, payment, qr, act, canTake }: { lang: Lang; payment: Payment; qr: UpiPayment | null; act: Act; canTake: boolean }) {
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const id = useId();
@@ -174,7 +225,7 @@ function Waiting({ lang, payment, qr, act, canTake }: { lang: Lang; payment: Pay
   );
 }
 
-function GiveBack({ lang, most, label, onGive }: { lang: Lang; most: string; label: string; onGive: (amount: string, reason: string) => Promise<void> }) {
+export function GiveBack({ lang, most, label, onGive }: { lang: Lang; most: string; label: string; onGive: (amount: string, reason: string) => Promise<void> }) {
   const [amount, setAmount] = useState(most);
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
