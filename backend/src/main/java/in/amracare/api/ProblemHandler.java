@@ -67,6 +67,12 @@ public class ProblemHandler extends ResponseEntityExceptionHandler {
             .body(problem(HttpStatus.CONTENT_TOO_LARGE, "too-large", "Too large", "The file is larger than 10 MB."));
     }
 
+    @ExceptionHandler(in.amracare.shared.Refused.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    ProblemDetail refused(in.amracare.shared.Refused e) {
+        return problem(HttpStatus.FORBIDDEN, e.code(), "Not allowed", e.getMessage());
+    }
+
     @ExceptionHandler(UserError.class)
     @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
     ProblemDetail userError(UserError e) {

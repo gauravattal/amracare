@@ -247,6 +247,9 @@ input[type="file"] { min-height: var(--tap); font: inherit; }
 .stock-detail { border-top: 1px solid var(--line); padding-top: 0.5rem; }
 .calc { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.5rem 0.75rem; }
 .calc legend { font-weight: 600; padding: 0 0.25rem; }
+/* DEV-046 device code */
+.device-code { font-family: ui-monospace, monospace; font-size: 1.6rem; letter-spacing: 0.15em; }
+.notice-panel { border-left: 4px solid var(--orange); }
 /* DEV-041 UPI waiting box and QR */
 .upi-wait { border-left: 4px solid var(--orange); }
 .upi-qr { width: 220px; height: 220px; image-rendering: pixelated; background: #fff; padding: 8px; border-radius: var(--radius); }

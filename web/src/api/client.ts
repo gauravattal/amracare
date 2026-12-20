@@ -2,6 +2,7 @@
 //   - Authorization: Bearer <access token> (set by the login code with setAccessToken)
 //   - X-Facility-Id: the branch chosen in the app (setFacilityId). The server reads it with identity.WorkingBranch
 //     (since DEV-022) and checks it against the facility_ids in the token
+//   - X-Device: this device's credential once it is registered (DEV-046, setDeviceCredential)
 //   - Idempotency-Key on saving requests, unless the caller passed one (docs/DEVELOPMENT.md 9b): to retry the same
 //     save safely, pass the same key again in the request options
 // and turns error answers into ApiProblem (RFC 9457 body with code, detail and requestId).
@@ -9,6 +10,17 @@
 let accessToken: string | null = null;
 let baseUrl = '';
 let facilityId: string | null = null;
+let deviceCredential: string | null = null;
+let onRefused: ((code: string) => void) | null = null;
+
+/** DEV-046: the registered device's credential, sent on every call. */
+export function setDeviceCredential(c: string | null): void { deviceCredential = c; }
+/** DEV-046: told when the server refuses this device (device-revoked, device-not-registered, device-unknown). */
+export function onDeviceRefused(f: ((code: string) => void) | null): void { onRefused = f; }
+
+function deviceRefusal(status: number, p: Problem) {
+  if (status === 403 && p.code && p.code.startsWith('device-') && onRefused) onRefused(p.code);
+}
 
 export function setAccessToken(token: string | null): void { accessToken = token; }
 export function setFacilityId(id: string | null): void { facilityId = id; }
@@ -32,12 +44,13 @@ export async function apiFetch<T>(url: string, options: RequestInit = {}): Promi
   const headers = new Headers(options.headers);
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
   if (facilityId && !headers.has('X-Facility-Id')) headers.set('X-Facility-Id', facilityId);
+  if (deviceCredential && !headers.has('X-Device')) headers.set('X-Device', deviceCredential);
   const method = (options.method ?? 'GET').toUpperCase();
   if (SAVING.has(method) && !headers.has('Idempotency-Key')) headers.set('Idempotency-Key', crypto.randomUUID());
   const res = await fetch(baseUrl + url, { ...options, headers });
   const text = await res.text();
   const body = text ? JSON.parse(text) : undefined;
-  if (!res.ok) throw new ApiProblem(res.status, (body ?? {}) as Problem);
+  if (!res.ok) { deviceRefusal(res.status, (body ?? {}) as Problem); throw new ApiProblem(res.status, (body ?? {}) as Problem); }
   return { data: body, status: res.status, headers: res.headers } as T;
 }
 
@@ -46,6 +59,7 @@ export async function apiBlob(url: string): Promise<Blob> {
   const headers = new Headers();
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
   if (facilityId) headers.set('X-Facility-Id', facilityId);
+  if (deviceCredential) headers.set('X-Device', deviceCredential);
   const res = await fetch(baseUrl + url, { headers });
   if (!res.ok) {
     const text = await res.text();
@@ -65,6 +79,7 @@ export async function streamEvents(url: string, onEvent: (event: string, data: s
   const headers = new Headers({ Accept: 'text/event-stream' });
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
   if (facilityId) headers.set('X-Facility-Id', facilityId);
+  if (deviceCredential) headers.set('X-Device', deviceCredential);
   const res = await fetch(baseUrl + url, { headers, signal, cache: 'no-store' });
   if (!res.ok || !res.body) {
     const text = await res.text().catch(() => '');

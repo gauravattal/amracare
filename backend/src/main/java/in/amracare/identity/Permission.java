@@ -29,6 +29,8 @@ public enum Permission {
     BILL_CREATE, PAYMENT_COLLECT, BILL_DISCOUNT, BILL_CANCEL,
     CLAIM_MANAGE, PAYROLL_VIEW, PAYROLL_APPROVE,
     REPORTS_VIEW, AUDIT_VIEW, STAFF_MANAGE,
+    /** Register devices, revoke them and have their offline data wiped; require registered devices (DEV-046). */
+    DEVICE_MANAGE,
     /** AmraCare's own operations team: queues, dead letters, jobs. Not for hospital staff. */
     OPS_MANAGE
 }

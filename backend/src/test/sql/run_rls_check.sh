@@ -12,6 +12,7 @@
 #   DEV-031 medicine list (edited, never deleted) and prescriptions (insert-only): tenant-isolated
 #   DEV-032 prescription PDFs and links: insert-only; a link's code hash opens only that link and its document
 #   DEV-033 lab tests, orders, results and reviews: tenant-isolated; results and reviews insert-only; no DELETE
+#   DEV-046 devices: tenant-isolated; secrets fixed and stored as SHA-256; revoking needs a reason; no DELETE
 #   DEV-042 allocations, bill credit notes, refund requests: tenant-isolated; amounts fixed; someone else approves; no DELETE
 #   DEV-041 payments and refunds: tenant-isolated; amounts fixed; one UPI payment waiting per bill; paid means a receipt; no DELETE
 #   DEV-040 charge master and bills: tenant-isolated; bill lines' money fixed; one bill per dispensed line; payable whole rupees; no DELETE
@@ -372,3 +373,25 @@ app -c "BEGIN; $A; INSERT INTO payment_allocation (id, tenant_id, facility_id, p
 app -c "BEGIN; $A; INSERT INTO refund_request (id, tenant_id, facility_id, patient_id, amount_paise, reason, account_name, account_number, ifsc, status, requested_at, requested_by, requested_name) VALUES (gen_random_uuid(), '$TA', '$FA', '$PT', 100, 'x', 'A', '12ab', 'SBIN0001234', 'REQUESTED', now(), 'u1', 'U1'); COMMIT;" >/dev/null 2>&1 && fail "a bad bank account number was accepted"
 app -q -c "BEGIN; $A; UPDATE bill_credit_note SET status = 'APPROVED', number = 'BCN/1', decided_at = now(), decided_by = 'u2', decided_name = 'U2' WHERE id = '$CN'; COMMIT;" >/dev/null 2>&1 || fail "someone else could not approve a credit note"
 echo "ok  allocations, credit notes, refund requests and settings tenant-isolated; amounts and accounts fixed; approver is someone else; no DELETE (DEV-042)"
+
+# DEV-046 device, device_code, device_setting
+DV='00000000-0000-7000-8000-00000000e101'
+H64='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+app -q -c "BEGIN; $A;
+  INSERT INTO device (id, tenant_id, facility_id, name, kind, secret_hash, status, registered_at, registered_by, registered_name)
+    VALUES ('$DV', '$TA', '$FA', 'Desk', 'COUNTER', '$H64', 'ACTIVE', now(), 'u1', 'U1');
+  INSERT INTO device_code (code_hash, tenant_id, facility_id, name, kind, created_at, created_by, expires_at)
+    VALUES (repeat('b', 64), '$TA', '$FA', 'Tab', 'TABLET', now(), 'u1', now() + interval '10 minutes');
+  INSERT INTO device_setting (tenant_id, required, updated_at, updated_by) VALUES ('$TA', false, now(), 'u1'); COMMIT;" >/dev/null
+sd() { app -At -c "BEGIN; $1; SELECT (SELECT count(*) FROM device) || '/' || (SELECT count(*) FROM device_code) || '/' || (SELECT count(*) FROM device_setting); COMMIT;" | grep -E '^[0-9/]+$'; }
+got="$(sd "$A") $(sd "SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'")"
+[ "$got" = "1/1/1 0/0/0" ] || fail "device isolation: $got (want 1/1/1 0/0/0)"
+for t in device device_code device_setting; do
+  app -c "BEGIN; $A; DELETE FROM $t; COMMIT;" >/dev/null 2>&1 && fail "the app role could delete from $t"
+done
+app -c "BEGIN; $A; UPDATE device SET secret_hash = repeat('c', 64); COMMIT;" >/dev/null 2>&1 && fail "a device's secret could be changed"
+app -c "BEGIN; $A; UPDATE device SET tenant_id = '00000000-0000-7000-8000-00000000000b'; COMMIT;" >/dev/null 2>&1 && fail "a device could be moved to another hospital"
+app -c "BEGIN; $A; UPDATE device SET status = 'REVOKED'; COMMIT;" >/dev/null 2>&1 && fail "a device was revoked without a time and reason"
+app -c "BEGIN; $A; INSERT INTO device (id, tenant_id, facility_id, name, kind, secret_hash, status, registered_at, registered_by, registered_name) VALUES (gen_random_uuid(), '$TA', '$FA', 'X', 'COUNTER', 'not-a-hash', 'ACTIVE', now(), 'u1', 'U1'); COMMIT;" >/dev/null 2>&1 && fail "a device secret that is not a SHA-256 was accepted"
+app -q -c "BEGIN; $A; UPDATE device SET status = 'REVOKED', revoked_at = now(), revoked_by = 'u2', revoked_name = 'U2', revoke_reason = 'Lost' WHERE id = '$DV'; COMMIT;" >/dev/null 2>&1 || fail "a device could not be revoked"
+echo "ok  devices, codes and settings tenant-isolated; secrets fixed and hashed; revoking needs a reason; no DELETE (DEV-046)"

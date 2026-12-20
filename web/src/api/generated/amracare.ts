@@ -676,6 +676,25 @@ export interface ChargeItem {
   version: number;
 }
 
+export type CodeRequestKind = typeof CodeRequestKind[keyof typeof CodeRequestKind];
+
+
+export const CodeRequestKind = {
+  COUNTER: 'COUNTER',
+  TABLET: 'TABLET',
+  PHONE: 'PHONE',
+  OTHER: 'OTHER',
+} as const;
+
+export interface CodeRequest {
+  kind: CodeRequestKind;
+  /**
+     * @minLength 0
+     * @maxLength 60
+     */
+  name: string;
+}
+
 export type ConsentRecordMethod = typeof ConsentRecordMethod[keyof typeof ConsentRecordMethod];
 
 
@@ -813,6 +832,52 @@ export interface Decision {
      * @maxLength 300
      */
   note?: string;
+}
+
+export type DeviceKind = typeof DeviceKind[keyof typeof DeviceKind];
+
+
+export const DeviceKind = {
+  COUNTER: 'COUNTER',
+  TABLET: 'TABLET',
+  PHONE: 'PHONE',
+  OTHER: 'OTHER',
+} as const;
+
+/**
+ * NONE: this browser is not registered; UNKNOWN: its registration is not this hospital's
+ */
+export type DeviceState = typeof DeviceState[keyof typeof DeviceState];
+
+
+export const DeviceState = {
+  NONE: 'NONE',
+  UNKNOWN: 'UNKNOWN',
+  ACTIVE: 'ACTIVE',
+  REVOKED: 'REVOKED',
+} as const;
+
+export interface Device {
+  facilityId: string;
+  id: string;
+  kind: DeviceKind;
+  lastSeenAt?: string;
+  lastSeenName?: string;
+  name: string;
+  registeredAt: string;
+  registeredName: string;
+  revokeReason?: string;
+  revokedAt?: string;
+  revokedName?: string;
+  /** NONE: this browser is not registered; UNKNOWN: its registration is not this hospital's */
+  state: DeviceState;
+  userAgent?: string;
+  wipedAt?: string;
+}
+
+export interface DeviceSettings {
+  /** Staff may use AmraCare only from registered devices */
+  required?: boolean;
 }
 
 export interface DispensedLine {
@@ -2005,6 +2070,26 @@ export interface NewBill {
   patientId: string;
 }
 
+export type NewCodeKind = typeof NewCodeKind[keyof typeof NewCodeKind];
+
+
+export const NewCodeKind = {
+  COUNTER: 'COUNTER',
+  TABLET: 'TABLET',
+  PHONE: 'PHONE',
+  OTHER: 'OTHER',
+} as const;
+
+/**
+ * A one-time code to type on the new device within 10 minutes
+ */
+export interface NewCode {
+  code: string;
+  expiresAt: string;
+  kind: NewCodeKind;
+  name: string;
+}
+
 export type NewDisplayLanguage = typeof NewDisplayLanguage[keyof typeof NewDisplayLanguage];
 
 
@@ -3066,6 +3151,40 @@ export interface RefundRequestInput {
   reason: string;
 }
 
+export interface Register {
+  /**
+     * @minLength 0
+     * @maxLength 20
+     */
+  code: string;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  userAgent?: string;
+}
+
+export type RegisteredKind = typeof RegisteredKind[keyof typeof RegisteredKind];
+
+
+export const RegisteredKind = {
+  COUNTER: 'COUNTER',
+  TABLET: 'TABLET',
+  PHONE: 'PHONE',
+  OTHER: 'OTHER',
+} as const;
+
+/**
+ * Keep the credential on this device only and send it as the X-Device header; it is never shown again
+ */
+export interface Registered {
+  credential: string;
+  deviceId: string;
+  facilityId: string;
+  kind: RegisteredKind;
+  name: string;
+}
+
 export interface RemoveLine {
   version: number;
 }
@@ -3221,6 +3340,14 @@ export interface ReviewLabResult {
      * @maxLength 300
      */
   comment?: string;
+}
+
+export interface Revoke {
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  reason: string;
 }
 
 export interface Rule {
@@ -3861,6 +3988,31 @@ export interface SupplierInput {
   /** @pattern [0-9]{10} */
   phone?: string;
   version?: number;
+}
+
+/**
+ * NONE: this browser is not registered; UNKNOWN: its registration is not this hospital's
+ */
+export type ThisDeviceState = typeof ThisDeviceState[keyof typeof ThisDeviceState];
+
+
+export const ThisDeviceState = {
+  NONE: 'NONE',
+  UNKNOWN: 'UNKNOWN',
+  ACTIVE: 'ACTIVE',
+  REVOKED: 'REVOKED',
+} as const;
+
+/**
+ * This device's state. wipe: delete everything AmraCare keeps on it, report it, then sign out
+ */
+export interface ThisDevice {
+  deviceId?: string;
+  name?: string;
+  required?: boolean;
+  /** NONE: this browser is not registered; UNKNOWN: its registration is not this hospital's */
+  state: ThisDeviceState;
+  wipe?: boolean;
 }
 
 export interface TransferStock {
@@ -6281,6 +6433,503 @@ export const refundCreditNote = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('POST', refundInput, options?.headers)
+  }
+);}
+
+
+
+export type listDevicesResponse200 = {
+  data: Device[]
+  status: 200
+}
+
+export type listDevicesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listDevicesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listDevicesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listDevicesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listDevicesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listDevicesResponseSuccess = (listDevicesResponse200) & {
+  headers: Headers;
+};
+export type listDevicesResponseError = (listDevicesResponse400 | listDevicesResponse401 | listDevicesResponse403 | listDevicesResponse422 | listDevicesResponse500) & {
+  headers: Headers;
+};
+
+export type listDevicesResponse = (listDevicesResponseSuccess | listDevicesResponseError)
+
+export const getListDevicesUrl = () => {
+
+
+
+
+  return `/api/devices`
+}
+
+/**
+ * @summary The hospital's devices (DEVICE_MANAGE)
+ */
+export const listDevices = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listDevicesResponse> => {
+
+  return apiFetch<listDevicesResponse>(getListDevicesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createDeviceCodeResponse200 = {
+  data: NewCode
+  status: 200
+}
+
+export type createDeviceCodeResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type createDeviceCodeResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type createDeviceCodeResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type createDeviceCodeResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type createDeviceCodeResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type createDeviceCodeResponseSuccess = (createDeviceCodeResponse200) & {
+  headers: Headers;
+};
+export type createDeviceCodeResponseError = (createDeviceCodeResponse400 | createDeviceCodeResponse401 | createDeviceCodeResponse403 | createDeviceCodeResponse422 | createDeviceCodeResponse500) & {
+  headers: Headers;
+};
+
+export type createDeviceCodeResponse = (createDeviceCodeResponseSuccess | createDeviceCodeResponseError)
+
+export const getCreateDeviceCodeUrl = () => {
+
+
+
+
+  return `/api/devices/codes`
+}
+
+/**
+ * @summary A one-time code (10 minutes) to register a device at the working branch (DEVICE_MANAGE)
+ */
+export const createDeviceCode = async (codeRequest: CodeRequest, options?: Parameters<typeof apiFetch>[1]): Promise<createDeviceCodeResponse> => {
+
+  return apiFetch<createDeviceCodeResponse>(getCreateDeviceCodeUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', codeRequest, options?.headers)
+  }
+);}
+
+
+
+export type getThisDeviceResponse200 = {
+  data: ThisDevice
+  status: 200
+}
+
+export type getThisDeviceResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getThisDeviceResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getThisDeviceResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getThisDeviceResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getThisDeviceResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getThisDeviceResponseSuccess = (getThisDeviceResponse200) & {
+  headers: Headers;
+};
+export type getThisDeviceResponseError = (getThisDeviceResponse400 | getThisDeviceResponse401 | getThisDeviceResponse403 | getThisDeviceResponse422 | getThisDeviceResponse500) & {
+  headers: Headers;
+};
+
+export type getThisDeviceResponse = (getThisDeviceResponseSuccess | getThisDeviceResponseError)
+
+export const getGetThisDeviceUrl = () => {
+
+
+
+
+  return `/api/devices/me`
+}
+
+/**
+ * @summary This device's state from its X-Device credential (NONE without one); wipe means delete its data now
+ */
+export const getThisDevice = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getThisDeviceResponse> => {
+
+  return apiFetch<getThisDeviceResponse>(getGetThisDeviceUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type reportDeviceWipedResponse200 = {
+  data: ThisDevice
+  status: 200
+}
+
+export type reportDeviceWipedResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type reportDeviceWipedResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type reportDeviceWipedResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type reportDeviceWipedResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type reportDeviceWipedResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type reportDeviceWipedResponseSuccess = (reportDeviceWipedResponse200) & {
+  headers: Headers;
+};
+export type reportDeviceWipedResponseError = (reportDeviceWipedResponse400 | reportDeviceWipedResponse401 | reportDeviceWipedResponse403 | reportDeviceWipedResponse422 | reportDeviceWipedResponse500) & {
+  headers: Headers;
+};
+
+export type reportDeviceWipedResponse = (reportDeviceWipedResponseSuccess | reportDeviceWipedResponseError)
+
+export const getReportDeviceWipedUrl = () => {
+
+
+
+
+  return `/api/devices/me/wiped`
+}
+
+/**
+ * @summary A removed device reports that it deleted its AmraCare data
+ */
+export const reportDeviceWiped = async ( options?: Parameters<typeof apiFetch>[1]): Promise<reportDeviceWipedResponse> => {
+
+  return apiFetch<reportDeviceWipedResponse>(getReportDeviceWipedUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type registerDeviceResponse200 = {
+  data: Registered
+  status: 200
+}
+
+export type registerDeviceResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type registerDeviceResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type registerDeviceResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type registerDeviceResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type registerDeviceResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type registerDeviceResponseSuccess = (registerDeviceResponse200) & {
+  headers: Headers;
+};
+export type registerDeviceResponseError = (registerDeviceResponse400 | registerDeviceResponse401 | registerDeviceResponse403 | registerDeviceResponse422 | registerDeviceResponse500) & {
+  headers: Headers;
+};
+
+export type registerDeviceResponse = (registerDeviceResponseSuccess | registerDeviceResponseError)
+
+export const getRegisterDeviceUrl = () => {
+
+
+
+
+  return `/api/devices/register`
+}
+
+/**
+ * @summary Register this device with a one-time code from the admin; the credential is shown once
+ */
+export const registerDevice = async (register: Register, options?: Parameters<typeof apiFetch>[1]): Promise<registerDeviceResponse> => {
+
+  return apiFetch<registerDeviceResponse>(getRegisterDeviceUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', register, options?.headers)
+  }
+);}
+
+
+
+export type getDeviceSettingsResponse200 = {
+  data: DeviceSettings
+  status: 200
+}
+
+export type getDeviceSettingsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getDeviceSettingsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getDeviceSettingsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getDeviceSettingsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getDeviceSettingsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getDeviceSettingsResponseSuccess = (getDeviceSettingsResponse200) & {
+  headers: Headers;
+};
+export type getDeviceSettingsResponseError = (getDeviceSettingsResponse400 | getDeviceSettingsResponse401 | getDeviceSettingsResponse403 | getDeviceSettingsResponse422 | getDeviceSettingsResponse500) & {
+  headers: Headers;
+};
+
+export type getDeviceSettingsResponse = (getDeviceSettingsResponseSuccess | getDeviceSettingsResponseError)
+
+export const getGetDeviceSettingsUrl = () => {
+
+
+
+
+  return `/api/devices/settings`
+}
+
+/**
+ * @summary Whether staff may use AmraCare only from registered devices
+ */
+export const getDeviceSettings = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getDeviceSettingsResponse> => {
+
+  return apiFetch<getDeviceSettingsResponse>(getGetDeviceSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type saveDeviceSettingsResponse200 = {
+  data: DeviceSettings
+  status: 200
+}
+
+export type saveDeviceSettingsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type saveDeviceSettingsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type saveDeviceSettingsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type saveDeviceSettingsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type saveDeviceSettingsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type saveDeviceSettingsResponseSuccess = (saveDeviceSettingsResponse200) & {
+  headers: Headers;
+};
+export type saveDeviceSettingsResponseError = (saveDeviceSettingsResponse400 | saveDeviceSettingsResponse401 | saveDeviceSettingsResponse403 | saveDeviceSettingsResponse422 | saveDeviceSettingsResponse500) & {
+  headers: Headers;
+};
+
+export type saveDeviceSettingsResponse = (saveDeviceSettingsResponseSuccess | saveDeviceSettingsResponseError)
+
+export const getSaveDeviceSettingsUrl = () => {
+
+
+
+
+  return `/api/devices/settings`
+}
+
+/**
+ * @summary Require registered devices for staff, or not (DEVICE_MANAGE)
+ */
+export const saveDeviceSettings = async (deviceSettings: DeviceSettings, options?: Parameters<typeof apiFetch>[1]): Promise<saveDeviceSettingsResponse> => {
+
+  return apiFetch<saveDeviceSettingsResponse>(getSaveDeviceSettingsUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', deviceSettings, options?.headers)
+  }
+);}
+
+
+
+export type revokeDeviceResponse200 = {
+  data: Device
+  status: 200
+}
+
+export type revokeDeviceResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type revokeDeviceResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type revokeDeviceResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type revokeDeviceResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type revokeDeviceResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type revokeDeviceResponseSuccess = (revokeDeviceResponse200) & {
+  headers: Headers;
+};
+export type revokeDeviceResponseError = (revokeDeviceResponse400 | revokeDeviceResponse401 | revokeDeviceResponse403 | revokeDeviceResponse422 | revokeDeviceResponse500) & {
+  headers: Headers;
+};
+
+export type revokeDeviceResponse = (revokeDeviceResponseSuccess | revokeDeviceResponseError)
+
+export const getRevokeDeviceUrl = (id: string,) => {
+
+
+
+
+  return `/api/devices/${id}/revoke`
+}
+
+/**
+ * @summary Remove a device: its next request is refused and its data is wiped at its next check-in
+ */
+export const revokeDevice = async (id: string,
+    revoke: Revoke, options?: Parameters<typeof apiFetch>[1]): Promise<revokeDeviceResponse> => {
+
+  return apiFetch<revokeDeviceResponse>(getRevokeDeviceUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', revoke, options?.headers)
   }
 );}
 

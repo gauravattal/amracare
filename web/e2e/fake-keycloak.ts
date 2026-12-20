@@ -97,6 +97,8 @@ export async function fakeKeycloak(page: Page, me: unknown = RECEPTION, name = '
     return route.fulfill({ status: 404, headers: cors, body: 'not faked' });
   });
 
+  // DEV-046: by default this browser is not a registered device and the hospital does not require one (devices.spec overrides)
+  await page.route('**/api/devices/me', (route) => route.fulfill({ json: { state: 'NONE', required: false, wipe: false } }));
   await page.route('**/api/me', async (route) => {
     state.meRequests.push(route.request());
     if (state.meStatus !== 200) {

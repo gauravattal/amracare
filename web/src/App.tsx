@@ -3,8 +3,10 @@
 // src/appointments) are real; the other screens are placeholders until their tasks are built.
 import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import type { User } from 'oidc-client-ts';
-import { ApiProblem, setAccessToken, setFacilityId } from './api/client';
-import { getMe, type Branch, type MeResponse } from './api/generated/amracare';
+import { ApiProblem, onDeviceRefused, setAccessToken, setDeviceCredential, setFacilityId } from './api/client';
+import { getMe, getThisDevice, reportDeviceWiped, type Branch, type MeResponse, type ThisDevice } from './api/generated/amracare';
+import { CHECK_MS, forgetCredential, loadCredential, wipeLocalData } from './devices/device';
+import { DevicesAdmin, ThisDevicePanel } from './devices/DevicePanels';
 import { auth, currentUser, displayName, finishSignIn, returnPath, signIn, signOut } from './auth';
 import { pickBranch, saveBranch } from './branch';
 import { LANG_NAMES, LANGS, saveLang, savedLang, t, type Key, type Lang } from './i18n';
@@ -60,7 +62,19 @@ export default function App() {
   const online = useOnline();
 
   const setLang = (l: Lang) => { saveLang(l); setLangState(l); };
+
+  // DEV-046: a removed device deletes everything AmraCare keeps in this browser, reports it, and signs out.
+  const wipe = useCallback(async () => {
+    try { await reportDeviceWiped(); } catch { /* offline or already reported: wipe anyway */ }
+    await wipeLocalData();
+    setDeviceCredential(null);
+    try { await auth().removeUser(); } catch { /* storage already gone */ }
+    setAccessToken(null);
+    setPhase({ kind: 'signedOut', notice: 'dvRemovedNotice' });
+  }, []);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+
+  useEffect(() => { setDeviceCredential(loadCredential()); }, []);
 
   const loadMe = useCallback(async (user: User) => {
     setAccessToken(user.access_token);
@@ -142,7 +156,7 @@ export default function App() {
         </Centered>
       );
     case 'ready':
-      return <Shell lang={lang} setLang={setLang} user={phase.user} me={phase.me} path={path} go={go} offline={offline} />;
+      return <Shell lang={lang} setLang={setLang} user={phase.user} me={phase.me} path={path} go={go} offline={offline} wipe={wipe} />;
   }
 }
 
@@ -203,9 +217,26 @@ function SignIn({ lang, setLang, notice, offline, returnTo }: {
   );
 }
 
-function Shell({ lang, setLang, user, me, path, go, offline }: {
-  lang: Lang; setLang: (l: Lang) => void; user: User; me: MeResponse; path: string; go: (p: string) => void; offline: React.ReactNode;
+function Shell({ lang, setLang, user, me, path, go, offline, wipe }: {
+  lang: Lang; setLang: (l: Lang) => void; user: User; me: MeResponse; path: string; go: (p: string) => void; offline: React.ReactNode; wipe: () => Promise<void>;
 }) {
+  // DEV-046: this device's state; checked at the start, every 30 seconds while registered, and whenever the server refuses it
+  const [device, setDevice] = useState<ThisDevice | null>(null);
+  const checkDevice = useCallback(async () => {
+    try {
+      const d = (await getThisDevice()).data as ThisDevice;
+      if (d.wipe) { await wipe(); return; }
+      if (d.state === 'UNKNOWN') { forgetCredential(); setDeviceCredential(null); }
+      setDevice(d);
+    } catch { /* offline: try again later */ }
+  }, [wipe]);
+  useEffect(() => {
+    void checkDevice();
+    onDeviceRefused((code) => { if (code === 'device-revoked') void wipe(); else void checkDevice(); });
+    const h = setInterval(() => { if (loadCredential()) void checkDevice(); }, CHECK_MS);
+    return () => { clearInterval(h); onDeviceRefused(null); };
+  }, [checkDevice, wipe]);
+  const mustRegister = device?.state !== 'ACTIVE' && !!device?.required;
   const items = menuFor(me.permissions);
   const [branch, setBranch] = useState<Branch | null>(() => pickBranch(me.userId, me.facilities));
   // Set while rendering, not in an effect: a screen's own effects run before this component's, and their first API
@@ -271,16 +302,18 @@ function Shell({ lang, setLang, user, me, path, go, offline }: {
         <h1 ref={heading} tabIndex={-1}>{title}</h1>
         {branch && <p className="muted branch-now">{t('branch', lang)}: {branch.name}</p>}
         {me.facilities.length === 0 && <p role="alert" className="notice">{t('noBranch', lang)}</p>}
-        <ScreenBody screen={screen} lang={lang} items={items} link={link} permissions={me.permissions} branchId={branch?.id ?? null}
-          branches={me.facilities} />
+        {mustRegister
+          ? <ThisDevicePanel lang={lang} state={device} onRegistered={() => void checkDevice()} />
+          : <ScreenBody screen={screen} lang={lang} items={items} link={link} permissions={me.permissions} branchId={branch?.id ?? null}
+              branches={me.facilities} device={device} onRegistered={() => void checkDevice()} />}
       </main>
     </div>
   );
 }
 
-function ScreenBody({ screen, lang, items, link, permissions, branchId, branches }: {
+function ScreenBody({ screen, lang, items, link, permissions, branchId, branches, device, onRegistered }: {
   screen: MenuItem | 'home' | 'denied'; lang: Lang; items: MenuItem[]; link: (to: string) => (e: MouseEvent<HTMLAnchorElement>) => void;
-  permissions: readonly string[]; branchId: string | null; branches: readonly Branch[];
+  permissions: readonly string[]; branchId: string | null; branches: readonly Branch[]; device: ThisDevice | null; onRegistered: () => void;
 }) {
   if (screen === 'denied') return null;
   if (screen === 'home') {
@@ -290,13 +323,17 @@ function ScreenBody({ screen, lang, items, link, permissions, branchId, branches
         <ul className="tiles">
           {items.map((m) => <li key={m.id}><a className="tile" href={m.path} onClick={link(m.path)}>{t(m.label, lang)}</a></li>)}
         </ul>
+        <ThisDevicePanel lang={lang} state={device} onRegistered={onRegistered} />
       </>
     );
   }
   // key: a branch switch starts the screen afresh, so nothing from the other branch stays on it.
   if (screen.id === 'reception') return <Reception key={branchId ?? ''} lang={lang} permissions={permissions} />;
   if (screen.id === 'appointments') return <Appointments key={branchId ?? ''} lang={lang} branchId={branchId} />;
-  if (screen.id === 'settings') return <Settings key={branchId ?? ''} lang={lang} branchName={branches.find((b) => b.id === branchId)?.name ?? ''} />;
+  if (screen.id === 'settings') return <>
+    <Settings key={branchId ?? ''} lang={lang} branchName={branches.find((b) => b.id === branchId)?.name ?? ''} />
+    {permissions.includes('DEVICE_MANAGE') && <DevicesAdmin key={`d${branchId ?? ''}`} lang={lang} />}
+  </>;
   if (screen.id === 'queue') return <Queue key={branchId ?? ''} lang={lang} branchId={branchId} />;
   if (screen.id === 'triage') return <Triage key={branchId ?? ''} lang={lang} branchId={branchId} />;
   if (screen.id === 'opd') return <DoctorDesk key={branchId ?? ''} lang={lang} branchId={branchId} permissions={permissions} />;
