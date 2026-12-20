@@ -45,23 +45,30 @@ public class Returns {
     public PharmacySetting setting(CurrentUser user, UUID branch) {
         if (!Access.can(user, Permission.DISPENSE, branch)) Access.require(user, Permission.SETTINGS_MANAGE, branch);
         TenantScope.apply(jdbc, user.tenantId());
-        return new PharmacySetting(window(user.tenantId()));
+        return new PharmacySetting(window(user.tenantId()), expiryAlertDays(user.tenantId()));
     }
 
     @Transactional
     public PharmacySetting setSetting(CurrentUser user, UUID branch, PharmacySetting in) {
         Access.require(user, Permission.SETTINGS_MANAGE, branch);
         TenantScope.apply(jdbc, user.tenantId());
+        int expiry = in.expiryAlertDays() != null ? in.expiryAlertDays() : expiryAlertDays(user.tenantId());
         jdbc.sql("""
-            INSERT INTO pharmacy_setting (tenant_id, return_window_days, updated_at, updated_by) VALUES (?, ?, ?, ?)
-            ON CONFLICT (tenant_id) DO UPDATE SET return_window_days = EXCLUDED.return_window_days, updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by""")
-            .params(user.tenantId(), in.returnWindowDays(), now(), user.userId()).update();
-        audit.record("pharmacy.setting_changed", "tenant", user.tenantId(), branch, Map.of("returnWindowDays", in.returnWindowDays()));
-        return new PharmacySetting(in.returnWindowDays());
+            INSERT INTO pharmacy_setting (tenant_id, return_window_days, expiry_alert_days, updated_at, updated_by) VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT (tenant_id) DO UPDATE SET return_window_days = EXCLUDED.return_window_days, expiry_alert_days = EXCLUDED.expiry_alert_days,
+                updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by""")
+            .params(user.tenantId(), in.returnWindowDays(), expiry, now(), user.userId()).update();
+        audit.record("pharmacy.setting_changed", "tenant", user.tenantId(), branch, Map.of("returnWindowDays", in.returnWindowDays(), "expiryAlertDays", expiry));
+        return new PharmacySetting(in.returnWindowDays(), expiry);
     }
 
     private int window(UUID tenant) {
         return jdbc.sql("SELECT return_window_days FROM pharmacy_setting WHERE tenant_id = ?").param(tenant).query(Integer.class).optional().orElse(DEFAULT_WINDOW);
+    }
+
+    /** DEV-039: how many days ahead a batch counts as expiring (90 unless set). */
+    int expiryAlertDays(UUID tenant) {
+        return jdbc.sql("SELECT expiry_alert_days FROM pharmacy_setting WHERE tenant_id = ?").param(tenant).query(Integer.class).optional().orElse(90);
     }
 
     private record Disp(UUID id, String number, UUID facility, UUID location, Instant at, String patient) {}

@@ -144,4 +144,16 @@ test('a deep link survives the real login', async ({ page }) => {
   await expect(waiting).toBeVisible();
   await waiting.getByRole('button', { name: 'Cancel the count' }).click();
   await expect(sc.getByRole('group', { name: 'Pharmacy counter · Cancelled' }).first()).toBeVisible();
+
+  // DEV-039: a high reorder level puts Amoxicillin on the alerts and on the reorder list of its last supplier, ready for WhatsApp
+  const lvl = page.getByRole('form', { name: 'Reorder level at this branch: Amoxicillin 500 mg capsule' });
+  await lvl.getByLabel('Reorder at or below (capsule(s))').fill('100000');
+  await lvl.getByLabel('Order up to (capsule(s))').fill('200000');
+  await lvl.getByLabel('Order in').selectOption({ label: 'Box (100)' });
+  await lvl.getByRole('button', { name: 'Save the level' }).click();
+  await expect(lvl.getByRole('status')).toHaveText('Changes saved.');
+  await expect(page.getByRole('region', { name: 'Stock alerts' })).toContainText('Amoxicillin 500 mg capsule:');
+  const group = page.getByRole('region', { name: 'Reorder list' }).getByRole('group', { name: 'Amravati Medical Agencies' });
+  await expect(group).toContainText('Amoxicillin 500 mg capsule');
+  await expect(group.getByRole('link', { name: 'Send to Amravati Medical Agencies on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\/919822000001\?text=/);
 });

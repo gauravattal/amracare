@@ -31,6 +31,17 @@ export async function fakeStock(page: Page): Promise<FakeStock> {
     bal.set(k, after);
     return { id: `m-${Date.now()}-${loc}`, locationId: loc, batchId: batch, qty, balanceAfter: after };
   };
+  // DEV-039 reorder levels, list and alerts
+  type Lvl = { itemId: string; itemName: string; baseUnit: string; minUnits: number; targetUnits: number; orderPackId: string; orderPackName: string; orderPackUnits: number };
+  const levels = new Map<string, Lvl>();
+  const onHand = (item: string) => [...bal.entries()].filter(([k]) => findBatch(k.split('|')[1])?.it.id === item).reduce((n, [, q]) => n + q, 0);
+  const low = () => [...levels.values()].filter((l) => l.minUnits > 0 && onHand(l.itemId) <= l.minUnits);
+  await page.route(/\/api\/purchase-orders$/, async (route) => {
+    reg.requests.push(route.request());
+    const b = route.request().postDataJSON();
+    return route.fulfill({ status: 201, json: { id: 'po-1', number: 'PO/26-27/000001', supplierId: b.supplierId, supplierName: 'Amravati Medical Agencies', status: 'ORDERED',
+      orderedAt: '2027-03-10T05:00:00Z', orderedName: 'Pankaj', version: 1, lines: [] } });
+  });
   const short = () => ({ status: 422, json: { code: 'stock-insufficient', status: 422, title: 'Cannot do this' } });
   const suppliers: Record<string, unknown>[] = [{ id: 'su-1', name: 'Amravati Medical Agencies', gstin: '27AAPFU0939F1ZV', phone: '9822000000', active: true, version: 1 }];
   const grns: Record<string, unknown>[] = [];
@@ -67,6 +78,13 @@ export async function fakeStock(page: Page): Promise<FakeStock> {
     const url = new URL(req.url());
     const path = url.pathname;
     if (path === '/api/stock/pending') return route.fulfill({ json: pending });
+    if (path === '/api/stock/reorder-levels') return route.fulfill({ json: [...levels.values()].filter((l) => l.minUnits > 0) });
+    if (path === '/api/stock/alerts') return route.fulfill({ json: { expiryAlertDays: 90, expired: [], expiring: [],
+      lowStock: low().map((l) => ({ itemId: l.itemId, itemName: l.itemName, baseUnit: l.baseUnit, onHand: onHand(l.itemId), minUnits: l.minUnits })) } });
+    if (path === '/api/stock/reorder-list') {
+      const lines = low().map((l) => ({ ...l, onHand: onHand(l.itemId), orderPacks: Math.max(1, Math.ceil((l.targetUnits - onHand(l.itemId)) / l.orderPackUnits)), used30Days: 0, lastRate: '500.00' }));
+      return route.fulfill({ json: lines.length ? [{ supplierId: 'su-1', supplierName: 'Amravati Medical Agencies', supplierPhone: '9822000000', lines }] : [] });
+    }
     if (path === '/api/stock/available') {
       const loc = url.searchParams.get('locationId'), item = url.searchParams.get('itemId');
       const rows = [...bal.entries()].filter(([k, q]) => k.startsWith(`${loc}|`) && q > 0).map(([k, q]) => ({ ...findBatch(k.split('|')[1])!, q }))
@@ -114,6 +132,14 @@ export async function fakeStock(page: Page): Promise<FakeStock> {
     if (path === '/api/stock-items' && req.method() === 'GET') {
       const q = (url.searchParams.get('q') ?? '').toLowerCase();
       return route.fulfill({ json: items.filter((i) => i.name.toLowerCase().includes(q)) });
+    }
+    const rl = path.match(/^\/api\/stock-items\/([^/]+)\/reorder-level$/);
+    if (rl) {
+      const b = req.postDataJSON();
+      const it = items.find((i) => i.id === rl[1])!;
+      const p = it.packs.find((x) => x.id === b.orderPackId)!;
+      levels.set(it.id, { itemId: it.id, itemName: it.name, baseUnit: it.baseUnit, minUnits: b.minUnits, targetUnits: b.targetUnits, orderPackId: p.id, orderPackName: p.name, orderPackUnits: p.units });
+      return route.fulfill({ json: levels.get(it.id) });
     }
     const bc = path.match(/^\/api\/stock-items\/by-barcode\/(.+)$/);
     if (bc) { const it = items.find((i) => i.packs.some((p) => (p as { barcode?: string }).barcode === bc[1])); return it ? route.fulfill({ json: it }) : route.fulfill({ status: 404, json: { code: 'stock-item-not-found' } }); }
@@ -176,7 +202,7 @@ export async function fakeStock(page: Page): Promise<FakeStock> {
     const req = route.request();
     reg.requests.push(req);
     const path = new URL(req.url()).pathname;
-    if (path === '/api/pharmacy-setting') { if (req.method() === 'PUT') windowDays = req.postDataJSON().returnWindowDays; return route.fulfill({ json: { returnWindowDays: windowDays } }); }
+    if (path === '/api/pharmacy-setting') { if (req.method() === 'PUT') windowDays = req.postDataJSON().returnWindowDays; return route.fulfill({ json: { returnWindowDays: windowDays, expiryAlertDays: 90 } }); }
     if (path === '/api/dispense-returns/returnable') return route.fulfill({ json: returnable });
     if (path === '/api/dispense-returns' && req.method() === 'POST') return route.fulfill({ status: 201, json: { id: 'cn-1', number: 'CN/26-27/000001', dispensationId: 'ds-9',
       dispensationNumber: 'DSP/26-27/000009', patientName: 'Sunita Wankhade', locationName: 'Main store', credit: '140.00', reason: req.postDataJSON().reason,

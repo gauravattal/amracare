@@ -32,6 +32,71 @@ export interface Alert {
   reason?: string;
 }
 
+export type ExpiryAlertBaseUnit = typeof ExpiryAlertBaseUnit[keyof typeof ExpiryAlertBaseUnit];
+
+
+export const ExpiryAlertBaseUnit = {
+  TABLET: 'TABLET',
+  CAPSULE: 'CAPSULE',
+  BOTTLE: 'BOTTLE',
+  VIAL: 'VIAL',
+  AMPOULE: 'AMPOULE',
+  TUBE: 'TUBE',
+  SACHET: 'SACHET',
+  INHALER: 'INHALER',
+  PIECE: 'PIECE',
+  PAIR: 'PAIR',
+  ML: 'ML',
+} as const;
+
+export interface ExpiryAlert {
+  baseUnit: ExpiryAlertBaseUnit;
+  batchId: string;
+  batchNo: string;
+  /** Negative when already expired */
+  daysLeft: number;
+  expiryDate: string;
+  itemId: string;
+  itemName: string;
+  locationId: string;
+  locationName: string;
+  qty: number;
+}
+
+export type LowStockBaseUnit = typeof LowStockBaseUnit[keyof typeof LowStockBaseUnit];
+
+
+export const LowStockBaseUnit = {
+  TABLET: 'TABLET',
+  CAPSULE: 'CAPSULE',
+  BOTTLE: 'BOTTLE',
+  VIAL: 'VIAL',
+  AMPOULE: 'AMPOULE',
+  TUBE: 'TUBE',
+  SACHET: 'SACHET',
+  INHALER: 'INHALER',
+  PIECE: 'PIECE',
+  PAIR: 'PAIR',
+  ML: 'ML',
+} as const;
+
+export interface LowStock {
+  baseUnit: LowStockBaseUnit;
+  itemId: string;
+  itemName: string;
+  minUnits: number;
+  onHand: number;
+}
+
+export interface Alerts {
+  /** Expired batches still outside quarantine */
+  expired: ExpiryAlert[];
+  /** Batches expiring within the alert days, soonest first */
+  expiring: ExpiryAlert[];
+  expiryAlertDays: number;
+  lowStock: LowStock[];
+}
+
 /**
  * After check-in: BOOKED keeps the slot's place, WALK_IN joins the walk-in queue (EC-14)
  */
@@ -1340,6 +1405,51 @@ export interface Leave {
   toDate: string;
 }
 
+export type LevelBaseUnit = typeof LevelBaseUnit[keyof typeof LevelBaseUnit];
+
+
+export const LevelBaseUnit = {
+  TABLET: 'TABLET',
+  CAPSULE: 'CAPSULE',
+  BOTTLE: 'BOTTLE',
+  VIAL: 'VIAL',
+  AMPOULE: 'AMPOULE',
+  TUBE: 'TUBE',
+  SACHET: 'SACHET',
+  INHALER: 'INHALER',
+  PIECE: 'PIECE',
+  PAIR: 'PAIR',
+  ML: 'ML',
+} as const;
+
+export interface Level {
+  baseUnit: LevelBaseUnit;
+  itemId: string;
+  itemName: string;
+  minUnits: number;
+  orderPackId: string;
+  orderPackName: string;
+  orderPackUnits: number;
+  targetUnits: number;
+}
+
+export interface LevelInput {
+  /**
+     * Alert and reorder at or below this; 0 switches the level off
+     * @minimum 0
+     * @maximum 10000000
+     */
+  minUnits: number;
+  /** The pack suppliers sell, for the order quantity */
+  orderPackId: string;
+  /**
+     * Order up to this
+     * @minimum 0
+     * @maximum 10000000
+     */
+  targetUnits: number;
+}
+
 export type LocationKind = typeof LocationKind[keyof typeof LocationKind];
 
 
@@ -2152,6 +2262,12 @@ export interface Pending {
 
 export interface PharmacySetting {
   /**
+     * DEV-039: days before expiry when a batch is listed as expiring (90 when left out)
+     * @minimum 7
+     * @maximum 365
+     */
+  expiryAlertDays?: number;
+  /**
      * Days after dispensing in which sealed packs may be returned
      * @minimum 0
      * @maximum 90
@@ -2459,6 +2575,50 @@ export interface RemoveWaitlistEntry {
      * @maxLength 300
      */
   reason: string;
+}
+
+export type ReorderLineBaseUnit = typeof ReorderLineBaseUnit[keyof typeof ReorderLineBaseUnit];
+
+
+export const ReorderLineBaseUnit = {
+  TABLET: 'TABLET',
+  CAPSULE: 'CAPSULE',
+  BOTTLE: 'BOTTLE',
+  VIAL: 'VIAL',
+  AMPOULE: 'AMPOULE',
+  TUBE: 'TUBE',
+  SACHET: 'SACHET',
+  INHALER: 'INHALER',
+  PIECE: 'PIECE',
+  PAIR: 'PAIR',
+  ML: 'ML',
+} as const;
+
+export interface ReorderLine {
+  baseUnit: ReorderLineBaseUnit;
+  itemId: string;
+  itemName: string;
+  /** The rate of one pack at the last goods receipt, before GST */
+  lastRate?: string;
+  minUnits: number;
+  /** Usable stock at the branch: not expired, not recalled, not in quarantine */
+  onHand: number;
+  orderPackId: string;
+  orderPackName: string;
+  orderPackUnits: number;
+  /** Packs to order to reach the target, rounded up */
+  orderPacks: number;
+  targetUnits: number;
+  /** Units given out or used in the last 30 days */
+  used30Days: number;
+}
+
+export interface ReorderGroup {
+  lines: ReorderLine[];
+  /** The supplier of the last goods receipt of these items; empty when never bought */
+  supplierId?: string;
+  supplierName?: string;
+  supplierPhone?: string;
 }
 
 export interface ResolveAlert {
@@ -11283,6 +11443,68 @@ export const addStockPack = async (id: string,
 
 
 
+export type setReorderLevelResponse200 = {
+  data: Level
+  status: 200
+}
+
+export type setReorderLevelResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type setReorderLevelResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type setReorderLevelResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type setReorderLevelResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type setReorderLevelResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type setReorderLevelResponseSuccess = (setReorderLevelResponse200) & {
+  headers: Headers;
+};
+export type setReorderLevelResponseError = (setReorderLevelResponse400 | setReorderLevelResponse401 | setReorderLevelResponse403 | setReorderLevelResponse422 | setReorderLevelResponse500) & {
+  headers: Headers;
+};
+
+export type setReorderLevelResponse = (setReorderLevelResponseSuccess | setReorderLevelResponseError)
+
+export const getSetReorderLevelUrl = (id: string,) => {
+
+
+
+
+  return `/api/stock-items/${id}/reorder-level`
+}
+
+/**
+ * @summary Set an item's reorder level at the working branch (STOCK_ADJUST); 0 switches it off
+ */
+export const setReorderLevel = async (id: string,
+    levelInput: LevelInput, options?: Parameters<typeof apiFetch>[1]): Promise<setReorderLevelResponse> => {
+
+  return apiFetch<setReorderLevelResponse>(getSetReorderLevelUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', levelInput, options?.headers)
+  }
+);}
+
+
+
 export type listStockLocationsResponse200 = {
   data: Location[]
   status: 200
@@ -11594,6 +11816,69 @@ export const adjustStock = async (adjustStockBody: AdjustStock, options?: Parame
   {
     ...options,
     ...jsonRequestOptions('POST', adjustStockBody, options?.headers)
+  }
+);}
+
+
+
+export type getStockAlertsResponse200 = {
+  data: Alerts
+  status: 200
+}
+
+export type getStockAlertsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getStockAlertsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getStockAlertsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getStockAlertsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getStockAlertsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getStockAlertsResponseSuccess = (getStockAlertsResponse200) & {
+  headers: Headers;
+};
+export type getStockAlertsResponseError = (getStockAlertsResponse400 | getStockAlertsResponse401 | getStockAlertsResponse403 | getStockAlertsResponse422 | getStockAlertsResponse500) & {
+  headers: Headers;
+};
+
+export type getStockAlertsResponse = (getStockAlertsResponseSuccess | getStockAlertsResponseError)
+
+export const getGetStockAlertsUrl = () => {
+
+
+
+
+  return `/api/stock/alerts`
+}
+
+/**
+ * @summary Low stock, batches expiring soon and expired batches outside quarantine
+ */
+export const getStockAlerts = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getStockAlertsResponse> => {
+
+  return apiFetch<getStockAlertsResponse>(getGetStockAlertsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 
@@ -12120,6 +12405,132 @@ export const receiveStock = async (receiveStockBody: ReceiveStock, options?: Par
   {
     ...options,
     ...jsonRequestOptions('POST', receiveStockBody, options?.headers)
+  }
+);}
+
+
+
+export type listReorderLevelsResponse200 = {
+  data: Level[]
+  status: 200
+}
+
+export type listReorderLevelsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listReorderLevelsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listReorderLevelsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listReorderLevelsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listReorderLevelsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listReorderLevelsResponseSuccess = (listReorderLevelsResponse200) & {
+  headers: Headers;
+};
+export type listReorderLevelsResponseError = (listReorderLevelsResponse400 | listReorderLevelsResponse401 | listReorderLevelsResponse403 | listReorderLevelsResponse422 | listReorderLevelsResponse500) & {
+  headers: Headers;
+};
+
+export type listReorderLevelsResponse = (listReorderLevelsResponseSuccess | listReorderLevelsResponseError)
+
+export const getListReorderLevelsUrl = () => {
+
+
+
+
+  return `/api/stock/reorder-levels`
+}
+
+/**
+ * @summary Reorder levels set at the working branch
+ */
+export const listReorderLevels = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listReorderLevelsResponse> => {
+
+  return apiFetch<listReorderLevelsResponse>(getListReorderLevelsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getReorderListResponse200 = {
+  data: ReorderGroup[]
+  status: 200
+}
+
+export type getReorderListResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getReorderListResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getReorderListResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getReorderListResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getReorderListResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getReorderListResponseSuccess = (getReorderListResponse200) & {
+  headers: Headers;
+};
+export type getReorderListResponseError = (getReorderListResponse400 | getReorderListResponse401 | getReorderListResponse403 | getReorderListResponse422 | getReorderListResponse500) & {
+  headers: Headers;
+};
+
+export type getReorderListResponse = (getReorderListResponseSuccess | getReorderListResponseError)
+
+export const getGetReorderListUrl = () => {
+
+
+
+
+  return `/api/stock/reorder-list`
+}
+
+/**
+ * @summary Items at or below their level, with packs to order, grouped by last supplier
+ */
+export const getReorderList = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getReorderListResponse> => {
+
+  return apiFetch<getReorderListResponse>(getGetReorderListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

@@ -12,6 +12,7 @@
 #   DEV-031 medicine list (edited, never deleted) and prescriptions (insert-only): tenant-isolated
 #   DEV-032 prescription PDFs and links: insert-only; a link's code hash opens only that link and its document
 #   DEV-033 lab tests, orders, results and reviews: tenant-isolated; results and reviews insert-only; no DELETE
+#   DEV-039 reorder levels: tenant-isolated; no DELETE; expiry alert days kept in range
 #   DEV-038 pharmacy setting, returns, stock counts: tenant-isolated; returns insert-only; one open count per location; no DELETE
 #   DEV-037 dispensations, recalls, alerts, write-offs: tenant-isolated; dispensations and recalls insert-only; no DELETE
 #   DEV-035 suppliers, purchase orders, GRN and average cost: tenant-isolated; GRN insert-only; no DELETE
@@ -280,3 +281,15 @@ app -c "BEGIN; $A; UPDATE stock_count_line SET expected_units = 5; COMMIT;" >/de
 app -c "BEGIN; $A; INSERT INTO stock_count (id, tenant_id, facility_id, location_id, status, started_at, started_by, started_name) VALUES (gen_random_uuid(), '$TA', '$FA', '$LOC', 'OPEN', now(), 'c', 'C'); COMMIT;" >/dev/null 2>&1 && fail "two counts could be open at one location"
 app -q -c "BEGIN; $A; UPDATE stock_count_line SET counted_units = 0; UPDATE stock_count SET status = 'CANCELLED', version = version + 1; UPDATE pharmacy_setting SET return_window_days = 3, updated_at = now(), updated_by = 'c'; COMMIT;" >/dev/null 2>&1 || fail "counts or the setting could not be updated"
 echo "ok  pharmacy setting, returns and stock counts tenant-isolated; returns insert-only; one open count per location; no DELETE (DEV-038)"
+
+# DEV-039 stock_reorder_level, pharmacy_setting.expiry_alert_days
+SP1=$(app -At -c "BEGIN; $A; SELECT id FROM stock_pack WHERE item_id = '$SI' LIMIT 1; COMMIT;" | grep -E '^[0-9a-f-]{36}$')
+app -q -c "BEGIN; $A; INSERT INTO stock_reorder_level VALUES ('$TA', '$FA', '$SI', 10, 50, '$SP1', now(), 'c'); COMMIT;" >/dev/null
+sl2() { app -At -c "BEGIN; $1; SELECT count(*) FROM stock_reorder_level; COMMIT;" | grep -E '^[0-9]+$'; }
+got="$(sl2 "$A") $(sl2 "SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'")"
+[ "$got" = "1 0" ] || fail "reorder level isolation: $got (want 1 0)"
+app -c "BEGIN; $A; DELETE FROM stock_reorder_level; COMMIT;" >/dev/null 2>&1 && fail "the app role could delete a reorder level"
+app -c "BEGIN; $A; UPDATE stock_reorder_level SET target_units = 5; COMMIT;" >/dev/null 2>&1 && fail "a target below the level was accepted"
+app -c "BEGIN; $A; UPDATE pharmacy_setting SET expiry_alert_days = 3; COMMIT;" >/dev/null 2>&1 && fail "an expiry alert window under 7 days was accepted"
+app -q -c "BEGIN; $A; UPDATE stock_reorder_level SET min_units = 20, target_units = 60, updated_at = now(), updated_by = 'c'; UPDATE pharmacy_setting SET expiry_alert_days = 60; COMMIT;" >/dev/null 2>&1 || fail "a reorder level or the alert window could not be changed"
+echo "ok  reorder levels tenant-isolated; target never below the level; alert window 7-365 days; no DELETE (DEV-039)"

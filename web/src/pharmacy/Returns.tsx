@@ -169,14 +169,19 @@ function CountCard({ lang, count, canCount, canApprove, run }: {
 
 export function PharmacySettings({ lang }: { lang: Lang }) {
   const [days, setDays] = useState('');
+  const [alertDays, setAlertDays] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const id = useId();
-  useEffect(() => { getPharmacySetting().then((r) => setDays(String((r.data as PharmacySetting).returnWindowDays))).catch(() => setDays('7')); }, []);
+  useEffect(() => {
+    getPharmacySetting().then((r) => { const p = r.data as PharmacySetting; setDays(String(p.returnWindowDays)); setAlertDays(String(p.expiryAlertDays ?? 90)); })
+      .catch(() => { setDays('7'); setAlertDays('90'); });
+  }, []);
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    const n = Number(days);
+    const n = Number(days), a = Number(alertDays);
     if (!Number.isInteger(n) || n < 0 || n > 90) { setMsg({ ok: false, text: t('rtWindowBad', lang) }); return; }
-    try { await setPharmacySetting({ returnWindowDays: n }); setMsg({ ok: true, text: t('savedChanges', lang) }); }
+    if (!Number.isInteger(a) || a < 7 || a > 365) { setMsg({ ok: false, text: t('alDaysBad', lang) }); return; }
+    try { await setPharmacySetting({ returnWindowDays: n, expiryAlertDays: a }); setMsg({ ok: true, text: t('savedChanges', lang) }); }
     catch (x) { setMsg({ ok: false, text: dispenseProblem(x, lang) }); }
   };
   return (
@@ -184,6 +189,7 @@ export function PharmacySettings({ lang }: { lang: Lang }) {
       <h2 id={`${id}-h`}>{t('psTitle', lang)}</h2>
       <form className="actions" noValidate onSubmit={(e) => void save(e)} aria-label={t('psTitle', lang)}>
         <div className="field inline"><label htmlFor={`${id}-d`}>{t('rtWindow', lang)}</label><input id={`${id}-d`} inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} /></div>
+        <div className="field inline"><label htmlFor={`${id}-a`}>{t('alDays', lang)}</label><input id={`${id}-a`} inputMode="numeric" value={alertDays} onChange={(e) => setAlertDays(e.target.value)} /></div>
         <button type="submit" className="btn">{t('save', lang)}</button>
       </form>
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'success' : 'notice'}>{msg.text}</p>}

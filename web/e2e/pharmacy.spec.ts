@@ -349,6 +349,42 @@ test('the admin approves a count and sets the return window (DEV-038)', async ({
   await ps.getByLabel('Days to return sealed packs').fill('3');
   await ps.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('region', { name: 'Pharmacy settings' }).getByRole('status')).toHaveText('Changes saved.');
-  expect(reg.requests.find((r) => r.method() === 'PUT' && r.url().endsWith('/api/pharmacy-setting'))!.postDataJSON()).toEqual({ returnWindowDays: 3 });
+  expect(reg.requests.find((r) => r.method() === 'PUT' && r.url().endsWith('/api/pharmacy-setting'))!.postDataJSON()).toEqual({ returnWindowDays: 3, expiryAlertDays: 90 });
   await expectAccessible(page, 'counts admin');
+});
+
+test('the pharmacist sets a reorder level, sees the alert and sends the reorder list (DEV-039)', async ({ page }) => {
+  await fakeKeycloak(page, PHARMACIST);
+  const reg = await fakeStock(page);
+  await page.goto('/pharmacy');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  const alerts = page.getByRole('region', { name: 'Stock alerts' });
+  await expect(alerts).toContainText('No alerts: stock is above its levels and nothing expires soon.');
+  await expect(page.getByRole('region', { name: 'Reorder list' })).toContainText('Nothing to order');
+
+  await page.getByRole('button', { name: 'Open: Amoxicillin 500 mg capsule' }).click();
+  const lvl = page.getByRole('form', { name: 'Reorder level at this branch: Amoxicillin 500 mg capsule' });
+  await lvl.getByLabel('Reorder at or below (capsule(s))').fill('100');
+  await lvl.getByLabel('Order up to (capsule(s))').fill('100');
+  await lvl.getByRole('button', { name: 'Save the level' }).click();
+  await expect(lvl.getByRole('alert')).toHaveText('Order up to more than the reorder level (0 switches the level off).');
+  await lvl.getByLabel('Order up to (capsule(s))').fill('300');
+  await lvl.getByLabel('Order in').selectOption({ label: 'Box (100)' });
+  await lvl.getByRole('button', { name: 'Save the level' }).click();
+  await expect(lvl.getByRole('status')).toHaveText('Changes saved.');
+  expect(reg.requests.find((r) => r.url().endsWith('/api/stock-items/s-amox/reorder-level'))!.postDataJSON()).toEqual({ minUnits: 100, targetUnits: 300, orderPackId: 'p-box' });
+
+  await expect(alerts).toContainText('Amoxicillin 500 mg capsule: 0 capsule(s) left (level 100)');
+  const ro = page.getByRole('region', { name: 'Reorder list' });
+  const group = ro.getByRole('group', { name: 'Amravati Medical Agencies' });
+  await expect(group).toContainText('Amoxicillin 500 mg capsule: 0 capsule(s) left (level 100) → order 3 Box · 0 used in 30 days · last ₹500.00 a Box');
+  const wa = group.getByRole('link', { name: 'Send to Amravati Medical Agencies on WhatsApp' });
+  const href = await wa.getAttribute('href');
+  expect(href).toMatch(/^https:\/\/wa\.me\/919822000000\?text=Order%20\(/);
+  expect(decodeURIComponent(href!.split('text=')[1])).toContain('1. Amoxicillin 500 mg capsule: 3 Box');
+  await expectAccessible(page, 'reorder');
+  await group.getByRole('button', { name: 'Place a purchase order with Amravati Medical Agencies' }).click();
+  await expect(ro.getByRole('status')).toHaveText('Purchase order PO/26-27/000001 placed with Amravati Medical Agencies.');
+  expect(reg.requests.find((r) => r.url().endsWith('/api/purchase-orders'))!.postDataJSON())
+    .toEqual({ supplierId: 'su-1', note: 'From the reorder list', lines: [{ itemId: 's-amox', packId: 'p-box', qtyPacks: 3, rate: '500.00' }] });
 });

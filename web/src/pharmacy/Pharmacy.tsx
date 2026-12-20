@@ -18,6 +18,7 @@ import { Dispense } from './Dispense';
 import { dispenseProblem } from './dispense';
 import { Purchases } from './Purchases';
 import { PharmacySettings, ReturnsDesk, StockCounts } from './Returns';
+import { ReorderLevelForm, ReorderList, StockAlerts } from './Reorder';
 import { BASE_UNITS, balanceText, baseUnitText, changeError, conversionText, mrpOk, packsText, stockProblem, type BaseUnit, type StockAction } from './stock';
 
 export function Pharmacy({ lang, permissions }: { lang: Lang; permissions: readonly string[] }) {
@@ -30,10 +31,12 @@ export function Pharmacy({ lang, permissions }: { lang: Lang; permissions: reado
   const [stamp, setStamp] = useState(0);
   return (
     <>
+      <StockAlerts lang={lang} stamp={stamp} />
       {canDispense && <Dispense lang={lang} onStock={() => setStamp((n) => n + 1)} />}
       <Items lang={lang} canManage={canManage} canBatch={canBatch} canReceive={canAdjust} onStock={() => setStamp((n) => n + 1)} />
       <StockHere lang={lang} canAdjust={canAdjust} canIssue={canIssue} stamp={stamp} onChanged={() => setStamp((n) => n + 1)} />
       {canAdjust && <Purchases lang={lang} onStock={() => setStamp((n) => n + 1)} />}
+      {canAdjust && <ReorderList lang={lang} stamp={stamp} />}
       <PendingIssues lang={lang} stamp={stamp} />
       {(canAdjust || canApprove) && <WriteOffs lang={lang} canApprove={canApprove} stamp={stamp} onStock={() => setStamp((n) => n + 1)} />}
       {canDispense && <ReturnsDesk lang={lang} onStock={() => setStamp((n) => n + 1)} />}
@@ -94,6 +97,7 @@ function Items({ lang, canManage, canBatch, canReceive, onStock }: { lang: Lang;
               </div>
               {open === it.id && <ItemDetail lang={lang} item={it} canManage={canManage} canBatch={canBatch} canRecall={canReceive} onChange={replace} onStock={onStock} />}
               {open === it.id && canReceive && it.batches.some((b) => !b.expired) && <AddStock lang={lang} item={it} onDone={onStock} />}
+              {open === it.id && canReceive && <ReorderLevelForm lang={lang} item={it} onSaved={onStock} />}
             </li>
           ))}
         </ul>

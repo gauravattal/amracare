@@ -14,7 +14,8 @@ import java.util.UUID;
 public final class ReturnCountDtos {
     private ReturnCountDtos() {}
 
-    public record PharmacySetting(@Schema(description = "Days after dispensing in which sealed packs may be returned") @NotNull @Min(0) @Max(90) Integer returnWindowDays) {}
+    public record PharmacySetting(@Schema(description = "Days after dispensing in which sealed packs may be returned") @NotNull @Min(0) @Max(90) Integer returnWindowDays,
+                                  @Schema(description = "DEV-039: days before expiry when a batch is listed as expiring (90 when left out)") @Min(7) @Max(365) Integer expiryAlertDays) {}
 
     public record ReturnableLine(@NotNull UUID dispensationLineId, @NotNull UUID itemId, @NotNull String itemName, @NotNull UUID batchId,
                                  @NotNull String batchNo, @NotNull String expiryMonth, @NotNull BaseUnit baseUnit, @NotNull Long qty,
