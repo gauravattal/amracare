@@ -14,6 +14,16 @@ class IdsAndClockTest {
         assertThat(Ids.timestampOf(a)).isEqualTo(t.toEpochMilli());
         assertThat(a.toString().compareTo(b.toString())).isNegative();
     }
+    @Test void idsMadeInTheSameMillisecondKeepTheirOrder() {
+        var c = Clock.fixed(Instant.parse("2026-12-20T10:00:00Z"), ZoneOffset.UTC);
+        java.util.UUID prev = Ids.newId(c);
+        for (int i = 0; i < 10_000; i++) {   // more than the 12-bit counter holds
+            var next = Ids.newId(c);
+            assertThat(next.toString().compareTo(prev.toString())).isPositive();
+            assertThat(next.version()).isEqualTo(7);
+            prev = next;
+        }
+    }
     @Test void hospitalDateIsIstNotUtc() {
         // 20:00 UTC on 31 March is 01:30 IST on 1 April: a new financial year in the hospital
         var c = new IstClock(Clock.fixed(Instant.parse("2027-03-31T20:00:00Z"), ZoneOffset.UTC));

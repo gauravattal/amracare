@@ -39,6 +39,21 @@ test('reception: password + WhatsApp code, own desks, both branches, sign out', 
   await expect(bill.getByRole('table', { name: 'GST by rate (prices include GST)' }).getByRole('row').filter({ hasText: '18%' })).toContainText('59.325.345.3470.00');
   await bill.getByRole('button', { name: 'Finalise the bill' }).click();
   await expect(page.getByRole('heading', { name: /^Bill [A-Z0-9]+\/\d{4}\/\d+$/ })).toBeVisible();
+  // DEV-041: ₹70 in cash with change, the rest by UPI through the pretend gateway (the CI servers have no Cashfree keys)
+  const pay = page.getByRole('region', { name: 'Payments' });
+  const take = pay.getByRole('group', { name: 'Take payment (₹370.00 due)' });
+  await take.getByLabel('Amount (₹)').fill('70');
+  await take.getByLabel('Cash handed over (₹)').fill('100');
+  await expect(take.getByRole('status')).toHaveText('Give back ₹30.00');
+  await take.getByRole('button', { name: 'Take payment' }).click();
+  await expect(pay.getByText(/^Received ₹70\.00\. Receipt [A-Z0-9]+\/\d{4}\/\d{6}\.$/)).toBeVisible();
+  const rest = pay.getByRole('group', { name: 'Take payment (₹300.00 due)' });
+  await rest.getByLabel('UPI').check();
+  await rest.getByRole('button', { name: 'Show UPI QR' }).click();
+  await expect(pay).toContainText('Waiting for UPI payment of ₹300.00');
+  await pay.getByRole('button', { name: 'Mark paid (pretend)' }).click();
+  await expect(pay.getByText(/^Received ₹300\.00\. Receipt /)).toBeVisible({ timeout: 20_000 });
+  await expect(pay.getByRole('status').first()).toHaveText('Payable ₹370.00 · paid ₹370.00 · due ₹0.00');
 
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'Staff sign in' })).toBeVisible();

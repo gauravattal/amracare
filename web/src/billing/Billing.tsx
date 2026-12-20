@@ -1,6 +1,7 @@
 // DEV-040 the Billing screen (/billing), handbook 9w: start a bill for a patient, add charges and medicines given,
 // see each line's GST and the summary per rate with one round-off (EC-44, EC-45), finalise for a number, print, and
-// cancel a final bill (BILL_CANCEL). Admins keep the charge master here (SETTINGS_MANAGE).
+// cancel a final bill (BILL_CANCEL). DEV-041: payments, receipts and refunds on final bills (PaymentsPanel).
+// Admins keep the charge master here (SETTINGS_MANAGE).
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import { apiBlob } from '../api/client';
 import {
@@ -11,6 +12,7 @@ import {
 import { fill } from '../appointments/appointments';
 import { t, type Key, type Lang } from '../i18n';
 import { billingProblem, inr, lineTotal, TAX_CATEGORIES } from './billing';
+import { PaymentsPanel } from './PaymentsPanel';
 
 async function printHtml(url: string) {
   const blob = await apiBlob(url);
@@ -102,6 +104,7 @@ function BillEditor({ lang, bill, permissions, onChange, onClose }: { lang: Lang
         <AddCharge lang={lang} bill={bill} canDiscount={permissions.includes('BILL_DISCOUNT')} run={run} />
         <AddMedicines lang={lang} bill={bill} run={run} />
       </>}
+      {!draft && bill.number && ['PAYMENT_COLLECT', 'BILL_CANCEL'].some((p) => permissions.includes(p)) && <PaymentsPanel lang={lang} bill={bill} permissions={permissions} />}
       {error && <p role="alert" className="notice">{error}</p>}
       <div className="actions">
         {draft && permissions.includes('BILL_CREATE') && <button type="button" className="btn primary" onClick={() => void run(() => finaliseBill(bill.id, { version: bill.version }))}>{t('blFinalise', lang)}</button>}

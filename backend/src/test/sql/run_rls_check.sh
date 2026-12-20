@@ -12,6 +12,7 @@
 #   DEV-031 medicine list (edited, never deleted) and prescriptions (insert-only): tenant-isolated
 #   DEV-032 prescription PDFs and links: insert-only; a link's code hash opens only that link and its document
 #   DEV-033 lab tests, orders, results and reviews: tenant-isolated; results and reviews insert-only; no DELETE
+#   DEV-041 payments and refunds: tenant-isolated; amounts fixed; one UPI payment waiting per bill; paid means a receipt; no DELETE
 #   DEV-040 charge master and bills: tenant-isolated; bill lines' money fixed; one bill per dispensed line; payable whole rupees; no DELETE
 #   DEV-039 reorder levels: tenant-isolated; no DELETE; expiry alert days kept in range
 #   DEV-038 pharmacy setting, returns, stock counts: tenant-isolated; returns insert-only; one open count per location; no DELETE
@@ -317,3 +318,28 @@ app -c "BEGIN; $A; UPDATE bill SET status = 'FINAL', number = 'B/1', payable_pai
 app -c "BEGIN; $A; UPDATE bill SET status = 'FINAL'; COMMIT;" >/dev/null 2>&1 && fail "a final bill without a number was accepted"
 app -q -c "BEGIN; $A; UPDATE bill SET status = 'FINAL', number = 'B/1', total_paise = 30350, round_off_paise = 50, payable_paise = 30400, version = version + 1; UPDATE bill_line SET released = true; COMMIT;" >/dev/null 2>&1 || fail "a bill could not be finalised"
 echo "ok  charge master and bills tenant-isolated; line money fixed and adding up; one bill per dispensed line; whole-rupee payable; no DELETE (DEV-040)"
+
+# DEV-041 payment, payment_ref, refund
+PY='00000000-0000-7000-8000-00000000d101'
+app -q -c "BEGIN; $A; INSERT INTO payment (id, tenant_id, facility_id, bill_id, number, method, amount_paise, status, created_at, created_by, created_name, paid_at)
+    VALUES (gen_random_uuid(), '$TA', '$FA', '$BL', 'R/1', 'CASH', 10000, 'PAID', now(), 'c', 'C', now());
+  INSERT INTO payment (id, tenant_id, facility_id, bill_id, method, amount_paise, status, gateway, gateway_order_id, created_at, created_by, created_name)
+    VALUES ('$PY', '$TA', '$FA', '$BL', 'UPI', 20000, 'PENDING', 'fake', 'ACRLS1', now(), 'c', 'C');
+  INSERT INTO payment_ref (gateway, gateway_order_id, tenant_id, payment_id) VALUES ('fake', 'ACRLS1', '$TA', '$PY');
+  INSERT INTO refund (id, tenant_id, facility_id, number, bill_id, method, amount_paise, reason, created_at, created_by, created_name)
+    VALUES (gen_random_uuid(), '$TA', '$FA', 'RF/1', '$BL', 'CASH', 500, 'Back', now(), 'c', 'C'); COMMIT;" >/dev/null
+sp() { app -At -c "BEGIN; $1; SELECT (SELECT count(*) FROM payment) || '/' || (SELECT count(*) FROM refund); COMMIT;" | grep -E '^[0-9/]+$'; }
+got="$(sp "$A") $(sp "SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'")"
+[ "$got" = "2/1 0/0" ] || fail "payment isolation: $got (want 2/1 0/0)"
+for t in payment payment_ref refund; do
+  app -c "BEGIN; $A; DELETE FROM $t; COMMIT;" >/dev/null 2>&1 && fail "the app role could delete from $t"
+done
+app -c "BEGIN; $A; UPDATE payment SET amount_paise = 1; COMMIT;" >/dev/null 2>&1 && fail "a payment's amount could be changed"
+app -c "BEGIN; $A; UPDATE refund SET amount_paise = 1; COMMIT;" >/dev/null 2>&1 && fail "a refund could be changed"
+app -c "BEGIN; $A; UPDATE payment_ref SET tenant_id = '00000000-0000-7000-8000-00000000000b'; COMMIT;" >/dev/null 2>&1 && fail "a payment reference could be moved to another hospital"
+app -c "BEGIN; $A; INSERT INTO payment (id, tenant_id, facility_id, bill_id, method, amount_paise, status, gateway, gateway_order_id, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', '$FA', '$BL', 'UPI', 100, 'PENDING', 'fake', 'ACRLS2', now(), 'c', 'C'); COMMIT;" >/dev/null 2>&1 && fail "a second UPI payment could wait on one bill"
+app -c "BEGIN; $A; INSERT INTO payment (id, tenant_id, facility_id, bill_id, method, amount_paise, status, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', '$FA', '$BL', 'CASH', 100, 'PENDING', now(), 'c', 'C'); COMMIT;" >/dev/null 2>&1 && fail "a cash payment without a receipt was accepted"
+app -c "BEGIN; $A; UPDATE payment SET status = 'PAID' WHERE id = '$PY'; COMMIT;" >/dev/null 2>&1 && fail "a paid payment without a receipt number was accepted"
+app -c "BEGIN; $A; INSERT INTO refund (id, tenant_id, facility_id, number, bill_id, credit_note_id, method, amount_paise, reason, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', '$FA', 'RF/2', '$BL', '$RT', 'CASH', 1, 'x', now(), 'c', 'C'); COMMIT;" >/dev/null 2>&1 && fail "a refund for both a bill and a credit note was accepted"
+app -q -c "BEGIN; $A; UPDATE payment SET status = 'PAID', number = 'R/2', paid_at = now(), gateway_payment_id = 'G1', checked_at = now() WHERE id = '$PY'; UPDATE payment_ref SET open = false; COMMIT;" >/dev/null 2>&1 || fail "a UPI payment could not be marked paid"
+echo "ok  payments and refunds tenant-isolated; amounts fixed; one UPI payment waiting per bill; paid means a receipt number; no DELETE (DEV-041)"

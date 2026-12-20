@@ -41,3 +41,7 @@ smtp_username: ""
 # WhatsApp Cloud API (Meta). Non-secret part; tokens are in the vault.
 wa_api_version: v23.0
 wa_phone_number_id: "CHANGE-ME"
+
+# Payments (DEV-041, Cashfree chosen 20-12-2026). Live keys go only in the vault.
+payments_provider: cashfree
+cashfree_base_url: https://api.cashfree.com/pg

@@ -39,4 +39,28 @@ public class DispensedForBilling {
             .query((rs, n) -> new Line(rs.getObject(1, UUID.class), rs.getString(2), rs.getTimestamp(3).toInstant(), rs.getString(4), rs.getString(5),
                 rs.getLong("qty"), rs.getLong("price"), rs.getBigDecimal(6), rs.getString(7), rs.getString(8).toLowerCase(java.util.Locale.ROOT))).list();
     }
+
+    /** DEV-041: a credit note (a return, 9u) as payments needs it. */
+    public record CreditNote(UUID id, String number, UUID facilityId, UUID patientId, long creditPaise, Instant returnedAt) {}
+
+    private static final String NOTE = """
+            SELECT r.id, r.number, r.facility_id, d.patient_id, r.credit_paise, r.returned_at FROM dispense_return r
+              JOIN dispensation d ON d.id = r.dispensation_id""";
+
+    public java.util.Optional<CreditNote> creditNote(UUID tenant, UUID id) {
+        TenantScope.apply(jdbc, tenant);
+        return jdbc.sql(NOTE + " WHERE r.id = ?").param(id).query((rs, n) -> note(rs)).optional();
+    }
+
+    /** The patient's credit notes at the branch, newest first. */
+    public List<CreditNote> creditNotes(UUID tenant, UUID facility, UUID patientId) {
+        TenantScope.apply(jdbc, tenant);
+        return jdbc.sql(NOTE + " WHERE r.facility_id = ? AND d.patient_id = ? AND r.credit_paise > 0 ORDER BY r.returned_at DESC LIMIT 50")
+            .params(facility, patientId).query((rs, n) -> note(rs)).list();
+    }
+
+    private static CreditNote note(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new CreditNote(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class), rs.getObject(4, UUID.class), rs.getLong(5),
+            rs.getTimestamp(6).toInstant());
+    }
 }

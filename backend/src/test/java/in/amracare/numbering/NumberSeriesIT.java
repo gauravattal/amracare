@@ -52,17 +52,17 @@ class NumberSeriesIT extends DatabaseIT {
     }
 
     @Test void aRolledBackBillGivesItsNumberBack() {
-        numbers.configure(A, FA, "receipt", "RC1");
-        assertThat(next(A, FA, "receipt", DEC_2026).sequence()).isEqualTo(1);
-        tx.executeWithoutResult(s -> { numbers.next(A, FA, "receipt", DEC_2026); s.setRollbackOnly(); });
-        assertThat(next(A, FA, "receipt", DEC_2026).sequence()).isEqualTo(2);
+        numbers.configure(A, FA, "token-slip", "TS1");
+        assertThat(next(A, FA, "token-slip", DEC_2026).sequence()).isEqualTo(1);
+        tx.executeWithoutResult(s -> { numbers.next(A, FA, "token-slip", DEC_2026); s.setRollbackOnly(); });
+        assertThat(next(A, FA, "token-slip", DEC_2026).sequence()).isEqualTo(2);
     }
 
     @Test void newFinancialYearStartsAgainAtOne() {
-        numbers.configure(A, FA, "refund", "RF1");
-        assertThat(next(A, FA, "refund", LocalDate.of(2027, 3, 31))).hasToString("RF1/2627/000001");
-        assertThat(next(A, FA, "refund", LocalDate.of(2027, 3, 31))).hasToString("RF1/2627/000002");
-        assertThat(next(A, FA, "refund", LocalDate.of(2027, 4, 1))).hasToString("RF1/2728/000001");
+        numbers.configure(A, FA, "voucher", "VC1");
+        assertThat(next(A, FA, "voucher", LocalDate.of(2027, 3, 31))).hasToString("VC1/2627/000001");
+        assertThat(next(A, FA, "voucher", LocalDate.of(2027, 3, 31))).hasToString("VC1/2627/000002");
+        assertThat(next(A, FA, "voucher", LocalDate.of(2027, 4, 1))).hasToString("VC1/2728/000001");
     }
 
     @Test void offlineCounterHasItsOwnSeries() {

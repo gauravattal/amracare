@@ -109,6 +109,10 @@ services:
       AMRACARE_WA_APP_SECRET: not-set
       AMRACARE_WA_VERIFY_TOKEN: not-set
       AMRACARE_SMS_WEBHOOK_SECRET: ci-sms
+      AMRACARE_PAYMENTS_PROVIDER: fake          # the pretend gateway: qa pays UPI with "Mark paid (pretend)"
+      AMRACARE_CASHFREE_BASE_URL: https://sandbox.cashfree.com/pg
+      AMRACARE_CASHFREE_APP_ID: not-set
+      AMRACARE_CASHFREE_SECRET_KEY: not-set
       AMRACARE_SEED_STAFF_PASSWORD: Ci-Staff-Pass-2026
       AMRACARE_SEED_KEYCLOAK_PASSWORD: ci-keycloak-admin
       AMRACARE_SEED_EXPORT: /export/seed.json

@@ -20,4 +20,6 @@ vault_smtp_password: ""
 vault_wa_access_token: "not-set"           # WhatsApp Cloud API
 vault_wa_app_secret: "not-set"
 vault_wa_verify_token: "not-set"
+vault_cashfree_app_id: "not-set"         # Cashfree live App ID (Developers > API Keys); never in chat or git
+vault_cashfree_secret_key: "not-set"
 vault_sms_webhook_secret: ""

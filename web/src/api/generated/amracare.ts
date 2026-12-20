@@ -6,6 +6,70 @@
  * OpenAPI spec version: v1
  */
 import { apiFetch } from '../client';
+export type PaymentMethod = typeof PaymentMethod[keyof typeof PaymentMethod];
+
+
+export const PaymentMethod = {
+  CASH: 'CASH',
+  CARD: 'CARD',
+  UPI: 'UPI',
+  CREDIT_NOTE: 'CREDIT_NOTE',
+} as const;
+
+export type PaymentStatus = typeof PaymentStatus[keyof typeof PaymentStatus];
+
+
+export const PaymentStatus = {
+  PENDING: 'PENDING',
+  PAID: 'PAID',
+  FAILED: 'FAILED',
+} as const;
+
+export interface Payment {
+  amount: string;
+  cardReference?: string;
+  createdAt: string;
+  createdName: string;
+  creditNoteNumber?: string;
+  failureReason?: string;
+  /** UPI only: fake (the pretend gateway) or cashfree */
+  gateway?: string;
+  gatewayOrderId?: string;
+  id: string;
+  method: PaymentMethod;
+  /** The receipt number, once paid */
+  number?: string;
+  paidAt?: string;
+  status: PaymentStatus;
+}
+
+export interface Refund {
+  amount: string;
+  createdAt: string;
+  createdName: string;
+  creditNoteNumber?: string;
+  id: string;
+  number: string;
+  reason: string;
+}
+
+export interface Account {
+  billId: string;
+  billNumber?: string;
+  billStatus: string;
+  /** Still to collect (final bills) */
+  due: string;
+  /** Paid less refunded */
+  paid: string;
+  payable: string;
+  payments: Payment[];
+  /** EC-37: a UPI payment waiting; collect nothing else until it ends */
+  pendingUpi?: Payment;
+  refunds: Refund[];
+  /** Collected beyond what is owed, to give back (a cancelled bill, a late UPI payment) */
+  toRefund: string;
+}
+
 export interface AddCharge {
   chargeItemId: string;
   /**
@@ -421,6 +485,28 @@ export interface CancelToken {
   reason: string;
 }
 
+export interface CancelUpi {
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  reason: string;
+}
+
+export interface CashOrCard {
+  /**
+     * @minLength 1
+     * @pattern [0-9]{1,8}(\.[0-9]{1,2})?
+     */
+  amount: string;
+  /**
+     * The card machine's approval or reference number (card only)
+     * @minLength 0
+     * @maxLength 40
+     */
+  cardReference?: string;
+}
+
 export type ChargeInputKind = typeof ChargeInputKind[keyof typeof ChargeInputKind];
 
 
@@ -616,6 +702,14 @@ export interface CreditNote {
   reason: string;
   returnedAt: string;
   returnedName: string;
+}
+
+export interface CreditNoteBalance {
+  credit: string;
+  id: string;
+  number: string;
+  remaining: string;
+  returnedAt: string;
 }
 
 export interface DispensedLine {
@@ -2763,6 +2857,19 @@ export interface ReceiveStock {
   unitCost?: string;
 }
 
+export interface RefundInput {
+  /**
+     * @minLength 1
+     * @pattern [0-9]{1,8}(\.[0-9]{1,2})?
+     */
+  amount: string;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+}
+
 export interface RemoveLine {
   version: number;
 }
@@ -3663,6 +3770,26 @@ export interface UnmergeRequest {
   reason: string;
 }
 
+export interface UpiPayment {
+  payment: Payment;
+  /** A QR image (data: URL) when the gateway gives one */
+  qrImage?: string;
+  /** A upi:// link to open on a phone, when the gateway gives one */
+  upiLink?: string;
+}
+
+export interface UpiStart {
+  /**
+     * @minLength 1
+     * @pattern [0-9]{1,8}(\.[0-9]{1,2})?
+     */
+  amount: string;
+}
+
+export interface UseCreditNote {
+  creditNoteId: string;
+}
+
 export interface VoidVitals {
   /**
      * @minLength 0
@@ -4374,6 +4501,69 @@ export const getBill = async (id: string, options?: Parameters<typeof apiFetch>[
 
 
 
+export type getBillAccountResponse200 = {
+  data: Account
+  status: 200
+}
+
+export type getBillAccountResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getBillAccountResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getBillAccountResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getBillAccountResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getBillAccountResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getBillAccountResponseSuccess = (getBillAccountResponse200) & {
+  headers: Headers;
+};
+export type getBillAccountResponseError = (getBillAccountResponse400 | getBillAccountResponse401 | getBillAccountResponse403 | getBillAccountResponse422 | getBillAccountResponse500) & {
+  headers: Headers;
+};
+
+export type getBillAccountResponse = (getBillAccountResponseSuccess | getBillAccountResponseError)
+
+export const getGetBillAccountUrl = (id: string,) => {
+
+
+
+
+  return `/api/bills/${id}/account`
+}
+
+/**
+ * @summary What was paid and refunded on a bill, what is due, and any UPI payment waiting
+ */
+export const getBillAccount = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getBillAccountResponse> => {
+
+  return apiFetch<getBillAccountResponse>(getGetBillAccountUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type cancelBillResponse200 = {
   data: Bill
   status: 200
@@ -4686,6 +4876,254 @@ export const addBillMedicines = async (id: string,
 
 
 
+export type payCardResponse200 = {
+  data: Payment
+  status: 200
+}
+
+export type payCardResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type payCardResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type payCardResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type payCardResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type payCardResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type payCardResponseSuccess = (payCardResponse200) & {
+  headers: Headers;
+};
+export type payCardResponseError = (payCardResponse400 | payCardResponse401 | payCardResponse403 | payCardResponse422 | payCardResponse500) & {
+  headers: Headers;
+};
+
+export type payCardResponse = (payCardResponseSuccess | payCardResponseError)
+
+export const getPayCardUrl = (id: string,) => {
+
+
+
+
+  return `/api/bills/${id}/payments/card`
+}
+
+/**
+ * @summary Record a card machine payment with its approval number
+ */
+export const payCard = async (id: string,
+    cashOrCard: CashOrCard, options?: Parameters<typeof apiFetch>[1]): Promise<payCardResponse> => {
+
+  return apiFetch<payCardResponse>(getPayCardUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', cashOrCard, options?.headers)
+  }
+);}
+
+
+
+export type payCashResponse200 = {
+  data: Payment
+  status: 200
+}
+
+export type payCashResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type payCashResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type payCashResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type payCashResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type payCashResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type payCashResponseSuccess = (payCashResponse200) & {
+  headers: Headers;
+};
+export type payCashResponseError = (payCashResponse400 | payCashResponse401 | payCashResponse403 | payCashResponse422 | payCashResponse500) & {
+  headers: Headers;
+};
+
+export type payCashResponse = (payCashResponseSuccess | payCashResponseError)
+
+export const getPayCashUrl = (id: string,) => {
+
+
+
+
+  return `/api/bills/${id}/payments/cash`
+}
+
+/**
+ * @summary Take cash against a final bill (PAYMENT_COLLECT); a receipt number is given
+ */
+export const payCash = async (id: string,
+    cashOrCard: CashOrCard, options?: Parameters<typeof apiFetch>[1]): Promise<payCashResponse> => {
+
+  return apiFetch<payCashResponse>(getPayCashUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', cashOrCard, options?.headers)
+  }
+);}
+
+
+
+export type payWithCreditNoteResponse200 = {
+  data: Payment
+  status: 200
+}
+
+export type payWithCreditNoteResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type payWithCreditNoteResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type payWithCreditNoteResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type payWithCreditNoteResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type payWithCreditNoteResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type payWithCreditNoteResponseSuccess = (payWithCreditNoteResponse200) & {
+  headers: Headers;
+};
+export type payWithCreditNoteResponseError = (payWithCreditNoteResponse400 | payWithCreditNoteResponse401 | payWithCreditNoteResponse403 | payWithCreditNoteResponse422 | payWithCreditNoteResponse500) & {
+  headers: Headers;
+};
+
+export type payWithCreditNoteResponse = (payWithCreditNoteResponseSuccess | payWithCreditNoteResponseError)
+
+export const getPayWithCreditNoteUrl = (id: string,) => {
+
+
+
+
+  return `/api/bills/${id}/payments/credit-note`
+}
+
+/**
+ * @summary Use the patient's credit note (a return) against the bill
+ */
+export const payWithCreditNote = async (id: string,
+    useCreditNote: UseCreditNote, options?: Parameters<typeof apiFetch>[1]): Promise<payWithCreditNoteResponse> => {
+
+  return apiFetch<payWithCreditNoteResponse>(getPayWithCreditNoteUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', useCreditNote, options?.headers)
+  }
+);}
+
+
+
+export type startUpiResponse200 = {
+  data: UpiPayment
+  status: 200
+}
+
+export type startUpiResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type startUpiResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type startUpiResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type startUpiResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type startUpiResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type startUpiResponseSuccess = (startUpiResponse200) & {
+  headers: Headers;
+};
+export type startUpiResponseError = (startUpiResponse400 | startUpiResponse401 | startUpiResponse403 | startUpiResponse422 | startUpiResponse500) & {
+  headers: Headers;
+};
+
+export type startUpiResponse = (startUpiResponseSuccess | startUpiResponseError)
+
+export const getStartUpiUrl = (id: string,) => {
+
+
+
+
+  return `/api/bills/${id}/payments/upi`
+}
+
+/**
+ * @summary Start a UPI payment through the gateway: a QR to scan; it waits until the gateway says paid
+ */
+export const startUpi = async (id: string,
+    upiStart: UpiStart, options?: Parameters<typeof apiFetch>[1]): Promise<startUpiResponse> => {
+
+  return apiFetch<startUpiResponse>(getStartUpiUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', upiStart, options?.headers)
+  }
+);}
+
+
+
 export type printBillResponse200 = {
   data: string
   status: 200
@@ -4744,6 +5182,68 @@ export const printBill = async (id: string, options?: Parameters<typeof apiFetch
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type refundBillResponse200 = {
+  data: Refund
+  status: 200
+}
+
+export type refundBillResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type refundBillResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type refundBillResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type refundBillResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type refundBillResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type refundBillResponseSuccess = (refundBillResponse200) & {
+  headers: Headers;
+};
+export type refundBillResponseError = (refundBillResponse400 | refundBillResponse401 | refundBillResponse403 | refundBillResponse422 | refundBillResponse500) & {
+  headers: Headers;
+};
+
+export type refundBillResponse = (refundBillResponseSuccess | refundBillResponseError)
+
+export const getRefundBillUrl = (id: string,) => {
+
+
+
+
+  return `/api/bills/${id}/refunds`
+}
+
+/**
+ * @summary Give cash back on a cancelled or overpaid bill (BILL_CANCEL)
+ */
+export const refundBill = async (id: string,
+    refundInput: RefundInput, options?: Parameters<typeof apiFetch>[1]): Promise<refundBillResponse> => {
+
+  return apiFetch<refundBillResponse>(getRefundBillUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', refundInput, options?.headers)
   }
 );}
 
@@ -5000,6 +5500,68 @@ export const updateChargeItem = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('PUT', chargeInput, options?.headers)
+  }
+);}
+
+
+
+export type refundCreditNoteResponse200 = {
+  data: Refund
+  status: 200
+}
+
+export type refundCreditNoteResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type refundCreditNoteResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type refundCreditNoteResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type refundCreditNoteResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type refundCreditNoteResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type refundCreditNoteResponseSuccess = (refundCreditNoteResponse200) & {
+  headers: Headers;
+};
+export type refundCreditNoteResponseError = (refundCreditNoteResponse400 | refundCreditNoteResponse401 | refundCreditNoteResponse403 | refundCreditNoteResponse422 | refundCreditNoteResponse500) & {
+  headers: Headers;
+};
+
+export type refundCreditNoteResponse = (refundCreditNoteResponseSuccess | refundCreditNoteResponseError)
+
+export const getRefundCreditNoteUrl = (id: string,) => {
+
+
+
+
+  return `/api/credit-notes/${id}/refund`
+}
+
+/**
+ * @summary Give a credit note's money back in cash (BILL_CANCEL)
+ */
+export const refundCreditNote = async (id: string,
+    refundInput: RefundInput, options?: Parameters<typeof apiFetch>[1]): Promise<refundCreditNoteResponse> => {
+
+  return apiFetch<refundCreditNoteResponse>(getRefundCreditNoteUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', refundInput, options?.headers)
   }
 );}
 
@@ -9529,6 +10091,320 @@ export const listPatientVitals = async (id: string,
     params?: ListPatientVitalsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listPatientVitalsResponse> => {
 
   return apiFetch<listPatientVitalsResponse>(getListPatientVitalsUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listPatientCreditNotesResponse200 = {
+  data: CreditNoteBalance[]
+  status: 200
+}
+
+export type listPatientCreditNotesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listPatientCreditNotesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listPatientCreditNotesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listPatientCreditNotesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listPatientCreditNotesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listPatientCreditNotesResponseSuccess = (listPatientCreditNotesResponse200) & {
+  headers: Headers;
+};
+export type listPatientCreditNotesResponseError = (listPatientCreditNotesResponse400 | listPatientCreditNotesResponse401 | listPatientCreditNotesResponse403 | listPatientCreditNotesResponse422 | listPatientCreditNotesResponse500) & {
+  headers: Headers;
+};
+
+export type listPatientCreditNotesResponse = (listPatientCreditNotesResponseSuccess | listPatientCreditNotesResponseError)
+
+export const getListPatientCreditNotesUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/patients/${patientId}/credit-notes`
+}
+
+/**
+ * @summary The patient's credit notes at the working branch with what is left on each
+ */
+export const listPatientCreditNotes = async (patientId: string, options?: Parameters<typeof apiFetch>[1]): Promise<listPatientCreditNotesResponse> => {
+
+  return apiFetch<listPatientCreditNotesResponse>(getListPatientCreditNotesUrl(patientId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type cancelUpiResponse200 = {
+  data: Payment
+  status: 200
+}
+
+export type cancelUpiResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type cancelUpiResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type cancelUpiResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type cancelUpiResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type cancelUpiResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type cancelUpiResponseSuccess = (cancelUpiResponse200) & {
+  headers: Headers;
+};
+export type cancelUpiResponseError = (cancelUpiResponse400 | cancelUpiResponse401 | cancelUpiResponse403 | cancelUpiResponse422 | cancelUpiResponse500) & {
+  headers: Headers;
+};
+
+export type cancelUpiResponse = (cancelUpiResponseSuccess | cancelUpiResponseError)
+
+export const getCancelUpiUrl = (id: string,) => {
+
+
+
+
+  return `/api/payments/${id}/cancel`
+}
+
+/**
+ * @summary Stop waiting for a UPI payment (the gateway is asked first)
+ */
+export const cancelUpi = async (id: string,
+    cancelUpiBody: CancelUpi, options?: Parameters<typeof apiFetch>[1]): Promise<cancelUpiResponse> => {
+
+  return apiFetch<cancelUpiResponse>(getCancelUpiUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', cancelUpiBody, options?.headers)
+  }
+);}
+
+
+
+export type checkUpiResponse200 = {
+  data: Payment
+  status: 200
+}
+
+export type checkUpiResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type checkUpiResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type checkUpiResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type checkUpiResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type checkUpiResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type checkUpiResponseSuccess = (checkUpiResponse200) & {
+  headers: Headers;
+};
+export type checkUpiResponseError = (checkUpiResponse400 | checkUpiResponse401 | checkUpiResponse403 | checkUpiResponse422 | checkUpiResponse500) & {
+  headers: Headers;
+};
+
+export type checkUpiResponse = (checkUpiResponseSuccess | checkUpiResponseError)
+
+export const getCheckUpiUrl = (id: string,) => {
+
+
+
+
+  return `/api/payments/${id}/check`
+}
+
+/**
+ * @summary EC-38: ask the gateway now whether a UPI payment was paid
+ */
+export const checkUpi = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<checkUpiResponse> => {
+
+  return apiFetch<checkUpiResponse>(getCheckUpiUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type fakePayResponse200 = {
+  data: Payment
+  status: 200
+}
+
+export type fakePayResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type fakePayResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type fakePayResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type fakePayResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type fakePayResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type fakePayResponseSuccess = (fakePayResponse200) & {
+  headers: Headers;
+};
+export type fakePayResponseError = (fakePayResponse400 | fakePayResponse401 | fakePayResponse403 | fakePayResponse422 | fakePayResponse500) & {
+  headers: Headers;
+};
+
+export type fakePayResponse = (fakePayResponseSuccess | fakePayResponseError)
+
+export const getFakePayUrl = (id: string,) => {
+
+
+
+
+  return `/api/payments/${id}/fake-pay`
+}
+
+/**
+ * @summary Pretend gateway only: mark a UPI payment's order as paid at the gateway (no money moves)
+ */
+export const fakePay = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<fakePayResponse> => {
+
+  return apiFetch<fakePayResponse>(getFakePayUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type printReceiptResponse200 = {
+  data: string
+  status: 200
+}
+
+export type printReceiptResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type printReceiptResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type printReceiptResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type printReceiptResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type printReceiptResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type printReceiptResponseSuccess = (printReceiptResponse200) & {
+  headers: Headers;
+};
+export type printReceiptResponseError = (printReceiptResponse400 | printReceiptResponse401 | printReceiptResponse403 | printReceiptResponse422 | printReceiptResponse500) & {
+  headers: Headers;
+};
+
+export type printReceiptResponse = (printReceiptResponseSuccess | printReceiptResponseError)
+
+export const getPrintReceiptUrl = (id: string,) => {
+
+
+
+
+  return `/api/payments/${id}/receipt`
+}
+
+/**
+ * @summary A paid payment's receipt as a page to print
+ */
+export const printReceipt = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<printReceiptResponse> => {
+
+  return apiFetch<printReceiptResponse>(getPrintReceiptUrl(id),
   {
     ...options,
     method: 'GET'

@@ -23,6 +23,13 @@ management:
   server.port: 8081
   endpoints.web.exposure.include: health,info,prometheus
 logging.level.root: INFO
+amracare.payments:                                # DEV-041 (handbook 9x); the app does not start without the keys
+  provider: ${AMRACARE_PAYMENTS_PROVIDER}
+  cashfree:
+    base-url: ${AMRACARE_CASHFREE_BASE_URL}
+    app-id: ${AMRACARE_CASHFREE_APP_ID}
+    secret-key: ${AMRACARE_CASHFREE_SECRET_KEY}
+  notify-url: ${AMRACARE_PUBLIC_API_URL:${AMRACARE_PUBLIC_URL}}/api/webhooks/payments
 amracare.notifications:
   whatsapp:
     provider: meta

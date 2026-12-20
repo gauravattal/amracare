@@ -40,3 +40,5 @@ smtp_from: ""
 smtp_username: ""
 wa_api_version: v23.0
 wa_phone_number_id: "test"
+payments_provider: fake                  # cashfree with the sandbox URL once Test mode keys are in this vault
+cashfree_base_url: https://sandbox.cashfree.com/pg

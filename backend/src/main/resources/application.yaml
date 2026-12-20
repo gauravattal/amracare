@@ -31,6 +31,15 @@ amracare.notifications:
   whatsapp.provider: fake                         # fake | meta
   sms.provider: fake                              # fake until the DLT SMS provider is chosen
   push.provider: fake                             # fake | expo (DEV-026A phone notifications to the patient app)
+amracare.payments:
+  provider: fake                                  # fake | cashfree (DEV-041; chosen 20-12-2026)
+  poll-after: PT1M                                # ask the gateway about a UPI payment after it waited this long
+  check-every: PT30S
+  cashfree:                                       # used only when provider is cashfree; keys from the environment, never committed
+    base-url: ${AMRACARE_CASHFREE_BASE_URL:https://sandbox.cashfree.com/pg}
+    app-id: ${AMRACARE_CASHFREE_APP_ID:}
+    secret-key: ${AMRACARE_CASHFREE_SECRET_KEY:}
+  notify-url: ${AMRACARE_PAYMENTS_NOTIFY_URL:}
 amracare.documents:
   timeout-seconds: 30                             # Gotenberg answer time for one document
 amracare.links:
