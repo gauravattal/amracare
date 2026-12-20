@@ -49,6 +49,8 @@ select { min-height: var(--tap); padding: 0 0.6rem; border: 1px solid var(--line
 .logo { width: 32px; height: 32px; flex: none; }
 
 .banner { background: var(--info-bg); border-left: 4px solid var(--orange); padding: 0.6rem 0.9rem; border-radius: 6px; margin: 0 0 1rem; }
+.banner.warn { font-weight: 600; }
+.notice.ok { background: var(--info-bg); color: inherit; }   /* DEV-043: a note that is not an error */   /* DEV-043: actions waiting to sync */
 .notice { background: var(--danger-bg); color: var(--danger); padding: 0.6rem 0.9rem; border-radius: 6px; margin: 0 0 1rem; }
 
 /* Sign-in, loading and error pages */

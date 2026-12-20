@@ -91,4 +91,12 @@ public class NumberSeries {
         }
         return new DocumentNumber(prefix, fy, value);
     }
+
+    /** DEV-043: the last number given in this series and financial year (0 when none yet), without giving one. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long current(UUID tenantId, UUID facilityId, String series, LocalDate documentDate) {
+        TenantScope.apply(jdbc, tenantId);
+        return jdbc.sql("SELECT last_value FROM number_series WHERE tenant_id = ? AND facility_id = ? AND series = ? AND financial_year = ?")
+            .params(tenantId, facilityId, series, in.amracare.shared.IstClock.financialYear(documentDate)).query(Long.class).optional().orElse(0L);
+    }
 }

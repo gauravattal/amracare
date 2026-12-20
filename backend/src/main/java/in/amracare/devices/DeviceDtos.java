@@ -24,10 +24,14 @@ public final class DeviceDtos {
     public record Register(@NotBlank @Size(max = 20) String code, @Size(max = 300) String userAgent) {}
 
     @Schema(description = "Keep the credential on this device only and send it as the X-Device header; it is never shown again")
-    public record Registered(@NotNull UUID deviceId, @NotNull String credential, @NotNull String name, @NotNull Kind kind, @NotNull UUID facilityId) {}
+    public record Registered(@NotNull UUID deviceId, @NotNull String credential, @NotNull String name, @NotNull Kind kind, @NotNull UUID facilityId,
+                             @Schema(description = "DEV-043: the device's two-character code; its offline series are bill:<code> (B<code>) and receipt:<code> (R<code>)")
+                             String seriesCode) {}
 
     @Schema(description = "This device's state. wipe: delete everything AmraCare keeps on it, report it, then sign out")
-    public record ThisDevice(@NotNull State state, UUID deviceId, String name, boolean required, boolean wipe) {}
+    public record ThisDevice(@NotNull State state, UUID deviceId, String name, boolean required, boolean wipe,
+                             @Schema(description = "DEV-043: the device's offline series code (ACTIVE only)") String seriesCode,
+                             @Schema(description = "DEV-043: the branch it is registered for (ACTIVE only)") UUID facilityId) {}
 
     public record Device(@NotNull UUID id, @NotNull UUID facilityId, @NotNull String name, @NotNull Kind kind, @NotNull State state,
                          @NotNull Instant registeredAt, @NotNull String registeredName, Instant lastSeenAt, String lastSeenName,

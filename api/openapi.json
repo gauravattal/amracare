@@ -39,6 +39,9 @@
     "description" : "Hospital settings",
     "name" : "settings"
   }, {
+    "description" : "Work done on offline counters, and the differences it leaves for a supervisor",
+    "name" : "sync"
+  }, {
     "description" : "A patient's prescription PDF by its secret link",
     "name" : "prescription-link"
   }, {
@@ -16232,6 +16235,333 @@
         "tags" : [ "purchases" ]
       }
     },
+    "/api/sync" : {
+      "post" : {
+        "operationId" : "syncCommands",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Device",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SyncRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SyncResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Apply this device's offline work in order, once each (X-Device needed); safe to send again",
+        "tags" : [ "sync" ]
+      }
+    },
+    "/api/sync/conflicts" : {
+      "get" : {
+        "operationId" : "listSyncConflicts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Conflict"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "EC-57: patient differences from offline counters waiting for a supervisor (PATIENT_MERGE)",
+        "tags" : [ "sync" ]
+      }
+    },
+    "/api/sync/conflicts/{id}/resolve" : {
+      "post" : {
+        "operationId" : "resolveSyncConflict",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Resolve"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Conflict"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Keep the record's value, use the device's, or note a possible duplicate",
+        "tags" : [ "sync" ]
+      }
+    },
+    "/api/sync/state" : {
+      "get" : {
+        "operationId" : "getSyncState",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Device",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SyncState"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "This device's last applied command and where its offline bill and receipt numbers stand",
+        "tags" : [ "sync" ]
+      }
+    },
     "/api/triage" : {
       "get" : {
         "operationId" : "getTriage",
@@ -17894,6 +18224,22 @@
         },
         "required" : [ "amount", "reason" ]
       },
+      "Change" : {
+        "type" : "object",
+        "description" : "One field as the device saw it (from) and changed it to (to)",
+        "properties" : {
+          "from" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "to" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          }
+        }
+      },
       "ChargeInput" : {
         "type" : "object",
         "properties" : {
@@ -17974,6 +18320,29 @@
         },
         "required" : [ "active", "code", "id", "kind", "name", "price", "taxCategory", "version" ]
       },
+      "Checkin" : {
+        "type" : "object",
+        "properties" : {
+          "emergency" : {
+            "type" : "boolean"
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "patientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "sessionKey" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "patientId", "sessionKey" ]
+      },
       "CodeRequest" : {
         "type" : "object",
         "properties" : {
@@ -17988,6 +18357,96 @@
           }
         },
         "required" : [ "kind", "name" ]
+      },
+      "Command" : {
+        "type" : "object",
+        "description" : "One piece of work done offline. Exactly the part for its type is filled in.",
+        "properties" : {
+          "bill" : {
+            "$ref" : "#/components/schemas/OfflineBill"
+          },
+          "change" : {
+            "$ref" : "#/components/schemas/PatientChange"
+          },
+          "checkin" : {
+            "$ref" : "#/components/schemas/Checkin"
+          },
+          "commandId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "doneAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "doneByName" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "patient" : {
+            "$ref" : "#/components/schemas/OfflinePatient"
+          },
+          "seq" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 1
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "PATIENT_REGISTER", "PATIENT_UPDATE", "QUEUE_CHECKIN", "BILL_CASH" ]
+          }
+        },
+        "required" : [ "commandId", "doneAt", "doneByName", "type" ]
+      },
+      "Conflict" : {
+        "type" : "object",
+        "properties" : {
+          "detail" : {
+            "type" : "string"
+          },
+          "deviceName" : {
+            "type" : "string"
+          },
+          "deviceValue" : {
+            "type" : "string"
+          },
+          "doneAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "doneByName" : {
+            "type" : "string"
+          },
+          "field" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "FIELD", "DUPLICATE" ]
+          },
+          "patientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "patientName" : {
+            "type" : "string"
+          },
+          "patientNumber" : {
+            "type" : "string"
+          },
+          "serverValue" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "deviceName", "doneAt", "doneByName", "id", "kind", "patientId", "patientName", "patientNumber", "status" ]
       },
       "ConsentRecord" : {
         "type" : "object",
@@ -20533,6 +20992,127 @@
         },
         "required" : [ "status", "text", "version", "writtenAt", "writtenBy", "writtenByName" ]
       },
+      "OfflineBill" : {
+        "type" : "object",
+        "properties" : {
+          "billId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "billNumber" : {
+            "type" : "string",
+            "maxLength" : 16,
+            "minLength" : 0
+          },
+          "cash" : {
+            "type" : "string",
+            "description" : "Cash taken with it, if any",
+            "pattern" : "[0-9]{1,8}(\\.[0-9]{1,2})?"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OfflineLine"
+            },
+            "maxItems" : 50,
+            "minItems" : 0
+          },
+          "patientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "receiptNumber" : {
+            "type" : "string",
+            "maxLength" : 16,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "billId", "billNumber", "lines", "patientId" ]
+      },
+      "OfflineLine" : {
+        "type" : "object",
+        "properties" : {
+          "chargeItemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "discount" : {
+            "type" : "string",
+            "pattern" : "[0-9]{1,8}(\\.[0-9]{1,2})?"
+          },
+          "qty" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1000,
+            "minimum" : 1
+          },
+          "sacCode" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0
+          },
+          "taxRate" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "0|5|12|18|28|40"
+          },
+          "unitPrice" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "[0-9]{1,8}(\\.[0-9]{1,2})?"
+          }
+        },
+        "required" : [ "chargeItemId", "description", "taxRate", "unitPrice" ]
+      },
+      "OfflinePatient" : {
+        "type" : "object",
+        "properties" : {
+          "ageYears" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 120,
+            "minimum" : 0
+          },
+          "dateOfBirth" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "fullName" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "locality" : {
+            "type" : "string",
+            "maxLength" : 80,
+            "minLength" : 0
+          },
+          "patientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "phone" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0
+          },
+          "preferredLanguage" : {
+            "type" : "string",
+            "pattern" : "en|mr|hi"
+          },
+          "sex" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "MALE|FEMALE|OTHER"
+          }
+        },
+        "required" : [ "fullName", "patientId", "sex" ]
+      },
       "OpenBill" : {
         "type" : "object",
         "properties" : {
@@ -20814,6 +21394,24 @@
           }
         },
         "required" : [ "balance", "cashRefundLimit", "due", "openBills", "patientId", "patientName", "payments", "refundRequests", "refunds" ]
+      },
+      "PatientChange" : {
+        "type" : "object",
+        "properties" : {
+          "changes" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/Change"
+            },
+            "description" : "fullName, sex, phone, locality, preferredLanguage",
+            "minProperties" : 1
+          },
+          "patientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "changes", "patientId" ]
       },
       "PatientDetail" : {
         "type" : "object",
@@ -21751,6 +22349,10 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "seriesCode" : {
+            "type" : "string",
+            "description" : "DEV-043: the device's two-character code; its offline series are bill:<code> (B<code>) and receipt:<code> (R<code>)"
           }
         },
         "required" : [ "credential", "deviceId", "facilityId", "kind", "name" ]
@@ -21854,6 +22456,16 @@
         },
         "required" : [ "baseUnit", "itemId", "itemName", "minUnits", "onHand", "orderPackId", "orderPackName", "orderPackUnits", "orderPacks", "targetUnits", "used30Days" ]
       },
+      "Resolve" : {
+        "type" : "object",
+        "properties" : {
+          "choice" : {
+            "type" : "string",
+            "pattern" : "KEEP|USE_DEVICE|NOTED"
+          }
+        },
+        "required" : [ "choice" ]
+      },
       "ResolveAlert" : {
         "type" : "object",
         "properties" : {
@@ -21886,6 +22498,49 @@
           }
         },
         "required" : [ "from", "sessionKey", "version" ]
+      },
+      "Result" : {
+        "type" : "object",
+        "properties" : {
+          "billNumber" : {
+            "type" : "string"
+          },
+          "commandId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "conflicts" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "patient.update: fields left for a supervisor (EC-57)"
+          },
+          "error" : {
+            "type" : "string"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "patientNumber" : {
+            "type" : "string"
+          },
+          "receiptNumber" : {
+            "type" : "string"
+          },
+          "seq" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "APPLIED, REJECTED (kept, shown to staff, the device goes on), WAITING (send the earlier ones first), STOPPED (not done; try again)",
+            "enum" : [ "APPLIED", "REJECTED", "WAITING", "STOPPED" ]
+          },
+          "tokenNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "commandId", "status" ]
       },
       "ReturnInput" : {
         "type" : "object",
@@ -23243,6 +23898,66 @@
         },
         "required" : [ "name" ]
       },
+      "SyncRequest" : {
+        "type" : "object",
+        "properties" : {
+          "commands" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Command"
+            },
+            "maxItems" : 200,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "commands" ]
+      },
+      "SyncResponse" : {
+        "type" : "object",
+        "properties" : {
+          "lastSeq" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The last command of this device dealt with"
+          },
+          "results" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Result"
+            }
+          }
+        },
+        "required" : [ "results" ]
+      },
+      "SyncState" : {
+        "type" : "object",
+        "description" : "Where this device's offline numbering stands, to start or check its counters",
+        "properties" : {
+          "deviceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "financialYear" : {
+            "type" : "string"
+          },
+          "lastBill" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lastReceipt" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lastSeq" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "seriesCode" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "deviceId", "financialYear", "seriesCode" ]
+      },
       "TaxRow" : {
         "type" : "object",
         "properties" : {
@@ -23272,11 +23987,20 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "facilityId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "DEV-043: the branch it is registered for (ACTIVE only)"
+          },
           "name" : {
             "type" : "string"
           },
           "required" : {
             "type" : "boolean"
+          },
+          "seriesCode" : {
+            "type" : "string",
+            "description" : "DEV-043: the device's offline series code (ACTIVE only)"
           },
           "state" : {
             "type" : "string",

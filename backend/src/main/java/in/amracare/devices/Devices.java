@@ -70,11 +70,11 @@ public class Devices {
     public ThisDevice me(CurrentUser user, String header) {
         TenantScope.apply(jdbc, user.tenantId());
         boolean required = required(user.tenantId());
-        if (header == null || header.isBlank()) return new ThisDevice(State.NONE, null, null, required, false);
+        if (header == null || header.isBlank()) return new ThisDevice(State.NONE, null, null, required, false, null, null);
         var d = find(header).orElse(null);
-        if (d == null) return new ThisDevice(State.UNKNOWN, null, null, required, false);
+        if (d == null) return new ThisDevice(State.UNKNOWN, null, null, required, false, null, null);
         boolean revoked = d.status().equals("REVOKED");
-        return new ThisDevice(revoked ? State.REVOKED : State.ACTIVE, d.id(), d.name(), required, revoked);
+        return new ThisDevice(revoked ? State.REVOKED : State.ACTIVE, d.id(), d.name(), required, revoked, revoked ? null : code(d.number()), revoked ? null : d.facility());
     }
 
     /** The device wiped its data after being revoked. */
@@ -85,7 +85,7 @@ public class Devices {
         if (!d.status().equals("REVOKED")) throw new UserError("device-active", "Only a removed device is wiped.");
         int n = jdbc.sql("UPDATE device SET wiped_at = ? WHERE id = ? AND wiped_at IS NULL").params(Timestamp.from(clock.instant()), d.id()).update();
         if (n > 0) audit.record("device.wiped", "device", d.id(), d.facility(), Map.of("name", d.name()));
-        return new ThisDevice(State.REVOKED, d.id(), d.name(), required(user.tenantId()), false);
+        return new ThisDevice(State.REVOKED, d.id(), d.name(), required(user.tenantId()), false, null, null);
     }
 
     @Transactional
@@ -102,13 +102,16 @@ public class Devices {
         UUID id = Ids.newId();
         String secret = randomSecret();
         Timestamp now = Timestamp.from(clock.instant());
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(?, 4))").param("device-number:" + user.tenantId()).query((rs, n) -> 1).list();
+        int number = jdbc.sql("SELECT coalesce(max(number), 0) + 1 FROM device").query(Integer.class).single();
+        if (number > 1295) throw new UserError("devices-full", "This hospital has registered 1,295 devices; no more numbers are left.");
         jdbc.sql("""
-            INSERT INTO device (id, tenant_id, facility_id, name, kind, secret_hash, status, user_agent, registered_at, registered_by, registered_name)
-            VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, ?)""")
-            .params(id, user.tenantId(), c.facility(), c.name(), c.kind(), sha256(secret), trim(in.userAgent(), 300), now, user.userId(), StaffNames.of(user)).update();
+            INSERT INTO device (id, tenant_id, facility_id, name, kind, secret_hash, status, user_agent, registered_at, registered_by, registered_name, number)
+            VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, ?, ?)""")
+            .params(id, user.tenantId(), c.facility(), c.name(), c.kind(), sha256(secret), trim(in.userAgent(), 300), now, user.userId(), StaffNames.of(user), number).update();
         jdbc.sql("UPDATE device_code SET used_at = ?, device_id = ? WHERE code_hash = ?").params(now, id, c.hash()).update();
         audit.record("device.registered", "device", id, c.facility(), Map.of("name", c.name(), "kind", c.kind()));
-        return new Registered(id, id + "." + secret, c.name(), Kind.valueOf(c.kind()), c.facility());
+        return new Registered(id, id + "." + secret, c.name(), Kind.valueOf(c.kind()), c.facility(), code(number));
     }
 
     // ---------------------------------------------------------------- managing
@@ -171,7 +174,32 @@ public class Devices {
 
     // ---------------------------------------------------------------- helpers
 
-    record Row(UUID id, UUID facility, String name, String status, String hash) {}
+    record Row(UUID id, UUID facility, String name, String status, String hash, int number, long lastSeq) {}
+
+    /** DEV-043: a registered, active device as the sync API needs it. */
+    public record DeviceRef(UUID id, UUID facilityId, String name, String code, long lastSeq) {}
+
+    /** DEV-043: the active device named by the credential, its row locked so its commands are applied one after another. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public DeviceRef lockActive(CurrentUser user, String header) {
+        TenantScope.apply(jdbc, user.tenantId());
+        var d = find(header == null ? "" : header).orElseThrow(() -> new Refused("device-unknown", "Only a registered device can send offline work."));
+        if (d.status().equals("REVOKED")) throw new Refused("device-revoked", "This device was removed by the hospital. Its AmraCare data will be wiped.");
+        long seq = jdbc.sql("SELECT last_seq FROM device WHERE id = ? FOR UPDATE").param(d.id()).query(Long.class).single();
+        return new DeviceRef(d.id(), d.facility(), d.name(), code(d.number()), seq);
+    }
+
+    /** DEV-043: the device's commands up to seq have been dealt with. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void advance(UUID deviceId, long seq) {
+        jdbc.sql("UPDATE device SET last_seq = ? WHERE id = ? AND last_seq < ?").params(seq, deviceId, seq).update();
+    }
+
+    /** Device number 7 → "07", 36 → "10": two base-36 characters for its series names and prefixes. */
+    public static String code(int number) {
+        String c = Integer.toString(number, 36).toUpperCase(Locale.ROOT);
+        return c.length() == 1 ? "0" + c : c;
+    }
 
     /** The device named by a credential "id.secret", if this hospital has it and the secret matches. */
     private Optional<Row> find(String header) {
@@ -180,8 +208,9 @@ public class Devices {
         UUID id;
         try { id = UUID.fromString(header.substring(0, dot).strip()); } catch (IllegalArgumentException e) { return Optional.empty(); }
         String hash = sha256(header.substring(dot + 1).strip());
-        return jdbc.sql("SELECT id, facility_id, name, status, secret_hash FROM device WHERE id = ?").param(id)
-            .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getString(4), rs.getString(5))).optional()
+        return jdbc.sql("SELECT id, facility_id, name, status, secret_hash, number, last_seq FROM device WHERE id = ?").param(id)
+            .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getString(4), rs.getString(5),
+                rs.getInt(6), rs.getLong(7))).optional()
             .filter(r -> MessageDigest.isEqual(r.hash().getBytes(StandardCharsets.US_ASCII), hash.getBytes(StandardCharsets.US_ASCII)));
     }
 

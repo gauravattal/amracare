@@ -12,6 +12,7 @@
 #   DEV-031 medicine list (edited, never deleted) and prescriptions (insert-only): tenant-isolated
 #   DEV-032 prescription PDFs and links: insert-only; a link's code hash opens only that link and its document
 #   DEV-033 lab tests, orders, results and reviews: tenant-isolated; results and reviews insert-only; no DELETE
+#   DEV-043 offline sync: tenant-isolated; commands insert-only, one per device number; device numbers fixed; no DELETE
 #   DEV-046 devices: tenant-isolated; secrets fixed and stored as SHA-256; revoking needs a reason; no DELETE
 #   DEV-042 allocations, bill credit notes, refund requests: tenant-isolated; amounts fixed; someone else approves; no DELETE
 #   DEV-041 payments and refunds: tenant-isolated; amounts fixed; one UPI payment waiting per bill; paid means a receipt; no DELETE
@@ -378,8 +379,8 @@ echo "ok  allocations, credit notes, refund requests and settings tenant-isolate
 DV='00000000-0000-7000-8000-00000000e101'
 H64='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 app -q -c "BEGIN; $A;
-  INSERT INTO device (id, tenant_id, facility_id, name, kind, secret_hash, status, registered_at, registered_by, registered_name)
-    VALUES ('$DV', '$TA', '$FA', 'Desk', 'COUNTER', '$H64', 'ACTIVE', now(), 'u1', 'U1');
+  INSERT INTO device (id, tenant_id, facility_id, name, kind, secret_hash, status, registered_at, registered_by, registered_name, number)
+    VALUES ('$DV', '$TA', '$FA', 'Desk', 'COUNTER', '$H64', 'ACTIVE', now(), 'u1', 'U1', 1);
   INSERT INTO device_code (code_hash, tenant_id, facility_id, name, kind, created_at, created_by, expires_at)
     VALUES (repeat('b', 64), '$TA', '$FA', 'Tab', 'TABLET', now(), 'u1', now() + interval '10 minutes');
   INSERT INTO device_setting (tenant_id, required, updated_at, updated_by) VALUES ('$TA', false, now(), 'u1'); COMMIT;" >/dev/null
@@ -392,6 +393,25 @@ done
 app -c "BEGIN; $A; UPDATE device SET secret_hash = repeat('c', 64); COMMIT;" >/dev/null 2>&1 && fail "a device's secret could be changed"
 app -c "BEGIN; $A; UPDATE device SET tenant_id = '00000000-0000-7000-8000-00000000000b'; COMMIT;" >/dev/null 2>&1 && fail "a device could be moved to another hospital"
 app -c "BEGIN; $A; UPDATE device SET status = 'REVOKED'; COMMIT;" >/dev/null 2>&1 && fail "a device was revoked without a time and reason"
-app -c "BEGIN; $A; INSERT INTO device (id, tenant_id, facility_id, name, kind, secret_hash, status, registered_at, registered_by, registered_name) VALUES (gen_random_uuid(), '$TA', '$FA', 'X', 'COUNTER', 'not-a-hash', 'ACTIVE', now(), 'u1', 'U1'); COMMIT;" >/dev/null 2>&1 && fail "a device secret that is not a SHA-256 was accepted"
+app -c "BEGIN; $A; INSERT INTO device (id, tenant_id, facility_id, name, kind, secret_hash, status, registered_at, registered_by, registered_name, number) VALUES (gen_random_uuid(), '$TA', '$FA', 'X', 'COUNTER', 'not-a-hash', 'ACTIVE', now(), 'u1', 'U1', 2); COMMIT;" >/dev/null 2>&1 && fail "a device secret that is not a SHA-256 was accepted"
 app -q -c "BEGIN; $A; UPDATE device SET status = 'REVOKED', revoked_at = now(), revoked_by = 'u2', revoked_name = 'U2', revoke_reason = 'Lost' WHERE id = '$DV'; COMMIT;" >/dev/null 2>&1 || fail "a device could not be revoked"
 echo "ok  devices, codes and settings tenant-isolated; secrets fixed and hashed; revoking needs a reason; no DELETE (DEV-046)"
+
+# DEV-043 sync_command, sync_conflict, device numbers
+SC1='00000000-0000-7000-8000-00000000e201'
+app -q -c "BEGIN; $A;
+  INSERT INTO sync_command (command_id, tenant_id, facility_id, device_id, seq, type, status, done_at, done_by_name, synced_at, synced_by)
+    VALUES ('$SC1', '$TA', '$FA', '$DV', 1, 'patient.update', 'APPLIED', now(), 'Rita', now(), 'u1');
+  INSERT INTO sync_conflict (id, tenant_id, facility_id, device_id, command_id, patient_id, kind, field, server_value, device_value, status, created_at)
+    VALUES (gen_random_uuid(), '$TA', '$FA', '$DV', '$SC1', '$PT', 'FIELD', 'locality', 'Camp', 'Sai Nagar', 'OPEN', now()); COMMIT;" >/dev/null
+ss() { app -At -c "BEGIN; $1; SELECT (SELECT count(*) FROM sync_command) || '/' || (SELECT count(*) FROM sync_conflict); COMMIT;" | grep -E '^[0-9/]+$'; }
+got="$(ss "$A") $(ss "SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'")"
+[ "$got" = "1/1 0/0" ] || fail "sync isolation: $got (want 1/1 0/0)"
+for t in sync_command sync_conflict; do
+  app -c "BEGIN; $A; DELETE FROM $t; COMMIT;" >/dev/null 2>&1 && fail "the app role could delete from $t"
+done
+app -c "BEGIN; $A; UPDATE sync_command SET status = 'REJECTED'; COMMIT;" >/dev/null 2>&1 && fail "an applied offline command could be changed"
+app -c "BEGIN; $A; UPDATE sync_conflict SET device_value = 'x'; COMMIT;" >/dev/null 2>&1 && fail "a conflict's values could be changed"
+app -c "BEGIN; $A; UPDATE device SET number = 99; COMMIT;" >/dev/null 2>&1 && fail "a device's number could be changed"
+app -c "BEGIN; $A; INSERT INTO sync_command (command_id, tenant_id, facility_id, device_id, seq, type, status, done_at, done_by_name, synced_at, synced_by) VALUES (gen_random_uuid(), '$TA', '$FA', '$DV', 1, 'patient.update', 'APPLIED', now(), 'Rita', now(), 'u1'); COMMIT;" >/dev/null 2>&1 && fail "two commands with one device number were accepted"
+echo "ok  offline commands and conflicts tenant-isolated; commands insert-only and one per device number; device numbers fixed; no DELETE (DEV-043)"

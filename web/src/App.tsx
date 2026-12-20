@@ -7,6 +7,8 @@ import { ApiProblem, onDeviceRefused, setAccessToken, setDeviceCredential, setFa
 import { getMe, getThisDevice, reportDeviceWiped, type Branch, type MeResponse, type ThisDevice } from './api/generated/amracare';
 import { CHECK_MS, forgetCredential, loadCredential, wipeLocalData } from './devices/device';
 import { DevicesAdmin, ThisDevicePanel } from './devices/DevicePanels';
+import { OfflineCounter } from './offline/OfflineCounter';
+import { SyncConflicts } from './offline/SyncConflicts';
 import { auth, currentUser, displayName, finishSignIn, returnPath, signIn, signOut } from './auth';
 import { pickBranch, saveBranch } from './branch';
 import { LANG_NAMES, LANGS, saveLang, savedLang, t, type Key, type Lang } from './i18n';
@@ -22,6 +24,8 @@ import { DoctorDesk } from './clinical/DoctorDesk';
 import { Appointments } from './appointments/Appointments';
 import { Reception } from './reception/Reception';
 import { Schedules } from './schedules/Schedules';
+
+const ME_KEY = 'amracare.me';
 
 type Phase =
   | { kind: 'starting' }
@@ -83,7 +87,10 @@ export default function App() {
       const r = await getMe();
       if (r.status !== 200) throw new Error(`unexpected ${r.status}`);
       setPhase({ kind: 'ready', user, me: r.data });
+      if (loadCredential()) localStorage.setItem(ME_KEY, JSON.stringify(r.data));   // DEV-043: to open the offline counter without the server
     } catch (e) {
+      const kept = loadCredential() ? localStorage.getItem(ME_KEY) : null;
+      if (kept && !(e instanceof ApiProblem)) { setPhase({ kind: 'ready', user, me: JSON.parse(kept) as MeResponse }); return; }
       if (e instanceof ApiProblem && e.status === 401) {
         await auth().removeUser();
         setAccessToken(null);
@@ -125,6 +132,7 @@ export default function App() {
     const m = auth();
     const loaded = (u: User) => setAccessToken(u.access_token);
     const ended = () => {
+      if (!navigator.onLine && loadCredential()) return;   // DEV-043: a registered counter keeps working offline; signing in waits for the connection
       setAccessToken(null);
       void m.removeUser();
       setPhase({ kind: 'signedOut', notice: 'sessionEnded' });
@@ -159,6 +167,8 @@ export default function App() {
       return <Shell lang={lang} setLang={setLang} user={phase.user} me={phase.me} path={path} go={go} offline={offline} wipe={wipe} />;
   }
 }
+
+const OFFLINE_ITEM: MenuItem = { id: 'offline', path: '/offline', label: 'offlineCounter', anyOf: ['PATIENT_REGISTER', 'BILL_CREATE'] };
 
 function LangSelect({ lang, setLang, id }: { lang: Lang; setLang: (l: Lang) => void; id: string }) {
   return (
@@ -237,12 +247,14 @@ function Shell({ lang, setLang, user, me, path, go, offline, wipe }: {
     return () => { clearInterval(h); onDeviceRefused(null); };
   }, [checkDevice, wipe]);
   const mustRegister = device?.state !== 'ACTIVE' && !!device?.required;
-  const items = menuFor(me.permissions);
+  // DEV-043: the offline counter, on registered devices only, for those who register patients or make bills
+  const offlineOk = !!loadCredential() && ['PATIENT_REGISTER', 'BILL_CREATE'].some((p) => me.permissions.includes(p));
+  const items = offlineOk ? [...menuFor(me.permissions), OFFLINE_ITEM] : menuFor(me.permissions);
   const [branch, setBranch] = useState<Branch | null>(() => pickBranch(me.userId, me.facilities));
   // Set while rendering, not in an effect: a screen's own effects run before this component's, and their first API
   // call must already carry the newly chosen branch (DEV-027 found the old one being sent after a switch).
   setFacilityId(branch?.id ?? null);
-  const screen = screenFor(path, me.permissions);
+  const screen = path === OFFLINE_ITEM.path ? (offlineOk ? OFFLINE_ITEM : 'denied') : screenFor(path, me.permissions);
   const heading = useRef<HTMLHeadingElement>(null);
   const first = useRef(true);
 
@@ -302,7 +314,8 @@ function Shell({ lang, setLang, user, me, path, go, offline, wipe }: {
         <h1 ref={heading} tabIndex={-1}>{title}</h1>
         {branch && <p className="muted branch-now">{t('branch', lang)}: {branch.name}</p>}
         {me.facilities.length === 0 && <p role="alert" className="notice">{t('noBranch', lang)}</p>}
-        {mustRegister
+        {screen !== 'home' && screen !== 'denied' && screen.id === 'offline' ? <OfflineCounter lang={lang} userName={displayName(user)} hospital={branch?.name ?? ''} />
+          : mustRegister
           ? <ThisDevicePanel lang={lang} state={device} onRegistered={() => void checkDevice()} />
           : <ScreenBody screen={screen} lang={lang} items={items} link={link} permissions={me.permissions} branchId={branch?.id ?? null}
               branches={me.facilities} device={device} onRegistered={() => void checkDevice()} />}
@@ -333,6 +346,7 @@ function ScreenBody({ screen, lang, items, link, permissions, branchId, branches
   if (screen.id === 'settings') return <>
     <Settings key={branchId ?? ''} lang={lang} branchName={branches.find((b) => b.id === branchId)?.name ?? ''} />
     {permissions.includes('DEVICE_MANAGE') && <DevicesAdmin key={`d${branchId ?? ''}`} lang={lang} />}
+    {permissions.includes('PATIENT_MERGE') && <SyncConflicts key={`c${branchId ?? ''}`} lang={lang} />}
   </>;
   if (screen.id === 'queue') return <Queue key={branchId ?? ''} lang={lang} branchId={branchId} />;
   if (screen.id === 'triage') return <Triage key={branchId ?? ''} lang={lang} branchId={branchId} />;

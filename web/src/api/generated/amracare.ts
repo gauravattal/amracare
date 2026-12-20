@@ -589,6 +589,22 @@ export interface CashRefund {
   reason: string;
 }
 
+/**
+ * One field as the device saw it (from) and changed it to (to)
+ */
+export interface Change {
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  from?: string;
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  to?: string;
+}
+
 export type ChargeInputKind = typeof ChargeInputKind[keyof typeof ChargeInputKind];
 
 
@@ -676,6 +692,21 @@ export interface ChargeItem {
   version: number;
 }
 
+export interface Checkin {
+  emergency?: boolean;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  note?: string;
+  patientId: string;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  sessionKey: string;
+}
+
 export type CodeRequestKind = typeof CodeRequestKind[keyof typeof CodeRequestKind];
 
 
@@ -693,6 +724,159 @@ export interface CodeRequest {
      * @maxLength 60
      */
   name: string;
+}
+
+export type CommandType = typeof CommandType[keyof typeof CommandType];
+
+
+export const CommandType = {
+  PATIENT_REGISTER: 'PATIENT_REGISTER',
+  PATIENT_UPDATE: 'PATIENT_UPDATE',
+  QUEUE_CHECKIN: 'QUEUE_CHECKIN',
+  BILL_CASH: 'BILL_CASH',
+} as const;
+
+export interface OfflineLine {
+  chargeItemId: string;
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  description: string;
+  /** @pattern [0-9]{1,8}(\.[0-9]{1,2})? */
+  discount?: string;
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
+  qty?: number;
+  /**
+     * @minLength 0
+     * @maxLength 20
+     */
+  sacCode?: string;
+  /**
+     * @minLength 1
+     * @pattern 0|5|12|18|28|40
+     */
+  taxRate: string;
+  /**
+     * @minLength 1
+     * @pattern [0-9]{1,8}(\.[0-9]{1,2})?
+     */
+  unitPrice: string;
+}
+
+export interface OfflineBill {
+  billId: string;
+  /**
+     * @minLength 0
+     * @maxLength 16
+     */
+  billNumber: string;
+  /**
+     * Cash taken with it, if any
+     * @pattern [0-9]{1,8}(\.[0-9]{1,2})?
+     */
+  cash?: string;
+  /**
+     * @minItems 0
+     * @maxItems 50
+     */
+  lines: OfflineLine[];
+  patientId: string;
+  /**
+     * @minLength 0
+     * @maxLength 16
+     */
+  receiptNumber?: string;
+}
+
+/**
+ * fullName, sex, phone, locality, preferredLanguage
+ */
+export type PatientChangeChanges = {[key: string]: Change};
+
+export interface PatientChange {
+  /** fullName, sex, phone, locality, preferredLanguage */
+  changes: PatientChangeChanges;
+  patientId: string;
+}
+
+export interface OfflinePatient {
+  /**
+     * @minimum 0
+     * @maximum 120
+     */
+  ageYears?: number;
+  dateOfBirth?: string;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  fullName: string;
+  /**
+     * @minLength 0
+     * @maxLength 80
+     */
+  locality?: string;
+  patientId: string;
+  /**
+     * @minLength 0
+     * @maxLength 20
+     */
+  phone?: string;
+  /** @pattern en|mr|hi */
+  preferredLanguage?: string;
+  /**
+     * @minLength 1
+     * @pattern MALE|FEMALE|OTHER
+     */
+  sex: string;
+}
+
+/**
+ * One piece of work done offline. Exactly the part for its type is filled in.
+ */
+export interface Command {
+  bill?: OfflineBill;
+  change?: PatientChange;
+  checkin?: Checkin;
+  commandId: string;
+  doneAt: string;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  doneByName: string;
+  patient?: OfflinePatient;
+  /** @minimum 1 */
+  seq?: number;
+  type: CommandType;
+}
+
+export type ConflictKind = typeof ConflictKind[keyof typeof ConflictKind];
+
+
+export const ConflictKind = {
+  FIELD: 'FIELD',
+  DUPLICATE: 'DUPLICATE',
+} as const;
+
+export interface Conflict {
+  detail?: string;
+  deviceName: string;
+  deviceValue?: string;
+  doneAt: string;
+  doneByName: string;
+  field?: string;
+  id: string;
+  kind: ConflictKind;
+  patientId: string;
+  patientName: string;
+  patientNumber: string;
+  serverValue?: string;
+  status: string;
 }
 
 export type ConsentRecordMethod = typeof ConsentRecordMethod[keyof typeof ConsentRecordMethod];
@@ -3183,6 +3367,8 @@ export interface Registered {
   facilityId: string;
   kind: RegisteredKind;
   name: string;
+  /** DEV-043: the device's two-character code; its offline series are bill:<code> (B<code>) and receipt:<code> (R<code>) */
+  seriesCode?: string;
 }
 
 export interface RemoveLine {
@@ -3241,6 +3427,11 @@ export interface ReorderGroup {
   supplierPhone?: string;
 }
 
+export interface Resolve {
+  /** @pattern KEEP|USE_DEVICE|NOTED */
+  choice: string;
+}
+
 export interface ResolveAlert {
   /**
      * @minLength 0
@@ -3262,6 +3453,34 @@ export interface RestartNumbering {
      */
   sessionKey: string;
   version: number;
+}
+
+/**
+ * APPLIED, REJECTED (kept, shown to staff, the device goes on), WAITING (send the earlier ones first), STOPPED (not done; try again)
+ */
+export type ResultStatus = typeof ResultStatus[keyof typeof ResultStatus];
+
+
+export const ResultStatus = {
+  APPLIED: 'APPLIED',
+  REJECTED: 'REJECTED',
+  WAITING: 'WAITING',
+  STOPPED: 'STOPPED',
+} as const;
+
+export interface Result {
+  billNumber?: string;
+  commandId: string;
+  /** patient.update: fields left for a supervisor (EC-57) */
+  conflicts?: number;
+  error?: string;
+  errorCode?: string;
+  patientNumber?: string;
+  receiptNumber?: string;
+  seq?: number;
+  /** APPLIED, REJECTED (kept, shown to staff, the device goes on), WAITING (send the earlier ones first), STOPPED (not done; try again) */
+  status: ResultStatus;
+  tokenNumber?: number;
 }
 
 export interface ReturnLineInput {
@@ -3990,6 +4209,32 @@ export interface SupplierInput {
   version?: number;
 }
 
+export interface SyncRequest {
+  /**
+     * @minItems 0
+     * @maxItems 200
+     */
+  commands: Command[];
+}
+
+export interface SyncResponse {
+  /** The last command of this device dealt with */
+  lastSeq?: number;
+  results: Result[];
+}
+
+/**
+ * Where this device's offline numbering stands, to start or check its counters
+ */
+export interface SyncState {
+  deviceId: string;
+  financialYear: string;
+  lastBill?: number;
+  lastReceipt?: number;
+  lastSeq?: number;
+  seriesCode: string;
+}
+
 /**
  * NONE: this browser is not registered; UNKNOWN: its registration is not this hospital's
  */
@@ -4008,8 +4253,12 @@ export const ThisDeviceState = {
  */
 export interface ThisDevice {
   deviceId?: string;
+  /** DEV-043: the branch it is registered for (ACTIVE only) */
+  facilityId?: string;
   name?: string;
   required?: boolean;
+  /** DEV-043: the device's offline series code (ACTIVE only) */
+  seriesCode?: string;
   /** NONE: this browser is not registered; UNKNOWN: its registration is not this hospital's */
   state: ThisDeviceState;
   wipe?: boolean;
@@ -16902,6 +17151,255 @@ export const updateSupplier = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('PUT', supplierInput, options?.headers)
+  }
+);}
+
+
+
+export type syncCommandsResponse200 = {
+  data: SyncResponse
+  status: 200
+}
+
+export type syncCommandsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type syncCommandsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type syncCommandsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type syncCommandsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type syncCommandsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type syncCommandsResponseSuccess = (syncCommandsResponse200) & {
+  headers: Headers;
+};
+export type syncCommandsResponseError = (syncCommandsResponse400 | syncCommandsResponse401 | syncCommandsResponse403 | syncCommandsResponse422 | syncCommandsResponse500) & {
+  headers: Headers;
+};
+
+export type syncCommandsResponse = (syncCommandsResponseSuccess | syncCommandsResponseError)
+
+export const getSyncCommandsUrl = () => {
+
+
+
+
+  return `/api/sync`
+}
+
+/**
+ * @summary Apply this device's offline work in order, once each (X-Device needed); safe to send again
+ */
+export const syncCommands = async (syncRequest: SyncRequest, options?: Parameters<typeof apiFetch>[1]): Promise<syncCommandsResponse> => {
+
+  return apiFetch<syncCommandsResponse>(getSyncCommandsUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', syncRequest, options?.headers)
+  }
+);}
+
+
+
+export type listSyncConflictsResponse200 = {
+  data: Conflict[]
+  status: 200
+}
+
+export type listSyncConflictsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listSyncConflictsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listSyncConflictsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listSyncConflictsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listSyncConflictsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listSyncConflictsResponseSuccess = (listSyncConflictsResponse200) & {
+  headers: Headers;
+};
+export type listSyncConflictsResponseError = (listSyncConflictsResponse400 | listSyncConflictsResponse401 | listSyncConflictsResponse403 | listSyncConflictsResponse422 | listSyncConflictsResponse500) & {
+  headers: Headers;
+};
+
+export type listSyncConflictsResponse = (listSyncConflictsResponseSuccess | listSyncConflictsResponseError)
+
+export const getListSyncConflictsUrl = () => {
+
+
+
+
+  return `/api/sync/conflicts`
+}
+
+/**
+ * @summary EC-57: patient differences from offline counters waiting for a supervisor (PATIENT_MERGE)
+ */
+export const listSyncConflicts = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listSyncConflictsResponse> => {
+
+  return apiFetch<listSyncConflictsResponse>(getListSyncConflictsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type resolveSyncConflictResponse200 = {
+  data: Conflict[]
+  status: 200
+}
+
+export type resolveSyncConflictResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type resolveSyncConflictResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type resolveSyncConflictResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type resolveSyncConflictResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type resolveSyncConflictResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type resolveSyncConflictResponseSuccess = (resolveSyncConflictResponse200) & {
+  headers: Headers;
+};
+export type resolveSyncConflictResponseError = (resolveSyncConflictResponse400 | resolveSyncConflictResponse401 | resolveSyncConflictResponse403 | resolveSyncConflictResponse422 | resolveSyncConflictResponse500) & {
+  headers: Headers;
+};
+
+export type resolveSyncConflictResponse = (resolveSyncConflictResponseSuccess | resolveSyncConflictResponseError)
+
+export const getResolveSyncConflictUrl = (id: string,) => {
+
+
+
+
+  return `/api/sync/conflicts/${id}/resolve`
+}
+
+/**
+ * @summary Keep the record's value, use the device's, or note a possible duplicate
+ */
+export const resolveSyncConflict = async (id: string,
+    resolve: Resolve, options?: Parameters<typeof apiFetch>[1]): Promise<resolveSyncConflictResponse> => {
+
+  return apiFetch<resolveSyncConflictResponse>(getResolveSyncConflictUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', resolve, options?.headers)
+  }
+);}
+
+
+
+export type getSyncStateResponse200 = {
+  data: SyncState
+  status: 200
+}
+
+export type getSyncStateResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getSyncStateResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getSyncStateResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getSyncStateResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getSyncStateResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getSyncStateResponseSuccess = (getSyncStateResponse200) & {
+  headers: Headers;
+};
+export type getSyncStateResponseError = (getSyncStateResponse400 | getSyncStateResponse401 | getSyncStateResponse403 | getSyncStateResponse422 | getSyncStateResponse500) & {
+  headers: Headers;
+};
+
+export type getSyncStateResponse = (getSyncStateResponseSuccess | getSyncStateResponseError)
+
+export const getGetSyncStateUrl = () => {
+
+
+
+
+  return `/api/sync/state`
+}
+
+/**
+ * @summary This device's last applied command and where its offline bill and receipt numbers stand
+ */
+export const getSyncState = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getSyncStateResponse> => {
+
+  return apiFetch<getSyncStateResponse>(getGetSyncStateUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

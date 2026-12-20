@@ -147,6 +147,47 @@ public class Bills {
         return bill(user.tenantId(), id);
     }
 
+    /** DEV-043: a charge on a bill made offline, at the price and tax the patient was charged on the counter. */
+    public record OfflineLine(UUID chargeItemId, String description, String sacCode, int qty, long unitPrice, long discount, BigDecimal taxRate) {}
+
+    /**
+     * DEV-043 (EC-56): a final bill made on an offline counter. Its number came from the device's own series
+     * (bill:<code>, prefix B<code>) and was printed there; here the series gives the same number or the command is
+     * refused (the device's commands arrive in order, so they match). Prices and tax are as charged on the counter.
+     */
+    @Transactional
+    public Bill recordOffline(CurrentUser user, UUID branch, UUID billId, UUID patientId, List<OfflineLine> lines, String deviceCode,
+                              String expectedNumber, java.time.LocalDate date, java.time.Instant at) {
+        Access.require(user, Permission.BILL_CREATE, branch);
+        if (lines.isEmpty()) throw new UserError("bill-empty", "An offline bill had no lines.");
+        if (lines.stream().anyMatch(l -> l.discount() > 0)) Access.require(user, Permission.BILL_DISCOUNT, branch);
+        patients.clinicalFacts(user.tenantId(), patientId).orElseThrow(() -> new UserError("patient-not-found", "That patient was not found."));
+        TenantScope.apply(jdbc, user.tenantId());
+        Timestamp when = Timestamp.from(at);
+        jdbc.sql("INSERT INTO bill (id, tenant_id, facility_id, patient_id, status, created_at, created_by, created_name) VALUES (?, ?, ?, ?, 'DRAFT', ?, ?, ?)")
+            .params(billId, user.tenantId(), branch, patientId, when, user.userId(), StaffNames.of(user)).update();
+        for (var l : lines) {
+            if (jdbc.sql("SELECT count(*) FROM charge_item WHERE id = ?").param(l.chargeItemId()).query(Long.class).single() == 0)
+                throw new UserError("charge-not-found", "A charge on the offline bill is not in the charge list.");
+            if (l.discount() > Math.multiplyExact(l.unitPrice(), l.qty())) throw new UserError("discount-too-big", "The discount is more than the line.");
+            long amount = BillMath.amount(l.qty(), l.unitPrice(), l.discount());
+            insertLine(user.tenantId(), billId, Source.CHARGE, l.chargeItemId(), null, l.description(), l.sacCode(), l.qty(), l.unitPrice(), l.discount(),
+                BillMath.line(amount, l.taxRate()));
+        }
+        Totals t = recompute(billId);
+        String series = "bill:" + deviceCode;
+        numbers.ensure(user.tenantId(), branch, series, "B" + deviceCode);
+        String number = numbers.next(user.tenantId(), branch, series, date).toString();
+        if (!number.equals(expectedNumber))
+            throw new UserError("offline-number-mismatch", "The counter printed bill " + expectedNumber + " but its series is at " + number + ".");
+        TenantScope.apply(jdbc, user.tenantId());
+        jdbc.sql("UPDATE bill SET status = 'FINAL', number = ?, finalised_at = ?, finalised_by = ?, finalised_name = ?, version = version + 1 WHERE id = ?")
+            .params(number, when, user.userId(), StaffNames.of(user), billId).update();
+        audit.record("billing.bill_finalised", "bill", billId, branch, Map.of("number", number, "payable", rupees(t.payable()), "offline", true));
+        events.publishEvent(new BillFinalised(user.tenantId(), branch, billId, number, patientId, t.payable()));
+        return bill(user.tenantId(), billId);
+    }
+
     @Transactional
     public Bill cancel(CurrentUser user, UUID branch, UUID id, CancelBill in) {
         Access.require(user, Permission.BILL_CANCEL, branch);

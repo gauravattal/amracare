@@ -133,6 +133,35 @@ public class Payments {
             n.returnedAt())).filter(n -> Money.parse(n.remaining()).paise() > 0).toList();
     }
 
+    /**
+     * DEV-043 (EC-56): cash taken on an offline counter against the bill made there. The receipt number came from
+     * the device's own series (receipt:<code>, prefix R<code>); the series must give the same number.
+     */
+    @Transactional
+    public Payment recordOfflineCash(CurrentUser user, UUID branch, UUID billId, long amount, String deviceCode, String expectedNumber,
+                                     LocalDate date, Instant at) {
+        Access.require(user, Permission.PAYMENT_COLLECT, branch);
+        TenantScope.apply(jdbc, user.tenantId());
+        if (amount <= 0) throw new UserError("bad-amount", "Enter an amount.");
+        Bill head = bill(billId, branch, false);
+        allocations.lockPatient(branch, head.patient());
+        Bill b = collectable(billId, branch, amount);
+        String series = "receipt:" + deviceCode;
+        numbers.ensure(user.tenantId(), branch, series, "R" + deviceCode);
+        String number = numbers.next(user.tenantId(), branch, series, date).toString();
+        if (!number.equals(expectedNumber))
+            throw new UserError("offline-number-mismatch", "The counter printed receipt " + expectedNumber + " but its series is at " + number + ".");
+        TenantScope.apply(jdbc, user.tenantId());
+        UUID id = Ids.newId();
+        jdbc.sql("""
+            INSERT INTO payment (id, tenant_id, facility_id, bill_id, patient_id, number, method, amount_paise, status, created_at, created_by, created_name, paid_at)
+            VALUES (?, ?, ?, ?, ?, ?, 'CASH', ?, 'PAID', ?, ?, ?, ?)""")
+            .params(id, user.tenantId(), branch, billId, b.patient(), number, amount, Timestamp.from(at), user.userId(), StaffNames.of(user), Timestamp.from(at)).update();
+        allocations.toBill(user.tenantId(), branch, b.patient(), id, billId, amount, "PAID", user.userId());
+        received(user.tenantId(), branch, billId, b.number(), id, amount, Method.CASH);
+        return payment(id, billId);
+    }
+
     // ---------------------------------------------------------------- the patient (EC-39)
 
     @Transactional

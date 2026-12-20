@@ -105,7 +105,11 @@ public class TokenQueue {
     // ================================================================ issuing (EC-10, EC-12, EC-14)
 
     @Transactional
-    public Token issue(CurrentUser user, NewToken in) {
+    public Token issue(CurrentUser user, NewToken in) { return issueAt(user, in, clock.instant()); }
+
+    /** DEV-043: a token given on an offline counter, placed in line by when the patient arrived there. */
+    @Transactional
+    public Token issueAt(CurrentUser user, NewToken in, java.time.Instant arrivedAt) {
         var s = session(user, in.sessionKey());
         State st = state(user.tenantId(), s, true);
         String closed = closedReason(s, st);
@@ -116,7 +120,7 @@ public class TokenQueue {
         TenantScope.apply(jdbc, user.tenantId());
         boolean emergency = Boolean.TRUE.equals(in.emergency());
         List<Row> waiting = rows(s.key(), "WAITING");
-        BigDecimal key = emergency ? emergencyKey(waiting) : epoch(clock.instant());
+        BigDecimal key = emergency ? emergencyKey(waiting) : epoch(arrivedAt.isAfter(clock.instant()) ? clock.instant() : arrivedAt);
         UUID id = insertToken(user, s, in.patientId(), null, emergency ? Kind.EMERGENCY : Kind.WALK_IN, key, blankToNull(in.note()));
         int number = jdbc.sql("SELECT number FROM queue_token WHERE id = ?").param(id).query(Integer.class).single();
         audit.record("token.issued", "queue_token", id, s.facilityId(),

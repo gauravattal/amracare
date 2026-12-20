@@ -47,7 +47,11 @@ public class PatientRegistry {
     // ---------------------------------------------------------------- register
 
     @Transactional
-    public PatientDetail register(CurrentUser user, UUID facility, NewPatient in) {
+    public PatientDetail register(CurrentUser user, UUID facility, NewPatient in) { return registerAs(user, facility, in, Ids.newId()); }
+
+    /** DEV-043: registers with an id made on an offline device, so the same registration sent twice is one patient. */
+    @Transactional
+    public PatientDetail registerAs(CurrentUser user, UUID facility, NewPatient in, UUID presetId) {
         TenantScope.apply(jdbc, user.tenantId());
         LocalDate today = LocalDate.now(IST);
         boolean unknown = PatientDtos.yes(in.unknown());
@@ -85,7 +89,7 @@ public class PatientRegistry {
         }
 
         String number = numbers.next(user.tenantId(), facility, unknown ? TEMP_SERIES : SERIES, today).toString();
-        UUID id = Ids.newId();
+        UUID id = presetId;
         jdbc.sql("""
             INSERT INTO patient (id, tenant_id, mrn, full_name, sex, birth_date, birth_date_estimated, phone, phone_relation,
                                  locality, preferred_language, allergies, unknown, newborn_of, registered_facility_id,
