@@ -12,6 +12,7 @@
 #   DEV-031 medicine list (edited, never deleted) and prescriptions (insert-only): tenant-isolated
 #   DEV-032 prescription PDFs and links: insert-only; a link's code hash opens only that link and its document
 #   DEV-033 lab tests, orders, results and reviews: tenant-isolated; results and reviews insert-only; no DELETE
+#   DEV-044 dashboard summaries: tenant-isolated; figures recomputed, keys fixed; no DELETE; the hospital list holds only ids
 #   DEV-043 offline sync: tenant-isolated; commands insert-only, one per device number; device numbers fixed; no DELETE
 #   DEV-046 devices: tenant-isolated; secrets fixed and stored as SHA-256; revoking needs a reason; no DELETE
 #   DEV-042 allocations, bill credit notes, refund requests: tenant-isolated; amounts fixed; someone else approves; no DELETE
@@ -415,3 +416,27 @@ app -c "BEGIN; $A; UPDATE sync_conflict SET device_value = 'x'; COMMIT;" >/dev/n
 app -c "BEGIN; $A; UPDATE device SET number = 99; COMMIT;" >/dev/null 2>&1 && fail "a device's number could be changed"
 app -c "BEGIN; $A; INSERT INTO sync_command (command_id, tenant_id, facility_id, device_id, seq, type, status, done_at, done_by_name, synced_at, synced_by) VALUES (gen_random_uuid(), '$TA', '$FA', '$DV', 1, 'patient.update', 'APPLIED', now(), 'Rita', now(), 'u1'); COMMIT;" >/dev/null 2>&1 && fail "two commands with one device number were accepted"
 echo "ok  offline commands and conflicts tenant-isolated; commands insert-only and one per device number; device numbers fixed; no DELETE (DEV-043)"
+
+# DEV-044 dashboard summary tables
+app -q -c "BEGIN; $A;
+  INSERT INTO dash_day (tenant_id, facility_id, day, bills, billed_paise, refreshed_at) VALUES ('$TA', '$FA', '2027-01-01', 1, 37000, now());
+  INSERT INTO dash_doctor_day (tenant_id, facility_id, day, doctor_id, tokens, refreshed_at)
+    SELECT '$TA', '$FA', '2027-01-01', id, 3, now() FROM doctor LIMIT 1;
+  INSERT INTO dash_now (tenant_id, facility_id, dues_paise, dues_bills, advances_paise, refreshed_at) VALUES ('$TA', '$FA', 30000, 1, 0, now());
+  INSERT INTO dash_tenant (tenant_id) VALUES ('$TA'); COMMIT;" >/dev/null
+ds() { app -At -c "BEGIN; $1; SELECT (SELECT count(*) FROM dash_day) || '/' || (SELECT count(*) FROM dash_now); COMMIT;" | grep -E '^[0-9/]+$'; }
+got="$(ds "$A") $(ds "SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'")"
+[ "$got" = "1/1 0/0" ] || fail "dashboard isolation: $got (want 1/1 0/0)"
+app -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; INSERT INTO dash_day (tenant_id, facility_id, day, refreshed_at) VALUES ('$TA', '$FA', '2027-01-02', now()); COMMIT;" >/dev/null 2>&1 \
+  && fail "a hospital could write another's dashboard"
+app -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; UPDATE dash_day SET billed_paise = 1; SELECT count(*) FROM dash_day WHERE billed_paise = 1; COMMIT;" 2>/dev/null | grep -qE '^ *[1-9]' \
+  && fail "a hospital could change another's dashboard"
+for t in dash_day dash_doctor_day dash_now dash_tenant; do
+  app -c "BEGIN; $A; DELETE FROM $t; COMMIT;" >/dev/null 2>&1 && fail "the app role could delete from $t"
+done
+app -c "BEGIN; $A; UPDATE dash_day SET billed_paise = 40000, bills = 2; COMMIT;" >/dev/null 2>&1 || fail "the refresh could not recompute figures"
+for sql in "UPDATE dash_day SET day = '2027-02-01'" "UPDATE dash_day SET facility_id = facility_id" "UPDATE dash_doctor_day SET doctor_id = doctor_id" "UPDATE dash_now SET facility_id = facility_id" "UPDATE dash_tenant SET tenant_id = tenant_id"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "a dashboard key could be changed: $sql"
+done
+[ "$(own -At -c "SELECT count(*) FROM information_schema.columns WHERE table_name = 'dash_tenant'")" = "4" ] || fail "dash_tenant holds more than ids and times"
+echo "ok  dashboard summaries tenant-isolated; figures recomputed in place, keys fixed; no DELETE (DEV-044)"

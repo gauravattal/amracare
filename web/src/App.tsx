@@ -24,6 +24,7 @@ import { DoctorDesk } from './clinical/DoctorDesk';
 import { Appointments } from './appointments/Appointments';
 import { Reception } from './reception/Reception';
 import { Schedules } from './schedules/Schedules';
+import { OwnerDashboard } from './reports/OwnerDashboard';
 
 const ME_KEY = 'amracare.me';
 
@@ -355,6 +356,7 @@ function ScreenBody({ screen, lang, items, link, permissions, branchId, branches
   if (screen.id === 'pharmacy') return <Pharmacy key={branchId ?? ''} lang={lang} permissions={permissions} />;
   if (screen.id === 'lab') return <LabDesk key={branchId ?? ''} lang={lang} permissions={permissions} />;
   if (screen.id === 'medicines') return <Medicines key={branchId ?? ''} lang={lang} />;
+  if (screen.id === 'reports') return <OwnerDashboard key={branchId ?? ''} lang={lang} branchCount={branches.length} />;   // DEV-044
   if (screen.id === 'schedules') return <Schedules key={branchId ?? ''} lang={lang} permissions={permissions} branches={branches} branchId={branchId} />;
   return <p className="placeholder">{t('comingSoon', lang)}</p>;
 }

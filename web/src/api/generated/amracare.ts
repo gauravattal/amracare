@@ -1010,6 +1010,66 @@ export interface CreditNoteRequest {
   reason: string;
 }
 
+export interface DashBranch {
+  id: string;
+  name: string;
+}
+
+export interface DashFigures {
+  billed: string;
+  bills: number;
+  cancelled: string;
+  card: string;
+  cash: string;
+  collected: string;
+  consultations: number;
+  discounts: string;
+  netBilled: string;
+  netCollected: string;
+  newPatients: number;
+  noShow: number;
+  pharmacy: string;
+  refunds: string;
+  seen: number;
+  tokens: number;
+  upi: string;
+}
+
+export interface DashDay {
+  date: string;
+  figures: DashFigures;
+}
+
+export interface DashDoctor {
+  doctorId: string;
+  name: string;
+  noShow: number;
+  seen: number;
+  tokens: number;
+}
+
+export interface DashRefreshed {
+  refreshedAt?: string;
+}
+
+export interface DashStanding {
+  advances: string;
+  dues: string;
+  duesBills: number;
+}
+
+export interface DashboardView {
+  branches: DashBranch[];
+  days: DashDay[];
+  doctors: DashDoctor[];
+  from: string;
+  previous: DashFigures;
+  refreshedAt?: string;
+  standing: DashStanding;
+  to: string;
+  totals: DashFigures;
+}
+
 export interface Decision {
   /**
      * @minLength 0
@@ -4480,6 +4540,12 @@ export type ListChargeItemsParams = {
   includeInactive?: boolean;
 };
 
+export type GetDashboardParams = {
+  from?: string;
+  to?: string;
+  allBranches?: boolean;
+};
+
 export type ListDispensationsParams = {
   prescriptionId?: string;
 };
@@ -6682,6 +6748,139 @@ export const refundCreditNote = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('POST', refundInput, options?.headers)
+  }
+);}
+
+
+
+export type getDashboardResponse200 = {
+  data: DashboardView
+  status: 200
+}
+
+export type getDashboardResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getDashboardResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getDashboardResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getDashboardResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getDashboardResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getDashboardResponseSuccess = (getDashboardResponse200) & {
+  headers: Headers;
+};
+export type getDashboardResponseError = (getDashboardResponse400 | getDashboardResponse401 | getDashboardResponse403 | getDashboardResponse422 | getDashboardResponse500) & {
+  headers: Headers;
+};
+
+export type getDashboardResponse = (getDashboardResponseSuccess | getDashboardResponseError)
+
+export const getGetDashboardUrl = (params?: GetDashboardParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/dashboard?${stringifiedParams}` : `/api/dashboard`
+}
+
+/**
+ * @summary The dashboard for a period (default the last 30 days, at most 366), the period before it, by day and by doctor, with dues and advances held
+ */
+export const getDashboard = async (params?: GetDashboardParams, options?: Parameters<typeof apiFetch>[1]): Promise<getDashboardResponse> => {
+
+  return apiFetch<getDashboardResponse>(getGetDashboardUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type refreshDashboardResponse200 = {
+  data: DashRefreshed
+  status: 200
+}
+
+export type refreshDashboardResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type refreshDashboardResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type refreshDashboardResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type refreshDashboardResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type refreshDashboardResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type refreshDashboardResponseSuccess = (refreshDashboardResponse200) & {
+  headers: Headers;
+};
+export type refreshDashboardResponseError = (refreshDashboardResponse400 | refreshDashboardResponse401 | refreshDashboardResponse403 | refreshDashboardResponse422 | refreshDashboardResponse500) & {
+  headers: Headers;
+};
+
+export type refreshDashboardResponse = (refreshDashboardResponseSuccess | refreshDashboardResponseError)
+
+export const getRefreshDashboardUrl = () => {
+
+
+
+
+  return `/api/dashboard/refresh`
+}
+
+/**
+ * @summary Recompute the recent days now (otherwise every 5 minutes); at most once every 30 seconds
+ */
+export const refreshDashboard = async ( options?: Parameters<typeof apiFetch>[1]): Promise<refreshDashboardResponse> => {
+
+  return apiFetch<refreshDashboardResponse>(getRefreshDashboardUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
   }
 );}
 

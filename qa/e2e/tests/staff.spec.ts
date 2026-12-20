@@ -80,7 +80,24 @@ test('doctor sees the OPD desk only', async ({ page }) => {
 
 test('owner sees the management screens', async ({ page }) => {
   await signIn(page, 'owner');
-  for (const item of ['Doctor schedules', 'Reports', 'Audit log', 'Staff & roles', 'Settings']) await expect(menu(page).filter({ hasText: item })).toHaveCount(1);
+  for (const item of ['Doctor schedules', 'Dashboard', 'Audit log', 'Staff & roles', 'Settings']) await expect(menu(page).filter({ hasText: item })).toHaveCount(1);
+});
+
+test('DEV-044: the owner dashboard is built from the real data and refreshes on request', async ({ page }) => {
+  await signIn(page, 'owner');
+  await menu(page).filter({ hasText: 'Dashboard' }).click();
+  await page.getByLabel('Period').selectOption({ label: 'Last 7 days' });
+  await page.getByLabel('All my branches').check();
+  await page.getByRole('button', { name: 'Refresh now' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Updated just now' })).toBeVisible({ timeout: 15_000 });
+  const tiles = page.getByRole('list', { name: 'Key figures' }).getByRole('listitem');
+  await expect(tiles).toHaveCount(6);
+  // the seeded hospital registered its 5000 made-up patients this week, across both branches
+  const patients = Number((await tiles.filter({ hasText: 'New patients' }).locator('.tile-value').textContent())!.replace(/\D/g, ''));
+  expect(patients).toBeGreaterThanOrEqual(seed().people.length);
+  await expect(tiles.filter({ hasText: 'Net billed' }).locator('.tile-value')).toHaveText(/^−?₹[\d,]+(\.\d{2})?$/);
+  await page.getByText('Day by day', { exact: true }).click();
+  await expect(page.locator('table.dash-table').last().getByRole('row')).toHaveCount(8);   // header and seven days
 });
 
 test('a wrong password never reaches the code step', async ({ page }) => {

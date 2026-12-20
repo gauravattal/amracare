@@ -263,3 +263,31 @@ fieldset.calc { min-width: 0; }
 .bill-table caption { text-align: left; font-weight: 600; padding: 0.25rem 0; }
 .bill-total { font-weight: 700; text-align: right; }
 .count-table input { width: 100%; max-width: 6rem; }
+
+/* DEV-044: owner dashboard */
+.dash-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.dash-controls label.check { display: inline-flex; align-items: center; gap: 0.35rem; }
+.tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+@media (max-width: 760px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 400px) { .tiles { grid-template-columns: 1fr; } }
+.tile { text-align: left; align-items: flex-start; background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--orange); border-radius: var(--radius); padding: 0.75rem 0.9rem; display: flex; flex-direction: column; gap: 0.2rem; }
+.tile-label { color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+.tile-value { color: var(--navy); font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tile-change, .tile-sub { color: var(--muted); font-size: 0.82rem; }
+.dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1rem; }
+.dash-chart { width: 100%; height: auto; display: block; }
+.dash-chart .axis { stroke: var(--line); }
+.dash-chart .bar.billed, .legend .key.billed { fill: var(--navy); background: var(--navy); }
+.dash-chart .bar.collected, .legend .key.collected { fill: #2f8f6a; background: #2f8f6a; }
+.dash-chart .tick { font-size: 10px; fill: var(--muted); }
+.legend { display: flex; align-items: center; gap: 0.4rem; color: var(--muted); font-size: 0.85rem; margin: 0 0 0.5rem; }
+.legend .key { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 2px; margin-left: 0.5rem; }
+.dash-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.dash-table th, .dash-table td { padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--line); text-align: right; }
+.dash-table th[scope="row"], .dash-table thead th:first-child { text-align: left; }
+.dash-table tr.strong th, .dash-table tr.strong td { font-weight: 700; color: var(--navy); }
+.table-wrap { overflow-x: auto; }
+details.panel > summary { cursor: pointer; font-weight: 600; color: var(--navy); }
+.dash { display: grid; gap: 1rem; }
+.dash .panel { max-width: none; margin-top: 0; align-content: start; }
+@media (max-width: 600px) { .dash-chart .tick { font-size: 18px; } }
