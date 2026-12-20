@@ -104,7 +104,6 @@ function BillEditor({ lang, bill, permissions, onChange, onClose }: { lang: Lang
         <AddCharge lang={lang} bill={bill} canDiscount={permissions.includes('BILL_DISCOUNT')} run={run} />
         <AddMedicines lang={lang} bill={bill} run={run} />
       </>}
-      {!draft && bill.number && ['PAYMENT_COLLECT', 'BILL_CANCEL'].some((p) => permissions.includes(p)) && <PaymentsPanel lang={lang} bill={bill} permissions={permissions} />}
       {error && <p role="alert" className="notice">{error}</p>}
       <div className="actions">
         {draft && permissions.includes('BILL_CREATE') && <button type="button" className="btn primary" onClick={() => void run(() => finaliseBill(bill.id, { version: bill.version }))}>{t('blFinalise', lang)}</button>}
@@ -120,6 +119,8 @@ function BillEditor({ lang, bill, permissions, onChange, onClose }: { lang: Lang
           }}>{fill(t('blCancel', lang), { number: bill.number ?? '' })}</button>
         </div>
       )}
+      {/* below the bill's own buttons, so they do not move while payments load */}
+      {!draft && bill.number && ['PAYMENT_COLLECT', 'BILL_CANCEL'].some((p) => permissions.includes(p)) && <PaymentsPanel lang={lang} bill={bill} permissions={permissions} />}
     </section>
   );
 }

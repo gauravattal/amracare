@@ -14,9 +14,11 @@ async function finalBill(page: Page) {
   const add = page.getByRole('form', { name: 'Add to the bill' });
   await add.getByLabel('Charge').selectOption({ label: 'OPD consultation · ₹300.00' });
   await add.getByRole('button', { name: 'Add to the bill' }).click();
+  await expect(page.getByRole('row').filter({ hasText: 'OPD consultation' })).toBeVisible();
   await add.getByLabel('Charge').selectOption({ label: 'Copy of medical records (per page) · ₹10.00 · GST 18%' });
   await add.getByLabel('Qty').fill('7');
   await add.getByRole('button', { name: 'Add to the bill' }).click();
+  await expect(page.getByRole('status').first()).toContainText('Payable ₹370.00');
   await page.getByRole('button', { name: 'Finalise the bill' }).click();
   return page.getByRole('region', { name: 'Bill B/2627/000008' });
 }
