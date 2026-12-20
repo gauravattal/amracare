@@ -6,6 +6,176 @@
  * OpenAPI spec version: v1
  */
 import { apiFetch } from '../client';
+export type AppConsentAction = typeof AppConsentAction[keyof typeof AppConsentAction];
+
+
+export const AppConsentAction = {
+  GIVEN: 'GIVEN',
+  WITHDRAWN: 'WITHDRAWN',
+} as const;
+
+export type AppConsentPurpose = typeof AppConsentPurpose[keyof typeof AppConsentPurpose];
+
+
+export const AppConsentPurpose = {
+  CARE: 'CARE',
+  MESSAGES: 'MESSAGES',
+  OFFERS: 'OFFERS',
+} as const;
+
+export interface AppConsent {
+  action: AppConsentAction;
+  purpose: AppConsentPurpose;
+}
+
+export type ConsentStatePurpose = typeof ConsentStatePurpose[keyof typeof ConsentStatePurpose];
+
+
+export const ConsentStatePurpose = {
+  CARE: 'CARE',
+  MESSAGES: 'MESSAGES',
+  OFFERS: 'OFFERS',
+} as const;
+
+export interface ConsentState {
+  at?: string;
+  noticeLang?: string;
+  noticeVersion?: number;
+  purpose: ConsentStatePurpose;
+  state: string;
+}
+
+export type ConsentEventAction = typeof ConsentEventAction[keyof typeof ConsentEventAction];
+
+
+export const ConsentEventAction = {
+  GIVEN: 'GIVEN',
+  WITHDRAWN: 'WITHDRAWN',
+} as const;
+
+export type ConsentEventGivenBy = typeof ConsentEventGivenBy[keyof typeof ConsentEventGivenBy];
+
+
+export const ConsentEventGivenBy = {
+  SELF: 'SELF',
+  GUARDIAN: 'GUARDIAN',
+  NOMINEE: 'NOMINEE',
+} as const;
+
+export type ConsentEventPurpose = typeof ConsentEventPurpose[keyof typeof ConsentEventPurpose];
+
+
+export const ConsentEventPurpose = {
+  CARE: 'CARE',
+  MESSAGES: 'MESSAGES',
+  OFFERS: 'OFFERS',
+} as const;
+
+export interface ConsentEvent {
+  action: ConsentEventAction;
+  at: string;
+  channel: string;
+  givenBy: ConsentEventGivenBy;
+  givenByName?: string;
+  id: string;
+  noticeLang?: string;
+  noticeVersion?: number;
+  purpose: ConsentEventPurpose;
+  recordedName: string;
+}
+
+export type DataRequestKind = typeof DataRequestKind[keyof typeof DataRequestKind];
+
+
+export const DataRequestKind = {
+  ACCESS: 'ACCESS',
+  CORRECTION: 'CORRECTION',
+  ERASURE: 'ERASURE',
+  GRIEVANCE: 'GRIEVANCE',
+  NOMINEE: 'NOMINEE',
+} as const;
+
+export type DataRequestMadeBy = typeof DataRequestMadeBy[keyof typeof DataRequestMadeBy];
+
+
+export const DataRequestMadeBy = {
+  SELF: 'SELF',
+  GUARDIAN: 'GUARDIAN',
+  NOMINEE: 'NOMINEE',
+} as const;
+
+export type DataRequestStatus = typeof DataRequestStatus[keyof typeof DataRequestStatus];
+
+
+export const DataRequestStatus = {
+  OPEN: 'OPEN',
+  DONE: 'DONE',
+  REFUSED: 'REFUSED',
+} as const;
+
+export interface DataRequest {
+  channel: string;
+  daysLeft: number;
+  decidedAt?: string;
+  decidedName?: string;
+  details: string;
+  dueOn: string;
+  id: string;
+  identityCheck?: string;
+  kind: DataRequestKind;
+  madeBy: DataRequestMadeBy;
+  madeByName?: string;
+  patientId: string;
+  patientName: string;
+  patientNumber: string;
+  receivedAt: string;
+  receivedName: string;
+  response?: string;
+  retainUntil?: string;
+  status: DataRequestStatus;
+}
+
+export interface PatientPrivacy {
+  consents: ConsentState[];
+  eraseAfter?: string;
+  history: ConsentEvent[];
+  hospital: string;
+  noticeGiven: boolean;
+  noticeVersion?: number;
+  officerEmail?: string;
+  officerName?: string;
+  officerPhone?: string;
+  patientId: string;
+  patientName: string;
+  requests: DataRequest[];
+  restricted: boolean;
+}
+
+export interface AppPrivacy {
+  notice?: string;
+  privacy: PatientPrivacy;
+}
+
+export type AppRequestKind = typeof AppRequestKind[keyof typeof AppRequestKind];
+
+
+export const AppRequestKind = {
+  ACCESS: 'ACCESS',
+  CORRECTION: 'CORRECTION',
+  ERASURE: 'ERASURE',
+  GRIEVANCE: 'GRIEVANCE',
+  NOMINEE: 'NOMINEE',
+} as const;
+
+export interface AppRequest {
+  /**
+     * @minLength 0
+     * @maxLength 2000
+     */
+  details: string;
+  kind: AppRequestKind;
+}
+
 export interface DeviceRequest {
   /**
      * @minLength 0
@@ -501,5 +671,192 @@ export const markPatientMessageRead = async (id: string, options?: Parameters<ty
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export type getMyPrivacyResponse200 = {
+  data: AppPrivacy[]
+  status: 200
+}
+
+export type getMyPrivacyResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getMyPrivacyResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getMyPrivacyResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getMyPrivacyResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getMyPrivacyResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getMyPrivacyResponseSuccess = (getMyPrivacyResponse200) & {
+  headers: Headers;
+};
+export type getMyPrivacyResponseError = (getMyPrivacyResponse400 | getMyPrivacyResponse401 | getMyPrivacyResponse403 | getMyPrivacyResponse422 | getMyPrivacyResponse500) & {
+  headers: Headers;
+};
+
+export type getMyPrivacyResponse = (getMyPrivacyResponseSuccess | getMyPrivacyResponseError)
+
+export const getGetMyPrivacyUrl = () => {
+
+
+
+
+  return `/api/patient/privacy`
+}
+
+/**
+ * @summary For each record the phone may open: the hospital's notice in the patient's language, consents and requests
+ */
+export const getMyPrivacy = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getMyPrivacyResponse> => {
+
+  return apiFetch<getMyPrivacyResponse>(getGetMyPrivacyUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type changeMyConsentResponse200 = {
+  data: AppPrivacy
+  status: 200
+}
+
+export type changeMyConsentResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type changeMyConsentResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type changeMyConsentResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type changeMyConsentResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type changeMyConsentResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type changeMyConsentResponseSuccess = (changeMyConsentResponse200) & {
+  headers: Headers;
+};
+export type changeMyConsentResponseError = (changeMyConsentResponse400 | changeMyConsentResponse401 | changeMyConsentResponse403 | changeMyConsentResponse422 | changeMyConsentResponse500) & {
+  headers: Headers;
+};
+
+export type changeMyConsentResponse = (changeMyConsentResponseSuccess | changeMyConsentResponseError)
+
+export const getChangeMyConsentUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/patient/privacy/${patientId}/consents`
+}
+
+/**
+ * @summary Give or withdraw consent to service messages or offers
+ */
+export const changeMyConsent = async (patientId: string,
+    appConsent: AppConsent, options?: Parameters<typeof apiFetch>[1]): Promise<changeMyConsentResponse> => {
+
+  return apiFetch<changeMyConsentResponse>(getChangeMyConsentUrl(patientId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', appConsent, options?.headers)
+  }
+);}
+
+
+
+export type newMyDataRequestResponse200 = {
+  data: DataRequest
+  status: 200
+}
+
+export type newMyDataRequestResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type newMyDataRequestResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type newMyDataRequestResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type newMyDataRequestResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type newMyDataRequestResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type newMyDataRequestResponseSuccess = (newMyDataRequestResponse200) & {
+  headers: Headers;
+};
+export type newMyDataRequestResponseError = (newMyDataRequestResponse400 | newMyDataRequestResponse401 | newMyDataRequestResponse403 | newMyDataRequestResponse422 | newMyDataRequestResponse500) & {
+  headers: Headers;
+};
+
+export type newMyDataRequestResponse = (newMyDataRequestResponseSuccess | newMyDataRequestResponseError)
+
+export const getNewMyDataRequestUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/patient/privacy/${patientId}/requests`
+}
+
+/**
+ * @summary Ask for a summary, a correction, erasure, a nominee, or make a complaint; answered within 90 days
+ */
+export const newMyDataRequest = async (patientId: string,
+    appRequest: AppRequest, options?: Parameters<typeof apiFetch>[1]): Promise<newMyDataRequestResponse> => {
+
+  return apiFetch<newMyDataRequestResponse>(getNewMyDataRequestUrl(patientId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', appRequest, options?.headers)
   }
 );}

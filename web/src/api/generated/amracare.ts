@@ -605,6 +605,53 @@ export interface Change {
   to?: string;
 }
 
+export type ChangeConsentAction = typeof ChangeConsentAction[keyof typeof ChangeConsentAction];
+
+
+export const ChangeConsentAction = {
+  GIVEN: 'GIVEN',
+  WITHDRAWN: 'WITHDRAWN',
+} as const;
+
+export type ChangeConsentGivenBy = typeof ChangeConsentGivenBy[keyof typeof ChangeConsentGivenBy];
+
+
+export const ChangeConsentGivenBy = {
+  SELF: 'SELF',
+  GUARDIAN: 'GUARDIAN',
+  NOMINEE: 'NOMINEE',
+} as const;
+
+export type ChangeConsentNoticeLang = typeof ChangeConsentNoticeLang[keyof typeof ChangeConsentNoticeLang];
+
+
+export const ChangeConsentNoticeLang = {
+  en: 'en',
+  mr: 'mr',
+  hi: 'hi',
+} as const;
+
+export type ChangeConsentPurpose = typeof ChangeConsentPurpose[keyof typeof ChangeConsentPurpose];
+
+
+export const ChangeConsentPurpose = {
+  CARE: 'CARE',
+  MESSAGES: 'MESSAGES',
+  OFFERS: 'OFFERS',
+} as const;
+
+export interface ChangeConsent {
+  action: ChangeConsentAction;
+  givenBy: ChangeConsentGivenBy;
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
+  givenByName?: string;
+  noticeLang?: ChangeConsentNoticeLang;
+  purpose: ChangeConsentPurpose;
+}
+
 export type ChargeInputKind = typeof ChargeInputKind[keyof typeof ChargeInputKind];
 
 
@@ -879,6 +926,45 @@ export interface Conflict {
   status: string;
 }
 
+export type ConsentEventAction = typeof ConsentEventAction[keyof typeof ConsentEventAction];
+
+
+export const ConsentEventAction = {
+  GIVEN: 'GIVEN',
+  WITHDRAWN: 'WITHDRAWN',
+} as const;
+
+export type ConsentEventGivenBy = typeof ConsentEventGivenBy[keyof typeof ConsentEventGivenBy];
+
+
+export const ConsentEventGivenBy = {
+  SELF: 'SELF',
+  GUARDIAN: 'GUARDIAN',
+  NOMINEE: 'NOMINEE',
+} as const;
+
+export type ConsentEventPurpose = typeof ConsentEventPurpose[keyof typeof ConsentEventPurpose];
+
+
+export const ConsentEventPurpose = {
+  CARE: 'CARE',
+  MESSAGES: 'MESSAGES',
+  OFFERS: 'OFFERS',
+} as const;
+
+export interface ConsentEvent {
+  action: ConsentEventAction;
+  at: string;
+  channel: string;
+  givenBy: ConsentEventGivenBy;
+  givenByName?: string;
+  id: string;
+  noticeLang?: string;
+  noticeVersion?: number;
+  purpose: ConsentEventPurpose;
+  recordedName: string;
+}
+
 export type ConsentRecordMethod = typeof ConsentRecordMethod[keyof typeof ConsentRecordMethod];
 
 
@@ -890,6 +976,23 @@ export const ConsentRecordMethod = {
 export interface ConsentRecord {
   identityChecked: boolean;
   method: ConsentRecordMethod;
+}
+
+export type ConsentStatePurpose = typeof ConsentStatePurpose[keyof typeof ConsentStatePurpose];
+
+
+export const ConsentStatePurpose = {
+  CARE: 'CARE',
+  MESSAGES: 'MESSAGES',
+  OFFERS: 'OFFERS',
+} as const;
+
+export interface ConsentState {
+  at?: string;
+  noticeLang?: string;
+  noticeVersion?: number;
+  purpose: ConsentStatePurpose;
+  state: string;
 }
 
 export interface Conversion {
@@ -1068,6 +1171,80 @@ export interface DashboardView {
   standing: DashStanding;
   to: string;
   totals: DashFigures;
+}
+
+export type DataRequestKind = typeof DataRequestKind[keyof typeof DataRequestKind];
+
+
+export const DataRequestKind = {
+  ACCESS: 'ACCESS',
+  CORRECTION: 'CORRECTION',
+  ERASURE: 'ERASURE',
+  GRIEVANCE: 'GRIEVANCE',
+  NOMINEE: 'NOMINEE',
+} as const;
+
+export type DataRequestMadeBy = typeof DataRequestMadeBy[keyof typeof DataRequestMadeBy];
+
+
+export const DataRequestMadeBy = {
+  SELF: 'SELF',
+  GUARDIAN: 'GUARDIAN',
+  NOMINEE: 'NOMINEE',
+} as const;
+
+export type DataRequestStatus = typeof DataRequestStatus[keyof typeof DataRequestStatus];
+
+
+export const DataRequestStatus = {
+  OPEN: 'OPEN',
+  DONE: 'DONE',
+  REFUSED: 'REFUSED',
+} as const;
+
+export interface DataRequest {
+  channel: string;
+  daysLeft: number;
+  decidedAt?: string;
+  decidedName?: string;
+  details: string;
+  dueOn: string;
+  id: string;
+  identityCheck?: string;
+  kind: DataRequestKind;
+  madeBy: DataRequestMadeBy;
+  madeByName?: string;
+  patientId: string;
+  patientName: string;
+  patientNumber: string;
+  receivedAt: string;
+  receivedName: string;
+  response?: string;
+  retainUntil?: string;
+  status: DataRequestStatus;
+}
+
+export type DecideRequestOutcome = typeof DecideRequestOutcome[keyof typeof DecideRequestOutcome];
+
+
+export const DecideRequestOutcome = {
+  OPEN: 'OPEN',
+  DONE: 'DONE',
+  REFUSED: 'REFUSED',
+} as const;
+
+export interface DecideRequest {
+  /**
+     * @minLength 3
+     * @maxLength 200
+     */
+  identityCheck?: string;
+  outcome: DecideRequestOutcome;
+  /**
+     * @minLength 10
+     * @maxLength 4000
+     */
+  response: string;
 }
 
 export interface Decision {
@@ -2334,6 +2511,46 @@ export interface NewCode {
   name: string;
 }
 
+export type NewDataRequestKind = typeof NewDataRequestKind[keyof typeof NewDataRequestKind];
+
+
+export const NewDataRequestKind = {
+  ACCESS: 'ACCESS',
+  CORRECTION: 'CORRECTION',
+  ERASURE: 'ERASURE',
+  GRIEVANCE: 'GRIEVANCE',
+  NOMINEE: 'NOMINEE',
+} as const;
+
+export type NewDataRequestMadeBy = typeof NewDataRequestMadeBy[keyof typeof NewDataRequestMadeBy];
+
+
+export const NewDataRequestMadeBy = {
+  SELF: 'SELF',
+  GUARDIAN: 'GUARDIAN',
+  NOMINEE: 'NOMINEE',
+} as const;
+
+export interface NewDataRequest {
+  /**
+     * @minLength 0
+     * @maxLength 2000
+     */
+  details: string;
+  /**
+     * @minLength 3
+     * @maxLength 200
+     */
+  identityCheck?: string;
+  kind: NewDataRequestKind;
+  madeBy: NewDataRequestMadeBy;
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
+  madeByName?: string;
+}
+
 export type NewDisplayLanguage = typeof NewDisplayLanguage[keyof typeof NewDisplayLanguage];
 
 
@@ -2930,6 +3147,22 @@ export interface PatientLink {
   version: number;
 }
 
+export interface PatientPrivacy {
+  consents: ConsentState[];
+  eraseAfter?: string;
+  history: ConsentEvent[];
+  hospital: string;
+  noticeGiven: boolean;
+  noticeVersion?: number;
+  officerEmail?: string;
+  officerName?: string;
+  officerPhone?: string;
+  patientId: string;
+  patientName: string;
+  requests: DataRequest[];
+  restricted: boolean;
+}
+
 export type PatientSummarySex = typeof PatientSummarySex[keyof typeof PatientSummarySex];
 
 
@@ -3221,6 +3454,55 @@ export interface Prescription {
   versions: RxVersion[];
 }
 
+export interface PrivacyNotice {
+  en: string;
+  hi: string;
+  mr: string;
+  publishedAt?: string;
+  publishedName?: string;
+  settingsReady: boolean;
+  version?: number;
+}
+
+export interface PrivacySettings {
+  /**
+     * @minimum 6
+     * @maximum 30
+     */
+  billYears: number;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  officerEmail: string;
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
+  officerName: string;
+  /**
+     * @minLength 1
+     * @pattern \+91[6-9][0-9]{9}
+     */
+  officerPhone: string;
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  processors: string;
+  /**
+     * @minimum 3
+     * @maximum 30
+     */
+  recordYears: number;
+  /**
+     * @minLength 0
+     * @maxLength 200
+     * @pattern https://.+
+     */
+  website?: string;
+}
+
 /**
  * Only for code=invalid-input: field → message
  */
@@ -3245,6 +3527,24 @@ export interface ProblemDetail {
   type: string;
   [key: string]: unknown;
  }
+
+export interface PublishNotice {
+  /**
+     * @minLength 200
+     * @maxLength 20000
+     */
+  en: string;
+  /**
+     * @minLength 200
+     * @maxLength 20000
+     */
+  hi: string;
+  /**
+     * @minLength 200
+     * @maxLength 20000
+     */
+  mr: string;
+}
 
 export interface QuarantineResult {
   batches: number;
@@ -3350,6 +3650,35 @@ export interface ReceiveStock {
      * @pattern [0-9]{1,8}(\.[0-9]{1,4})?
      */
   unitCost?: string;
+}
+
+export type RecordConsentGivenBy = typeof RecordConsentGivenBy[keyof typeof RecordConsentGivenBy];
+
+
+export const RecordConsentGivenBy = {
+  SELF: 'SELF',
+  GUARDIAN: 'GUARDIAN',
+  NOMINEE: 'NOMINEE',
+} as const;
+
+export type RecordConsentNoticeLang = typeof RecordConsentNoticeLang[keyof typeof RecordConsentNoticeLang];
+
+
+export const RecordConsentNoticeLang = {
+  en: 'en',
+  mr: 'mr',
+  hi: 'hi',
+} as const;
+
+export interface RecordConsent {
+  givenBy: RecordConsentGivenBy;
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
+  givenByName?: string;
+  noticeLang: RecordConsentNoticeLang;
+  offers: boolean;
 }
 
 export interface RefundInput {
@@ -4638,6 +4967,10 @@ export type ListPatientLinksParams = {
 
 export type ListPatientVitalsParams = {
   limit?: number;
+};
+
+export type ListDataRequestsParams = {
+  openOnly?: boolean;
 };
 
 export type ListPurchaseOrdersParams = {
@@ -12229,6 +12562,255 @@ export const listPatientCreditNotes = async (patientId: string, options?: Parame
 
 
 
+export type getPatientPrivacyResponse200 = {
+  data: PatientPrivacy
+  status: 200
+}
+
+export type getPatientPrivacyResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getPatientPrivacyResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getPatientPrivacyResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getPatientPrivacyResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getPatientPrivacyResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getPatientPrivacyResponseSuccess = (getPatientPrivacyResponse200) & {
+  headers: Headers;
+};
+export type getPatientPrivacyResponseError = (getPatientPrivacyResponse400 | getPatientPrivacyResponse401 | getPatientPrivacyResponse403 | getPatientPrivacyResponse422 | getPatientPrivacyResponse500) & {
+  headers: Headers;
+};
+
+export type getPatientPrivacyResponse = (getPatientPrivacyResponseSuccess | getPatientPrivacyResponseError)
+
+export const getGetPatientPrivacyUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/patients/${patientId}/privacy`
+}
+
+/**
+ * @summary The patient's consents, their history and data-rights requests
+ */
+export const getPatientPrivacy = async (patientId: string, options?: Parameters<typeof apiFetch>[1]): Promise<getPatientPrivacyResponse> => {
+
+  return apiFetch<getPatientPrivacyResponse>(getGetPatientPrivacyUrl(patientId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type recordPatientConsentResponse200 = {
+  data: PatientPrivacy
+  status: 200
+}
+
+export type recordPatientConsentResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type recordPatientConsentResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type recordPatientConsentResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type recordPatientConsentResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type recordPatientConsentResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type recordPatientConsentResponseSuccess = (recordPatientConsentResponse200) & {
+  headers: Headers;
+};
+export type recordPatientConsentResponseError = (recordPatientConsentResponse400 | recordPatientConsentResponse401 | recordPatientConsentResponse403 | recordPatientConsentResponse422 | recordPatientConsentResponse500) & {
+  headers: Headers;
+};
+
+export type recordPatientConsentResponse = (recordPatientConsentResponseSuccess | recordPatientConsentResponseError)
+
+export const getRecordPatientConsentUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/patients/${patientId}/privacy/consent`
+}
+
+/**
+ * @summary The notice was given in a language; record consent to care (and to offers, only if the patient said yes)
+ */
+export const recordPatientConsent = async (patientId: string,
+    recordConsent: RecordConsent, options?: Parameters<typeof apiFetch>[1]): Promise<recordPatientConsentResponse> => {
+
+  return apiFetch<recordPatientConsentResponse>(getRecordPatientConsentUrl(patientId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', recordConsent, options?.headers)
+  }
+);}
+
+
+
+export type changePatientConsentResponse200 = {
+  data: PatientPrivacy
+  status: 200
+}
+
+export type changePatientConsentResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type changePatientConsentResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type changePatientConsentResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type changePatientConsentResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type changePatientConsentResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type changePatientConsentResponseSuccess = (changePatientConsentResponse200) & {
+  headers: Headers;
+};
+export type changePatientConsentResponseError = (changePatientConsentResponse400 | changePatientConsentResponse401 | changePatientConsentResponse403 | changePatientConsentResponse422 | changePatientConsentResponse500) & {
+  headers: Headers;
+};
+
+export type changePatientConsentResponse = (changePatientConsentResponseSuccess | changePatientConsentResponseError)
+
+export const getChangePatientConsentUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/patients/${patientId}/privacy/consents`
+}
+
+/**
+ * @summary Give or withdraw consent to service messages or offers
+ */
+export const changePatientConsent = async (patientId: string,
+    changeConsent: ChangeConsent, options?: Parameters<typeof apiFetch>[1]): Promise<changePatientConsentResponse> => {
+
+  return apiFetch<changePatientConsentResponse>(getChangePatientConsentUrl(patientId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', changeConsent, options?.headers)
+  }
+);}
+
+
+
+export type newDataRequestResponse200 = {
+  data: DataRequest
+  status: 200
+}
+
+export type newDataRequestResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type newDataRequestResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type newDataRequestResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type newDataRequestResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type newDataRequestResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type newDataRequestResponseSuccess = (newDataRequestResponse200) & {
+  headers: Headers;
+};
+export type newDataRequestResponseError = (newDataRequestResponse400 | newDataRequestResponse401 | newDataRequestResponse403 | newDataRequestResponse422 | newDataRequestResponse500) & {
+  headers: Headers;
+};
+
+export type newDataRequestResponse = (newDataRequestResponseSuccess | newDataRequestResponseError)
+
+export const getNewDataRequestUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/patients/${patientId}/privacy/requests`
+}
+
+/**
+ * @summary Record a data-rights request or grievance; due in 90 days
+ */
+export const newDataRequest = async (patientId: string,
+    newDataRequestBody: NewDataRequest, options?: Parameters<typeof apiFetch>[1]): Promise<newDataRequestResponse> => {
+
+  return apiFetch<newDataRequestResponse>(getNewDataRequestUrl(patientId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newDataRequestBody, options?.headers)
+  }
+);}
+
+
+
 export type requestBankRefundResponse200 = {
   data: RefundRequest
   status: 200
@@ -12786,6 +13368,512 @@ export const setPharmacySetting = async (pharmacySetting: PharmacySetting, optio
   {
     ...options,
     ...jsonRequestOptions('PUT', pharmacySetting, options?.headers)
+  }
+);}
+
+
+
+export type getPrivacyNoticeResponse200 = {
+  data: PrivacyNotice
+  status: 200
+}
+
+export type getPrivacyNoticeResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getPrivacyNoticeResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getPrivacyNoticeResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getPrivacyNoticeResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getPrivacyNoticeResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getPrivacyNoticeResponseSuccess = (getPrivacyNoticeResponse200) & {
+  headers: Headers;
+};
+export type getPrivacyNoticeResponseError = (getPrivacyNoticeResponse400 | getPrivacyNoticeResponse401 | getPrivacyNoticeResponse403 | getPrivacyNoticeResponse422 | getPrivacyNoticeResponse500) & {
+  headers: Headers;
+};
+
+export type getPrivacyNoticeResponse = (getPrivacyNoticeResponseSuccess | getPrivacyNoticeResponseError)
+
+export const getGetPrivacyNoticeUrl = () => {
+
+
+
+
+  return `/api/privacy/notice`
+}
+
+/**
+ * @summary The published notice in English, Marathi and Hindi, or AmraCare's template before the first (PRIVACY_MANAGE)
+ */
+export const getPrivacyNotice = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getPrivacyNoticeResponse> => {
+
+  return apiFetch<getPrivacyNoticeResponse>(getGetPrivacyNoticeUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type publishPrivacyNoticeResponse200 = {
+  data: PrivacyNotice
+  status: 200
+}
+
+export type publishPrivacyNoticeResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type publishPrivacyNoticeResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type publishPrivacyNoticeResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type publishPrivacyNoticeResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type publishPrivacyNoticeResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type publishPrivacyNoticeResponseSuccess = (publishPrivacyNoticeResponse200) & {
+  headers: Headers;
+};
+export type publishPrivacyNoticeResponseError = (publishPrivacyNoticeResponse400 | publishPrivacyNoticeResponse401 | publishPrivacyNoticeResponse403 | publishPrivacyNoticeResponse422 | publishPrivacyNoticeResponse500) & {
+  headers: Headers;
+};
+
+export type publishPrivacyNoticeResponse = (publishPrivacyNoticeResponseSuccess | publishPrivacyNoticeResponseError)
+
+export const getPublishPrivacyNoticeUrl = () => {
+
+
+
+
+  return `/api/privacy/notice`
+}
+
+/**
+ * @summary Publish a new version of the notice in all three languages (PRIVACY_MANAGE)
+ */
+export const publishPrivacyNotice = async (publishNotice: PublishNotice, options?: Parameters<typeof apiFetch>[1]): Promise<publishPrivacyNoticeResponse> => {
+
+  return apiFetch<publishPrivacyNoticeResponse>(getPublishPrivacyNoticeUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', publishNotice, options?.headers)
+  }
+);}
+
+
+
+export type printPrivacyNoticeResponse200 = {
+  data: string
+  status: 200
+}
+
+export type printPrivacyNoticeResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type printPrivacyNoticeResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type printPrivacyNoticeResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type printPrivacyNoticeResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type printPrivacyNoticeResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type printPrivacyNoticeResponseSuccess = (printPrivacyNoticeResponse200) & {
+  headers: Headers;
+};
+export type printPrivacyNoticeResponseError = (printPrivacyNoticeResponse400 | printPrivacyNoticeResponse401 | printPrivacyNoticeResponse403 | printPrivacyNoticeResponse422 | printPrivacyNoticeResponse500) & {
+  headers: Headers;
+};
+
+export type printPrivacyNoticeResponse = (printPrivacyNoticeResponseSuccess | printPrivacyNoticeResponseError)
+
+export const getPrintPrivacyNoticeUrl = (lang: string,) => {
+
+
+
+
+  return `/api/privacy/notice/${lang}/page`
+}
+
+/**
+ * @summary The published notice in one language (en, mr, hi), to print or show the patient
+ */
+export const printPrivacyNotice = async (lang: string, options?: Parameters<typeof apiFetch>[1]): Promise<printPrivacyNoticeResponse> => {
+
+  return apiFetch<printPrivacyNoticeResponse>(getPrintPrivacyNoticeUrl(lang),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listDataRequestsResponse200 = {
+  data: DataRequest[]
+  status: 200
+}
+
+export type listDataRequestsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listDataRequestsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listDataRequestsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listDataRequestsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listDataRequestsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listDataRequestsResponseSuccess = (listDataRequestsResponse200) & {
+  headers: Headers;
+};
+export type listDataRequestsResponseError = (listDataRequestsResponse400 | listDataRequestsResponse401 | listDataRequestsResponse403 | listDataRequestsResponse422 | listDataRequestsResponse500) & {
+  headers: Headers;
+};
+
+export type listDataRequestsResponse = (listDataRequestsResponseSuccess | listDataRequestsResponseError)
+
+export const getListDataRequestsUrl = (params?: ListDataRequestsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/privacy/requests?${stringifiedParams}` : `/api/privacy/requests`
+}
+
+/**
+ * @summary Requests at the branch, open and soonest due first (PRIVACY_MANAGE)
+ */
+export const listDataRequests = async (params?: ListDataRequestsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listDataRequestsResponse> => {
+
+  return apiFetch<listDataRequestsResponse>(getListDataRequestsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type decideDataRequestResponse200 = {
+  data: DataRequest
+  status: 200
+}
+
+export type decideDataRequestResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type decideDataRequestResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type decideDataRequestResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type decideDataRequestResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type decideDataRequestResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type decideDataRequestResponseSuccess = (decideDataRequestResponse200) & {
+  headers: Headers;
+};
+export type decideDataRequestResponseError = (decideDataRequestResponse400 | decideDataRequestResponse401 | decideDataRequestResponse403 | decideDataRequestResponse422 | decideDataRequestResponse500) & {
+  headers: Headers;
+};
+
+export type decideDataRequestResponse = (decideDataRequestResponseSuccess | decideDataRequestResponseError)
+
+export const getDecideDataRequestUrl = (id: string,) => {
+
+
+
+
+  return `/api/privacy/requests/${id}/decide`
+}
+
+/**
+ * @summary Answer a request: done or refused, with the response the person gets (PRIVACY_MANAGE)
+ */
+export const decideDataRequest = async (id: string,
+    decideRequest: DecideRequest, options?: Parameters<typeof apiFetch>[1]): Promise<decideDataRequestResponse> => {
+
+  return apiFetch<decideDataRequestResponse>(getDecideDataRequestUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', decideRequest, options?.headers)
+  }
+);}
+
+
+
+export type dataRequestSummaryResponse200 = {
+  data: string
+  status: 200
+}
+
+export type dataRequestSummaryResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type dataRequestSummaryResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type dataRequestSummaryResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type dataRequestSummaryResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type dataRequestSummaryResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type dataRequestSummaryResponseSuccess = (dataRequestSummaryResponse200) & {
+  headers: Headers;
+};
+export type dataRequestSummaryResponseError = (dataRequestSummaryResponse400 | dataRequestSummaryResponse401 | dataRequestSummaryResponse403 | dataRequestSummaryResponse422 | dataRequestSummaryResponse500) & {
+  headers: Headers;
+};
+
+export type dataRequestSummaryResponse = (dataRequestSummaryResponseSuccess | dataRequestSummaryResponseError)
+
+export const getDataRequestSummaryUrl = (id: string,) => {
+
+
+
+
+  return `/api/privacy/requests/${id}/summary`
+}
+
+/**
+ * @summary The summary of the patient's data and who it was shared with, to answer an access request (PRIVACY_MANAGE)
+ */
+export const dataRequestSummary = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<dataRequestSummaryResponse> => {
+
+  return apiFetch<dataRequestSummaryResponse>(getDataRequestSummaryUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getPrivacySettingsResponse200 = {
+  data: PrivacySettings
+  status: 200
+}
+
+export type getPrivacySettingsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getPrivacySettingsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getPrivacySettingsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getPrivacySettingsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getPrivacySettingsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getPrivacySettingsResponseSuccess = (getPrivacySettingsResponse200) & {
+  headers: Headers;
+};
+export type getPrivacySettingsResponseError = (getPrivacySettingsResponse400 | getPrivacySettingsResponse401 | getPrivacySettingsResponse403 | getPrivacySettingsResponse422 | getPrivacySettingsResponse500) & {
+  headers: Headers;
+};
+
+export type getPrivacySettingsResponse = (getPrivacySettingsResponseSuccess | getPrivacySettingsResponseError)
+
+export const getGetPrivacySettingsUrl = () => {
+
+
+
+
+  return `/api/privacy/settings`
+}
+
+/**
+ * @summary The grievance officer, retention periods and service providers (PRIVACY_MANAGE); 204 before the first save
+ */
+export const getPrivacySettings = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getPrivacySettingsResponse> => {
+
+  return apiFetch<getPrivacySettingsResponse>(getGetPrivacySettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type savePrivacySettingsResponse200 = {
+  data: PrivacySettings
+  status: 200
+}
+
+export type savePrivacySettingsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type savePrivacySettingsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type savePrivacySettingsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type savePrivacySettingsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type savePrivacySettingsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type savePrivacySettingsResponseSuccess = (savePrivacySettingsResponse200) & {
+  headers: Headers;
+};
+export type savePrivacySettingsResponseError = (savePrivacySettingsResponse400 | savePrivacySettingsResponse401 | savePrivacySettingsResponse403 | savePrivacySettingsResponse422 | savePrivacySettingsResponse500) & {
+  headers: Headers;
+};
+
+export type savePrivacySettingsResponse = (savePrivacySettingsResponseSuccess | savePrivacySettingsResponseError)
+
+export const getSavePrivacySettingsUrl = () => {
+
+
+
+
+  return `/api/privacy/settings`
+}
+
+/**
+ * @summary Save the privacy contact and policy (PRIVACY_MANAGE)
+ */
+export const savePrivacySettings = async (privacySettings: PrivacySettings, options?: Parameters<typeof apiFetch>[1]): Promise<savePrivacySettingsResponse> => {
+
+  return apiFetch<savePrivacySettingsResponse>(getSavePrivacySettingsUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', privacySettings, options?.headers)
   }
 );}
 

@@ -7,6 +7,7 @@ import {
   registerPatient, searchPatients, unmergePatient, updatePatient,
   type NewLink, type PatientDetail, type PatientLink, type PatientSummary,
 } from '../api/generated/amracare';
+import { PrivacyPanel } from '../privacy/PrivacyPanel';
 import { LANG_NAMES, LANGS, t, type Key, type Lang } from '../i18n';
 import {
   ADULT_AGE, ageText, CONSENTS, duplicateCheckReady, emptyForm, formError, formFrom, formNeedsGuardian, KINS, localMobile,
@@ -467,6 +468,7 @@ function PatientView({ lang, id, notice, headingRef, back, canRegister, canMerge
       )}
       {merged && <p><button type="button" className="btn" onClick={() => onOpen(p.mergedIntoId!)}>{t('openSurvivor', lang)}</button></p>}
       {!merged && <FamilyPanel lang={lang} p={p} canChange={canRegister} onOpen={onOpen} onChanged={(n) => onOpen(p.id, n)} />}
+      {!merged && <PrivacyPanel key={p.id} lang={lang} patientId={p.id} preferred={p.preferredLanguage} canChange={canRegister} />}   {/* DEV-045 */}
       {canMerge && <MergePanel lang={lang} p={p} onChanged={(n) => onOpen(p.id, n)} />}
     </>
   );

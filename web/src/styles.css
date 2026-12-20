@@ -291,3 +291,6 @@ details.panel > summary { cursor: pointer; font-weight: 600; color: var(--navy);
 .dash { display: grid; gap: 1rem; }
 .dash .panel { max-width: none; margin-top: 0; align-content: start; }
 @media (max-width: 600px) { .dash-chart .tick { font-size: 18px; } }
+
+/* DEV-045: privacy */
+.warn-text { color: #9a3412; font-weight: 600; }

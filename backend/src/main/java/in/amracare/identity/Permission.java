@@ -31,6 +31,8 @@ public enum Permission {
     REPORTS_VIEW, AUDIT_VIEW, STAFF_MANAGE,
     /** Register devices, revoke them and have their offline data wiped; require registered devices (DEV-046). */
     DEVICE_MANAGE,
+    /** Privacy settings and notice; answer data-rights requests and grievances (DEV-045, DPDP Act). */
+    PRIVACY_MANAGE,
     /** AmraCare's own operations team: queues, dead letters, jobs. Not for hospital staff. */
     OPS_MANAGE
 }

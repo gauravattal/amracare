@@ -8,12 +8,13 @@ import { useSession } from '../session';
 import { colors, radius, space } from '../theme';
 import { Body, Brand, Button, LanguagePicker, Screen, Title } from '../ui';
 import { MessagesScreen } from './MessagesScreen';
+import { PrivacyScreen } from './PrivacyScreen';
 
 const SECTIONS: Key[] = ['visits', 'prescriptions', 'bills', 'reports'];
 
 export function HomeScreen({ me, profile }: { me: PatientMeResponse; profile: Profile }) {
   const { lang, setLang, signOut, pickAgain } = useSession();
-  const [view, setView] = useState<'home' | 'messages'>('home');
+  const [view, setView] = useState<'home' | 'messages' | 'privacy'>('home');
   const [unread, setUnread] = useState(0);
   const name = profile.name || t('noName', lang);
 
@@ -28,6 +29,7 @@ export function HomeScreen({ me, profile }: { me: PatientMeResponse; profile: Pr
   useEffect(() => onNotificationTap(() => setView('messages')), []);   // DEV-026A: a tapped notification opens Messages
 
   if (view === 'messages') return <MessagesScreen onBack={() => setView('home')} />;
+  if (view === 'privacy') return <PrivacyScreen onBack={() => setView('home')} />;   // DEV-045
   const messagesLabel = unread > 0 ? `${t('messages', lang)} (${unread} ${t('unread', lang)})` : t('messages', lang);
   return (
     <Screen>
@@ -46,6 +48,7 @@ export function HomeScreen({ me, profile }: { me: PatientMeResponse; profile: Pr
       {me.profiles.length > 1 && (
         <Button kind="secondary" label={`${t('switchPerson', lang)} (${name})`} onPress={pickAgain} />
       )}
+      <Button kind="secondary" label={t('privacy', lang)} onPress={() => setView('privacy')} />
       <Body muted>{t('language', lang)}</Body>
       <LanguagePicker lang={lang} onChange={setLang} />
       <Button kind="secondary" label={t('signOut', lang)} onPress={() => void signOut()} />

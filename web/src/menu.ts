@@ -21,6 +21,7 @@ export const MENU: readonly MenuItem[] = [
   { id: 'claims', path: '/claims', label: 'claims', anyOf: ['CLAIM_MANAGE'] },
   { id: 'payroll', path: '/payroll', label: 'payroll', anyOf: ['PAYROLL_VIEW'] },
   { id: 'reports', path: '/reports', label: 'dashboard', anyOf: ['REPORTS_VIEW'] },   // DEV-044: the owner dashboard
+  { id: 'privacy', path: '/privacy', label: 'privacy', anyOf: ['PRIVACY_MANAGE'] },   // DEV-045: DPDP requests and notice
   { id: 'audit', path: '/audit', label: 'audit', anyOf: ['AUDIT_VIEW'] },
   { id: 'staff', path: '/staff', label: 'staff', anyOf: ['STAFF_MANAGE'] },
   { id: 'settings', path: '/settings', label: 'settings', anyOf: ['SETTINGS_MANAGE'] },   // DEV-026A

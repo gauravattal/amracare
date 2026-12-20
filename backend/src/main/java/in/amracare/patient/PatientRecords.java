@@ -23,6 +23,8 @@ import java.util.UUID;
 @Service
 public class PatientRecords {
     public record PhoneRecord(UUID id, String fullName, String number, String hospital, AppAccess access) {}
+    /** DEV-045: the hospital of a record the phone may open, the patient's language and branch. */
+    public record RecordHome(UUID tenantId, String language, UUID facilityId) {}
 
     private static final String TODAY = "(now() AT TIME ZONE 'Asia/Kolkata')::date";
     private static final String ADULT = "(p.birth_date IS NULL OR p.birth_date <= " + TODAY + " - interval '18 years')";
@@ -48,5 +50,17 @@ public class PatientRecords {
             .query((rs, n) -> new PhoneRecord(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4),
                 AppAccess.valueOf(rs.getString(5))))
             .list();
+    }
+
+    /**
+     * DEV-045: the hospital a record belongs to, only if the verified phone may open it (same rules as
+     * forVerifiedPhone). phone must come from a verified patient token.
+     */
+    @Transactional(readOnly = true)
+    public java.util.Optional<RecordHome> tenantOf(String verifiedPhone, UUID patientId) {
+        if (forVerifiedPhone(verifiedPhone).stream().noneMatch(r -> r.id().equals(patientId))) return java.util.Optional.empty();
+        jdbc.sql("SELECT set_config('app.patient_phone', ?, true)").param(verifiedPhone).query(String.class).single();
+        return jdbc.sql("SELECT tenant_id, preferred_language, registered_facility_id FROM patient WHERE id = ?").param(patientId)
+            .query((rs, n) -> new RecordHome(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class))).optional();
     }
 }

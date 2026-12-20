@@ -440,3 +440,35 @@ for sql in "UPDATE dash_day SET day = '2027-02-01'" "UPDATE dash_day SET facilit
 done
 [ "$(own -At -c "SELECT count(*) FROM information_schema.columns WHERE table_name = 'dash_tenant'")" = "4" ] || fail "dash_tenant holds more than ids and times"
 echo "ok  dashboard summaries tenant-isolated; figures recomputed in place, keys fixed; no DELETE (DEV-044)"
+
+# DEV-045 privacy: tenant-isolated; consent is a ledger; a request's facts never change; no DELETE
+PA="$(own -At -c "ALTER TABLE patient NO FORCE ROW LEVEL SECURITY; SELECT id FROM patient WHERE tenant_id = '$TA' LIMIT 1;" | grep -E '^[0-9a-f-]{36}$')"
+own -q -c "ALTER TABLE patient FORCE ROW LEVEL SECURITY" >/dev/null
+[ -n "$PA" ] || fail "privacy check: no patient in hospital A"
+app -q -c "BEGIN; $A;
+  INSERT INTO privacy_setting (tenant_id, officer_name, officer_phone, officer_email, record_years, bill_years, processors, updated_at, updated_by, updated_name)
+    VALUES ('$TA', 'Officer', '+919822000111', 'a@b.in', 3, 8, 'AmraCare', now(), 'u', 'U');
+  INSERT INTO privacy_notice (tenant_id, version, lang, body, published_at, published_by, published_name)
+    VALUES ('$TA', 1, 'en', repeat('notice ', 40), now(), 'u', 'U');
+  INSERT INTO consent_event (id, tenant_id, patient_id, purpose, action, notice_version, notice_lang, channel, given_by, at, recorded_by, recorded_name)
+    VALUES (gen_random_uuid(), '$TA', '$PA', 'CARE', 'GIVEN', 1, 'en', 'DESK', 'SELF', now(), 'u', 'U');
+  INSERT INTO data_request (id, tenant_id, facility_id, patient_id, kind, details, channel, made_by, received_at, received_by, received_name, due_on, status)
+    VALUES (gen_random_uuid(), '$TA', '$FA', '$PA', 'ACCESS', 'summary', 'DESK', 'SELF', now(), 'u', 'U', current_date + 90, 'OPEN'); COMMIT;" >/dev/null
+pc() { app -At -c "BEGIN; $1; SELECT (SELECT count(*) FROM consent_event) || '/' || (SELECT count(*) FROM data_request) || '/' || (SELECT count(*) FROM privacy_notice); COMMIT;" | grep -E '^[0-9/]+$'; }
+got="$(pc "$A") $(pc "SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'")"
+[ "$got" = "1/1/1 0/0/0" ] || fail "privacy isolation: $got (want 1/1/1 0/0/0)"
+for sql in "UPDATE consent_event SET action = 'WITHDRAWN'" "UPDATE privacy_notice SET body = repeat('x', 300)" \
+           "UPDATE data_request SET kind = 'ERASURE'" "UPDATE data_request SET details = 'changed'" "UPDATE data_request SET due_on = due_on + 30" \
+           "UPDATE data_request SET received_at = now()" "DELETE FROM consent_event" "DELETE FROM data_request" "DELETE FROM privacy_notice" "DELETE FROM privacy_setting"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+app -c "BEGIN; $A; UPDATE data_request SET status = 'DONE', response = 'Summary handed over', identity_check = 'Aadhaar seen', decided_at = now(), decided_by = 'u', decided_name = 'U'; COMMIT;" >/dev/null 2>&1 \
+  || fail "a request could not be answered"
+app -c "BEGIN; $A; UPDATE data_request SET status = 'OPEN'; COMMIT;" >/dev/null 2>&1 && fail "an answered request could be reopened without clearing the answer"
+app -c "BEGIN; $A; INSERT INTO data_request (id, tenant_id, facility_id, patient_id, kind, details, channel, made_by, received_at, received_by, received_name, due_on, status, response, decided_at)
+  VALUES (gen_random_uuid(), '$TA', '$FA', '$PA', 'ERASURE', 'x', 'DESK', 'SELF', now(), 'u', 'U', current_date + 90, 'DONE', 'Done without a check', now()); COMMIT;" >/dev/null 2>&1 \
+  && fail "a request could be answered without an identity check"
+app -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b';
+  INSERT INTO consent_event (id, tenant_id, patient_id, purpose, action, channel, given_by, at, recorded_by, recorded_name)
+  VALUES (gen_random_uuid(), '$TA', '$PA', 'OFFERS', 'WITHDRAWN', 'DESK', 'SELF', now(), 'u', 'U'); COMMIT;" >/dev/null 2>&1 && fail "a hospital could write another's consent"
+echo "ok  privacy tenant-isolated; consent ledger and notices insert-only; requests answered once, never without an identity check; no DELETE (DEV-045)"

@@ -77,6 +77,10 @@ class Delivery {
             update(m.id(), "skipped_opt_out", null, null, null, null);
             return;
         }
+        if (consentBlocks(m)) {                                   // DEV-045: consent withdrawn (or offers never agreed)
+            update(m.id(), "skipped_opt_out", null, null, null, null);
+            return;
+        }
         List<PatientDevices.Device> phones = devices.active(m.phone());
         if (!phones.isEmpty()) {
             UUID inboxId = toApp(tenantId, m, phones);
@@ -128,6 +132,20 @@ class Delivery {
         return id;
     }
 
+    /**
+     * DEV-045 (handbook 9ac): the patient's consent at this hospital, from the privacy module's ledger. Service
+     * messages stop once MESSAGES is withdrawn; offers (MARKETING) go only after OFFERS was given. OTP and REQUIRED
+     * messages are not consent-based. Runs inside the message's tenant scope.
+     */
+    boolean consentBlocks(Row m) {
+        if (m.patientId() == null) return false;
+        Category c = m.template().category();
+        if (c != Category.SERVICE && c != Category.MARKETING) return false;
+        String latest = jdbc.sql("SELECT action FROM consent_event WHERE patient_id = ? AND purpose = ? ORDER BY seq DESC LIMIT 1")
+            .params(m.patientId(), c == Category.SERVICE ? "MESSAGES" : "OFFERS").query(String.class).optional().orElse(null);
+        return c == Category.SERVICE ? "WITHDRAWN".equals(latest) : !"GIVEN".equals(latest);
+    }
+
     /** Called by the WhatsApp webhook when a message WhatsApp accepted later fails as undeliverable (EC-63). */
     @Transactional
     void fallBackToSms(UUID tenantId, UUID messageId, String reason) {
@@ -139,7 +157,7 @@ class Delivery {
 
     private void send(UUID tenantId, Row m, List<Channel> order, String reasonSoFar) {
         String fallback = reasonSoFar;
-        if (m.template().category() == Category.MARKETING && optOuts.optedOutAnywhere(m.phone())) {
+        if ((m.template().category() == Category.MARKETING && optOuts.optedOutAnywhere(m.phone())) || consentBlocks(m)) {
             update(m.id(), "skipped_opt_out", null, null, fallback, null);
             return;
         }

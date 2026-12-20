@@ -92,6 +92,14 @@ export async function fakePatients(page: Page, patients: FakePatient[] = seedFam
     const url = new URL(req.url());
     const path = url.pathname;
     const body = req.postData() ? JSON.parse(req.postData()!) : {};
+    // DEV-045: a patient's privacy (tests of the privacy panel route it themselves)
+    const pv = /^\/api\/patients\/([^/]+)\/privacy$/.exec(path);
+    if (req.method() === 'GET' && pv) {
+      const p = live().find((x) => x.id === pv[1]);
+      return route.fulfill({ json: { patientId: pv[1], patientName: p?.fullName ?? '', hospital: 'Shree Sai Hospital', noticeVersion: 1, noticeGiven: true,
+        restricted: false, consents: [{ purpose: 'CARE', state: 'GIVEN', noticeVersion: 1, noticeLang: 'mr' }, { purpose: 'MESSAGES', state: 'DEFAULT' },
+          { purpose: 'OFFERS', state: 'NONE' }], history: [], requests: [] } });
+    }
     if (req.method() === 'GET' && path === '/api/patients') {
       const q = url.searchParams.get('q') ?? '';
       const d = digits(q);

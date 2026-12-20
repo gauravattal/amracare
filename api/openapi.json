@@ -15,44 +15,20 @@
     "description" : "Patient balances, advances, credit notes on bills and refunds",
     "name" : "accounts"
   }, {
-    "description" : "Payments against bills, refunds and credit notes",
-    "name" : "payments"
-  }, {
-    "description" : "OPD token queue: tokens, calling patients, missed turns, emergencies, doctor late or absent",
-    "name" : "queue"
-  }, {
     "description" : "Lab tests and investigations: the list, orders, results and review",
     "name" : "lab"
-  }, {
-    "description" : "Stock items, packs, batches and locations",
-    "name" : "stock"
   }, {
     "description" : "Registered devices, revoking them and wiping their data",
     "name" : "devices"
   }, {
-    "description" : "The hospital's medicine list",
-    "name" : "drugs"
-  }, {
     "description" : "Suppliers, purchase orders, goods receipt (GRN) and labels",
     "name" : "purchases"
-  }, {
-    "description" : "Hospital settings",
-    "name" : "settings"
-  }, {
-    "description" : "Work done on offline counters, and the differences it leaves for a supervisor",
-    "name" : "sync"
   }, {
     "description" : "A patient's prescription PDF by its secret link",
     "name" : "prescription-link"
   }, {
-    "description" : "Charge master and OPD bills",
-    "name" : "billing"
-  }, {
     "description" : "Patient register: search, registration, duplicates, merging",
     "name" : "patients"
-  }, {
-    "description" : "Waiting-room displays: token numbers on a TV",
-    "name" : "displays"
   }, {
     "description" : "Dispensing against prescriptions, recalls, quarantine, write-offs and the Schedule H1 register",
     "name" : "dispensing"
@@ -69,20 +45,47 @@
     "description" : "Stock balances, movements, issues and pending emergency issues",
     "name" : "stock-ledger"
   }, {
+    "description" : "Doctors, their OPD timetable, leave, and the sessions and slots that follow",
+    "name" : "schedules"
+  }, {
+    "description" : "Returns of dispensed medicines with credit notes, and stock counts",
+    "name" : "returns-counts"
+  }, {
+    "description" : "Payments against bills, refunds and credit notes",
+    "name" : "payments"
+  }, {
+    "description" : "OPD token queue: tokens, calling patients, missed turns, emergencies, doctor late or absent",
+    "name" : "queue"
+  }, {
+    "description" : "Stock items, packs, batches and locations",
+    "name" : "stock"
+  }, {
+    "description" : "The hospital's medicine list",
+    "name" : "drugs"
+  }, {
+    "description" : "DPDP: the privacy notice, consent by purpose and data-rights requests",
+    "name" : "privacy"
+  }, {
+    "description" : "Hospital settings",
+    "name" : "settings"
+  }, {
+    "description" : "Work done on offline counters, and the differences it leaves for a supervisor",
+    "name" : "sync"
+  }, {
+    "description" : "Charge master and OPD bills",
+    "name" : "billing"
+  }, {
+    "description" : "Waiting-room displays: token numbers on a TV",
+    "name" : "displays"
+  }, {
     "description" : "The owner's dashboard: patients, OPD, billing and collections by day and branch",
     "name" : "dashboard"
   }, {
     "description" : "Reorder levels, the reorder list by supplier and stock alerts",
     "name" : "reorder"
   }, {
-    "description" : "Doctors, their OPD timetable, leave, and the sessions and slots that follow",
-    "name" : "schedules"
-  }, {
     "description" : "Who is signed in",
     "name" : "identity"
-  }, {
-    "description" : "Returns of dispensed medicines with credit notes, and stock counts",
-    "name" : "returns-counts"
   } ],
   "paths" : {
     "/api/appointments" : {
@@ -9758,6 +9761,348 @@
         "tags" : [ "payments" ]
       }
     },
+    "/api/patients/{patientId}/privacy" : {
+      "get" : {
+        "operationId" : "getPatientPrivacy",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "patientId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PatientPrivacy"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The patient's consents, their history and data-rights requests",
+        "tags" : [ "privacy" ]
+      }
+    },
+    "/api/patients/{patientId}/privacy/consent" : {
+      "post" : {
+        "operationId" : "recordPatientConsent",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "patientId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecordConsent"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PatientPrivacy"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The notice was given in a language; record consent to care (and to offers, only if the patient said yes)",
+        "tags" : [ "privacy" ]
+      }
+    },
+    "/api/patients/{patientId}/privacy/consents" : {
+      "post" : {
+        "operationId" : "changePatientConsent",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "patientId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangeConsent"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PatientPrivacy"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Give or withdraw consent to service messages or offers",
+        "tags" : [ "privacy" ]
+      }
+    },
+    "/api/patients/{patientId}/privacy/requests" : {
+      "post" : {
+        "operationId" : "newDataRequest",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "patientId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewDataRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DataRequest"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Record a data-rights request or grievance; due in 90 days",
+        "tags" : [ "privacy" ]
+      }
+    },
     "/api/patients/{patientId}/refund-requests" : {
       "post" : {
         "operationId" : "requestBankRefund",
@@ -10478,6 +10823,622 @@
         },
         "summary" : "Change the return window (SETTINGS_MANAGE)",
         "tags" : [ "returns-counts" ]
+      }
+    },
+    "/api/privacy/notice" : {
+      "get" : {
+        "operationId" : "getPrivacyNotice",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PrivacyNotice"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The published notice in English, Marathi and Hindi, or AmraCare's template before the first (PRIVACY_MANAGE)",
+        "tags" : [ "privacy" ]
+      },
+      "post" : {
+        "operationId" : "publishPrivacyNotice",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PublishNotice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PrivacyNotice"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Publish a new version of the notice in all three languages (PRIVACY_MANAGE)",
+        "tags" : [ "privacy" ]
+      }
+    },
+    "/api/privacy/notice/{lang}/page" : {
+      "get" : {
+        "operationId" : "printPrivacyNotice",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "lang",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/html" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The published notice in one language (en, mr, hi), to print or show the patient",
+        "tags" : [ "privacy" ]
+      }
+    },
+    "/api/privacy/requests" : {
+      "get" : {
+        "operationId" : "listDataRequests",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "openOnly",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/DataRequest"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Requests at the branch, open and soonest due first (PRIVACY_MANAGE)",
+        "tags" : [ "privacy" ]
+      }
+    },
+    "/api/privacy/requests/{id}/decide" : {
+      "post" : {
+        "operationId" : "decideDataRequest",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DecideRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DataRequest"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Answer a request: done or refused, with the response the person gets (PRIVACY_MANAGE)",
+        "tags" : [ "privacy" ]
+      }
+    },
+    "/api/privacy/requests/{id}/summary" : {
+      "get" : {
+        "operationId" : "dataRequestSummary",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/html" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The summary of the patient's data and who it was shared with, to answer an access request (PRIVACY_MANAGE)",
+        "tags" : [ "privacy" ]
+      }
+    },
+    "/api/privacy/settings" : {
+      "get" : {
+        "operationId" : "getPrivacySettings",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PrivacySettings"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The grievance officer, retention periods and service providers (PRIVACY_MANAGE); 204 before the first save",
+        "tags" : [ "privacy" ]
+      },
+      "put" : {
+        "operationId" : "savePrivacySettings",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PrivacySettings"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PrivacySettings"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Save the privacy contact and policy (PRIVACY_MANAGE)",
+        "tags" : [ "privacy" ]
       }
     },
     "/api/purchase-orders" : {
@@ -18406,6 +19367,33 @@
           }
         }
       },
+      "ChangeConsent" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string",
+            "enum" : [ "GIVEN", "WITHDRAWN" ]
+          },
+          "givenBy" : {
+            "type" : "string",
+            "enum" : [ "SELF", "GUARDIAN", "NOMINEE" ]
+          },
+          "givenByName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "noticeLang" : {
+            "type" : "string",
+            "enum" : [ "en", "mr", "hi" ]
+          },
+          "purpose" : {
+            "type" : "string",
+            "enum" : [ "CARE", "MESSAGES", "OFFERS" ]
+          }
+        },
+        "required" : [ "action", "givenBy", "purpose" ]
+      },
       "ChargeInput" : {
         "type" : "object",
         "properties" : {
@@ -18614,6 +19602,48 @@
         },
         "required" : [ "deviceName", "doneAt", "doneByName", "id", "kind", "patientId", "patientName", "patientNumber", "status" ]
       },
+      "ConsentEvent" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string",
+            "enum" : [ "GIVEN", "WITHDRAWN" ]
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "channel" : {
+            "type" : "string"
+          },
+          "givenBy" : {
+            "type" : "string",
+            "enum" : [ "SELF", "GUARDIAN", "NOMINEE" ]
+          },
+          "givenByName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "noticeLang" : {
+            "type" : "string"
+          },
+          "noticeVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "purpose" : {
+            "type" : "string",
+            "enum" : [ "CARE", "MESSAGES", "OFFERS" ]
+          },
+          "recordedName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "action", "at", "channel", "givenBy", "id", "purpose", "recordedName" ]
+      },
       "ConsentRecord" : {
         "type" : "object",
         "properties" : {
@@ -18626,6 +19656,30 @@
           }
         },
         "required" : [ "identityChecked", "method" ]
+      },
+      "ConsentState" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "noticeLang" : {
+            "type" : "string"
+          },
+          "noticeVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "purpose" : {
+            "type" : "string",
+            "enum" : [ "CARE", "MESSAGES", "OFFERS" ]
+          },
+          "state" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "purpose", "state" ]
       },
       "Conversion" : {
         "type" : "object",
@@ -19044,6 +20098,99 @@
           }
         },
         "required" : [ "branches", "days", "doctors", "from", "previous", "standing", "to", "totals" ]
+      },
+      "DataRequest" : {
+        "type" : "object",
+        "properties" : {
+          "channel" : {
+            "type" : "string"
+          },
+          "daysLeft" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "decidedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "decidedName" : {
+            "type" : "string"
+          },
+          "details" : {
+            "type" : "string"
+          },
+          "dueOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "identityCheck" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "ACCESS", "CORRECTION", "ERASURE", "GRIEVANCE", "NOMINEE" ]
+          },
+          "madeBy" : {
+            "type" : "string",
+            "enum" : [ "SELF", "GUARDIAN", "NOMINEE" ]
+          },
+          "madeByName" : {
+            "type" : "string"
+          },
+          "patientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "patientName" : {
+            "type" : "string"
+          },
+          "patientNumber" : {
+            "type" : "string"
+          },
+          "receivedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "receivedName" : {
+            "type" : "string"
+          },
+          "response" : {
+            "type" : "string"
+          },
+          "retainUntil" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "DONE", "REFUSED" ]
+          }
+        },
+        "required" : [ "channel", "daysLeft", "details", "dueOn", "id", "kind", "madeBy", "patientId", "patientName", "patientNumber", "receivedAt", "receivedName", "status" ]
+      },
+      "DecideRequest" : {
+        "type" : "object",
+        "properties" : {
+          "identityCheck" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 3
+          },
+          "outcome" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "DONE", "REFUSED" ]
+          },
+          "response" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 10
+          }
+        },
+        "required" : [ "outcome", "response" ]
       },
       "Decision" : {
         "type" : "object",
@@ -20902,6 +22049,35 @@
         },
         "required" : [ "code", "expiresAt", "kind", "name" ]
       },
+      "NewDataRequest" : {
+        "type" : "object",
+        "properties" : {
+          "details" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "minLength" : 0
+          },
+          "identityCheck" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 3
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "ACCESS", "CORRECTION", "ERASURE", "GRIEVANCE", "NOMINEE" ]
+          },
+          "madeBy" : {
+            "type" : "string",
+            "enum" : [ "SELF", "GUARDIAN", "NOMINEE" ]
+          },
+          "madeByName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "details", "kind", "madeBy" ]
+      },
       "NewDisplay" : {
         "type" : "object",
         "properties" : {
@@ -21920,6 +23096,63 @@
         },
         "required" : [ "appAccess", "createdAt", "guardian", "id", "identityChecked", "name", "patientId", "relation", "reverse", "version" ]
       },
+      "PatientPrivacy" : {
+        "type" : "object",
+        "properties" : {
+          "consents" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ConsentState"
+            }
+          },
+          "eraseAfter" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "history" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ConsentEvent"
+            }
+          },
+          "hospital" : {
+            "type" : "string"
+          },
+          "noticeGiven" : {
+            "type" : "boolean"
+          },
+          "noticeVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "officerEmail" : {
+            "type" : "string"
+          },
+          "officerName" : {
+            "type" : "string"
+          },
+          "officerPhone" : {
+            "type" : "string"
+          },
+          "patientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "patientName" : {
+            "type" : "string"
+          },
+          "requests" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DataRequest"
+            }
+          },
+          "restricted" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "consents", "history", "hospital", "noticeGiven", "patientId", "patientName", "requests", "restricted" ]
+      },
       "PatientSummary" : {
         "type" : "object",
         "properties" : {
@@ -22210,6 +23443,80 @@
         },
         "required" : [ "current", "encounterId", "facilityId", "id", "patientId", "reasonNeeded", "state", "versions" ]
       },
+      "PrivacyNotice" : {
+        "type" : "object",
+        "properties" : {
+          "en" : {
+            "type" : "string"
+          },
+          "hi" : {
+            "type" : "string"
+          },
+          "mr" : {
+            "type" : "string"
+          },
+          "publishedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "publishedName" : {
+            "type" : "string"
+          },
+          "settingsReady" : {
+            "type" : "boolean"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "en", "hi", "mr", "settingsReady" ]
+      },
+      "PrivacySettings" : {
+        "type" : "object",
+        "properties" : {
+          "billYears" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 30,
+            "minimum" : 6
+          },
+          "officerEmail" : {
+            "type" : "string",
+            "format" : "email",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "officerName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "officerPhone" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "\\+91[6-9][0-9]{9}"
+          },
+          "processors" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "recordYears" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 30,
+            "minimum" : 3
+          },
+          "website" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "pattern" : "https://.+"
+          }
+        },
+        "required" : [ "billYears", "officerEmail", "officerName", "officerPhone", "processors", "recordYears" ]
+      },
       "ProblemDetail" : {
         "type" : "object",
         "additionalProperties" : true,
@@ -22254,6 +23561,27 @@
           }
         },
         "required" : [ "code", "status", "title", "type" ]
+      },
+      "PublishNotice" : {
+        "type" : "object",
+        "properties" : {
+          "en" : {
+            "type" : "string",
+            "maxLength" : 20000,
+            "minLength" : 200
+          },
+          "hi" : {
+            "type" : "string",
+            "maxLength" : 20000,
+            "minLength" : 200
+          },
+          "mr" : {
+            "type" : "string",
+            "maxLength" : 20000,
+            "minLength" : 200
+          }
+        },
+        "required" : [ "en", "hi", "mr" ]
       },
       "QuarantineResult" : {
         "type" : "object",
@@ -22503,6 +23831,28 @@
           }
         },
         "required" : [ "batchId", "locationId", "qty", "reason" ]
+      },
+      "RecordConsent" : {
+        "type" : "object",
+        "properties" : {
+          "givenBy" : {
+            "type" : "string",
+            "enum" : [ "SELF", "GUARDIAN", "NOMINEE" ]
+          },
+          "givenByName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "noticeLang" : {
+            "type" : "string",
+            "enum" : [ "en", "mr", "hi" ]
+          },
+          "offers" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "givenBy", "noticeLang", "offers" ]
       },
       "Refund" : {
         "type" : "object",
