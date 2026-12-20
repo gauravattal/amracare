@@ -1,0 +1,291 @@
+package in.amracare.billing;
+
+import in.amracare.audit.AuditLog;
+import in.amracare.billing.BillingDtos.*;
+import in.amracare.identity.Access;
+import in.amracare.identity.CurrentUser;
+import in.amracare.identity.Permission;
+import in.amracare.identity.StaffNames;
+import in.amracare.numbering.NumberSeries;
+import in.amracare.patient.PatientRegistry;
+import in.amracare.pharmacy.DispensedForBilling;
+import in.amracare.shared.Ids;
+import in.amracare.shared.IstClock;
+import in.amracare.shared.Money;
+import in.amracare.shared.UserError;
+import in.amracare.tenancy.Facilities;
+import in.amracare.tenancy.TenantScope;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.util.HtmlUtils;
+
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.*;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
+
+/**
+ * DEV-040 OPD bills (handbook 9w). A bill starts as a draft for a patient at the working branch; lines come from the
+ * charge master or from medicines dispensed to the patient (each dispensed line on one bill only). Every change
+ * recalculates the totals with {@link BillMath} (EC-44: line amounts in paise, one round-off to the rupee; EC-45: tax
+ * per line from its category, a summary per rate). Finalising gives the bill its number from a gap-free series per
+ * branch and financial year and makes it unchangeable; a final bill can only be cancelled (BILL_CANCEL, with a reason),
+ * keeping its number. Drafts and finals are changed with the version the screen read.
+ */
+@Service
+public class Bills {
+    private final JdbcClient jdbc;
+    private final AuditLog audit;
+    private final Clock clock;
+    private final NumberSeries numbers;
+    private final PatientRegistry patients;
+    private final DispensedForBilling dispensed;
+    private final Facilities facilities;
+    private final ApplicationEventPublisher events;
+
+    Bills(JdbcClient jdbc, AuditLog audit, Clock clock, NumberSeries numbers, PatientRegistry patients, DispensedForBilling dispensed,
+          Facilities facilities, ApplicationEventPublisher events) {
+        this.jdbc = jdbc; this.audit = audit; this.clock = clock; this.numbers = numbers; this.patients = patients; this.dispensed = dispensed;
+        this.facilities = facilities; this.events = events;
+    }
+
+    @Transactional
+    public Bill create(CurrentUser user, UUID branch, NewBill in) {
+        Access.require(user, Permission.BILL_CREATE, branch);
+        patients.clinicalFacts(user.tenantId(), in.patientId()).orElseThrow(() -> new UserError("patient-not-found", "That patient was not found."));
+        TenantScope.apply(jdbc, user.tenantId());
+        UUID id = Ids.newId();
+        jdbc.sql("INSERT INTO bill (id, tenant_id, facility_id, patient_id, status, created_at, created_by, created_name) VALUES (?, ?, ?, ?, 'DRAFT', ?, ?, ?)")
+            .params(id, user.tenantId(), branch, in.patientId(), now(), user.userId(), StaffNames.of(user)).update();
+        return bill(user.tenantId(), id);
+    }
+
+    @Transactional
+    public Bill addCharge(CurrentUser user, UUID branch, UUID id, AddCharge in) {
+        Access.require(user, Permission.BILL_CREATE, branch);
+        TenantScope.apply(jdbc, user.tenantId());
+        lockDraft(id, branch, in.version());
+        ChargeItem c = jdbc.sql("SELECT * FROM charge_item WHERE id = ?").param(in.chargeItemId()).query((rs, n) -> new ChargeItem(rs.getObject("id", UUID.class),
+                rs.getString("code"), rs.getString("name"), Kind.valueOf(rs.getString("kind")), rupees(rs.getLong("price_paise")),
+                TaxCategory.valueOf(rs.getString("tax_category")), rs.getString("sac_code"), rs.getBoolean("active"), rs.getInt("version"))).optional()
+            .orElseThrow(() -> new UserError("charge-not-found", "That charge was not found."));
+        if (!c.active()) throw new UserError("charge-inactive", c.name() + " is switched off.");
+        long price = Money.parse(c.price()).paise();
+        long discount = in.discount() == null ? 0 : Money.parse(in.discount()).paise();
+        if (discount > 0) Access.require(user, Permission.BILL_DISCOUNT, branch);
+        if (discount > Math.multiplyExact(price, in.qty())) throw new UserError("discount-too-big", "The discount is more than the line.");
+        long amount = BillMath.amount(in.qty(), price, discount);
+        insertLine(user.tenantId(), id, Source.CHARGE, c.id(), null, c.name(), c.sacCode(), in.qty(), price, discount, BillMath.line(amount, c.taxCategory().rate()));
+        if (discount > 0) audit.record("billing.discount_given", "bill", id, branch, Map.of("charge", c.code(), "discount", in.discount()));
+        return changed(user, id);
+    }
+
+    @Transactional
+    public List<Unbilled> unbilled(CurrentUser user, UUID branch, UUID patientId) {
+        Access.require(user, Permission.BILL_CREATE, branch);
+        var lines = dispensed.forPatient(user.tenantId(), branch, patientId, clock.instant().minus(90, ChronoUnit.DAYS));
+        TenantScope.apply(jdbc, user.tenantId());
+        Set<UUID> billed = new HashSet<>(jdbc.sql("""
+                SELECT dispensation_line_id FROM bill_line WHERE dispensation_line_id IS NOT NULL AND NOT removed AND NOT released""").query(UUID.class).list());
+        return lines.stream().filter(l -> !billed.contains(l.dispensationLineId()))
+            .map(l -> new Unbilled(l.dispensationLineId(), l.dispensationNumber(), l.dispensedAt(), l.itemName(), l.batchNo(), l.qty(), l.unit(),
+                rupees(l.pricePaise()), l.gstRate().stripTrailingZeros().toPlainString())).toList();
+    }
+
+    @Transactional
+    public Bill addDispensed(CurrentUser user, UUID branch, UUID id, AddDispensed in) {
+        Access.require(user, Permission.BILL_CREATE, branch);
+        TenantScope.apply(jdbc, user.tenantId());
+        UUID patient = lockDraft(id, branch, in.version());
+        Map<UUID, DispensedForBilling.Line> mine = new HashMap<>();
+        for (var l : dispensed.forPatient(user.tenantId(), branch, patient, clock.instant().minus(90, ChronoUnit.DAYS))) mine.put(l.dispensationLineId(), l);
+        TenantScope.apply(jdbc, user.tenantId());
+        for (UUID lineId : new LinkedHashSet<>(in.dispensationLineIds())) {
+            var l = mine.get(lineId);
+            if (l == null) throw new UserError("dispensed-not-found", "A medicine is not one given to this patient at this branch in the last 90 days.");
+            String what = l.itemName() + " · " + l.batchNo() + " · " + l.qty() + " " + l.unit() + " (" + l.dispensationNumber() + ")";
+            try {
+                insertLine(user.tenantId(), id, Source.DISPENSE, null, lineId, what, l.hsnCode(), 1, l.pricePaise(), 0, BillMath.line(l.pricePaise(), l.gstRate()));
+            } catch (DuplicateKeyException e) {
+                throw new UserError("already-billed", l.itemName() + " (" + l.dispensationNumber() + ") is already on another bill.");
+            }
+        }
+        return changed(user, id);
+    }
+
+    @Transactional
+    public Bill removeLine(CurrentUser user, UUID branch, UUID id, UUID lineId, RemoveLine in) {
+        Access.require(user, Permission.BILL_CREATE, branch);
+        TenantScope.apply(jdbc, user.tenantId());
+        lockDraft(id, branch, in.version());
+        int n = jdbc.sql("UPDATE bill_line SET removed = true WHERE id = ? AND bill_id = ? AND NOT removed").params(lineId, id).update();
+        if (n == 0) throw new UserError("bill-line-not-found", "That line is not on this bill.");
+        return changed(user, id);
+    }
+
+    @Transactional
+    public Bill finalise(CurrentUser user, UUID branch, UUID id, Finalise in) {
+        Access.require(user, Permission.BILL_CREATE, branch);
+        TenantScope.apply(jdbc, user.tenantId());
+        UUID patient = lockDraft(id, branch, in.version());
+        Totals t = recompute(id);
+        if (jdbc.sql("SELECT count(*) FROM bill_line WHERE bill_id = ? AND NOT removed").param(id).query(Long.class).single() == 0)
+            throw new UserError("bill-empty", "Add at least one line before finalising.");
+        numbers.ensure(user.tenantId(), branch, "bill", "B");
+        String number = numbers.next(user.tenantId(), branch, "bill", today()).toString();
+        TenantScope.apply(jdbc, user.tenantId());
+        jdbc.sql("UPDATE bill SET status = 'FINAL', number = ?, finalised_at = ?, finalised_by = ?, finalised_name = ?, version = version + 1 WHERE id = ?")
+            .params(number, now(), user.userId(), StaffNames.of(user), id).update();
+        audit.record("billing.bill_finalised", "bill", id, branch, Map.of("number", number, "payable", rupees(t.payable())));
+        events.publishEvent(new BillFinalised(user.tenantId(), branch, id, number, patient, t.payable()));
+        return bill(user.tenantId(), id);
+    }
+
+    @Transactional
+    public Bill cancel(CurrentUser user, UUID branch, UUID id, CancelBill in) {
+        Access.require(user, Permission.BILL_CANCEL, branch);
+        TenantScope.apply(jdbc, user.tenantId());
+        var b = head(id, branch, true);
+        if (!b.status().equals("FINAL")) throw new UserError("bill-not-final", "Only a final bill can be cancelled; change a draft instead.");
+        if (b.version() != in.version()) throw new UserError("bill-changed", "This bill was changed. Reload and try again.");
+        jdbc.sql("UPDATE bill SET status = 'CANCELLED', cancelled_at = ?, cancelled_by = ?, cancelled_name = ?, cancel_reason = ?, version = version + 1 WHERE id = ?")
+            .params(now(), user.userId(), StaffNames.of(user), in.reason().strip(), id).update();
+        jdbc.sql("UPDATE bill_line SET released = true WHERE bill_id = ?").param(id).update();
+        audit.record("billing.bill_cancelled", "bill", id, branch, Map.of("number", b.number(), "reason", in.reason().strip()));
+        return bill(user.tenantId(), id);
+    }
+
+    @Transactional
+    public Bill get(CurrentUser user, UUID branch, UUID id) {
+        requireRead(user, branch);
+        TenantScope.apply(jdbc, user.tenantId());
+        head(id, branch, false);
+        return bill(user.tenantId(), id);
+    }
+
+    @Transactional
+    public List<Bill> list(CurrentUser user, UUID branch, UUID patientId) {
+        requireRead(user, branch);
+        TenantScope.apply(jdbc, user.tenantId());
+        var ids = jdbc.sql("SELECT id FROM bill WHERE facility_id = ? AND (?::uuid IS NULL OR patient_id = ?) ORDER BY created_at DESC LIMIT 50")
+            .params(branch, patientId, patientId).query(UUID.class).list();
+        return ids.stream().map(i -> bill(user.tenantId(), i)).toList();
+    }
+
+    /** The bill as a page to print (a GST invoice for taxable lines, a bill of supply for exempt ones), every value escaped. */
+    @Transactional
+    public String page(CurrentUser user, UUID branch, UUID id) {
+        Bill b = get(user, branch, id);
+        var h = facilities.header(user.tenantId(), branch).orElse(new Facilities.Header("", "", ""));
+        boolean taxable = b.taxSummary().stream().anyMatch(r -> new BigDecimal(r.rate()).signum() > 0);
+        String title = b.status() == Status.DRAFT ? "Draft bill (not a tax invoice)" : taxable ? "Tax invoice / Bill of supply" : "Bill of supply";
+        StringBuilder s = new StringBuilder("""
+            <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>%s</title><style>
+            @page { size: A5; margin: 8mm; } body { font-family: 'Noto Sans', Arial, sans-serif; font-size: 9pt; }
+            table { border-collapse: collapse; width: 100%%; margin-top: 4px; } th, td { border-bottom: 1px solid #aaa; padding: 2px 3px; text-align: left; }
+            .r { text-align: right; } h1 { font-size: 12pt; margin: 0; } .cancel { color: #b00; font-weight: bold; }
+            </style></head><body><h1>%s</h1><p>%s, %s<br><b>%s</b>%s · %s<br>Patient: %s%s</p>
+            """.formatted(esc(b.number() == null ? "Draft bill" : b.number()), esc(h.hospital()), esc(h.branch()), esc(h.city()), esc(title),
+                b.number() == null ? "" : " " + esc(b.number()), LocalDate.ofInstant(b.finalisedAt() == null ? b.createdAt() : b.finalisedAt(), IstClock.IST),
+                esc(b.patientName()), b.patientNumber() == null ? "" : " (" + esc(b.patientNumber()) + ")"));
+        if (b.status() == Status.CANCELLED) s.append("<p class=\"cancel\">CANCELLED: ").append(esc(b.cancelReason() == null ? "" : b.cancelReason())).append("</p>");
+        s.append("<table><thead><tr><th>Item</th><th>HSN/SAC</th><th class=\"r\">Qty</th><th class=\"r\">Rate ₹</th><th class=\"r\">Disc ₹</th><th class=\"r\">GST %</th><th class=\"r\">Amount ₹</th></tr></thead><tbody>\n");
+        for (BillLine l : b.lines())
+            s.append("<tr><td>").append(esc(l.description())).append("</td><td>").append(l.hsnSac() == null ? "" : esc(l.hsnSac())).append("</td><td class=\"r\">")
+                .append(l.qty()).append("</td><td class=\"r\">").append(l.unitPrice()).append("</td><td class=\"r\">").append(l.discount()).append("</td><td class=\"r\">")
+                .append(l.taxRate()).append("</td><td class=\"r\">").append(l.amount()).append("</td></tr>\n");
+        s.append("</tbody></table><table><thead><tr><th>GST %</th><th class=\"r\">Taxable ₹</th><th class=\"r\">CGST ₹</th><th class=\"r\">SGST ₹</th><th class=\"r\">Amount ₹</th></tr></thead><tbody>\n");
+        for (TaxRow r : b.taxSummary())
+            s.append("<tr><td>").append(r.rate()).append("</td><td class=\"r\">").append(r.taxable()).append("</td><td class=\"r\">").append(r.cgst())
+                .append("</td><td class=\"r\">").append(r.sgst()).append("</td><td class=\"r\">").append(r.amount()).append("</td></tr>\n");
+        s.append("</tbody></table><p class=\"r\">Total ₹").append(b.total()).append("<br>Round off ₹").append(b.roundOff()).append("<br><b>Payable ₹").append(b.payable())
+            .append("</b></p><p>Prices include GST. ").append(esc(b.finalisedName() == null ? b.createdName() : b.finalisedName())).append("</p></body></html>\n");
+        return s.toString();
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private record Head(String status, String number, int version, UUID patient) {}
+
+    private Head head(UUID id, UUID branch, boolean lock) {
+        return jdbc.sql("SELECT status, number, version, patient_id, facility_id FROM bill WHERE id = ?" + (lock ? " FOR UPDATE" : "")).param(id)
+            .query((rs, n) -> rs.getObject(5, UUID.class).equals(branch) ? new Head(rs.getString(1), rs.getString(2), rs.getInt(3), rs.getObject(4, UUID.class)) : null)
+            .optional().filter(Objects::nonNull).orElseThrow(() -> new UserError("bill-not-found", "That bill was not found at this branch."));
+    }
+
+    /** Locks a draft and checks the version the screen read; returns the patient. */
+    private UUID lockDraft(UUID id, UUID branch, int version) {
+        Head h = head(id, branch, true);
+        if (!h.status().equals("DRAFT")) throw new UserError("bill-not-draft", "This bill is " + h.status().toLowerCase(Locale.ROOT) + " and cannot change.");
+        if (h.version() != version) throw new UserError("bill-changed", "This bill was changed. Reload and try again.");
+        return h.patient();
+    }
+
+    private void insertLine(UUID tenant, UUID bill, Source source, UUID chargeId, UUID dispLineId, String description, String hsn, int qty, long unitPrice,
+                            long discount, BillMath.Line m) {
+        int lineNo = jdbc.sql("SELECT coalesce(max(line_no), 0) + 1 FROM bill_line WHERE bill_id = ?").param(bill).query(Integer.class).single();
+        jdbc.sql("""
+            INSERT INTO bill_line (id, tenant_id, bill_id, line_no, source, charge_item_id, dispensation_line_id, description, hsn_sac, qty, unit_price_paise,
+                                   discount_paise, amount_paise, tax_rate, taxable_paise, cgst_paise, sgst_paise) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")
+            .params(Ids.newId(), tenant, bill, lineNo, source.name(), chargeId, dispLineId, description.length() > 200 ? description.substring(0, 200) : description,
+                hsn, qty, unitPrice, discount, m.amount(), m.rate(), m.taxable(), m.cgst(), m.sgst()).update();
+    }
+
+    private record Totals(long total, long roundOff, long payable) {}
+
+    private Totals recompute(UUID id) {
+        var lines = jdbc.sql("SELECT amount_paise, taxable_paise, cgst_paise, sgst_paise, tax_rate FROM bill_line WHERE bill_id = ? AND NOT removed").param(id)
+            .query((rs, n) -> new BillMath.Line(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getBigDecimal(5))).list();
+        var t = BillMath.totals(lines);
+        jdbc.sql("UPDATE bill SET total_paise = ?, round_off_paise = ?, payable_paise = ? WHERE id = ?").params(t.total(), t.roundOff(), t.payable(), id).update();
+        return new Totals(t.total(), t.roundOff(), t.payable());
+    }
+
+    private Bill changed(CurrentUser user, UUID id) {
+        recompute(id);
+        jdbc.sql("UPDATE bill SET version = version + 1 WHERE id = ?").param(id).update();
+        return bill(user.tenantId(), id);
+    }
+
+    private Bill bill(UUID tenant, UUID id) {
+        TenantScope.apply(jdbc, tenant);
+        List<BillMath.Line> maths = new ArrayList<>();
+        var lines = jdbc.sql("SELECT * FROM bill_line WHERE bill_id = ? AND NOT removed ORDER BY line_no").param(id)
+            .query((rs, n) -> {
+                BigDecimal rate = rs.getBigDecimal("tax_rate");
+                maths.add(new BillMath.Line(rs.getLong("amount_paise"), rs.getLong("taxable_paise"), rs.getLong("cgst_paise"), rs.getLong("sgst_paise"), rate));
+                return new BillLine(rs.getObject("id", UUID.class), rs.getInt("line_no"), Source.valueOf(rs.getString("source")),
+                    rs.getObject("charge_item_id", UUID.class), rs.getObject("dispensation_line_id", UUID.class), rs.getString("description"), rs.getString("hsn_sac"),
+                    rs.getInt("qty"), rupees(rs.getLong("unit_price_paise")), rupees(rs.getLong("discount_paise")), rupees(rs.getLong("amount_paise")),
+                    rate.stripTrailingZeros().toPlainString(), rupees(rs.getLong("taxable_paise")), rupees(rs.getLong("cgst_paise")), rupees(rs.getLong("sgst_paise")));
+            }).list();
+        var t = BillMath.totals(maths);
+        var summary = t.summary().stream().map(r -> new TaxRow(r.rate().toPlainString(), rupees(r.taxable()), rupees(r.cgst()), rupees(r.sgst()), rupees(r.amount()))).toList();
+        record H(UUID patient, String status, String number, long total, long ro, long payable, Instant created, String createdName, Instant fin, String finName,
+                 Instant can, String canName, String reason, int version) {}
+        H h = jdbc.sql("SELECT * FROM bill WHERE id = ?").param(id).query((rs, n) -> new H(rs.getObject("patient_id", UUID.class), rs.getString("status"),
+            rs.getString("number"), rs.getLong("total_paise"), rs.getLong("round_off_paise"), rs.getLong("payable_paise"), rs.getTimestamp("created_at").toInstant(),
+            rs.getString("created_name"), ts(rs.getTimestamp("finalised_at")), rs.getString("finalised_name"), ts(rs.getTimestamp("cancelled_at")),
+            rs.getString("cancelled_name"), rs.getString("cancel_reason"), rs.getInt("version"))).single();
+        var facts = patients.clinicalFacts(tenant, h.patient()).orElse(null);
+        TenantScope.apply(jdbc, tenant);
+        return new Bill(id, h.patient(), facts == null ? "" : facts.fullName(), facts == null ? null : facts.number(), Status.valueOf(h.status()), h.number(),
+            lines, summary, rupees(h.total()), signedRupees(h.ro()), rupees(h.payable()), h.created(), h.createdName(), h.fin(), h.finName(), h.can(), h.canName(),
+            h.reason(), h.version());
+    }
+
+    static String rupees(long paise) { return BigDecimal.valueOf(paise, 2).toPlainString(); }
+    static String signedRupees(long paise) { return paise > 0 ? "+" + rupees(paise) : rupees(paise); }
+    private static Instant ts(Timestamp t) { return t == null ? null : t.toInstant(); }
+    private static String esc(String s) { return HtmlUtils.htmlEscape(s, "UTF-8"); }
+    private Timestamp now() { return Timestamp.from(clock.instant()); }
+    private LocalDate today() { return new IstClock(clock).today(); }
+
+    private static void requireRead(CurrentUser user, UUID branch) {
+        if (!Access.can(user, Permission.BILL_CREATE, branch) && !Access.can(user, Permission.PAYMENT_COLLECT, branch)) Access.require(user, Permission.BILL_CANCEL, branch);
+    }
+}

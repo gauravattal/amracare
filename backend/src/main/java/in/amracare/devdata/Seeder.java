@@ -43,14 +43,16 @@ public class Seeder {
     private final in.amracare.formulary.Formulary formulary;
     private final in.amracare.clinical.LabCatalogue labTests;
     private final in.amracare.pharmacy.StockItems stockItems;
+    private final in.amracare.billing.ChargeMaster charges;
     private final SeedProperties props;
     private final Environment env;
     private final RestClient.Builder http;
     private final JsonMapper json;
 
     Seeder(JdbcClient jdbc, PlatformTransactionManager txManager, NumberSeries numbers, in.amracare.formulary.Formulary formulary,
-           in.amracare.clinical.LabCatalogue labTests, in.amracare.pharmacy.StockItems stockItems, SeedProperties props, Environment env,
-           RestClient.Builder http, JsonMapper json) {
+           in.amracare.clinical.LabCatalogue labTests, in.amracare.pharmacy.StockItems stockItems, in.amracare.billing.ChargeMaster charges,
+           SeedProperties props, Environment env, RestClient.Builder http, JsonMapper json) {
+        this.charges = charges;
         this.formulary = formulary;
         this.labTests = labTests;
         this.stockItems = stockItems;
@@ -83,6 +85,7 @@ public class Seeder {
         log.info("seed: {} stock items added (DEV-034, one per medicine)", stockItems.importFromMedicines(DemoHospital.TENANT, "seed").added());
         log.info("seed: {} stock locations added (DEV-034)", addStockLocations());
         log.info("seed: {} suppliers added (DEV-035)", addSuppliers());
+        log.info("seed: {} charges added (DEV-040)", charges.importStarter(DemoHospital.TENANT, "seed").added());
         int staff = 0;
         List<String> patientPhones = List.of();
         if (props.keycloakSet()) {

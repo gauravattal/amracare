@@ -22,6 +22,24 @@ test('reception: password + WhatsApp code, own desks, both branches, sign out', 
   expect(body.roles).toEqual(['reception']);
   expect(body.facilities.map((f: { name: string }) => f.name)).toEqual(['Badnera clinic', 'Main hospital, Rajapeth']);
 
+  // DEV-040: a bill on the real backend: an exempt consultation and 7 taxed copies, one round-off, a gap-free number
+  const patient = seed().people.find((p) => p.phone)!;
+  await menu(page).filter({ hasText: 'Billing' }).click();
+  await page.getByLabel('Find the patient (name, number or mobile)').fill(patient.fullName);
+  await page.getByRole('button', { name: `Bill ${patient.fullName}` }).first().click();
+  const bill = page.getByRole('region', { name: 'Draft bill' });
+  const add = bill.getByRole('form', { name: 'Add to the bill' });
+  await add.getByLabel('Charge').selectOption({ label: 'OPD consultation · ₹300.00' });
+  await add.getByRole('button', { name: 'Add to the bill' }).click();
+  await expect(bill.getByRole('row').filter({ hasText: 'OPD consultation' })).toBeVisible();
+  await add.getByLabel('Charge').selectOption({ label: 'Copy of medical records (per page) · ₹10.00 · GST 18%' });
+  await add.getByLabel('Qty').fill('7');
+  await add.getByRole('button', { name: 'Add to the bill' }).click();
+  await expect(bill.getByRole('status')).toHaveText('Total ₹370.00 · Round off ₹0.00 · Payable ₹370.00');
+  await expect(bill.getByRole('table', { name: 'GST by rate (prices include GST)' }).getByRole('row').filter({ hasText: '18%' })).toContainText('59.325.345.3470.00');
+  await bill.getByRole('button', { name: 'Finalise the bill' }).click();
+  await expect(page.getByRole('heading', { name: /^Bill [A-Z0-9]+\/\d{4}\/\d+$/ })).toBeVisible();
+
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'Staff sign in' })).toBeVisible();
   // The Keycloak session is over too: signing in again asks for the password.

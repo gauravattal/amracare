@@ -12,6 +12,7 @@
 #   DEV-031 medicine list (edited, never deleted) and prescriptions (insert-only): tenant-isolated
 #   DEV-032 prescription PDFs and links: insert-only; a link's code hash opens only that link and its document
 #   DEV-033 lab tests, orders, results and reviews: tenant-isolated; results and reviews insert-only; no DELETE
+#   DEV-040 charge master and bills: tenant-isolated; bill lines' money fixed; one bill per dispensed line; payable whole rupees; no DELETE
 #   DEV-039 reorder levels: tenant-isolated; no DELETE; expiry alert days kept in range
 #   DEV-038 pharmacy setting, returns, stock counts: tenant-isolated; returns insert-only; one open count per location; no DELETE
 #   DEV-037 dispensations, recalls, alerts, write-offs: tenant-isolated; dispensations and recalls insert-only; no DELETE
@@ -293,3 +294,26 @@ app -c "BEGIN; $A; UPDATE stock_reorder_level SET target_units = 5; COMMIT;" >/d
 app -c "BEGIN; $A; UPDATE pharmacy_setting SET expiry_alert_days = 3; COMMIT;" >/dev/null 2>&1 && fail "an expiry alert window under 7 days was accepted"
 app -q -c "BEGIN; $A; UPDATE stock_reorder_level SET min_units = 20, target_units = 60, updated_at = now(), updated_by = 'c'; UPDATE pharmacy_setting SET expiry_alert_days = 60; COMMIT;" >/dev/null 2>&1 || fail "a reorder level or the alert window could not be changed"
 echo "ok  reorder levels tenant-isolated; target never below the level; alert window 7-365 days; no DELETE (DEV-039)"
+
+# DEV-040 charge_item, bill, bill_line
+PT=$(app -At -c "BEGIN; $A; SELECT patient_id FROM prescription WHERE id = '$RXP'; COMMIT;" | grep -E '^[0-9a-f-]{36}$')
+CI='00000000-0000-7000-8000-00000000c901'; BL='00000000-0000-7000-8000-00000000c902'
+app -q -c "BEGIN; $A; INSERT INTO charge_item (id, tenant_id, code, name, kind, price_paise, tax_category, created_at, created_by) VALUES ('$CI', '$TA', 'OPD-1', 'OPD', 'CONSULTATION', 30000, 'EXEMPT', now(), 'c');
+  INSERT INTO bill (id, tenant_id, facility_id, patient_id, status, created_at, created_by, created_name) VALUES ('$BL', '$TA', '$FA', '$PT', 'DRAFT', now(), 'c', 'C');
+  INSERT INTO bill_line (id, tenant_id, bill_id, line_no, source, charge_item_id, description, qty, unit_price_paise, amount_paise, tax_rate, taxable_paise, cgst_paise, sgst_paise)
+    VALUES (gen_random_uuid(), '$TA', '$BL', 1, 'CHARGE', '$CI', 'OPD', 1, 30000, 30000, 0, 30000, 0, 0);
+  INSERT INTO bill_line (id, tenant_id, bill_id, line_no, source, dispensation_line_id, description, qty, unit_price_paise, amount_paise, tax_rate, taxable_paise, cgst_paise, sgst_paise)
+    VALUES (gen_random_uuid(), '$TA', '$BL', 2, 'DISPENSE', '$DL', 'Med', 1, 350, 350, 12, 313, 19, 18); COMMIT;" >/dev/null
+sb() { app -At -c "BEGIN; $1; SELECT (SELECT count(*) FROM charge_item) || '/' || (SELECT count(*) FROM bill) || '/' || (SELECT count(*) FROM bill_line); COMMIT;" | grep -E '^[0-9/]+$'; }
+got="$(sb "$A") $(sb "SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'")"
+[ "$got" = "1/1/2 0/0/0" ] || fail "billing isolation: $got (want 1/1/2 0/0/0)"
+for t in charge_item bill bill_line; do
+  app -c "BEGIN; $A; DELETE FROM $t; COMMIT;" >/dev/null 2>&1 && fail "the app role could delete from $t"
+done
+app -c "BEGIN; $A; UPDATE bill_line SET amount_paise = 1; COMMIT;" >/dev/null 2>&1 && fail "a bill line's amount could be changed"
+app -c "BEGIN; $A; INSERT INTO bill_line (id, tenant_id, bill_id, line_no, source, charge_item_id, description, qty, unit_price_paise, amount_paise, tax_rate, taxable_paise, cgst_paise, sgst_paise) VALUES (gen_random_uuid(), '$TA', '$BL', 3, 'CHARGE', '$CI', 'Bad', 1, 100, 100, 18, 80, 5, 5); COMMIT;" >/dev/null 2>&1 && fail "a line whose parts do not add up was accepted"
+app -c "BEGIN; $A; INSERT INTO bill_line (id, tenant_id, bill_id, line_no, source, dispensation_line_id, description, qty, unit_price_paise, amount_paise, tax_rate, taxable_paise, cgst_paise, sgst_paise) VALUES (gen_random_uuid(), '$TA', '$BL', 4, 'DISPENSE', '$DL', 'Again', 1, 350, 350, 12, 313, 19, 18); COMMIT;" >/dev/null 2>&1 && fail "a dispensed line was billed twice"
+app -c "BEGIN; $A; UPDATE bill SET status = 'FINAL', number = 'B/1', payable_paise = 30355; COMMIT;" >/dev/null 2>&1 && fail "a payable that is not whole rupees was accepted"
+app -c "BEGIN; $A; UPDATE bill SET status = 'FINAL'; COMMIT;" >/dev/null 2>&1 && fail "a final bill without a number was accepted"
+app -q -c "BEGIN; $A; UPDATE bill SET status = 'FINAL', number = 'B/1', total_paise = 30350, round_off_paise = 50, payable_paise = 30400, version = version + 1; UPDATE bill_line SET released = true; COMMIT;" >/dev/null 2>&1 || fail "a bill could not be finalised"
+echo "ok  charge master and bills tenant-isolated; line money fixed and adding up; one bill per dispensed line; whole-rupee payable; no DELETE (DEV-040)"

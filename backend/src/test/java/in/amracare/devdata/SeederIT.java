@@ -62,6 +62,7 @@ class SeederIT extends DatabaseIT {
         assertThat(inDemo(() -> jdbc.sql("SELECT count(*) FROM stock_item").query(Integer.class).single())).isEqualTo(41);   // DEV-034
         assertThat(inDemo(() -> jdbc.sql("SELECT count(*) FROM stock_location").query(Integer.class).single())).isEqualTo(4);
         assertThat(inDemo(() -> jdbc.sql("SELECT count(*) FROM supplier").query(Integer.class).single())).isEqualTo(2);
+        assertThat(inDemo(() -> jdbc.sql("SELECT count(*) FROM charge_item").query(Integer.class).single())).isEqualTo(10);
         // DEV-025: the demo doctors, their timetable at both branches and one leave.
         assertThat(inDemo(() -> jdbc.sql("SELECT count(*) FROM doctor").query(Integer.class).single())).isEqualTo(DemoHospital.DOCTORS.size());
         assertThat(inDemo(() -> jdbc.sql("SELECT count(DISTINCT facility_id) FROM schedule_rule").query(Integer.class).single())).isEqualTo(2);
@@ -78,7 +79,7 @@ class SeederIT extends DatabaseIT {
 
     @Test void refusesWhenRealMessagingIsConfigured() {
         var env = new org.springframework.mock.env.MockEnvironment().withProperty("amracare.notifications.whatsapp.provider", "meta");
-        var s = new Seeder(jdbc, txm, null, null, null, null, new SeedProperties(true, false, 1, 1L, null, null, null), env, null, null);
+        var s = new Seeder(jdbc, txm, null, null, null, null, null, new SeedProperties(true, false, 1, 1L, null, null, null), env, null, null);
         assertThatThrownBy(s::refuseUnlessMessagesAreFake).hasMessageContaining("must both be 'fake'");
     }
 }

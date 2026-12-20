@@ -34,11 +34,11 @@ class NumberSeriesIT extends DatabaseIT {
     }
 
     @Test void hundredParallelBillsGetHundredConsecutiveNumbers() throws Exception {
-        numbers.configure(A, FA, "bill", "AMR1");
+        numbers.configure(A, FA, "invoice", "AMR1");
         ExecutorService pool = Executors.newFixedThreadPool(16);
         List<Future<DocumentNumber>> fs = new ArrayList<>();
         CountDownLatch go = new CountDownLatch(1);
-        for (int i = 0; i < 100; i++) fs.add(pool.submit(() -> { go.await(); return next(A, FA, "bill", DEC_2026); }));
+        for (int i = 0; i < 100; i++) fs.add(pool.submit(() -> { go.await(); return next(A, FA, "invoice", DEC_2026); }));
         go.countDown();
         Set<Long> got = new TreeSet<>();
         for (var f : fs) {
@@ -48,7 +48,7 @@ class NumberSeriesIT extends DatabaseIT {
         }
         pool.shutdown();
         assertThat(got).containsExactlyElementsOf(LongStream.rangeClosed(1, 100).boxed().toList());
-        assertThat(next(A, FA, "bill", DEC_2026)).hasToString("AMR1/2627/000101");
+        assertThat(next(A, FA, "invoice", DEC_2026)).hasToString("AMR1/2627/000101");
     }
 
     @Test void aRolledBackBillGivesItsNumberBack() {

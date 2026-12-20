@@ -252,4 +252,6 @@ input[type="file"] { min-height: var(--tap); font: inherit; }
 .count-table { width: 100%; border-collapse: collapse; table-layout: fixed; overflow-wrap: anywhere; }
 fieldset.calc { min-width: 0; }
 .count-table th, .count-table td { text-align: left; padding: 0.25rem 0.5rem; border-bottom: 1px solid var(--line, #ddd); }
+.bill-table caption { text-align: left; font-weight: 600; padding: 0.25rem 0; }
+.bill-total { font-weight: 700; text-align: right; }
 .count-table input { width: 100%; max-width: 6rem; }

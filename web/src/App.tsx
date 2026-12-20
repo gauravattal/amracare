@@ -11,6 +11,7 @@ import { LANG_NAMES, LANGS, saveLang, savedLang, t, type Key, type Lang } from '
 import { menuFor, screenFor, type MenuItem } from './menu';
 import { Medicines } from './formulary/Medicines';
 import { LabDesk } from './lab/LabDesk';
+import { Billing } from './billing/Billing';
 import { Pharmacy } from './pharmacy/Pharmacy';
 import { Settings } from './settings/Settings';
 import { Queue } from './queue/Queue';
@@ -299,6 +300,7 @@ function ScreenBody({ screen, lang, items, link, permissions, branchId, branches
   if (screen.id === 'queue') return <Queue key={branchId ?? ''} lang={lang} branchId={branchId} />;
   if (screen.id === 'triage') return <Triage key={branchId ?? ''} lang={lang} branchId={branchId} />;
   if (screen.id === 'opd') return <DoctorDesk key={branchId ?? ''} lang={lang} branchId={branchId} permissions={permissions} />;
+  if (screen.id === 'billing') return <Billing key={branchId ?? ''} lang={lang} permissions={permissions} />;
   if (screen.id === 'pharmacy') return <Pharmacy key={branchId ?? ''} lang={lang} permissions={permissions} />;
   if (screen.id === 'lab') return <LabDesk key={branchId ?? ''} lang={lang} permissions={permissions} />;
   if (screen.id === 'medicines') return <Medicines key={branchId ?? ''} lang={lang} />;

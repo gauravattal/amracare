@@ -6,6 +6,30 @@
  * OpenAPI spec version: v1
  */
 import { apiFetch } from '../client';
+export interface AddCharge {
+  chargeItemId: string;
+  /**
+     * Rupees off this line (BILL_DISCOUNT)
+     * @pattern [0-9]{1,8}(\.[0-9]{1,2})?
+     */
+  discount?: string;
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
+  qty: number;
+  version: number;
+}
+
+export interface AddDispensed {
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  dispensationLineIds: string[];
+  version: number;
+}
+
 export interface AdjustStock {
   batchId: string;
   /**
@@ -243,6 +267,72 @@ export interface BatchInput {
   mrpPackId: string;
 }
 
+export type BillStatus = typeof BillStatus[keyof typeof BillStatus];
+
+
+export const BillStatus = {
+  DRAFT: 'DRAFT',
+  FINAL: 'FINAL',
+  CANCELLED: 'CANCELLED',
+} as const;
+
+export type BillLineSource = typeof BillLineSource[keyof typeof BillLineSource];
+
+
+export const BillLineSource = {
+  CHARGE: 'CHARGE',
+  DISPENSE: 'DISPENSE',
+} as const;
+
+export interface BillLine {
+  amount: string;
+  cgst: string;
+  chargeItemId?: string;
+  description: string;
+  discount: string;
+  dispensationLineId?: string;
+  hsnSac?: string;
+  id: string;
+  lineNo: number;
+  qty: number;
+  sgst: string;
+  source: BillLineSource;
+  taxRate: string;
+  taxable: string;
+  unitPrice: string;
+}
+
+export interface TaxRow {
+  amount: string;
+  cgst: string;
+  rate: string;
+  sgst: string;
+  taxable: string;
+}
+
+export interface Bill {
+  cancelReason?: string;
+  cancelledAt?: string;
+  cancelledName?: string;
+  createdAt: string;
+  createdName: string;
+  finalisedAt?: string;
+  finalisedName?: string;
+  id: string;
+  lines: BillLine[];
+  /** Given when finalised */
+  number?: string;
+  patientId: string;
+  patientName: string;
+  patientNumber?: string;
+  payable: string;
+  roundOff: string;
+  status: BillStatus;
+  taxSummary: TaxRow[];
+  total: string;
+  version: number;
+}
+
 export type BoardLanguage = typeof BoardLanguage[keyof typeof BoardLanguage];
 
 
@@ -297,6 +387,15 @@ export interface CancelAppointment {
   tellPatient?: boolean;
 }
 
+export interface CancelBill {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason: string;
+  version: number;
+}
+
 export interface CancelLabItem {
   /**
      * @minLength 0
@@ -320,6 +419,93 @@ export interface CancelToken {
      * @maxLength 300
      */
   reason: string;
+}
+
+export type ChargeInputKind = typeof ChargeInputKind[keyof typeof ChargeInputKind];
+
+
+export const ChargeInputKind = {
+  CONSULTATION: 'CONSULTATION',
+  PROCEDURE: 'PROCEDURE',
+  LAB: 'LAB',
+  ROOM: 'ROOM',
+  OTHER: 'OTHER',
+} as const;
+
+/**
+ * EXEMPT for most healthcare services; GST_5/12/18 for taxable sales
+ */
+export type ChargeInputTaxCategory = typeof ChargeInputTaxCategory[keyof typeof ChargeInputTaxCategory];
+
+
+export const ChargeInputTaxCategory = {
+  EXEMPT: 'EXEMPT',
+  GST_5: 'GST_5',
+  GST_12: 'GST_12',
+  GST_18: 'GST_18',
+} as const;
+
+export interface ChargeInput {
+  active?: boolean;
+  /**
+     * @minLength 1
+     * @pattern [A-Za-z0-9-]{2,20}
+     */
+  code: string;
+  kind: ChargeInputKind;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  name: string;
+  /**
+     * @minLength 1
+     * @pattern [0-9]{1,8}(\.[0-9]{1,2})?
+     */
+  price: string;
+  /** @pattern [0-9]{4,8} */
+  sacCode?: string;
+  /** EXEMPT for most healthcare services; GST_5/12/18 for taxable sales */
+  taxCategory: ChargeInputTaxCategory;
+  version?: number;
+}
+
+export type ChargeItemKind = typeof ChargeItemKind[keyof typeof ChargeItemKind];
+
+
+export const ChargeItemKind = {
+  CONSULTATION: 'CONSULTATION',
+  PROCEDURE: 'PROCEDURE',
+  LAB: 'LAB',
+  ROOM: 'ROOM',
+  OTHER: 'OTHER',
+} as const;
+
+/**
+ * EXEMPT for most healthcare services; GST_5/12/18 for taxable sales
+ */
+export type ChargeItemTaxCategory = typeof ChargeItemTaxCategory[keyof typeof ChargeItemTaxCategory];
+
+
+export const ChargeItemTaxCategory = {
+  EXEMPT: 'EXEMPT',
+  GST_5: 'GST_5',
+  GST_12: 'GST_12',
+  GST_18: 'GST_18',
+} as const;
+
+export interface ChargeItem {
+  active: boolean;
+  code: string;
+  id: string;
+  kind: ChargeItemKind;
+  name: string;
+  /** GST included */
+  price: string;
+  sacCode?: string;
+  /** EXEMPT for most healthcare services; GST_5/12/18 for taxable sales */
+  taxCategory: ChargeItemTaxCategory;
+  version: number;
 }
 
 export type ConsentRecordMethod = typeof ConsentRecordMethod[keyof typeof ConsentRecordMethod];
@@ -936,6 +1122,10 @@ export interface ExtraSession {
      */
   slotMinutes?: number;
   start: string;
+}
+
+export interface Finalise {
+  version: number;
 }
 
 export interface FromMedicinesResult {
@@ -1612,6 +1802,10 @@ export interface NewAppointment {
   source?: NewAppointmentSource;
   /** Send the patient a message (app first, then the hospital's choice). Default: false for DESK, true otherwise */
   tellPatient?: boolean;
+}
+
+export interface NewBill {
+  patientId: string;
 }
 
 export type NewDisplayLanguage = typeof NewDisplayLanguage[keyof typeof NewDisplayLanguage];
@@ -2569,6 +2763,10 @@ export interface ReceiveStock {
   unitCost?: string;
 }
 
+export interface RemoveLine {
+  version: number;
+}
+
 export interface RemoveWaitlistEntry {
   /**
      * @minLength 0
@@ -3437,6 +3635,18 @@ export interface TriageView {
   session: Session;
 }
 
+export interface Unbilled {
+  batchNo: string;
+  dispensationLineId: string;
+  dispensationNumber: string;
+  dispensedAt: string;
+  gstRate: string;
+  itemName: string;
+  price: string;
+  qty: number;
+  unit: string;
+}
+
 export interface Undo {
   /**
      * @minLength 0
@@ -3511,6 +3721,19 @@ export interface WriteOffInput {
      */
   reason: string;
 }
+
+export type ListBillsParams = {
+  patientId?: string;
+};
+
+export type ListUnbilledMedicinesParams = {
+  patientId: string;
+};
+
+export type ListChargeItemsParams = {
+  q?: string;
+  includeInactive?: boolean;
+};
 
 export type ListDispensationsParams = {
   prescriptionId?: string;
@@ -3882,6 +4105,901 @@ export const checkInAppointment = async (id: string, options?: Parameters<typeof
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export type listBillsResponse200 = {
+  data: Bill[]
+  status: 200
+}
+
+export type listBillsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listBillsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listBillsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listBillsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listBillsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listBillsResponseSuccess = (listBillsResponse200) & {
+  headers: Headers;
+};
+export type listBillsResponseError = (listBillsResponse400 | listBillsResponse401 | listBillsResponse403 | listBillsResponse422 | listBillsResponse500) & {
+  headers: Headers;
+};
+
+export type listBillsResponse = (listBillsResponseSuccess | listBillsResponseError)
+
+export const getListBillsUrl = (params?: ListBillsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/bills?${stringifiedParams}` : `/api/bills`
+}
+
+/**
+ * @summary Recent bills at the working branch, or one patient's
+ */
+export const listBills = async (params?: ListBillsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listBillsResponse> => {
+
+  return apiFetch<listBillsResponse>(getListBillsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type startBillResponse200 = {
+  data: Bill
+  status: 200
+}
+
+export type startBillResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type startBillResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type startBillResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type startBillResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type startBillResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type startBillResponseSuccess = (startBillResponse200) & {
+  headers: Headers;
+};
+export type startBillResponseError = (startBillResponse400 | startBillResponse401 | startBillResponse403 | startBillResponse422 | startBillResponse500) & {
+  headers: Headers;
+};
+
+export type startBillResponse = (startBillResponseSuccess | startBillResponseError)
+
+export const getStartBillUrl = () => {
+
+
+
+
+  return `/api/bills`
+}
+
+/**
+ * @summary Start a draft bill for a patient (BILL_CREATE)
+ */
+export const startBill = async (newBill: NewBill, options?: Parameters<typeof apiFetch>[1]): Promise<startBillResponse> => {
+
+  return apiFetch<startBillResponse>(getStartBillUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newBill, options?.headers)
+  }
+);}
+
+
+
+export type listUnbilledMedicinesResponse200 = {
+  data: Unbilled[]
+  status: 200
+}
+
+export type listUnbilledMedicinesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listUnbilledMedicinesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listUnbilledMedicinesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listUnbilledMedicinesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listUnbilledMedicinesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listUnbilledMedicinesResponseSuccess = (listUnbilledMedicinesResponse200) & {
+  headers: Headers;
+};
+export type listUnbilledMedicinesResponseError = (listUnbilledMedicinesResponse400 | listUnbilledMedicinesResponse401 | listUnbilledMedicinesResponse403 | listUnbilledMedicinesResponse422 | listUnbilledMedicinesResponse500) & {
+  headers: Headers;
+};
+
+export type listUnbilledMedicinesResponse = (listUnbilledMedicinesResponseSuccess | listUnbilledMedicinesResponseError)
+
+export const getListUnbilledMedicinesUrl = (params: ListUnbilledMedicinesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/bills/unbilled-medicines?${stringifiedParams}` : `/api/bills/unbilled-medicines`
+}
+
+/**
+ * @summary Medicines given to a patient at the working branch in the last 90 days and not on a bill
+ */
+export const listUnbilledMedicines = async (params: ListUnbilledMedicinesParams, options?: Parameters<typeof apiFetch>[1]): Promise<listUnbilledMedicinesResponse> => {
+
+  return apiFetch<listUnbilledMedicinesResponse>(getListUnbilledMedicinesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getBillResponse200 = {
+  data: Bill
+  status: 200
+}
+
+export type getBillResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getBillResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getBillResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getBillResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getBillResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getBillResponseSuccess = (getBillResponse200) & {
+  headers: Headers;
+};
+export type getBillResponseError = (getBillResponse400 | getBillResponse401 | getBillResponse403 | getBillResponse422 | getBillResponse500) & {
+  headers: Headers;
+};
+
+export type getBillResponse = (getBillResponseSuccess | getBillResponseError)
+
+export const getGetBillUrl = (id: string,) => {
+
+
+
+
+  return `/api/bills/${id}`
+}
+
+/**
+ * @summary One bill
+ */
+export const getBill = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getBillResponse> => {
+
+  return apiFetch<getBillResponse>(getGetBillUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type cancelBillResponse200 = {
+  data: Bill
+  status: 200
+}
+
+export type cancelBillResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type cancelBillResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type cancelBillResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type cancelBillResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type cancelBillResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type cancelBillResponseSuccess = (cancelBillResponse200) & {
+  headers: Headers;
+};
+export type cancelBillResponseError = (cancelBillResponse400 | cancelBillResponse401 | cancelBillResponse403 | cancelBillResponse422 | cancelBillResponse500) & {
+  headers: Headers;
+};
+
+export type cancelBillResponse = (cancelBillResponseSuccess | cancelBillResponseError)
+
+export const getCancelBillUrl = (id: string,) => {
+
+
+
+
+  return `/api/bills/${id}/cancel`
+}
+
+/**
+ * @summary Cancel a final bill, keeping its number (BILL_CANCEL)
+ */
+export const cancelBill = async (id: string,
+    cancelBillBody: CancelBill, options?: Parameters<typeof apiFetch>[1]): Promise<cancelBillResponse> => {
+
+  return apiFetch<cancelBillResponse>(getCancelBillUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', cancelBillBody, options?.headers)
+  }
+);}
+
+
+
+export type addBillChargeResponse200 = {
+  data: Bill
+  status: 200
+}
+
+export type addBillChargeResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addBillChargeResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addBillChargeResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addBillChargeResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addBillChargeResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addBillChargeResponseSuccess = (addBillChargeResponse200) & {
+  headers: Headers;
+};
+export type addBillChargeResponseError = (addBillChargeResponse400 | addBillChargeResponse401 | addBillChargeResponse403 | addBillChargeResponse422 | addBillChargeResponse500) & {
+  headers: Headers;
+};
+
+export type addBillChargeResponse = (addBillChargeResponseSuccess | addBillChargeResponseError)
+
+export const getAddBillChargeUrl = (id: string,) => {
+
+
+
+
+  return `/api/bills/${id}/charges`
+}
+
+/**
+ * @summary Add a charge to a draft; a discount needs BILL_DISCOUNT
+ */
+export const addBillCharge = async (id: string,
+    addCharge: AddCharge, options?: Parameters<typeof apiFetch>[1]): Promise<addBillChargeResponse> => {
+
+  return apiFetch<addBillChargeResponse>(getAddBillChargeUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', addCharge, options?.headers)
+  }
+);}
+
+
+
+export type finaliseBillResponse200 = {
+  data: Bill
+  status: 200
+}
+
+export type finaliseBillResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type finaliseBillResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type finaliseBillResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type finaliseBillResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type finaliseBillResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type finaliseBillResponseSuccess = (finaliseBillResponse200) & {
+  headers: Headers;
+};
+export type finaliseBillResponseError = (finaliseBillResponse400 | finaliseBillResponse401 | finaliseBillResponse403 | finaliseBillResponse422 | finaliseBillResponse500) & {
+  headers: Headers;
+};
+
+export type finaliseBillResponse = (finaliseBillResponseSuccess | finaliseBillResponseError)
+
+export const getFinaliseBillUrl = (id: string,) => {
+
+
+
+
+  return `/api/bills/${id}/finalise`
+}
+
+/**
+ * @summary Give the bill its number; it can no longer change
+ */
+export const finaliseBill = async (id: string,
+    finalise: Finalise, options?: Parameters<typeof apiFetch>[1]): Promise<finaliseBillResponse> => {
+
+  return apiFetch<finaliseBillResponse>(getFinaliseBillUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', finalise, options?.headers)
+  }
+);}
+
+
+
+export type removeBillLineResponse200 = {
+  data: Bill
+  status: 200
+}
+
+export type removeBillLineResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type removeBillLineResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type removeBillLineResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type removeBillLineResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type removeBillLineResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type removeBillLineResponseSuccess = (removeBillLineResponse200) & {
+  headers: Headers;
+};
+export type removeBillLineResponseError = (removeBillLineResponse400 | removeBillLineResponse401 | removeBillLineResponse403 | removeBillLineResponse422 | removeBillLineResponse500) & {
+  headers: Headers;
+};
+
+export type removeBillLineResponse = (removeBillLineResponseSuccess | removeBillLineResponseError)
+
+export const getRemoveBillLineUrl = (id: string,
+    lineId: string,) => {
+
+
+
+
+  return `/api/bills/${id}/lines/${lineId}/remove`
+}
+
+/**
+ * @summary Take a line off a draft
+ */
+export const removeBillLine = async (id: string,
+    lineId: string,
+    removeLine: RemoveLine, options?: Parameters<typeof apiFetch>[1]): Promise<removeBillLineResponse> => {
+
+  return apiFetch<removeBillLineResponse>(getRemoveBillLineUrl(id,lineId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', removeLine, options?.headers)
+  }
+);}
+
+
+
+export type addBillMedicinesResponse200 = {
+  data: Bill
+  status: 200
+}
+
+export type addBillMedicinesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addBillMedicinesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addBillMedicinesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addBillMedicinesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addBillMedicinesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addBillMedicinesResponseSuccess = (addBillMedicinesResponse200) & {
+  headers: Headers;
+};
+export type addBillMedicinesResponseError = (addBillMedicinesResponse400 | addBillMedicinesResponse401 | addBillMedicinesResponse403 | addBillMedicinesResponse422 | addBillMedicinesResponse500) & {
+  headers: Headers;
+};
+
+export type addBillMedicinesResponse = (addBillMedicinesResponseSuccess | addBillMedicinesResponseError)
+
+export const getAddBillMedicinesUrl = (id: string,) => {
+
+
+
+
+  return `/api/bills/${id}/medicines`
+}
+
+/**
+ * @summary Add dispensed medicines to a draft (each is on one bill only)
+ */
+export const addBillMedicines = async (id: string,
+    addDispensed: AddDispensed, options?: Parameters<typeof apiFetch>[1]): Promise<addBillMedicinesResponse> => {
+
+  return apiFetch<addBillMedicinesResponse>(getAddBillMedicinesUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', addDispensed, options?.headers)
+  }
+);}
+
+
+
+export type printBillResponse200 = {
+  data: string
+  status: 200
+}
+
+export type printBillResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type printBillResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type printBillResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type printBillResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type printBillResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type printBillResponseSuccess = (printBillResponse200) & {
+  headers: Headers;
+};
+export type printBillResponseError = (printBillResponse400 | printBillResponse401 | printBillResponse403 | printBillResponse422 | printBillResponse500) & {
+  headers: Headers;
+};
+
+export type printBillResponse = (printBillResponseSuccess | printBillResponseError)
+
+export const getPrintBillUrl = (id: string,) => {
+
+
+
+
+  return `/api/bills/${id}/print`
+}
+
+/**
+ * @summary The bill as a page to print, with the GST summary per rate
+ */
+export const printBill = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<printBillResponse> => {
+
+  return apiFetch<printBillResponse>(getPrintBillUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listChargeItemsResponse200 = {
+  data: ChargeItem[]
+  status: 200
+}
+
+export type listChargeItemsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listChargeItemsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listChargeItemsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listChargeItemsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listChargeItemsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listChargeItemsResponseSuccess = (listChargeItemsResponse200) & {
+  headers: Headers;
+};
+export type listChargeItemsResponseError = (listChargeItemsResponse400 | listChargeItemsResponse401 | listChargeItemsResponse403 | listChargeItemsResponse422 | listChargeItemsResponse500) & {
+  headers: Headers;
+};
+
+export type listChargeItemsResponse = (listChargeItemsResponseSuccess | listChargeItemsResponseError)
+
+export const getListChargeItemsUrl = (params?: ListChargeItemsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/charge-items?${stringifiedParams}` : `/api/charge-items`
+}
+
+/**
+ * @summary The charge master, by kind and name
+ */
+export const listChargeItems = async (params?: ListChargeItemsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listChargeItemsResponse> => {
+
+  return apiFetch<listChargeItemsResponse>(getListChargeItemsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addChargeItemResponse200 = {
+  data: ChargeItem
+  status: 200
+}
+
+export type addChargeItemResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addChargeItemResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addChargeItemResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addChargeItemResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addChargeItemResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addChargeItemResponseSuccess = (addChargeItemResponse200) & {
+  headers: Headers;
+};
+export type addChargeItemResponseError = (addChargeItemResponse400 | addChargeItemResponse401 | addChargeItemResponse403 | addChargeItemResponse422 | addChargeItemResponse500) & {
+  headers: Headers;
+};
+
+export type addChargeItemResponse = (addChargeItemResponseSuccess | addChargeItemResponseError)
+
+export const getAddChargeItemUrl = () => {
+
+
+
+
+  return `/api/charge-items`
+}
+
+/**
+ * @summary Add a charge (SETTINGS_MANAGE)
+ */
+export const addChargeItem = async (chargeInput: ChargeInput, options?: Parameters<typeof apiFetch>[1]): Promise<addChargeItemResponse> => {
+
+  return apiFetch<addChargeItemResponse>(getAddChargeItemUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', chargeInput, options?.headers)
+  }
+);}
+
+
+
+export type addStarterChargesResponse200 = {
+  data: StarterResult
+  status: 200
+}
+
+export type addStarterChargesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addStarterChargesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addStarterChargesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addStarterChargesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addStarterChargesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addStarterChargesResponseSuccess = (addStarterChargesResponse200) & {
+  headers: Headers;
+};
+export type addStarterChargesResponseError = (addStarterChargesResponse400 | addStarterChargesResponse401 | addStarterChargesResponse403 | addStarterChargesResponse422 | addStarterChargesResponse500) & {
+  headers: Headers;
+};
+
+export type addStarterChargesResponse = (addStarterChargesResponseSuccess | addStarterChargesResponseError)
+
+export const getAddStarterChargesUrl = () => {
+
+
+
+
+  return `/api/charge-items/starter`
+}
+
+/**
+ * @summary Add the starter charges that are not there yet (SETTINGS_MANAGE)
+ */
+export const addStarterCharges = async ( options?: Parameters<typeof apiFetch>[1]): Promise<addStarterChargesResponse> => {
+
+  return apiFetch<addStarterChargesResponse>(getAddStarterChargesUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type updateChargeItemResponse200 = {
+  data: ChargeItem
+  status: 200
+}
+
+export type updateChargeItemResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type updateChargeItemResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type updateChargeItemResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type updateChargeItemResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type updateChargeItemResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type updateChargeItemResponseSuccess = (updateChargeItemResponse200) & {
+  headers: Headers;
+};
+export type updateChargeItemResponseError = (updateChargeItemResponse400 | updateChargeItemResponse401 | updateChargeItemResponse403 | updateChargeItemResponse422 | updateChargeItemResponse500) & {
+  headers: Headers;
+};
+
+export type updateChargeItemResponse = (updateChargeItemResponseSuccess | updateChargeItemResponseError)
+
+export const getUpdateChargeItemUrl = (id: string,) => {
+
+
+
+
+  return `/api/charge-items/${id}`
+}
+
+/**
+ * @summary Change or switch off a charge; the code stays (SETTINGS_MANAGE)
+ */
+export const updateChargeItem = async (id: string,
+    chargeInput: ChargeInput, options?: Parameters<typeof apiFetch>[1]): Promise<updateChargeItemResponse> => {
+
+  return apiFetch<updateChargeItemResponse>(getUpdateChargeItemUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', chargeInput, options?.headers)
   }
 );}
 
