@@ -1496,7 +1496,7 @@ DEV-032 (classes in 5.11 and 5.14, tables in 7.4, screen in 10.1 point 18, patie
   how often and when, days ("Until told to stop"), and in red what was overridden and why (EC-17); the e-signature
   line with the signer's name and signing time; the prescription number `RX-yyMMdd-XXXXXX`. Labels in en, mr, hi;
   numbers in 0–9 digits. Version 1 stays for documents printed with it. The Marathi sample
-  (`approved/prescription-v2-mr.png`) is checked by `PrescriptionPdfIT` and **waits for the founder's approval**.
+  (`approved/prescription-v2-mr.png`) is checked by `PrescriptionPdfIT` and was **approved by the founder on 20-12-2026**.
 - **When signed:** `PrescriptionSigned` → after the commit, on another thread: the PDF in the patient's preferred
   language is made (Gotenberg) and stored, and the patient (when they have a mobile number) gets `rx.ready`, or
   `rx.updated` for a changed prescription, with a link valid for 30 days. Messages go to the AmraCare app first, and
@@ -2330,7 +2330,6 @@ The pharmacy: DEV-039 reorder list and expiry alerts; then billing (DEV-040), wh
 | Patients are not told when a lab result is ready (DEV-033) | Staff tell them, or the next visit shows it | A message after the doctor's review, and results in the patient app |
 | No lab technician role (DEV-033) | Reception and nurses upload results | A `lab` role and sample tracking when hospitals with their own lab join |
 | Prescription PDFs are stored in the database (DEV-032) | Fine for a few clinics; the database grows by about 60 kB per signed prescription and language | Object storage (S3-compatible) with the hash kept in the database |
-| Prescription v2 layout not yet approved by the founder (DEV-032) | The approved image was checked by the development agent only | Founder looks at `prescription-v2-mr.png` and records approval in `approved/README.md` |
 | Visit notes are free text only (DEV-030) | No coded diagnoses for reports or claims; no templates | ICD-10 picker and favourites per doctor; templates |
 | Visits start only from an OPD token (DEV-030) | A patient seen without a token (ward round, phone advice) has no visit note | IPD and emergency encounters (`kind`), and a patient-page "New visit" |
 | Vitals only for patients with a token on screen (DEV-029) | The API takes vitals without a token, but the screens list a session's tokens | Ward vitals charts (IPD) and a patient-page entry |
