@@ -20,7 +20,8 @@ public final class ScheduleDtos {
         @NotBlank @Size(max = 80) String specialty,
         @Size(max = 120) String qualification,
         @Size(max = 40) String registrationNumber,
-        @Schema(description = "Usual minutes per patient; default 10") @Min(3) @Max(120) Integer slotMinutes) {}
+        @Schema(description = "Usual minutes per patient; default 10") @Min(3) @Max(120) Integer slotMinutes,
+        @Schema(description = "DEV-020: the doctor's department, if any") UUID departmentId) {}
 
     public record DoctorUpdate(
         @NotBlank @Size(max = 120) String fullName,
@@ -29,11 +30,12 @@ public final class ScheduleDtos {
         @Size(max = 40) String registrationNumber,
         @NotNull @Min(3) @Max(120) Integer slotMinutes,
         @NotNull Boolean active,
-        @NotNull Integer version) {}
+        @NotNull Integer version,
+        @Schema(description = "DEV-020: the doctor's department; empty for none") UUID departmentId) {}
 
     public record Doctor(@NotNull UUID id, @NotNull String fullName, @NotNull String specialty, String qualification,
                          String registrationNumber, @NotNull Integer slotMinutes, @NotNull Boolean active,
-                         @NotNull Boolean hasLogin, @NotNull Integer version) {}
+                         @NotNull Boolean hasLogin, @NotNull Integer version, UUID departmentId) {}
 
     // ---------------------------------------------------------------- weekly timetable
 

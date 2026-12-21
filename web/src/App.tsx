@@ -20,6 +20,7 @@ import { Pharmacy } from './pharmacy/Pharmacy';
 import { Settings } from './settings/Settings';
 import { SupportAccess } from './settings/SupportAccess';
 import { DataExport } from './settings/DataExport';
+import { SetupScreen } from './setup/SetupScreen';
 import { SupportConsole } from './ops/SupportConsole';
 import { Queue } from './queue/Queue';
 import { Triage } from './clinical/Triage';
@@ -227,6 +228,7 @@ function SignIn({ lang, setLang, notice, offline, returnTo }: {
         <p className="muted">{t('signInLead', lang)}</p>
         <button className="btn primary wide" type="submit" disabled={busy}>{t(busy ? 'signingIn' : 'signIn', lang)}</button>
         <LangSelect lang={lang} setLang={setLang} id="lang-s" />
+        <p className="muted small"><a href="/signup">{t('suNewClinic', lang)}</a></p>   {/* DEV-020 */}
       </form>
     </main>
   );
@@ -323,15 +325,15 @@ function Shell({ lang, setLang, user, me, path, go, offline, wipe }: {
         {screen !== 'home' && screen !== 'denied' && screen.id === 'offline' ? <OfflineCounter lang={lang} userName={displayName(user)} hospital={branch?.name ?? ''} />
           : mustRegister
           ? <ThisDevicePanel lang={lang} state={device} onRegistered={() => void checkDevice()} />
-          : <ScreenBody screen={screen} lang={lang} items={items} link={link} permissions={me.permissions} branchId={branch?.id ?? null}
+          : <ScreenBody screen={screen} lang={lang} items={items} link={link} go={go} permissions={me.permissions} branchId={branch?.id ?? null}
               branches={me.facilities} device={device} onRegistered={() => void checkDevice()} />}
       </main>
     </div>
   );
 }
 
-function ScreenBody({ screen, lang, items, link, permissions, branchId, branches, device, onRegistered }: {
-  screen: MenuItem | 'home' | 'denied'; lang: Lang; items: MenuItem[]; link: (to: string) => (e: MouseEvent<HTMLAnchorElement>) => void;
+function ScreenBody({ screen, lang, items, link, go, permissions, branchId, branches, device, onRegistered }: {
+  screen: MenuItem | 'home' | 'denied'; lang: Lang; items: MenuItem[]; link: (to: string) => (e: MouseEvent<HTMLAnchorElement>) => void; go: (path: string) => void;
   permissions: readonly string[]; branchId: string | null; branches: readonly Branch[]; device: ThisDevice | null; onRegistered: () => void;
 }) {
   if (screen === 'denied') return null;
@@ -357,6 +359,7 @@ function ScreenBody({ screen, lang, items, link, permissions, branchId, branches
     {permissions.includes('DATA_EXPORT') && <DataExport key={`x${branchId ?? ''}`} lang={lang} branches={branches} />}   {/* DEV-049 */}
   </>;
   if (screen.id === 'ops') return <SupportConsole lang={lang} />;   // DEV-048
+  if (screen.id === 'setup') return <SetupScreen key={branchId ?? ''} lang={lang} go={go} />;   // DEV-020
   if (screen.id === 'queue') return <Queue key={branchId ?? ''} lang={lang} branchId={branchId} />;
   if (screen.id === 'triage') return <Triage key={branchId ?? ''} lang={lang} branchId={branchId} />;
   if (screen.id === 'opd') return <DoctorDesk key={branchId ?? ''} lang={lang} branchId={branchId} permissions={permissions} />;

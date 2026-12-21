@@ -545,3 +545,33 @@ for sql in "UPDATE data_export SET reason = 'nothing to see here'" "UPDATE data_
   app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
 done
 echo "ok  bulk exports tenant-isolated; at most 15 minutes, a reason required; reason, alert number and reference fixed; download recorded whole; no DELETE (DEV-049)"
+
+# DEV-020 onboarding: a hospital is inserted only under its own id; its code never changes; departments, staff records
+# and signups are tenant-isolated; signup limits are seen only for the mobile being checked; no DELETE
+NT='00000000-0000-7000-8000-0000000000c1'
+app -q -c "BEGIN; SET LOCAL app.tenant_id='$NT'; INSERT INTO tenant (id, name, city, code, status) VALUES ('$NT', 'New Clinic', 'Amravati', 'newclinic', 'PENDING'); COMMIT;" >/dev/null
+app -c "BEGIN; SET LOCAL app.tenant_id='$NT'; INSERT INTO tenant (id, name, city, code, status) VALUES (gen_random_uuid(), 'Sneaky', 'Amravati', 'sneaky', 'ACTIVE'); COMMIT;" >/dev/null 2>&1 \
+  && fail "a hospital could be inserted under another id"
+app -c "BEGIN; SET LOCAL app.tenant_id='$NT'; UPDATE tenant SET code = 'other'; COMMIT;" >/dev/null 2>&1 && fail "a hospital's code could change"
+app -c "BEGIN; SET LOCAL app.tenant_id='$NT'; INSERT INTO tenant (id, name, city, code) VALUES ('00000000-0000-7000-8000-0000000000c2', 'Dup', 'Amravati', 'newclinic'); COMMIT;" >/dev/null 2>&1 \
+  && fail "two hospitals could share a code"
+app -q -c "BEGIN; $A; INSERT INTO department (id, tenant_id, name, created_at, created_by) VALUES (gen_random_uuid(), '$TA', 'General Medicine', now(), 'u'); COMMIT;" >/dev/null
+app -c "BEGIN; $A; INSERT INTO department (id, tenant_id, name, created_at, created_by) VALUES (gen_random_uuid(), '$TA', 'general medicine', now(), 'u'); COMMIT;" >/dev/null 2>&1 \
+  && fail "a hospital could have two departments of the same name"
+app -q -c "BEGIN; $A; INSERT INTO staff_member (id, tenant_id, user_id, username, full_name, phone, roles, branch_ids, status, created_at, created_by, created_name)
+  VALUES (gen_random_uuid(), '$TA', 'kc-1', 'hosa.rita', 'Rita W', '+919822000001', ARRAY['reception'], ARRAY['$FA']::uuid[], 'ACTIVE', now(), 'u', 'U'); COMMIT;" >/dev/null
+app -c "BEGIN; $A; INSERT INTO staff_member (id, tenant_id, user_id, username, full_name, phone, roles, branch_ids, status, created_at, created_by, created_name)
+  VALUES (gen_random_uuid(), '$TA', 'kc-2', 'hosa.boss', 'Boss', '+919822000002', ARRAY['platform-ops'], ARRAY['$FA']::uuid[], 'ACTIVE', now(), 'u', 'U'); COMMIT;" >/dev/null 2>&1 \
+  && fail "a staff record could carry a non-hospital role"
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM department) + (SELECT count(*) FROM staff_member) + (SELECT count(*) FROM tenant_signup); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw departments, staff or signups"
+for sql in "UPDATE staff_member SET username = 'hosa.other'" "UPDATE staff_member SET user_id = 'kc-9'" "UPDATE staff_member SET tenant_id = tenant_id" \
+           "DELETE FROM staff_member" "DELETE FROM department" "UPDATE department SET tenant_id = tenant_id" "DELETE FROM tenant_signup" "DELETE FROM signup_limit"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+app -q -c "BEGIN; SET LOCAL app.signup_phone = '+919822000003'; INSERT INTO signup_limit (phone, at) VALUES ('+919822000003', now()); COMMIT;" >/dev/null
+got="$(app -At -c "BEGIN; SET LOCAL app.signup_phone = '+919822000004'; SELECT count(*) FROM signup_limit; COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "signup limits of another mobile were visible"
+app -c "BEGIN; SET LOCAL app.signup_phone = '+919822000004'; INSERT INTO signup_limit (phone, at) VALUES ('+919822000003', now()); COMMIT;" >/dev/null 2>&1 \
+  && fail "a signup could be counted against another mobile"
+echo "ok  onboarding: hospitals inserted under their own id with a fixed, unique code; departments, staff records and signups tenant-isolated; staff roles only; signup limits per mobile; no DELETE (DEV-020)"

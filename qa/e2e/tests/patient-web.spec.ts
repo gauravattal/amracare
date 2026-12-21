@@ -2,7 +2,7 @@
 // 360-pixel screen) with JavaScript switched off and the network slowed to 3G (400 ms round trips, 400 kbit/s):
 // the patient books on the branch's public link with a code sent to their mobile, then follows their token live.
 import { devices, expect, test, type Page } from '@playwright/test';
-import { BACKEND, SECRET, signIn, staffToken, WEB } from './env';
+import { signIn, staffToken, waitForTemplate, WEB } from './env';
 
 function ist(plusMinutes: number) {
   const d = new Date(Date.now() + 5.5 * 3600_000 + plusMinutes * 60_000);
@@ -24,11 +24,7 @@ async function open(phone: Page, go: () => Promise<unknown>) {
 }
 
 async function lastParams(page: Page, phone: string, template: string): Promise<string[]> {
-  const r = await page.request.get(`${BACKEND}/api/test/messages?to=${encodeURIComponent(phone)}`, { headers: { 'X-Internal-Secret': SECRET } });
-  const list = (await r.json()) as { template: string | null; params: string[]; text: string | null }[];
-  const m = list.find((x) => x.template === template);
-  expect(m, `a ${template} message to ${phone}`).toBeTruthy();
-  return m!.params;
+  return waitForTemplate(page.request, phone, template);   // delivery happens after the request: wait for it
 }
 
 test('DEV-047: a patient books and follows their token on a basic Android phone over 3G, without JavaScript', async ({ browser, page }) => {
@@ -40,6 +36,9 @@ test('DEV-047: a patient books and follows their token on a basic Android phone 
   const me = await (await page.request.get(`${WEB}/api/me`, { headers: { Authorization: `Bearer ${admin}` } })).json();
   const branch = (me.facilities as { id: string; name: string }[]).find((f) => f.name === 'Main hospital, Rajapeth')!.id;
   const h = (k: string) => ({ Authorization: `Bearer ${admin}`, 'X-Facility-Id': branch, 'Idempotency-Key': `e2e-${k}-${Date.now()}` });
+  // messages reach patients without the app (do not rely on another test having chosen this)
+  const fallback = await page.request.put(`${WEB}/api/settings/notifications`, { headers: h('fallback'), data: { fallback: 'WHATSAPP_SMS' } });
+  expect(fallback.status(), await fallback.text()).toBe(200);
   const doc = await page.request.post(`${WEB}/api/doctors`, { headers: h('doc'), data: { fullName: doctorName, specialty: 'General Medicine' } });
   expect(doc.status(), await doc.text()).toBe(201);
   const nowIst = ist(0);

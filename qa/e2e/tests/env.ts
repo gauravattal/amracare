@@ -39,6 +39,17 @@ async function codes(request: APIRequestContext, phone: string): Promise<string[
     .map((m) => (m.channel === 'whatsapp' ? m.params[0] : (m.text?.match(/\d{6}/)?.[0] ?? ''))).filter(Boolean);
 }
 
+/** The parameters of the newest message of a WhatsApp template sent to a number, waiting up to 20 s for it (DEV-020). */
+export async function waitForTemplate(request: APIRequestContext, phone: string, template: string, newerThan = 0): Promise<string[]> {
+  let found: { template: string | null; params: string[] }[] = [];
+  await expect.poll(async () => {
+    const r = await request.get(`${BACKEND}/api/test/messages?to=${encodeURIComponent(phone)}`, { headers: { 'X-Internal-Secret': SECRET } });
+    found = ((await r.json()) as { template: string | null; params: string[] }[]).filter((m) => m.template === template);
+    return found.length;
+  }, { timeout: 20_000, message: `a ${template} message to ${phone}` }).toBeGreaterThan(newerThan);
+  return found[0].params;   // newest first
+}
+
 /** The WhatsApp template names (or SMS texts) sent to a number so far, newest first (DEV-026). */
 export async function messagesTo(request: APIRequestContext, phone: string): Promise<string[]> {
   const r = await request.get(`${BACKEND}/api/test/messages?to=${encodeURIComponent(phone)}`, { headers: { 'X-Internal-Secret': SECRET } });
@@ -93,12 +104,21 @@ export async function signIn(page: Page, role: string) {
 }
 
 async function signInLocked(page: Page, role: string, phone: string) {
+  await signInWith(page, `demo.${role}`, STAFF_PASSWORD, phone);
+}
+
+/** DEV-020: sign in as any staff login (one made by signup or an invitation) with its password and mobile. */
+export async function signInAs(page: Page, username: string, password: string, phone: string) {
+  await withPhoneLock(phone, () => signInWith(page, username, password, phone));
+}
+
+async function signInWith(page: Page, username: string, password: string, phone: string) {
   const before = await codeCount(page.request, phone);
   await page.goto('/');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.locator('#kc-form-login')).toBeVisible();
-  await page.locator('#username').fill(`demo.${role}`);
-  await page.locator('#password').fill(STAFF_PASSWORD);
+  await page.locator('#username').fill(username);
+  await page.locator('#password').fill(password);
   await page.locator('#kc-login').click();
   await expect(page.locator('#kc-otp-form')).toBeVisible();
   await page.locator('#otp').fill(await nextCode(page.request, phone, before));

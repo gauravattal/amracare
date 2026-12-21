@@ -17,3 +17,6 @@ amracare.seed:
   enabled: true
   staff-password: change-me-local-only
   keycloak: { url: "http://localhost:8180", admin-user: admin, admin-password: admin }
+amracare.keycloak.admin:                          # DEV-020/021: the local realm's amracare-backend client (secret from amracare-realm.json)
+  url: http://localhost:8180
+  client-secret: change-me-local-only

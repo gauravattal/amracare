@@ -48,5 +48,6 @@ public abstract class DatabaseIT {
         r.add("spring.flyway.url", DatabaseIT::jdbcUrl);
         r.add("spring.flyway.user", () -> "amracare_owner");
         r.add("spring.flyway.password", () -> "amracare");
+        r.add("amracare.keycloak.admin.url", () -> "");                     // DEV-020: staff logins in memory (FakeStaffDirectory)
     }
 }

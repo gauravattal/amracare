@@ -113,6 +113,8 @@ services:
       AMRACARE_CASHFREE_BASE_URL: https://sandbox.cashfree.com/pg
       AMRACARE_CASHFREE_APP_ID: not-set
       AMRACARE_CASHFREE_SECRET_KEY: not-set
+      AMRACARE_KEYCLOAK_ADMIN_URL: http://keycloak:8080
+      AMRACARE_KEYCLOAK_BACKEND_SECRET: ci-keycloak-backend-secret-0123456789
       AMRACARE_SEED_STAFF_PASSWORD: Ci-Staff-Pass-2026
       AMRACARE_SEED_KEYCLOAK_PASSWORD: ci-keycloak-admin
       AMRACARE_SEED_EXPORT: /export/seed.json

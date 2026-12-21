@@ -7,6 +7,7 @@ vault_db_keycloak_password: test-keycloak
 vault_db_exporter_password: test-exporter
 vault_rabbit_password: test-rabbit
 vault_internal_secret: test-internal-secret-0123456789
+vault_keycloak_backend_secret: test-keycloak-backend-secret-0123456789
 vault_keycloak_admin_password: test-keycloak-admin
 vault_grafana_admin_password: test-grafana
 vault_pgbackrest_cipher_pass: test-pgbackrest-cipher

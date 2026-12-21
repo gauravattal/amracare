@@ -49,3 +49,6 @@ amracare.documents.gotenberg-url: ${AMRACARE_GOTENBERG_URL}        # internal on
 amracare.links.public-url: ${AMRACARE_PUBLIC_URL}                    # DEV-032: start of links in messages to patients, e.g. https://app.example.in
 amracare.internal-secret: ${AMRACARE_INTERNAL_SECRET}   # shared with Keycloak's OTP extension
 springdoc.api-docs.enabled: false               # the API description is published from the repository, not from production
+amracare.keycloak.admin:                          # DEV-020/021: staff logins, as the amracare-backend service account
+  url: ${AMRACARE_KEYCLOAK_ADMIN_URL}             # inside the server, e.g. http://keycloak:8080
+  client-secret: ${AMRACARE_KEYCLOAK_BACKEND_SECRET}

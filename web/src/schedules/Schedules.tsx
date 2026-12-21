@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   addDoctor, addExtraSession, addLeave, addScheduleRule, cancelSession, changeScheduleRule, changeSessionHours, endScheduleRule,
-  listDoctors, listScheduleExceptions, listScheduleRules, listSessions, undoScheduleException, updateDoctor,
+  listDepartments, listDoctors, listScheduleExceptions, listScheduleRules, listSessions, undoScheduleException, updateDoctor,
   type Doctor, type Rule, type ScheduleException, type Session,
 } from '../api/generated/amracare';
 import { t, type Key, type Lang } from '../i18n';
@@ -267,7 +267,7 @@ function HoursFields({ lang, hours, setHours }: {
 function DoctorsView({ lang, canManage, onOpen }: { lang: Lang; canManage: boolean; onOpen: (id: string) => void }) {
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [f, setF] = useState({ fullName: '', specialty: '', qualification: '', registrationNumber: '', slotMinutes: '10' });
+  const [f, setF] = useState({ fullName: '', specialty: '', qualification: '', registrationNumber: '', slotMinutes: '10', departmentId: '' });
   const { data, error, reload } = useLoad(() => listDoctors({ includeInactive: canManage }).then((r) => r.data as Doctor[]), [canManage], lang);
   return (
     <>
@@ -296,7 +296,8 @@ function DoctorsView({ lang, canManage, onOpen }: { lang: Lang; canManage: boole
             : hoursError({ start: '10:00', end: '11:00', slotMinutes: f.slotMinutes }))}
           submit={async () => {
             await addDoctor({ fullName: f.fullName.trim(), specialty: f.specialty.trim(), qualification: f.qualification.trim() || undefined,
-              registrationNumber: f.registrationNumber.trim() || undefined, slotMinutes: optionalInt(f.slotMinutes) });
+              registrationNumber: f.registrationNumber.trim() || undefined, slotMinutes: optionalInt(f.slotMinutes),
+              ...(f.departmentId ? { departmentId: f.departmentId } : {}) });
             return t('doctorAdded', lang);
           }}>
           <Field label={t('doctorName', lang)} value={f.fullName} onChange={(v) => setF({ ...f, fullName: v })} required lang={lang} />
@@ -304,6 +305,7 @@ function DoctorsView({ lang, canManage, onOpen }: { lang: Lang; canManage: boole
           <Field label={t('qualification', lang)} value={f.qualification} onChange={(v) => setF({ ...f, qualification: v })} lang={lang} />
           <Field label={t('registrationNumber', lang)} value={f.registrationNumber} onChange={(v) => setF({ ...f, registrationNumber: v })} lang={lang} />
           <Field label={t('slotMinutes', lang)} value={f.slotMinutes} onChange={(v) => setF({ ...f, slotMinutes: v })} inputMode="numeric" lang={lang} />
+          <DepartmentSelect lang={lang} value={f.departmentId} onChange={(v) => setF({ ...f, departmentId: v })} />
         </MiniForm>
       )}
     </>
@@ -383,14 +385,15 @@ function DoctorView({ lang, id, canManage, branches, branchId, headingRef, onBac
 
 function EditDoctor({ lang, d, onCancel, onDone }: { lang: Lang; d: Doctor; onCancel: () => void; onDone: (n: string) => void }) {
   const [f, setF] = useState({ fullName: d.fullName, specialty: d.specialty, qualification: d.qualification ?? '',
-    registrationNumber: d.registrationNumber ?? '', slotMinutes: String(d.slotMinutes), active: d.active });
+    registrationNumber: d.registrationNumber ?? '', slotMinutes: String(d.slotMinutes), active: d.active, departmentId: d.departmentId ?? '' });
   return (
     <MiniForm lang={lang} label={t('edit', lang)} onCancel={onCancel} onDone={onDone}
       check={() => (!f.fullName.trim() || !f.specialty.trim() ? 'errDoctorFields'
         : hoursError({ start: '10:00', end: '11:00', slotMinutes: f.slotMinutes }) ?? (f.slotMinutes ? null : 'errSlotMinutes'))}
       submit={async () => {
         await updateDoctor(d.id, { fullName: f.fullName.trim(), specialty: f.specialty.trim(), qualification: f.qualification.trim() || undefined,
-          registrationNumber: f.registrationNumber.trim() || undefined, slotMinutes: Number(f.slotMinutes), active: f.active, version: d.version });
+          registrationNumber: f.registrationNumber.trim() || undefined, slotMinutes: Number(f.slotMinutes), active: f.active, version: d.version,
+          ...(f.departmentId ? { departmentId: f.departmentId } : {}) });
         return t('saved', lang);
       }}>
       <Field label={t('doctorName', lang)} value={f.fullName} onChange={(v) => setF({ ...f, fullName: v })} required lang={lang} />
@@ -398,8 +401,26 @@ function EditDoctor({ lang, d, onCancel, onDone }: { lang: Lang; d: Doctor; onCa
       <Field label={t('qualification', lang)} value={f.qualification} onChange={(v) => setF({ ...f, qualification: v })} lang={lang} />
       <Field label={t('registrationNumber', lang)} value={f.registrationNumber} onChange={(v) => setF({ ...f, registrationNumber: v })} lang={lang} />
       <Field label={t('slotMinutes', lang)} value={f.slotMinutes} onChange={(v) => setF({ ...f, slotMinutes: v })} inputMode="numeric" lang={lang} />
+      <DepartmentSelect lang={lang} value={f.departmentId} onChange={(v) => setF({ ...f, departmentId: v })} />
       <label className="choice"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> {t('activeDoctor', lang)}</label>
     </MiniForm>
+  );
+}
+
+/** DEV-020: the doctor's department, when the hospital has departments (Set up → Departments). */
+function DepartmentSelect({ lang, value, onChange }: { lang: Lang; value: string; onChange: (v: string) => void }) {
+  const [list, setList] = useState<{ id: string; name: string; active: boolean }[]>([]);
+  const id = useId();
+  useEffect(() => { listDepartments().then((r) => setList(r.data as { id: string; name: string; active: boolean }[])).catch(() => setList([])); }, []);
+  if (list.length === 0) return null;
+  return (
+    <div className="field">
+      <label htmlFor={id}>{t('stDepartment', lang)}</label>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{t('stNoDepartment', lang)}</option>
+        {list.filter((d) => d.active || d.id === value).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+      </select>
+    </div>
   );
 }
 

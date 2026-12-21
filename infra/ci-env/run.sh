@@ -18,7 +18,7 @@ hosts() {
 up() {
   step "start the stack ($IMAGE_REGISTRY/*:$IMAGE_TAG for $DOMAIN)"
   mkdir -p "$here/.work" && chmod 0777 "$here/.work"   # the backend container (user 10001) writes the seed export here
-  python3 "$root/infra/keycloak/make-realm.py" --web-host "app.$DOMAIN" --out "$here/.work/realm.json"
+  python3 "$root/infra/keycloak/make-realm.py" --web-host "app.$DOMAIN" --backend-secret ci-keycloak-backend-secret-0123456789 --out "$here/.work/realm.json"
   # Same Traefik rules as production, rendered with test settings.
   python3 - "$root" "$here/.work/dynamic.yml" <<'PY'
 import sys, re

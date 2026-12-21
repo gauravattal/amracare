@@ -54,10 +54,10 @@ public class Schedules {
         TenantScope.apply(jdbc, user.tenantId());
         UUID id = Ids.newId();
         jdbc.sql("""
-            INSERT INTO doctor (id, tenant_id, full_name, specialty, qualification, registration_number, slot_minutes)
-            VALUES (?, ?, ?, ?, ?, ?, ?)""")
+            INSERT INTO doctor (id, tenant_id, full_name, specialty, qualification, registration_number, slot_minutes, department_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""")
             .params(id, user.tenantId(), clean(in.fullName()), clean(in.specialty()), blankToNull(in.qualification()),
-                blankToNull(in.registrationNumber()), in.slotMinutes() == null ? 10 : in.slotMinutes())
+                blankToNull(in.registrationNumber()), in.slotMinutes() == null ? 10 : in.slotMinutes(), department(in.departmentId()))
             .update();
         audit.record("schedule.doctor.added", "doctor", id, branch, Map.of("name", clean(in.fullName())));
         return doctor(id);
@@ -70,9 +70,9 @@ public class Schedules {
         Doctor before = doctor(id);
         int n = jdbc.sql("""
             UPDATE doctor SET full_name = ?, specialty = ?, qualification = ?, registration_number = ?, slot_minutes = ?,
-                   active = ?, updated_at = now(), version = version + 1 WHERE id = ? AND version = ?""")
+                   active = ?, department_id = ?, updated_at = now(), version = version + 1 WHERE id = ? AND version = ?""")
             .params(clean(in.fullName()), clean(in.specialty()), blankToNull(in.qualification()),
-                blankToNull(in.registrationNumber()), in.slotMinutes(), in.active(), id, in.version())
+                blankToNull(in.registrationNumber()), in.slotMinutes(), in.active(), department(in.departmentId()), id, in.version())
             .update();
         if (n == 0) throw new UserError("changed-by-someone-else", "Someone else changed this just now. Reload and try again.");
         audit.record(before.active() && !in.active() ? "schedule.doctor.deactivated" : "schedule.doctor.updated",
@@ -451,7 +451,15 @@ public class Schedules {
     private static Doctor doctor(ResultSet rs) throws SQLException {
         return new Doctor(rs.getObject("id", UUID.class), rs.getString("full_name"), rs.getString("specialty"),
             rs.getString("qualification"), rs.getString("registration_number"), rs.getInt("slot_minutes"),
-            rs.getBoolean("active"), rs.getString("user_id") != null, rs.getInt("version"));
+            rs.getBoolean("active"), rs.getString("user_id") != null, rs.getInt("version"), rs.getObject("department_id", UUID.class));
+    }
+
+    /** DEV-020: a department of this hospital (the foreign key alone would accept another hospital's id). */
+    private UUID department(UUID id) {
+        if (id == null) return null;
+        if (jdbc.sql("SELECT count(*) FROM department WHERE id = ? AND active").param(id).query(Long.class).single() == 0)
+            throw new UserError("department-not-found", "That department was not found.");
+        return id;
     }
 
     private SessionCalendar.Rule calendarRule(UUID id) {

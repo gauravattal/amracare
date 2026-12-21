@@ -18,18 +18,22 @@
 - name: Realm for this server (made on your machine from infra/keycloak/amracare-realm.json; no demo users)
   ansible.builtin.command: >-
     python3 {{ playbook_dir }}/../keycloak/make-realm.py --web-host {{ web_host }}
+    --backend-secret {{ vault_keycloak_backend_secret }}
     --in {{ playbook_dir }}/../keycloak/amracare-realm.json
   delegate_to: localhost
   become: false
   register: realm_json
   changed_when: false
   check_mode: false
+  no_log: true
 
 - name: Realm file (Keycloak imports it on first start only)
   ansible.builtin.copy:
     dest: /srv/amracare/app/keycloak/amracare-realm.json
     content: "{{ realm_json.stdout }}"
-    mode: "0644"
+    owner: "1000"                     # the Keycloak container's user; the file holds the backend's client secret
+    mode: "0600"
+  no_log: true
 
 - name: Secrets for each service (readable by root only; Docker passes them in)
   ansible.builtin.template:

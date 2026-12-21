@@ -24,7 +24,7 @@ describe('menu', () => {
   it('keeps menu order whatever the permission order', () =>
     expect(ids(['AUDIT_VIEW', 'DISPENSE', 'PATIENT_REGISTER'])).toEqual(['reception', 'pharmacy', 'audit']));
   it('Settings for admins and owners (SETTINGS_MANAGE, DEV-026A)', () => {
-    expect(ids(['PATIENT_READ', 'PATIENT_MERGE', 'SETTINGS_MANAGE', 'STAFF_MANAGE'])).toEqual(['reception', 'staff', 'settings']);
+    expect(ids(['PATIENT_READ', 'PATIENT_MERGE', 'SETTINGS_MANAGE', 'STAFF_MANAGE'])).toEqual(['reception', 'staff', 'setup', 'settings']);   // DEV-020 Set up
     expect(ids(['PATIENT_REGISTER', 'APPOINTMENT_MANAGE'])).not.toContain('settings');
   });
   it('platform operations only with OPS_MANAGE', () => {

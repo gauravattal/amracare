@@ -31,16 +31,20 @@ public class TestTokens {
                     "realm_access", Map.of("roles", List.of("patient")))))
                 .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(600))
                 .build();
+            // DEV-020: "name.role~<tenant>~<branch>[~<branch>…]" is a user of another hospital (one made by signup in a test)
+            String[] r = p[1].split("~");
+            String tenant = r.length > 1 ? r[1] : TestData.TENANT_A.toString();
+            List<String> branches = r.length > 2 ? List.of(r).subList(2, r.length)
+                : p[0].startsWith("two-") ? List.of(TestData.FACILITY_A.toString(), TestData.FACILITY_A2.toString())
+                : List.of(TestData.FACILITY_A.toString());
             return Jwt.withTokenValue(token).header("alg", "none")
                 .subject(p[0])
                 .claims(c -> c.putAll(Map.of(
                     "azp", "amracare-web",
                     "name", "Test " + p[0],
-                    "tenant_id", TestData.TENANT_A.toString(),
-                    "facility_ids", p[0].startsWith("two-")
-                        ? List.of(TestData.FACILITY_A.toString(), TestData.FACILITY_A2.toString())
-                        : List.of(TestData.FACILITY_A.toString()),
-                    "realm_access", Map.of("roles", List.of(p[1])))))
+                    "tenant_id", tenant,
+                    "facility_ids", branches,
+                    "realm_access", Map.of("roles", List.of(r[0])))))
                 .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(600))
                 .build();
         };

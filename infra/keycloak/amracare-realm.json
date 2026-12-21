@@ -148,6 +148,21 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "amracare-backend",
+      "name": "AmraCare backend (staff logins)",
+      "description": "DEV-020/021: the backend creates, changes and disables staff logins. Service account only, never used to sign in.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "change-me-local-only",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "frontchannelLogout": false
     }
   ],
   "components": {
@@ -192,6 +207,19 @@
       "realmRoles": [
         "doctor"
       ]
+    },
+    {
+      "username": "service-account-amracare-backend",
+      "enabled": true,
+      "serviceAccountClientId": "amracare-backend",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-users",
+          "view-realm"
+        ]
+      }
     }
   ],
   "authenticationFlows": [

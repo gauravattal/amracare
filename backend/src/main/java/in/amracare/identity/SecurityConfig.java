@@ -28,6 +28,7 @@ class SecurityConfig {
                 // DEV-047: the patient pages; the link code is the key, a booking is confirmed by a code sent to the mobile
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/t/*", "/api/book/*").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/book/*/start", "/api/book/*/confirm").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/signup/start", "/api/signup/*/finish").permitAll()   // DEV-020: a new clinic; the code to the mobile is the key
                 // Service-to-service calls (Keycloak → backend) with a shared secret; never routed from the internet.
                 .requestMatchers("/internal/**").permitAll()
                 .requestMatchers("/api/test/**").permitAll()   // DEV-017: exists only in the CI test environment; checks the internal secret itself

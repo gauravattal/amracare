@@ -24,6 +24,7 @@ export const MENU: readonly MenuItem[] = [
   { id: 'privacy', path: '/privacy', label: 'privacy', anyOf: ['PRIVACY_MANAGE'] },   // DEV-045: DPDP requests and notice
   { id: 'audit', path: '/audit', label: 'audit', anyOf: ['AUDIT_VIEW'] },
   { id: 'staff', path: '/staff', label: 'staff', anyOf: ['STAFF_MANAGE'] },
+  { id: 'setup', path: '/setup', label: 'setup', anyOf: ['SETTINGS_MANAGE'] },   // DEV-020: the setup checklist
   { id: 'settings', path: '/settings', label: 'settings', anyOf: ['SETTINGS_MANAGE'] },   // DEV-026A
   { id: 'ops', path: '/ops', label: 'ops', anyOf: ['OPS_MANAGE'] },
 ];

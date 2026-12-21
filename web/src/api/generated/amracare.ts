@@ -524,6 +524,59 @@ export interface Branch {
   name: string;
 }
 
+export interface BranchDetails {
+  active: boolean;
+  address?: string;
+  beds: number;
+  gstin?: string;
+  id: string;
+  /** Patient-number prefix, e.g. SAI1 */
+  mrnPrefix?: string;
+  name: string;
+  phone?: string;
+  registrationNumber?: string;
+}
+
+export interface BranchMade {
+  branch: BranchDetails;
+  /** Staff logins given the branch */
+  loginsUpdated: number;
+}
+
+export interface BranchUpdate {
+  active: boolean;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  address?: string;
+  /**
+     * @minimum 0
+     * @maximum 500
+     */
+  beds: number;
+  /**
+     * @minLength 0
+     * @maxLength 15
+     */
+  gstin?: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+  /**
+     * @minLength 0
+     * @maxLength 20
+     */
+  phone?: string;
+  /**
+     * @minLength 0
+     * @maxLength 60
+     */
+  registrationNumber?: string;
+}
+
 export interface CancelAppointment {
   /**
      * @minLength 0
@@ -768,6 +821,22 @@ export interface Checkin {
      * @maxLength 120
      */
   sessionKey: string;
+}
+
+export interface SetupStep {
+  count: number;
+  done: boolean;
+  key: string;
+  /** Optional steps do not hold up the start */
+  optional: boolean;
+}
+
+export interface Checklist {
+  code: string;
+  done: number;
+  hospital: string;
+  required: number;
+  steps: SetupStep[];
 }
 
 export type CodeRequestKind = typeof CodeRequestKind[keyof typeof CodeRequestKind];
@@ -1308,6 +1377,13 @@ export interface Decision {
   note?: string;
 }
 
+export interface Department {
+  active: boolean;
+  doctors: number;
+  id: string;
+  name: string;
+}
+
 export type DeviceKind = typeof DeviceKind[keyof typeof DeviceKind];
 
 
@@ -1449,6 +1525,7 @@ export interface DisplayCreated {
 
 export interface Doctor {
   active: boolean;
+  departmentId?: string;
   fullName: string;
   hasLogin: boolean;
   id: string;
@@ -1476,6 +1553,8 @@ export interface DoctorLate {
 
 export interface DoctorUpdate {
   active: boolean;
+  /** DEV-020: the doctor's department; empty for none */
+  departmentId?: string;
   /**
      * @minLength 0
      * @maxLength 120
@@ -1885,6 +1964,19 @@ export interface Finalise {
   version: number;
 }
 
+export interface FinishSignup {
+  /**
+     * @minLength 6
+     * @maxLength 6
+     */
+  code: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  password: string;
+}
+
 export interface FromMedicinesResult {
   added: number;
   alreadyThere: number;
@@ -2016,6 +2108,24 @@ export interface H1Row {
   patientName: string;
   patientNumber?: string;
   qty: number;
+}
+
+export type HospitalDetailsKind = typeof HospitalDetailsKind[keyof typeof HospitalDetailsKind];
+
+
+export const HospitalDetailsKind = {
+  CLINIC: 'CLINIC',
+  HOSPITAL: 'HOSPITAL',
+  NURSING_HOME: 'NURSING_HOME',
+  DIAGNOSTIC_CENTRE: 'DIAGNOSTIC_CENTRE',
+} as const;
+
+export interface HospitalDetails {
+  city: string;
+  code: string;
+  kind?: HospitalDetailsKind;
+  name: string;
+  phone?: string;
 }
 
 export interface IssueStock {
@@ -2574,6 +2684,45 @@ export interface NewBookingLink {
   name: string;
 }
 
+export interface NewBranch {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  address?: string;
+  /**
+     * @minimum 0
+     * @maximum 500
+     */
+  beds?: number;
+  /**
+     * @minLength 0
+     * @maxLength 15
+     */
+  gstin?: string;
+  /**
+     * 1–4 capital letters or digits, printed on patient numbers
+     * @minLength 0
+     * @maxLength 4
+     */
+  mrnPrefix: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+  /**
+     * @minLength 0
+     * @maxLength 20
+     */
+  phone?: string;
+  /**
+     * @minLength 0
+     * @maxLength 60
+     */
+  registrationNumber?: string;
+}
+
 export type NewCodeKind = typeof NewCodeKind[keyof typeof NewCodeKind];
 
 
@@ -2654,6 +2803,8 @@ export interface NewDisplay {
 }
 
 export interface NewDoctor {
+  /** DEV-020: the doctor's department, if any */
+  departmentId?: string;
   /**
      * @minLength 0
      * @maxLength 120
@@ -4315,6 +4466,15 @@ export interface RxToDispense {
   version: number;
 }
 
+export interface SaveDepartment {
+  active?: boolean;
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  name: string;
+}
+
 export type SaveExportSettingsAlertLang = typeof SaveExportSettingsAlertLang[keyof typeof SaveExportSettingsAlertLang];
 
 
@@ -4336,6 +4496,35 @@ export interface SaveExportSettings {
      * @maxLength 20
      */
   alertPhone: string;
+}
+
+export type SaveHospitalKind = typeof SaveHospitalKind[keyof typeof SaveHospitalKind];
+
+
+export const SaveHospitalKind = {
+  CLINIC: 'CLINIC',
+  HOSPITAL: 'HOSPITAL',
+  NURSING_HOME: 'NURSING_HOME',
+  DIAGNOSTIC_CENTRE: 'DIAGNOSTIC_CENTRE',
+} as const;
+
+export interface SaveHospital {
+  /**
+     * @minLength 0
+     * @maxLength 60
+     */
+  city: string;
+  kind: SaveHospitalKind;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+  /**
+     * @minLength 0
+     * @maxLength 20
+     */
+  phone?: string;
 }
 
 export interface SaveNote {
@@ -4539,12 +4728,86 @@ export interface Settled {
   used: string;
 }
 
+export interface SignupFinished {
+  hospital: string;
+  signInUrl: string;
+  username: string;
+}
+
+export interface SignupStarted {
+  expiresAt: string;
+  phoneEnd: string;
+  signupId: string;
+  username: string;
+}
+
 export interface StartCount {
   locationId: string;
 }
 
 export interface StartEncounter {
   tokenId: string;
+}
+
+export type StartSignupKind = typeof StartSignupKind[keyof typeof StartSignupKind];
+
+
+export const StartSignupKind = {
+  CLINIC: 'CLINIC',
+  HOSPITAL: 'HOSPITAL',
+  NURSING_HOME: 'NURSING_HOME',
+  DIAGNOSTIC_CENTRE: 'DIAGNOSTIC_CENTRE',
+} as const;
+
+export type StartSignupLang = typeof StartSignupLang[keyof typeof StartSignupLang];
+
+
+export const StartSignupLang = {
+  en: 'en',
+  mr: 'mr',
+  hi: 'hi',
+} as const;
+
+export interface StartSignup {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  branchName: string;
+  /**
+     * @minLength 0
+     * @maxLength 60
+     */
+  city: string;
+  /**
+     * First part of every staff login name, e.g. saiclinic; made from the name when empty
+     * @minLength 0
+     * @maxLength 20
+     */
+  code?: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  hospitalName: string;
+  kind: StartSignupKind;
+  lang: StartSignupLang;
+  /**
+     * The owner's own login name, e.g. omkar (login: saiclinic.omkar)
+     * @minLength 0
+     * @maxLength 31
+     */
+  loginName: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  ownerName: string;
+  /**
+     * @minLength 0
+     * @maxLength 20
+     */
+  ownerPhone: string;
 }
 
 export interface StarterResult {
@@ -7668,6 +7931,192 @@ export const refreshDashboard = async ( options?: Parameters<typeof apiFetch>[1]
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export type listDepartmentsResponse200 = {
+  data: Department[]
+  status: 200
+}
+
+export type listDepartmentsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listDepartmentsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listDepartmentsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listDepartmentsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listDepartmentsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listDepartmentsResponseSuccess = (listDepartmentsResponse200) & {
+  headers: Headers;
+};
+export type listDepartmentsResponseError = (listDepartmentsResponse400 | listDepartmentsResponse401 | listDepartmentsResponse403 | listDepartmentsResponse422 | listDepartmentsResponse500) & {
+  headers: Headers;
+};
+
+export type listDepartmentsResponse = (listDepartmentsResponseSuccess | listDepartmentsResponseError)
+
+export const getListDepartmentsUrl = () => {
+
+
+
+
+  return `/api/departments`
+}
+
+/**
+ * @summary Departments with their number of doctors (SCHEDULE_READ)
+ */
+export const listDepartments = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listDepartmentsResponse> => {
+
+  return apiFetch<listDepartmentsResponse>(getListDepartmentsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addDepartmentResponse200 = {
+  data: Department
+  status: 200
+}
+
+export type addDepartmentResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addDepartmentResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addDepartmentResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addDepartmentResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addDepartmentResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addDepartmentResponseSuccess = (addDepartmentResponse200) & {
+  headers: Headers;
+};
+export type addDepartmentResponseError = (addDepartmentResponse400 | addDepartmentResponse401 | addDepartmentResponse403 | addDepartmentResponse422 | addDepartmentResponse500) & {
+  headers: Headers;
+};
+
+export type addDepartmentResponse = (addDepartmentResponseSuccess | addDepartmentResponseError)
+
+export const getAddDepartmentUrl = () => {
+
+
+
+
+  return `/api/departments`
+}
+
+/**
+ * @summary Add a department
+ */
+export const addDepartment = async (saveDepartment: SaveDepartment, options?: Parameters<typeof apiFetch>[1]): Promise<addDepartmentResponse> => {
+
+  return apiFetch<addDepartmentResponse>(getAddDepartmentUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', saveDepartment, options?.headers)
+  }
+);}
+
+
+
+export type updateDepartmentResponse200 = {
+  data: Department
+  status: 200
+}
+
+export type updateDepartmentResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type updateDepartmentResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type updateDepartmentResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type updateDepartmentResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type updateDepartmentResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type updateDepartmentResponseSuccess = (updateDepartmentResponse200) & {
+  headers: Headers;
+};
+export type updateDepartmentResponseError = (updateDepartmentResponse400 | updateDepartmentResponse401 | updateDepartmentResponse403 | updateDepartmentResponse422 | updateDepartmentResponse500) & {
+  headers: Headers;
+};
+
+export type updateDepartmentResponse = (updateDepartmentResponseSuccess | updateDepartmentResponseError)
+
+export const getUpdateDepartmentUrl = (id: string,) => {
+
+
+
+
+  return `/api/departments/${id}`
+}
+
+/**
+ * @summary Rename a department or close it
+ */
+export const updateDepartment = async (id: string,
+    saveDepartment: SaveDepartment, options?: Parameters<typeof apiFetch>[1]): Promise<updateDepartmentResponse> => {
+
+  return apiFetch<updateDepartmentResponse>(getUpdateDepartmentUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', saveDepartment, options?.headers)
   }
 );}
 
@@ -16718,6 +17167,502 @@ export const setNotificationSettings = async (settingChange: SettingChange, opti
   {
     ...options,
     ...jsonRequestOptions('PUT', settingChange, options?.headers)
+  }
+);}
+
+
+
+export type getSetupChecklistResponse200 = {
+  data: Checklist
+  status: 200
+}
+
+export type getSetupChecklistResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getSetupChecklistResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getSetupChecklistResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getSetupChecklistResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getSetupChecklistResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getSetupChecklistResponseSuccess = (getSetupChecklistResponse200) & {
+  headers: Headers;
+};
+export type getSetupChecklistResponseError = (getSetupChecklistResponse400 | getSetupChecklistResponse401 | getSetupChecklistResponse403 | getSetupChecklistResponse422 | getSetupChecklistResponse500) & {
+  headers: Headers;
+};
+
+export type getSetupChecklistResponse = (getSetupChecklistResponseSuccess | getSetupChecklistResponseError)
+
+export const getGetSetupChecklistUrl = () => {
+
+
+
+
+  return `/api/setup`
+}
+
+/**
+ * @summary What is set up and what is left
+ */
+export const getSetupChecklist = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getSetupChecklistResponse> => {
+
+  return apiFetch<getSetupChecklistResponse>(getGetSetupChecklistUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listBranchDetailsResponse200 = {
+  data: BranchDetails[]
+  status: 200
+}
+
+export type listBranchDetailsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listBranchDetailsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listBranchDetailsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listBranchDetailsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listBranchDetailsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listBranchDetailsResponseSuccess = (listBranchDetailsResponse200) & {
+  headers: Headers;
+};
+export type listBranchDetailsResponseError = (listBranchDetailsResponse400 | listBranchDetailsResponse401 | listBranchDetailsResponse403 | listBranchDetailsResponse422 | listBranchDetailsResponse500) & {
+  headers: Headers;
+};
+
+export type listBranchDetailsResponse = (listBranchDetailsResponseSuccess | listBranchDetailsResponseError)
+
+export const getListBranchDetailsUrl = () => {
+
+
+
+
+  return `/api/setup/branches`
+}
+
+/**
+ * @summary All branches with their details
+ */
+export const listBranchDetails = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listBranchDetailsResponse> => {
+
+  return apiFetch<listBranchDetailsResponse>(getListBranchDetailsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addBranchResponse200 = {
+  data: BranchMade
+  status: 200
+}
+
+export type addBranchResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addBranchResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addBranchResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addBranchResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addBranchResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addBranchResponseSuccess = (addBranchResponse200) & {
+  headers: Headers;
+};
+export type addBranchResponseError = (addBranchResponse400 | addBranchResponse401 | addBranchResponse403 | addBranchResponse422 | addBranchResponse500) & {
+  headers: Headers;
+};
+
+export type addBranchResponse = (addBranchResponseSuccess | addBranchResponseError)
+
+export const getAddBranchUrl = () => {
+
+
+
+
+  return `/api/setup/branches`
+}
+
+/**
+ * @summary Add a branch with its patient-number prefix; owners (and you) get it after signing in again
+ */
+export const addBranch = async (newBranch: NewBranch, options?: Parameters<typeof apiFetch>[1]): Promise<addBranchResponse> => {
+
+  return apiFetch<addBranchResponse>(getAddBranchUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newBranch, options?.headers)
+  }
+);}
+
+
+
+export type updateBranchResponse200 = {
+  data: BranchDetails
+  status: 200
+}
+
+export type updateBranchResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type updateBranchResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type updateBranchResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type updateBranchResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type updateBranchResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type updateBranchResponseSuccess = (updateBranchResponse200) & {
+  headers: Headers;
+};
+export type updateBranchResponseError = (updateBranchResponse400 | updateBranchResponse401 | updateBranchResponse403 | updateBranchResponse422 | updateBranchResponse500) & {
+  headers: Headers;
+};
+
+export type updateBranchResponse = (updateBranchResponseSuccess | updateBranchResponseError)
+
+export const getUpdateBranchUrl = (id: string,) => {
+
+
+
+
+  return `/api/setup/branches/${id}`
+}
+
+/**
+ * @summary Change a branch's details, or close it (not the last one)
+ */
+export const updateBranch = async (id: string,
+    branchUpdate: BranchUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<updateBranchResponse> => {
+
+  return apiFetch<updateBranchResponse>(getUpdateBranchUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', branchUpdate, options?.headers)
+  }
+);}
+
+
+
+export type getHospitalDetailsResponse200 = {
+  data: HospitalDetails
+  status: 200
+}
+
+export type getHospitalDetailsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getHospitalDetailsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getHospitalDetailsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getHospitalDetailsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getHospitalDetailsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getHospitalDetailsResponseSuccess = (getHospitalDetailsResponse200) & {
+  headers: Headers;
+};
+export type getHospitalDetailsResponseError = (getHospitalDetailsResponse400 | getHospitalDetailsResponse401 | getHospitalDetailsResponse403 | getHospitalDetailsResponse422 | getHospitalDetailsResponse500) & {
+  headers: Headers;
+};
+
+export type getHospitalDetailsResponse = (getHospitalDetailsResponseSuccess | getHospitalDetailsResponseError)
+
+export const getGetHospitalDetailsUrl = () => {
+
+
+
+
+  return `/api/setup/hospital`
+}
+
+/**
+ * @summary The hospital's name, short name, city, kind and phone
+ */
+export const getHospitalDetails = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getHospitalDetailsResponse> => {
+
+  return apiFetch<getHospitalDetailsResponse>(getGetHospitalDetailsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type saveHospitalDetailsResponse200 = {
+  data: HospitalDetails
+  status: 200
+}
+
+export type saveHospitalDetailsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type saveHospitalDetailsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type saveHospitalDetailsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type saveHospitalDetailsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type saveHospitalDetailsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type saveHospitalDetailsResponseSuccess = (saveHospitalDetailsResponse200) & {
+  headers: Headers;
+};
+export type saveHospitalDetailsResponseError = (saveHospitalDetailsResponse400 | saveHospitalDetailsResponse401 | saveHospitalDetailsResponse403 | saveHospitalDetailsResponse422 | saveHospitalDetailsResponse500) & {
+  headers: Headers;
+};
+
+export type saveHospitalDetailsResponse = (saveHospitalDetailsResponseSuccess | saveHospitalDetailsResponseError)
+
+export const getSaveHospitalDetailsUrl = () => {
+
+
+
+
+  return `/api/setup/hospital`
+}
+
+/**
+ * @summary Change the hospital's name, city, kind and phone (the short name never changes)
+ */
+export const saveHospitalDetails = async (saveHospital: SaveHospital, options?: Parameters<typeof apiFetch>[1]): Promise<saveHospitalDetailsResponse> => {
+
+  return apiFetch<saveHospitalDetailsResponse>(getSaveHospitalDetailsUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', saveHospital, options?.headers)
+  }
+);}
+
+
+
+export type startSignupResponse200 = {
+  data: SignupStarted
+  status: 200
+}
+
+export type startSignupResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type startSignupResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type startSignupResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type startSignupResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type startSignupResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type startSignupResponseSuccess = (startSignupResponse200) & {
+  headers: Headers;
+};
+export type startSignupResponseError = (startSignupResponse400 | startSignupResponse401 | startSignupResponse403 | startSignupResponse422 | startSignupResponse500) & {
+  headers: Headers;
+};
+
+export type startSignupResponse = (startSignupResponseSuccess | startSignupResponseError)
+
+export const getStartSignupUrl = () => {
+
+
+
+
+  return `/api/signup/start`
+}
+
+/**
+ * @summary Start: the hospital is saved for 15 minutes and a code goes to the owner's mobile
+ */
+export const startSignup = async (startSignupBody: StartSignup, options?: Parameters<typeof apiFetch>[1]): Promise<startSignupResponse> => {
+
+  return apiFetch<startSignupResponse>(getStartSignupUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', startSignupBody, options?.headers)
+  }
+);}
+
+
+
+export type finishSignupResponse200 = {
+  data: SignupFinished
+  status: 200
+}
+
+export type finishSignupResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type finishSignupResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type finishSignupResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type finishSignupResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type finishSignupResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type finishSignupResponseSuccess = (finishSignupResponse200) & {
+  headers: Headers;
+};
+export type finishSignupResponseError = (finishSignupResponse400 | finishSignupResponse401 | finishSignupResponse403 | finishSignupResponse422 | finishSignupResponse500) & {
+  headers: Headers;
+};
+
+export type finishSignupResponse = (finishSignupResponseSuccess | finishSignupResponseError)
+
+export const getFinishSignupUrl = (id: string,) => {
+
+
+
+
+  return `/api/signup/${id}/finish`
+}
+
+/**
+ * @summary Finish with the code and the owner's password: the hospital, first branch and owner's login are made
+ */
+export const finishSignup = async (id: string,
+    finishSignupBody: FinishSignup, options?: Parameters<typeof apiFetch>[1]): Promise<finishSignupResponse> => {
+
+  return apiFetch<finishSignupResponse>(getFinishSignupUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', finishSignupBody, options?.headers)
   }
 );}
 

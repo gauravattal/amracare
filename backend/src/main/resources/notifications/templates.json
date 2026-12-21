@@ -329,6 +329,36 @@
         "mr": "{{hospital}}: {{who}} यांनी रुग्ण-माहिती निर्यातीच्या सूचना जाण्याचा मोबाइल बदलला, आता शेवटचे अंक {{phoneEnd}}. हे अपेक्षित नसल्यास लगेच AmraCare सपोर्टला फोन करा.",
         "hi": "{{hospital}}: {{who}} ने मरीज़-जानकारी निर्यात की सूचना जाने वाला मोबाइल बदला, अब आखिरी अंक {{phoneEnd}}। यह अपेक्षित न हो तो तुरंत AmraCare सपोर्ट को फ़ोन करें।"
       }
+    },
+    {
+      "code": "signup.code",
+      "category": "otp",
+      "whatsappName": "amracare_signup_code",
+      "whatsappParams": [
+        "code"
+      ],
+      "smsDltTemplateId": "TBD-signup-code",
+      "text": {
+        "en": "{{code}} is your code to set up AmraCare. It works for 15 minutes. Do not share it.",
+        "mr": "{{code}} हा AmraCare सुरू करण्याचा तुमचा कोड आहे. तो 15 मिनिटे चालतो. कोणालाही सांगू नका.",
+        "hi": "{{code}} AmraCare शुरू करने का आपका कोड है। यह 15 मिनट चलता है। किसी को न बताएँ।"
+      }
+    },
+    {
+      "code": "signup.welcome",
+      "category": "required",
+      "whatsappName": "amracare_signup_welcome",
+      "whatsappParams": [
+        "hospital",
+        "username",
+        "link"
+      ],
+      "smsDltTemplateId": "TBD-signup-welcome",
+      "text": {
+        "en": "Welcome to AmraCare, {{hospital}}. Your login name is {{username}}. Sign in at {{link}} with your password and the code sent to this mobile.",
+        "mr": "AmraCare मध्ये स्वागत आहे, {{hospital}}. तुमचे लॉगिन नाव {{username}} आहे. {{link}} वर तुमचा पासवर्ड आणि या मोबाइलवर आलेला कोड वापरून साइन इन करा.",
+        "hi": "AmraCare में स्वागत है, {{hospital}}। आपका लॉगिन नाम {{username}} है। {{link}} पर अपने पासवर्ड और इस मोबाइल पर आए कोड से साइन इन करें।"
+      }
     }
   ]
 }

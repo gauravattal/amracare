@@ -9,6 +9,7 @@ vault_db_keycloak_password: ""
 vault_db_exporter_password: ""             # read-only monitoring user
 vault_rabbit_password: ""
 vault_internal_secret: ""                  # backend <-> Keycloak OTP extension
+vault_keycloak_backend_secret: ""          # DEV-020/021: the backend manages staff logins with it (at least 24 random characters)
 vault_keycloak_admin_password: ""          # temporary Keycloak admin (user "bootstrap-admin"); replace after first login
 vault_grafana_admin_password: ""
 vault_pgbackrest_cipher_pass: ""           # encrypts every database backup. Keep a copy OFF the servers.
