@@ -446,6 +446,7 @@ const words = {
   sourceWAITLIST: { en: 'From the waitlist', mr: 'प्रतीक्षा यादीतून', hi: 'प्रतीक्षा सूची से' },
   sourceDOCTOR: { en: 'By the doctor', mr: 'डॉक्टरांनी', hi: 'डॉक्टर ने' },
   sourceMOVED: { en: 'Moved from another doctor', mr: 'दुसऱ्या डॉक्टरांकडून हलवलेली', hi: 'दूसरे डॉक्टर से भेजा गया' },
+  sourceWEB: { en: 'Booked on the web page', mr: 'वेब पानावर बुक केले', hi: 'वेब पेज पर बुक किया' },   // DEV-047
   note: { en: 'Note', mr: 'टीप', hi: 'टिप्पणी' },
   messagePatient: {
     en: 'Send the patient a message (AmraCare app first)',
