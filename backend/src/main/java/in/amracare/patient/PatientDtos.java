@@ -80,7 +80,11 @@ public final class PatientDtos {
         @Schema(description = "Under 18 (by the recorded or estimated birth date)") Boolean minor,
         Boolean lacksCapacity, String capacityNote,
         @Schema(description = "Decisions and consent go through a guardian: a child, or lacksCapacity") Boolean needsGuardian,
-        @Schema(description = "needsGuardian and no guardian linked") Boolean guardianMissing) {}
+        @Schema(description = "needsGuardian and no guardian linked") Boolean guardianMissing,
+        @Schema(description = "DEV-024: ABHA number (14 digits), as the patient gave it") String abhaNumber,
+        @Schema(description = "DEV-024: ABHA address, e.g. sunita.patil@abdm") String abhaAddress,
+        @Schema(description = "DEV-024: NONE, SELF_DECLARED (given by the patient) or VERIFIED (with ABDM, later)") @NotNull String abhaStatus,
+        @Schema(description = "DEV-024: DESK, WEB_BOOKING or SELF_QR") @NotNull String registeredVia) {}
 
     /**
      * A person to link to a patient (DEV-023): another patient record (relatedPatientId) or a name, with a mobile.

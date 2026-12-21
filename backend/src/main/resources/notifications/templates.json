@@ -392,6 +392,36 @@
         "mr": "{{hospital}}: {{name}} यांचे AmraCare साइन-इन कोड आता शेवटचे अंक {{phoneEnd}} असलेल्या मोबाइलवर जातील. तुम्ही हे मागितले नसल्यास लगेच हॉस्पिटलच्या मालकाला सांगा.",
         "hi": "{{hospital}}: {{name}} के AmraCare साइन-इन कोड अब आखिरी अंक {{phoneEnd}} वाले मोबाइल पर जाएँगे। अगर आपने यह नहीं माँगा तो तुरंत अस्पताल के मालिक को बताएँ।"
       }
+    },
+    {
+      "code": "selfreg.code",
+      "category": "otp",
+      "whatsappName": "amracare_selfreg_code",
+      "whatsappParams": [
+        "code",
+        "hospital"
+      ],
+      "smsDltTemplateId": "TBD-selfreg-code",
+      "text": {
+        "en": "{{code}} is your code to register at {{hospital}}. It works for 10 minutes. Do not share it.",
+        "mr": "{{hospital}} येथे नोंदणीसाठी तुमचा कोड {{code}} आहे. तो 10 मिनिटे चालतो. कोणालाही सांगू नका.",
+        "hi": "{{hospital}} में पंजीकरण के लिए आपका कोड {{code}} है। यह 10 मिनट चलता है। किसी को न बताएँ।"
+      }
+    },
+    {
+      "code": "selfreg.done",
+      "category": "service",
+      "whatsappName": "amracare_selfreg_done",
+      "whatsappParams": [
+        "hospital",
+        "number"
+      ],
+      "smsDltTemplateId": "TBD-selfreg-done",
+      "text": {
+        "en": "{{hospital}}: you are registered. Your patient number is {{number}}. Show it at the reception desk.",
+        "mr": "{{hospital}}: तुमची नोंदणी झाली. तुमचा रुग्ण नंबर {{number}} आहे. तो रिसेप्शनवर दाखवा.",
+        "hi": "{{hospital}}: आपका पंजीकरण हो गया। आपका मरीज़ नंबर {{number}} है। इसे रिसेप्शन पर दिखाएँ।"
+      }
     }
   ]
 }

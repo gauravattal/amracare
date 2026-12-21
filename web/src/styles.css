@@ -302,3 +302,16 @@ details.panel > summary { cursor: pointer; font-weight: 600; color: var(--navy);
 .support-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0; }
 .support-facts dt { color: var(--muted, #555); }
 .support-facts dd { margin: 0; }
+/* DEV-024 the self-registration QR poster (printed alone with body.printing-poster) */
+.poster { text-align: center; border: 2px solid var(--line, #ccc); border-radius: var(--radius, 8px); padding: 1rem; margin: 0.75rem 0; max-width: 22rem; }
+.poster-title { font-size: 1.6rem; font-weight: 700; margin: 0; }
+.poster-sub { margin: 0.25rem 0 0.5rem; }
+.poster-qr { display: block; margin: 0 auto; width: 100%; max-width: 280px; height: auto; }
+.poster-branch { font-weight: 600; margin: 0.5rem 0 0; }
+.poster-url { font-size: 0.75rem; overflow-wrap: anywhere; margin: 0.25rem 0 0; }
+@media print {
+  body.printing-poster * { visibility: hidden; }
+  body.printing-poster .poster, body.printing-poster .poster * { visibility: visible; }
+  body.printing-poster .poster { position: absolute; inset: 0 auto auto 0; width: 100%; max-width: none; border: 0; }
+  body.printing-poster .poster-qr { max-width: 70vw; }
+}

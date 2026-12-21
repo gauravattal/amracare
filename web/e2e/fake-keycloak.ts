@@ -102,6 +102,7 @@ export async function fakeKeycloak(page: Page, me: unknown = RECEPTION, name = '
   await page.route('**/api/booking-links', (route) => route.request().method() === 'GET' ? route.fulfill({ json: [] }) : route.fallback());   // DEV-047: tests that use it route it themselves
   await page.route('**/api/support/grants', (route) => route.request().method() === 'GET' ? route.fulfill({ json: [] }) : route.fallback());   // DEV-048
   await page.route('**/api/exports', (route) => route.request().method() === 'GET' ? route.fulfill({ json: [] }) : route.fallback());   // DEV-049
+  await page.route('**/api/selfreg-links', (route) => route.request().method() === 'GET' ? route.fulfill({ json: [] }) : route.fallback());   // DEV-024
   await page.route('**/api/exports/settings', (route) => route.request().method() === 'GET' ? route.fulfill({ json: { configured: false } }) : route.fallback());
   await page.route('**/api/me', async (route) => {
     state.meRequests.push(route.request());

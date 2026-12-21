@@ -313,7 +313,7 @@ public class PatientRegistry {
     record Row(UUID id, String mrn, String fullName, Sex sex, LocalDate birthDate, boolean estimated, String phone,
                PhoneRelation relation, String locality, Language language, List<String> allergies, boolean unknown,
                UUID newbornOf, UUID mergedInto, Instant createdAt, int version, boolean lacksCapacity,
-               String capacityNote, boolean hasGuardian) {
+               String capacityNote, boolean hasGuardian, String abhaNumber, String abhaAddress, String abhaStatus, String registeredVia) {
         boolean minor(LocalDate today) { return birthDate != null && birthDate.isAfter(today.minusYears(PatientLinks.ADULT_AGE)); }
         boolean needsGuardian(LocalDate today) { return !unknown && (lacksCapacity || minor(today)); }
         static Row of(ResultSet rs) throws SQLException {
@@ -326,7 +326,8 @@ public class PatientRegistry {
                 a == null ? List.of() : List.of((String[]) a.getArray()), rs.getBoolean("unknown"),
                 rs.getObject("newborn_of", UUID.class), rs.getObject("merged_into", UUID.class),
                 rs.getTimestamp("created_at").toInstant(), rs.getInt("version"), rs.getBoolean("lacks_capacity"),
-                rs.getString("capacity_note"), rs.getBoolean("has_guardian"));
+                rs.getString("capacity_note"), rs.getBoolean("has_guardian"), rs.getString("abha_number"), rs.getString("abha_address"),
+                rs.getString("abha_status"), rs.getString("registered_via"));
         }
     }
 
@@ -347,7 +348,42 @@ public class PatientRegistry {
         return new PatientDetail(r.id(), r.mrn(), r.fullName(), r.sex(), r.birthDate(), r.estimated(), age(r.birthDate(), today),
             r.phone(), r.relation(), r.locality(), r.language(), r.allergies(), r.unknown(), r.newbornOf(), r.mergedInto(),
             r.createdAt(), r.version(), r.minor(today), r.lacksCapacity(), r.capacityNote(), r.needsGuardian(today),
-            r.needsGuardian(today) && !r.hasGuardian());
+            r.needsGuardian(today) && !r.hasGuardian(), r.abhaNumber(), r.abhaAddress(), r.abhaStatus(), r.registeredVia());
+    }
+
+    // ---------------------------------------------------------------- DEV-024 ABHA and how the record began
+
+    /** An ABHA number as typed (14 digits, with or without dashes or spaces), or empty. */
+    public static Optional<String> abhaNumber(String typed) {
+        if (typed == null || typed.isBlank()) return Optional.empty();
+        String d = typed.replaceAll("[\\s-]", "");
+        if (!d.matches("[0-9]{14}")) throw new UserError("bad-abha-number", "An ABHA number has 14 digits, like 91-1234-5678-9012.");
+        return Optional.of(d);
+    }
+
+    /** An ABHA address as typed ("sunita.patil" or "sunita.patil@abdm"), or empty. */
+    public static Optional<String> abhaAddress(String typed) {
+        if (typed == null || typed.isBlank()) return Optional.empty();
+        String a = typed.strip().toLowerCase(java.util.Locale.ROOT);
+        if (!a.contains("@")) a = a + "@abdm";
+        if (!a.matches("[a-z0-9][a-z0-9._]{2,31}@(abdm|sbx)")) throw new UserError("bad-abha-address", "An ABHA address looks like sunita.patil@abdm.");
+        return Optional.of(a);
+    }
+
+    /**
+     * DEV-024: ABHA details the patient gave themselves (self-declared, not verified with ABDM), filled only where the
+     * record has none, and how a new record began. Used by self-registration; desk and web booking keep DESK/WEB_BOOKING.
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void selfDeclared(UUID tenantId, UUID patientId, String abhaNumber, String abhaAddress, String registeredVia) {
+        TenantScope.apply(jdbc, tenantId);
+        jdbc.sql("""
+                UPDATE patient SET abha_number = coalesce(abha_number, ?), abha_address = coalesce(abha_address, ?),
+                  abha_status = CASE WHEN coalesce(abha_number, ?) IS NULL AND coalesce(abha_address, ?) IS NULL THEN 'NONE'
+                                     WHEN abha_status = 'VERIFIED' THEN 'VERIFIED' ELSE 'SELF_DECLARED' END,
+                  registered_via = coalesce(?, registered_via)
+                WHERE id = ?""")
+            .params(abhaNumber, abhaAddress, abhaNumber, abhaAddress, registeredVia, patientId).update();
     }
 
     /** EC-05: an age alone becomes 1 January of the estimated birth year, marked estimated. */

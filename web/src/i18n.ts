@@ -1929,6 +1929,23 @@ const words = {
   sfErrDoctorLinked: { en: 'This doctor already has a login.', mr: 'या डॉक्टरचे लॉगिन आधीच आहे.', hi: 'इस डॉक्टर का लॉगिन पहले से है।' },
   sfErrDisabled: { en: 'Turn the login on first.', mr: 'आधी लॉगिन सुरू करा.', hi: 'पहले लॉगिन चालू करें।' },
   sfErrChanged: { en: 'Someone else changed this just now. Reload and try again.', mr: 'आत्ताच दुसऱ्या कोणी हे बदलले. पुन्हा लोड करून प्रयत्न करा.', hi: 'अभी किसी और ने यह बदला। फिर लोड करके कोशिश करें।' },
+  // DEV-024 self-registration QR and ABHA
+  srTitle: { en: 'Patient self-registration QR', mr: 'रुग्ण स्वनोंदणी QR', hi: 'मरीज़ स्व-पंजीकरण QR' },
+  srLead: { en: 'Print a QR poster for the desk or the gate. Patients scan it, fill a short form on their own phone and confirm with a code sent to their mobile; they get their patient number at once. It works on basic phones, without an app.', mr: 'रिसेप्शन किंवा गेटसाठी QR पोस्टर छापा. रुग्ण तो स्कॅन करतात, स्वतःच्या फोनवर छोटा फॉर्म भरतात आणि मोबाइलवर आलेल्या कोडने निश्चित करतात; त्यांना लगेच रुग्ण नंबर मिळतो. साध्या फोनवरही, ॲपशिवाय चालते.', hi: 'रिसेप्शन या गेट के लिए QR पोस्टर छापें। मरीज़ उसे स्कैन करते हैं, अपने फ़ोन पर छोटा फ़ॉर्म भरते हैं और मोबाइल पर आए कोड से पक्का करते हैं; उन्हें तुरंत मरीज़ नंबर मिलता है। साधारण फ़ोन पर भी, बिना ऐप के चलता है।' },
+  srNone: { en: 'No self-registration QR yet.', mr: 'अजून स्वनोंदणी QR नाही.', hi: 'अभी कोई स्व-पंजीकरण QR नहीं।' },
+  srCreate: { en: 'Make a QR', mr: 'QR बनवा', hi: 'QR बनाएँ' },
+  srName: { en: 'Where it will be put up (for your list)', mr: 'तो कुठे लावणार (तुमच्या यादीसाठी)', hi: 'इसे कहाँ लगाएँगे (आपकी सूची के लिए)' },
+  srErrName: { en: 'Write where the poster will be put up, for example "Reception desk".', mr: 'पोस्टर कुठे लावणार ते लिहा, उदा. "रिसेप्शन".', hi: 'पोस्टर कहाँ लगेगा लिखें, जैसे "रिसेप्शन"।' },
+  srFailed: { en: 'That did not work. Please try again.', mr: 'ते झाले नाही. पुन्हा प्रयत्न करा.', hi: 'यह नहीं हुआ। फिर से कोशिश करें।' },
+  srOnce: { en: 'Print the poster now: the QR is shown only once. If it is lost, stop it and make a new one.', mr: 'आत्ताच पोस्टर छापा: QR फक्त एकदाच दिसतो. हरवल्यास तो बंद करून नवीन बनवा.', hi: 'अभी पोस्टर छापें: QR सिर्फ़ एक बार दिखता है। खो जाए तो उसे बंद करके नया बनाएँ।' },
+  srQrAlt: { en: 'QR code to register as a patient at {branch}', mr: '{branch} येथे रुग्ण नोंदणीसाठी QR कोड', hi: '{branch} में मरीज़ पंजीकरण के लिए QR कोड' },
+  srLink: { en: 'Form address', mr: 'फॉर्मचा पत्ता', hi: 'फ़ॉर्म का पता' },
+  srPrint: { en: 'Print the poster', mr: 'पोस्टर छापा', hi: 'पोस्टर छापें' },
+  srRegistrations: { en: '{n} registered', mr: '{n} नोंदणी', hi: '{n} पंजीकरण' },
+  srHow: { en: 'Registered', mr: 'नोंदणी', hi: 'पंजीकरण' },
+  srByQr: { en: 'by the patient, on the QR form', mr: 'रुग्णाने स्वतः, QR फॉर्मवर', hi: 'मरीज़ ने खुद, QR फ़ॉर्म पर' },
+  srAbha: { en: 'ABHA', mr: 'आभा (ABHA)', hi: 'आभा (ABHA)' },
+  srSelfDeclared: { en: 'given by the patient, not yet verified', mr: 'रुग्णाने दिलेले, अजून पडताळलेले नाही', hi: 'मरीज़ ने दिया, अभी सत्यापित नहीं' },
 } as const satisfies Record<string, Record<Lang, string>>;
 
 export type Key = keyof typeof words;

@@ -263,7 +263,9 @@ class PatientWeb {
         var system = new CurrentUser("system:web-booking", p.tenant(), Set.of(p.facility()), Set.of());
         var np = new NewPatient(p.name(), Sex.valueOf(p.sex()), null, p.age(), p.phone(), p.age() < 18 ? PhoneRelation.PARENT : PhoneRelation.SELF,
             null, Language.valueOf(p.lang()), List.of(), false, null, true, false, null, null);
-        return patients.register(system, p.facility(), np).id();
+        UUID id = patients.register(system, p.facility(), np).id();
+        patients.selfDeclared(p.tenant(), id, null, null, "WEB_BOOKING");     // DEV-024: how the record began
+        return id;
     }
 
     static String normal(String name) { return name == null ? "" : name.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{M}]+", " ").strip(); }

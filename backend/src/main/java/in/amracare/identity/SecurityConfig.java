@@ -30,6 +30,8 @@ class SecurityConfig {
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/book/*/start", "/api/book/*/confirm").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/signup/start", "/api/signup/*/finish").permitAll()   // DEV-020: a new clinic; the code to the mobile is the key
                 .requestMatchers("/api/join/*").permitAll()   // DEV-021: a staff invitation link; the code is the key
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/r/*").permitAll()   // DEV-024: the QR self-registration form
+                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/r/*/start", "/api/r/*/confirm").permitAll()
                 // Service-to-service calls (Keycloak → backend) with a shared secret; never routed from the internet.
                 .requestMatchers("/internal/**").permitAll()
                 .requestMatchers("/api/test/**").permitAll()   // DEV-017: exists only in the CI test environment; checks the internal secret itself

@@ -56,11 +56,11 @@ describe('reception form rules', () => {
   it('edits round-trip through the form', () => {
     const f = formFrom({ id: 'p', number: 'N', fullName: 'Ramesh Ingole', sex: 'MALE', birthDate: '1984-01-01', birthDateEstimated: true,
       ageYears: 42, phone: '+919800077002', phoneRelation: 'SELF', preferredLanguage: 'hi', allergies: ['Sulfa'], unknown: false,
-      registeredAt: '2026-12-01T10:00:00Z', version: 3 });
+      registeredAt: '2026-12-01T10:00:00Z', version: 3, abhaStatus: 'NONE', registeredVia: 'DESK' });
     expect(f).toMatchObject({ fullName: 'Ramesh Ingole', onlyAge: true, age: '42', phone: '98000 77002', language: 'hi', allergies: 'Sulfa' });
     expect(toUpdate(f, 3)).toMatchObject({ fullName: 'Ramesh Ingole', ageYears: 42, phone: '98000 77002', version: 3, preferredLanguage: 'hi' });
     expect(formFrom({ id: 'u', number: 'T', fullName: 'Unknown male, about 40', birthDateEstimated: true, preferredLanguage: 'mr',
-      allergies: [], unknown: true, registeredAt: '', version: 0 }).fullName).toBe('');   // identify: start with an empty name
+      allergies: [], unknown: true, registeredAt: '', version: 0, abhaStatus: 'NONE', registeredVia: 'DESK' }).fullName).toBe('');   // identify: start with an empty name
   });
 
   it('looks for duplicates once a name or mobile is typed', () => {

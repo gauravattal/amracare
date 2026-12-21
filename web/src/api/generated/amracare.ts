@@ -3101,6 +3101,14 @@ export interface NewRule {
   weekday: number;
 }
 
+export interface NewSelfRegLink {
+  /**
+     * @minLength 0
+     * @maxLength 80
+     */
+  name: string;
+}
+
 export type NewSupportGrantScope = typeof NewSupportGrantScope[keyof typeof NewSupportGrantScope];
 
 
@@ -3416,6 +3424,12 @@ export const PatientDetailSex = {
 } as const;
 
 export interface PatientDetail {
+  /** DEV-024: ABHA address, e.g. sunita.patil@abdm */
+  abhaAddress?: string;
+  /** DEV-024: ABHA number (14 digits), as the patient gave it */
+  abhaNumber?: string;
+  /** DEV-024: NONE, SELF_DECLARED (given by the patient) or VERIFIED (with ABDM, later) */
+  abhaStatus: string;
   ageYears?: number;
   allergies: string[];
   birthDate?: string;
@@ -3438,6 +3452,8 @@ export interface PatientDetail {
   phoneRelation?: PatientDetailPhoneRelation;
   preferredLanguage: PatientDetailPreferredLanguage;
   registeredAt: string;
+  /** DEV-024: DESK, WEB_BOOKING or SELF_QR */
+  registeredVia: string;
   sex?: PatientDetailSex;
   unknown: boolean;
   version: number;
@@ -4664,6 +4680,22 @@ export interface ScheduleException {
   undoneAt?: string;
 }
 
+export interface SelfRegLink {
+  createdAt: string;
+  facilityId: string;
+  id: string;
+  lastSeenAt?: string;
+  name: string;
+  registrations: number;
+  revokedAt?: string;
+}
+
+export interface SelfRegLinkCreated {
+  link: SelfRegLink;
+  /** The form's address, for the QR poster; shown only now */
+  url: string;
+}
+
 export type SendLinkLang = typeof SendLinkLang[keyof typeof SendLinkLang];
 
 
@@ -5677,6 +5709,18 @@ export type ListPurchaseOrdersParams = {
 
 export type GetQueueParams = {
   sessionKey: string;
+};
+
+export type FormParams = {
+  lang?: string;
+};
+
+export type ConfirmBody = {
+  in: MultiValueMapStringString;
+};
+
+export type StartBody = {
+  in: MultiValueMapStringString;
 };
 
 export type ListRefundRequestsParams = {
@@ -16402,6 +16446,223 @@ export const skipToken = async (id: string, options?: Parameters<typeof apiFetch
 
 
 
+export type formResponse200 = {
+  data: string
+  status: 200
+}
+
+export type formResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type formResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type formResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type formResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type formResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type formResponseSuccess = (formResponse200) & {
+  headers: Headers;
+};
+export type formResponseError = (formResponse400 | formResponse401 | formResponse403 | formResponse422 | formResponse500) & {
+  headers: Headers;
+};
+
+export type formResponse = (formResponseSuccess | formResponseError)
+
+export const getFormUrl = (code: string,
+    params?: FormParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/r/${code}?${stringifiedParams}` : `/api/r/${code}`
+}
+
+export const form = async (code: string,
+    params?: FormParams, options?: Parameters<typeof apiFetch>[1]): Promise<formResponse> => {
+
+  return apiFetch<formResponse>(getFormUrl(code,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type confirmResponse200 = {
+  data: string
+  status: 200
+}
+
+export type confirmResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type confirmResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type confirmResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type confirmResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type confirmResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type confirmResponseSuccess = (confirmResponse200) & {
+  headers: Headers;
+};
+export type confirmResponseError = (confirmResponse400 | confirmResponse401 | confirmResponse403 | confirmResponse422 | confirmResponse500) & {
+  headers: Headers;
+};
+
+export type confirmResponse = (confirmResponseSuccess | confirmResponseError)
+
+export const getConfirmUrl = (code: string,) => {
+
+
+
+
+  return `/api/r/${code}/confirm`
+}
+
+export const confirm = async (code: string,
+    confirmBody?: ConfirmBody, options?: Parameters<typeof apiFetch>[1]): Promise<confirmResponse> => {
+    const formUrlEncoded = confirmBody === undefined ? undefined : (() => {
+const formUrlEncoded = new URLSearchParams();
+if(confirmBody?.in !== undefined) {
+ formUrlEncoded.append(`in`, JSON.stringify(confirmBody.in));
+ }
+return formUrlEncoded;
+})();
+
+  const requestInit: { body?: unknown } & NonNullable<Parameters<typeof apiFetch>[1]> = {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/x-www-form-urlencoded' }, options?.headers)
+
+  };
+  if (formUrlEncoded === undefined) {
+    delete requestInit.body;
+  } else {
+    requestInit.body = formUrlEncoded;
+  }
+  return apiFetch<confirmResponse>(getConfirmUrl(code),
+  requestInit
+);}
+
+
+
+export type startResponse200 = {
+  data: string
+  status: 200
+}
+
+export type startResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type startResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type startResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type startResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type startResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type startResponseSuccess = (startResponse200) & {
+  headers: Headers;
+};
+export type startResponseError = (startResponse400 | startResponse401 | startResponse403 | startResponse422 | startResponse500) & {
+  headers: Headers;
+};
+
+export type startResponse = (startResponseSuccess | startResponseError)
+
+export const getStartUrl = (code: string,) => {
+
+
+
+
+  return `/api/r/${code}/start`
+}
+
+export const start = async (code: string,
+    startBody?: StartBody, options?: Parameters<typeof apiFetch>[1]): Promise<startResponse> => {
+    const formUrlEncoded = startBody === undefined ? undefined : (() => {
+const formUrlEncoded = new URLSearchParams();
+if(startBody?.in !== undefined) {
+ formUrlEncoded.append(`in`, JSON.stringify(startBody.in));
+ }
+return formUrlEncoded;
+})();
+
+  const requestInit: { body?: unknown } & NonNullable<Parameters<typeof apiFetch>[1]> = {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/x-www-form-urlencoded' }, options?.headers)
+
+  };
+  if (formUrlEncoded === undefined) {
+    delete requestInit.body;
+  } else {
+    requestInit.body = formUrlEncoded;
+  }
+  return apiFetch<startResponse>(getStartUrl(code),
+  requestInit
+);}
+
+
+
 export type listRefundRequestsResponse200 = {
   data: RefundRequest[]
   status: 200
@@ -17026,6 +17287,193 @@ export const endScheduleRule = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('POST', ruleEnd, options?.headers)
+  }
+);}
+
+
+
+export type listSelfRegLinksResponse200 = {
+  data: SelfRegLink[]
+  status: 200
+}
+
+export type listSelfRegLinksResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listSelfRegLinksResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listSelfRegLinksResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listSelfRegLinksResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listSelfRegLinksResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listSelfRegLinksResponseSuccess = (listSelfRegLinksResponse200) & {
+  headers: Headers;
+};
+export type listSelfRegLinksResponseError = (listSelfRegLinksResponse400 | listSelfRegLinksResponse401 | listSelfRegLinksResponse403 | listSelfRegLinksResponse422 | listSelfRegLinksResponse500) & {
+  headers: Headers;
+};
+
+export type listSelfRegLinksResponse = (listSelfRegLinksResponseSuccess | listSelfRegLinksResponseError)
+
+export const getListSelfRegLinksUrl = () => {
+
+
+
+
+  return `/api/selfreg-links`
+}
+
+/**
+ * @summary The working branch's self-registration links
+ */
+export const listSelfRegLinks = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listSelfRegLinksResponse> => {
+
+  return apiFetch<listSelfRegLinksResponse>(getListSelfRegLinksUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createSelfRegLinkResponse200 = {
+  data: SelfRegLinkCreated
+  status: 200
+}
+
+export type createSelfRegLinkResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type createSelfRegLinkResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type createSelfRegLinkResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type createSelfRegLinkResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type createSelfRegLinkResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type createSelfRegLinkResponseSuccess = (createSelfRegLinkResponse200) & {
+  headers: Headers;
+};
+export type createSelfRegLinkResponseError = (createSelfRegLinkResponse400 | createSelfRegLinkResponse401 | createSelfRegLinkResponse403 | createSelfRegLinkResponse422 | createSelfRegLinkResponse500) & {
+  headers: Headers;
+};
+
+export type createSelfRegLinkResponse = (createSelfRegLinkResponseSuccess | createSelfRegLinkResponseError)
+
+export const getCreateSelfRegLinkUrl = () => {
+
+
+
+
+  return `/api/selfreg-links`
+}
+
+/**
+ * @summary Make a self-registration link for the working branch; its address is shown only now (print it as a QR)
+ */
+export const createSelfRegLink = async (newSelfRegLink: NewSelfRegLink, options?: Parameters<typeof apiFetch>[1]): Promise<createSelfRegLinkResponse> => {
+
+  return apiFetch<createSelfRegLinkResponse>(getCreateSelfRegLinkUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newSelfRegLink, options?.headers)
+  }
+);}
+
+
+
+export type revokeSelfRegLinkResponse200 = {
+  data: SelfRegLink
+  status: 200
+}
+
+export type revokeSelfRegLinkResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type revokeSelfRegLinkResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type revokeSelfRegLinkResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type revokeSelfRegLinkResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type revokeSelfRegLinkResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type revokeSelfRegLinkResponseSuccess = (revokeSelfRegLinkResponse200) & {
+  headers: Headers;
+};
+export type revokeSelfRegLinkResponseError = (revokeSelfRegLinkResponse400 | revokeSelfRegLinkResponse401 | revokeSelfRegLinkResponse403 | revokeSelfRegLinkResponse422 | revokeSelfRegLinkResponse500) & {
+  headers: Headers;
+};
+
+export type revokeSelfRegLinkResponse = (revokeSelfRegLinkResponseSuccess | revokeSelfRegLinkResponseError)
+
+export const getRevokeSelfRegLinkUrl = (id: string,) => {
+
+
+
+
+  return `/api/selfreg-links/${id}/revoke`
+}
+
+/**
+ * @summary Stop a self-registration link
+ */
+export const revokeSelfRegLink = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<revokeSelfRegLinkResponse> => {
+
+  return apiFetch<revokeSelfRegLinkResponse>(getRevokeSelfRegLinkUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
   }
 );}
 

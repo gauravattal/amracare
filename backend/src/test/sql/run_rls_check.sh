@@ -596,3 +596,24 @@ for sql in "UPDATE staff_invite SET code_hash = '$H1'" "UPDATE staff_invite SET 
 done
 app -c "BEGIN; SET LOCAL app.invite_code = '$H3'; UPDATE staff_invite SET used_at = now(); COMMIT;" 2>/dev/null | grep -q "UPDATE 1" && fail "a code alone could spend an invitation"
 echo "ok  staff invitations: found only by their own code, tenant-isolated, at most 72 hours, code and staff fixed, no DELETE; disabling needs a reason (DEV-021)"
+
+# DEV-024 ABHA and self-registration: QR links found by their own code only; requests tenant-isolated; ABHA formats;
+# every visit has a care-context id; no DELETE
+H4="$(printf '9%.0s' $(seq 64))"
+app -q -c "BEGIN; $A; INSERT INTO selfreg_link (id, tenant_id, facility_id, name, code_hash, created_at, created_by)
+  VALUES (gen_random_uuid(), '$TA', '$FA', 'Poster', '$H4', now(), 'u'); COMMIT;" >/dev/null
+got="$(app -At -c "BEGIN; SET LOCAL app.selfreg_code = '$H4'; SELECT count(*) FROM selfreg_link; COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "1" ] || fail "a self-registration code found $got links (want 1)"
+got="$(app -At -c "BEGIN; SELECT count(*) FROM selfreg_link; COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "self-registration links were visible with no hospital and no code"
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM selfreg_link) + (SELECT count(*) FROM selfreg_request); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw self-registration links or requests"
+for sql in "UPDATE selfreg_link SET code_hash = '$H1'" "UPDATE selfreg_link SET facility_id = facility_id" "DELETE FROM selfreg_link" "DELETE FROM selfreg_request" \
+           "UPDATE patient SET abha_number = '123' WHERE true" "UPDATE patient SET abha_address = 'Not An Address' WHERE true" \
+           "UPDATE patient SET abha_status = 'VERIFIED' WHERE abha_number IS NULL AND abha_address IS NULL"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+app -c "BEGIN; SET LOCAL app.selfreg_code = '$H4'; UPDATE selfreg_link SET revoked_at = now(), revoked_by = 'x'; COMMIT;" 2>/dev/null | grep -q "UPDATE 1" && fail "a code alone could stop a self-registration link"
+got="$(own -At -c "SELECT count(*) FROM information_schema.columns WHERE table_name = 'encounter' AND column_name = 'care_context_id' AND is_nullable = 'NO' AND column_default LIKE 'gen_random_uuid%'" | grep -E '^[0-9]+$')"
+[ "$got" = "1" ] || fail "visits do not get a care-context id by themselves"
+echo "ok  self-registration: QR links found only by their own code, tenant-isolated, ABHA formats checked, every visit a care-context id, no DELETE (DEV-024)"

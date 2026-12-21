@@ -455,6 +455,12 @@ function PatientView({ lang, id, notice, headingRef, back, canRegister, canMerge
         <dt>{t('allergies', lang)}</dt><dd>{p.allergies.length ? p.allergies.join(', ') : t('none', lang)}</dd>
         {p.lacksCapacity && <><dt>{t('capacityNote', lang)}</dt><dd>{p.capacityNote}</dd></>}
         <dt>{t('registeredOn', lang)}</dt><dd>{new Date(p.registeredAt).toLocaleDateString(lang === 'en' ? 'en-IN' : `${lang}-IN`)}</dd>
+        {p.registeredVia === 'SELF_QR' && <><dt>{t('srHow', lang)}</dt><dd>{t('srByQr', lang)}</dd></>}
+        {p.abhaStatus && p.abhaStatus !== 'NONE' && <>{/* DEV-024: kept for ABDM linking later */}
+          <dt>{t('srAbha', lang)}</dt>
+          <dd>{[p.abhaNumber && p.abhaNumber.replace(/^(\d{2})(\d{4})(\d{4})(\d{4})$/, '$1-$2-$3-$4'), p.abhaAddress].filter(Boolean).join(' · ')}
+            {p.abhaStatus === 'SELF_DECLARED' && <span className="muted small"> ({t('srSelfDeclared', lang)})</span>}</dd>
+        </>}
       </dl>
       {p.newbornOfId && <p><button type="button" className="btn ghost" onClick={() => onOpen(p.newbornOfId!)}>{t('mother', lang)}</button></p>}
 
