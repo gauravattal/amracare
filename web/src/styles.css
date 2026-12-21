@@ -294,3 +294,11 @@ details.panel > summary { cursor: pointer; font-weight: 600; color: var(--navy);
 
 /* DEV-045: privacy */
 .warn-text { color: #9a3412; font-weight: 600; }
+/* DEV-048 support access (owner) and support console (AmraCare support) */
+.support-table { width: 100%; border-collapse: collapse; table-layout: fixed; overflow-wrap: anywhere; }
+.support-table th, .support-table td { text-align: left; vertical-align: top; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--line, #ddd); }
+.support-table caption { text-align: left; font-weight: 600; padding: 0.25rem 0; }
+.big-code { font-size: 1.5rem; letter-spacing: 0.12em; max-width: 18rem; }
+.support-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0; }
+.support-facts dt { color: var(--muted, #555); }
+.support-facts dd { margin: 0; }

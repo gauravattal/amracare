@@ -43,6 +43,14 @@ public class AuditLog {
         try { return work.get(); } finally { if (before == null) SYSTEM.remove(); else SYSTEM.set(before); }
     }
 
+    /**
+     * DEV-048 (EC-68): logs what an AmraCare support engineer saw in a hospital, in that hospital's own audit log, as
+     * "support:<engineer id>" (never the engineer's own tenant). The details carry the grant id.
+     */
+    public void recordSupport(UUID tenantId, String engineerId, String action, String entityType, UUID entityId, Map<String, Object> details) {
+        sink.write(new AuditEntry(tenantId, null, "support:" + engineerId, java.util.List.of("platform-ops"), action, entityType, entityId, details, RequestIds.current()));
+    }
+
     /** Logs a change made by a scheduled job or message consumer; actor is "system:<job>". */
     public void recordSystem(UUID tenantId, String job, String action, String entityType, UUID entityId, Map<String, Object> details) {
         sink.write(new AuditEntry(tenantId, null, "system:" + job, java.util.List.of(), action, entityType, entityId, details, RequestIds.current()));

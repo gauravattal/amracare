@@ -27,9 +27,11 @@ public final class DemoHospital {
 
     public record Branch(UUID id, String name, int beds) {}
 
-    /** One login per staff role, demo.<role>, phone +9170001000NN; all work at both branches. */
+    /** One login per staff role, demo.<role>, phone +9170001000NN; all work at both branches. demo.platform-ops is
+     *  an AmraCare support engineer for trying the support console (DEV-048): it sees the hospital only with a code
+     *  from demo.owner, like any support engineer. */
     public static final List<String> STAFF_ROLES =
-        List.of("reception", "doctor", "nurse", "pharmacist", "billing", "admin", "owner");
+        List.of("reception", "doctor", "nurse", "pharmacist", "billing", "admin", "owner", "platform-ops");
 
     public static String staffPhone(int i) { return "+917000100%03d".formatted(i + 1); }
 

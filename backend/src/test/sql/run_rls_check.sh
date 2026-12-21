@@ -497,3 +497,28 @@ for sql in "UPDATE booking_link SET code_hash = '$H1'" "UPDATE booking_link SET 
 done
 app -c "BEGIN; SET LOCAL app.link_code = '$H2'; UPDATE booking_link SET revoked_at = now(), revoked_by = 'x'; COMMIT;" 2>/dev/null | grep -q "UPDATE 1" && fail "a link code alone could stop a link"
 echo "ok  patient pages: links found only by their own code, tenant-isolated, codes and expiry fixed, no DELETE (DEV-047)"
+
+# DEV-048 support access: a grant seen by its code or its own engineer only; tenant-isolated; reason, scope, code and end fixed; no DELETE
+S1="$(printf 'd%.0s' $(seq 64))"
+app -q -c "BEGIN; $A; INSERT INTO support_grant (id, tenant_id, reason, scope, code_hash, created_at, created_by, created_name, ends_at)
+  VALUES (gen_random_uuid(), '$TA', 'Bills print twice', 'SYSTEM', '$S1', now(), 'u', 'U', now() + interval '4 hours'); COMMIT;" >/dev/null
+app -c "BEGIN; $A; INSERT INTO support_grant (id, tenant_id, reason, scope, code_hash, created_at, created_by, created_name, ends_at)
+  VALUES (gen_random_uuid(), '$TA', 'Too long', 'SYSTEM', '$(printf 'e%.0s' $(seq 64))', now(), 'u', 'U', now() + interval '73 hours'); COMMIT;" >/dev/null 2>&1 \
+  && fail "a support grant could last more than 72 hours"
+got="$(app -At -c "BEGIN; SET LOCAL app.support_code = '$S1'; SELECT count(*) FROM support_grant; COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "1" ] || fail "a support code found $got grants (want 1)"
+got="$(app -At -c "BEGIN; SELECT count(*) FROM support_grant; COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "support grants were visible with no hospital, code or engineer"
+got="$(app -At -c "BEGIN; SET LOCAL app.support_engineer = 'nobody'; SELECT count(*) FROM support_grant; COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "an engineer saw grants that are not theirs"
+app -q -c "BEGIN; $A; UPDATE support_grant SET claimed_at = now(), claimed_by = 'olga', claimed_name = 'Olga' WHERE code_hash = '$S1'; COMMIT;" >/dev/null
+got="$(app -At -c "BEGIN; SET LOCAL app.support_engineer = 'olga'; SELECT count(*) FROM support_grant; COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "1" ] || fail "the engineer could not see their own grant"
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT count(*) FROM support_grant; COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw support grants"
+for sql in "UPDATE support_grant SET ends_at = ends_at + interval '1 hour'" "UPDATE support_grant SET scope = 'PATIENTS'" "UPDATE support_grant SET reason = 'other'" \
+           "UPDATE support_grant SET code_hash = '$H1'" "UPDATE support_grant SET tenant_id = tenant_id" "DELETE FROM support_grant"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+app -c "BEGIN; SET LOCAL app.support_engineer = 'olga'; UPDATE support_grant SET last_used_at = now(); COMMIT;" 2>/dev/null | grep -q "UPDATE 1" && fail "an engineer could change a grant outside the hospital's scope"
+echo "ok  support access: grants found only by code or their own engineer, tenant-isolated, at most 72 hours, terms fixed, no DELETE (DEV-048)"

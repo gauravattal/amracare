@@ -33,6 +33,8 @@ public enum Permission {
     DEVICE_MANAGE,
     /** Privacy settings and notice; answer data-rights requests and grievances (DEV-045, DPDP Act). */
     PRIVACY_MANAGE,
+    /** Let AmraCare support see the hospital for a limited time (DEV-048, EC-68): owners only. */
+    SUPPORT_GRANT,
     /** AmraCare's own operations team: queues, dead letters, jobs. Not for hospital staff. */
     OPS_MANAGE
 }

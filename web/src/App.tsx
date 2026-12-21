@@ -18,6 +18,8 @@ import { LabDesk } from './lab/LabDesk';
 import { Billing } from './billing/Billing';
 import { Pharmacy } from './pharmacy/Pharmacy';
 import { Settings } from './settings/Settings';
+import { SupportAccess } from './settings/SupportAccess';
+import { SupportConsole } from './ops/SupportConsole';
 import { Queue } from './queue/Queue';
 import { Triage } from './clinical/Triage';
 import { DoctorDesk } from './clinical/DoctorDesk';
@@ -315,7 +317,8 @@ function Shell({ lang, setLang, user, me, path, go, offline, wipe }: {
         {offline}
         <h1 ref={heading} tabIndex={-1}>{title}</h1>
         {branch && <p className="muted branch-now">{t('branch', lang)}: {branch.name}</p>}
-        {me.facilities.length === 0 && <p role="alert" className="notice">{t('noBranch', lang)}</p>}
+        {/* AmraCare's own support staff (OPS_MANAGE only) work across hospitals and have no branch (DEV-048). */}
+        {me.facilities.length === 0 && !(me.permissions.length > 0 && me.permissions.every((p) => p === 'OPS_MANAGE')) && <p role="alert" className="notice">{t('noBranch', lang)}</p>}
         {screen !== 'home' && screen !== 'denied' && screen.id === 'offline' ? <OfflineCounter lang={lang} userName={displayName(user)} hospital={branch?.name ?? ''} />
           : mustRegister
           ? <ThisDevicePanel lang={lang} state={device} onRegistered={() => void checkDevice()} />
@@ -349,7 +352,9 @@ function ScreenBody({ screen, lang, items, link, permissions, branchId, branches
     <Settings key={branchId ?? ''} lang={lang} branchName={branches.find((b) => b.id === branchId)?.name ?? ''} />
     {permissions.includes('DEVICE_MANAGE') && <DevicesAdmin key={`d${branchId ?? ''}`} lang={lang} />}
     {permissions.includes('PATIENT_MERGE') && <SyncConflicts key={`c${branchId ?? ''}`} lang={lang} />}
+    {permissions.includes('SUPPORT_GRANT') && <SupportAccess key={`s${branchId ?? ''}`} lang={lang} />}   {/* DEV-048 */}
   </>;
+  if (screen.id === 'ops') return <SupportConsole lang={lang} />;   // DEV-048
   if (screen.id === 'queue') return <Queue key={branchId ?? ''} lang={lang} branchId={branchId} />;
   if (screen.id === 'triage') return <Triage key={branchId ?? ''} lang={lang} branchId={branchId} />;
   if (screen.id === 'opd') return <DoctorDesk key={branchId ?? ''} lang={lang} branchId={branchId} permissions={permissions} />;

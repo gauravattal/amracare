@@ -6,7 +6,7 @@ test('a realistic made-up hospital with 5000 patients', () => {
   const s = seed();
   expect(s.people).toHaveLength(5000);
   expect(s.branches).toHaveLength(2);
-  expect(s.staffLogins).toEqual(['demo.reception', 'demo.doctor', 'demo.nurse', 'demo.pharmacist', 'demo.billing', 'demo.admin', 'demo.owner']);
+  expect(s.staffLogins).toEqual(['demo.reception', 'demo.doctor', 'demo.nurse', 'demo.pharmacist', 'demo.billing', 'demo.admin', 'demo.owner', 'demo.platform-ops']);
   const perPhone = new Map<string, number>();
   for (const p of s.people) if (p.phone) perPhone.set(p.phone, (perPhone.get(p.phone) ?? 0) + 1);
   expect([...perPhone.values()].filter((n) => n > 1).length).toBeGreaterThan(500);       // families sharing a phone

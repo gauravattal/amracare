@@ -2806,6 +2806,29 @@ export interface NewRule {
   weekday: number;
 }
 
+export type NewSupportGrantScope = typeof NewSupportGrantScope[keyof typeof NewSupportGrantScope];
+
+
+export const NewSupportGrantScope = {
+  SYSTEM: 'SYSTEM',
+  PATIENTS: 'PATIENTS',
+} as const;
+
+export interface NewSupportGrant {
+  /**
+     * 1, 4, 8, 24 or 72
+     * @minimum 1
+     * @maximum 72
+     */
+  hours: number;
+  /**
+     * @minLength 5
+     * @maxLength 300
+     */
+  reason: string;
+  scope: NewSupportGrantScope;
+}
+
 export interface NewToken {
   /** EC-12: goes to the front of the line, after other emergencies */
   emergency?: boolean;
@@ -4623,6 +4646,121 @@ export interface SupplierInput {
   version?: number;
 }
 
+export type SupportActivityDetails = {[key: string]: unknown};
+
+export interface SupportActivity {
+  action: string;
+  at: string;
+  details: SupportActivityDetails;
+  engineer: string;
+}
+
+export interface SupportAuditLine {
+  action: string;
+  actorRoles: string[];
+  at: string;
+  entityType: string;
+}
+
+export interface SupportClaim {
+  /**
+     * @minLength 0
+     * @maxLength 20
+     */
+  code: string;
+}
+
+export interface SupportCount {
+  count: number;
+  name: string;
+}
+
+export interface SupportFailedMessage {
+  at: string;
+  channel?: string;
+  error?: string;
+  /** Last 4 digits only */
+  phoneEnd: string;
+  status: string;
+  template: string;
+}
+
+export type SupportGrantScope = typeof SupportGrantScope[keyof typeof SupportGrantScope];
+
+
+export const SupportGrantScope = {
+  SYSTEM: 'SYSTEM',
+  PATIENTS: 'PATIENTS',
+} as const;
+
+export interface SupportGrant {
+  claimedAt?: string;
+  claimedName?: string;
+  createdAt: string;
+  createdName: string;
+  endsAt: string;
+  id: string;
+  lastUsedAt?: string;
+  reason: string;
+  revokedAt?: string;
+  scope: SupportGrantScope;
+  /** ACTIVE (code not used yet or engineer working), ENDED or REVOKED */
+  state: string;
+}
+
+export interface SupportGrantCreated {
+  /** Give this to AmraCare support; shown only now */
+  code: string;
+  grant: SupportGrant;
+}
+
+export interface SupportMessages {
+  byStatus: SupportCount[];
+  recentFailures: SupportFailedMessage[];
+}
+
+export type SupportOverviewSettings = {[key: string]: string};
+
+export interface SupportOverview {
+  appointmentsNext7Days: number;
+  billsLast7Days: number;
+  branches: string[];
+  devices: SupportCount[];
+  hospital: string;
+  numberSeries: SupportCount[];
+  patients: number;
+  settings: SupportOverviewSettings;
+  tokensToday: number;
+}
+
+export interface SupportPatient {
+  ageYears?: number;
+  fullName: string;
+  hasPhone: boolean;
+  id: string;
+  merged: boolean;
+  number: string;
+  preferredLanguage: string;
+  registeredAt: string;
+  sex: string;
+}
+
+export type SupportSessionScope = typeof SupportSessionScope[keyof typeof SupportSessionScope];
+
+
+export const SupportSessionScope = {
+  SYSTEM: 'SYSTEM',
+  PATIENTS: 'PATIENTS',
+} as const;
+
+export interface SupportSession {
+  endsAt: string;
+  grantId: string;
+  hospital: string;
+  reason: string;
+  scope: SupportSessionScope;
+}
+
 export interface SyncRequest {
   /**
      * @minItems 0
@@ -5061,6 +5199,10 @@ export type ListPendingIssuesParams = {
 export type ListSuppliersParams = {
   q?: string;
   includeInactive?: boolean;
+};
+
+export type SupportPatientsParams = {
+  q: string;
 };
 
 export type GetTriageParams = {
@@ -18650,6 +18792,641 @@ export const updateSupplier = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('PUT', supplierInput, options?.headers)
+  }
+);}
+
+
+
+export type claimSupportCodeResponse200 = {
+  data: SupportSession
+  status: 200
+}
+
+export type claimSupportCodeResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type claimSupportCodeResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type claimSupportCodeResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type claimSupportCodeResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type claimSupportCodeResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type claimSupportCodeResponseSuccess = (claimSupportCodeResponse200) & {
+  headers: Headers;
+};
+export type claimSupportCodeResponseError = (claimSupportCodeResponse400 | claimSupportCodeResponse401 | claimSupportCodeResponse403 | claimSupportCodeResponse422 | claimSupportCodeResponse500) & {
+  headers: Headers;
+};
+
+export type claimSupportCodeResponse = (claimSupportCodeResponseSuccess | claimSupportCodeResponseError)
+
+export const getClaimSupportCodeUrl = () => {
+
+
+
+
+  return `/api/support/console/claim`
+}
+
+/**
+ * @summary Enter the code a hospital's owner gave; binds the access to you
+ */
+export const claimSupportCode = async (supportClaim: SupportClaim, options?: Parameters<typeof apiFetch>[1]): Promise<claimSupportCodeResponse> => {
+
+  return apiFetch<claimSupportCodeResponse>(getClaimSupportCodeUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', supportClaim, options?.headers)
+  }
+);}
+
+
+
+export type listSupportSessionsResponse200 = {
+  data: SupportSession[]
+  status: 200
+}
+
+export type listSupportSessionsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listSupportSessionsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listSupportSessionsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listSupportSessionsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listSupportSessionsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listSupportSessionsResponseSuccess = (listSupportSessionsResponse200) & {
+  headers: Headers;
+};
+export type listSupportSessionsResponseError = (listSupportSessionsResponse400 | listSupportSessionsResponse401 | listSupportSessionsResponse403 | listSupportSessionsResponse422 | listSupportSessionsResponse500) & {
+  headers: Headers;
+};
+
+export type listSupportSessionsResponse = (listSupportSessionsResponseSuccess | listSupportSessionsResponseError)
+
+export const getListSupportSessionsUrl = () => {
+
+
+
+
+  return `/api/support/console/sessions`
+}
+
+/**
+ * @summary Your open support access, across hospitals
+ */
+export const listSupportSessions = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listSupportSessionsResponse> => {
+
+  return apiFetch<listSupportSessionsResponse>(getListSupportSessionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type supportActivityResponse200 = {
+  data: SupportAuditLine[]
+  status: 200
+}
+
+export type supportActivityResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type supportActivityResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type supportActivityResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type supportActivityResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type supportActivityResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type supportActivityResponseSuccess = (supportActivityResponse200) & {
+  headers: Headers;
+};
+export type supportActivityResponseError = (supportActivityResponse400 | supportActivityResponse401 | supportActivityResponse403 | supportActivityResponse422 | supportActivityResponse500) & {
+  headers: Headers;
+};
+
+export type supportActivityResponse = (supportActivityResponseSuccess | supportActivityResponseError)
+
+export const getSupportActivityUrl = (grantId: string,) => {
+
+
+
+
+  return `/api/support/console/${grantId}/activity`
+}
+
+/**
+ * @summary The hospital's actions of the last 2 days, without people or details (logged)
+ */
+export const supportActivity = async (grantId: string, options?: Parameters<typeof apiFetch>[1]): Promise<supportActivityResponse> => {
+
+  return apiFetch<supportActivityResponse>(getSupportActivityUrl(grantId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type supportMessagesResponse200 = {
+  data: SupportMessages
+  status: 200
+}
+
+export type supportMessagesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type supportMessagesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type supportMessagesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type supportMessagesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type supportMessagesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type supportMessagesResponseSuccess = (supportMessagesResponse200) & {
+  headers: Headers;
+};
+export type supportMessagesResponseError = (supportMessagesResponse400 | supportMessagesResponse401 | supportMessagesResponse403 | supportMessagesResponse422 | supportMessagesResponse500) & {
+  headers: Headers;
+};
+
+export type supportMessagesResponse = (supportMessagesResponseSuccess | supportMessagesResponseError)
+
+export const getSupportMessagesUrl = (grantId: string,) => {
+
+
+
+
+  return `/api/support/console/${grantId}/messages`
+}
+
+/**
+ * @summary Messages of the last 7 days by status, and recent failures (logged)
+ */
+export const supportMessages = async (grantId: string, options?: Parameters<typeof apiFetch>[1]): Promise<supportMessagesResponse> => {
+
+  return apiFetch<supportMessagesResponse>(getSupportMessagesUrl(grantId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type supportOverviewResponse200 = {
+  data: SupportOverview
+  status: 200
+}
+
+export type supportOverviewResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type supportOverviewResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type supportOverviewResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type supportOverviewResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type supportOverviewResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type supportOverviewResponseSuccess = (supportOverviewResponse200) & {
+  headers: Headers;
+};
+export type supportOverviewResponseError = (supportOverviewResponse400 | supportOverviewResponse401 | supportOverviewResponse403 | supportOverviewResponse422 | supportOverviewResponse500) & {
+  headers: Headers;
+};
+
+export type supportOverviewResponse = (supportOverviewResponseSuccess | supportOverviewResponseError)
+
+export const getSupportOverviewUrl = (grantId: string,) => {
+
+
+
+
+  return `/api/support/console/${grantId}/overview`
+}
+
+/**
+ * @summary The hospital's set-up and counts (logged in the hospital's audit)
+ */
+export const supportOverview = async (grantId: string, options?: Parameters<typeof apiFetch>[1]): Promise<supportOverviewResponse> => {
+
+  return apiFetch<supportOverviewResponse>(getSupportOverviewUrl(grantId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type supportPatientsResponse200 = {
+  data: SupportPatient[]
+  status: 200
+}
+
+export type supportPatientsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type supportPatientsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type supportPatientsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type supportPatientsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type supportPatientsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type supportPatientsResponseSuccess = (supportPatientsResponse200) & {
+  headers: Headers;
+};
+export type supportPatientsResponseError = (supportPatientsResponse400 | supportPatientsResponse401 | supportPatientsResponse403 | supportPatientsResponse422 | supportPatientsResponse500) & {
+  headers: Headers;
+};
+
+export type supportPatientsResponse = (supportPatientsResponseSuccess | supportPatientsResponseError)
+
+export const getSupportPatientsUrl = (grantId: string,
+    params: SupportPatientsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/support/console/${grantId}/patients?${stringifiedParams}` : `/api/support/console/${grantId}/patients`
+}
+
+/**
+ * @summary Patient lookup by number or name; only when the owner allowed it (logged with the words searched)
+ */
+export const supportPatients = async (grantId: string,
+    params: SupportPatientsParams, options?: Parameters<typeof apiFetch>[1]): Promise<supportPatientsResponse> => {
+
+  return apiFetch<supportPatientsResponse>(getSupportPatientsUrl(grantId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listSupportGrantsResponse200 = {
+  data: SupportGrant[]
+  status: 200
+}
+
+export type listSupportGrantsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listSupportGrantsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listSupportGrantsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listSupportGrantsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listSupportGrantsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listSupportGrantsResponseSuccess = (listSupportGrantsResponse200) & {
+  headers: Headers;
+};
+export type listSupportGrantsResponseError = (listSupportGrantsResponse400 | listSupportGrantsResponse401 | listSupportGrantsResponse403 | listSupportGrantsResponse422 | listSupportGrantsResponse500) & {
+  headers: Headers;
+};
+
+export type listSupportGrantsResponse = (listSupportGrantsResponseSuccess | listSupportGrantsResponseError)
+
+export const getListSupportGrantsUrl = () => {
+
+
+
+
+  return `/api/support/grants`
+}
+
+/**
+ * @summary Support access given by this hospital, newest first (SUPPORT_GRANT)
+ */
+export const listSupportGrants = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listSupportGrantsResponse> => {
+
+  return apiFetch<listSupportGrantsResponse>(getListSupportGrantsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createSupportGrantResponse200 = {
+  data: SupportGrantCreated
+  status: 200
+}
+
+export type createSupportGrantResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type createSupportGrantResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type createSupportGrantResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type createSupportGrantResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type createSupportGrantResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type createSupportGrantResponseSuccess = (createSupportGrantResponse200) & {
+  headers: Headers;
+};
+export type createSupportGrantResponseError = (createSupportGrantResponse400 | createSupportGrantResponse401 | createSupportGrantResponse403 | createSupportGrantResponse422 | createSupportGrantResponse500) & {
+  headers: Headers;
+};
+
+export type createSupportGrantResponse = (createSupportGrantResponseSuccess | createSupportGrantResponseError)
+
+export const getCreateSupportGrantUrl = () => {
+
+
+
+
+  return `/api/support/grants`
+}
+
+/**
+ * @summary Let AmraCare support see the hospital for 1–72 hours; the code is shown only in this answer
+ */
+export const createSupportGrant = async (newSupportGrant: NewSupportGrant, options?: Parameters<typeof apiFetch>[1]): Promise<createSupportGrantResponse> => {
+
+  return apiFetch<createSupportGrantResponse>(getCreateSupportGrantUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newSupportGrant, options?.headers)
+  }
+);}
+
+
+
+export type supportGrantActivityResponse200 = {
+  data: SupportActivity[]
+  status: 200
+}
+
+export type supportGrantActivityResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type supportGrantActivityResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type supportGrantActivityResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type supportGrantActivityResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type supportGrantActivityResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type supportGrantActivityResponseSuccess = (supportGrantActivityResponse200) & {
+  headers: Headers;
+};
+export type supportGrantActivityResponseError = (supportGrantActivityResponse400 | supportGrantActivityResponse401 | supportGrantActivityResponse403 | supportGrantActivityResponse422 | supportGrantActivityResponse500) & {
+  headers: Headers;
+};
+
+export type supportGrantActivityResponse = (supportGrantActivityResponseSuccess | supportGrantActivityResponseError)
+
+export const getSupportGrantActivityUrl = (id: string,) => {
+
+
+
+
+  return `/api/support/grants/${id}/activity`
+}
+
+/**
+ * @summary What support looked at with this access, from the hospital's audit log
+ */
+export const supportGrantActivity = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<supportGrantActivityResponse> => {
+
+  return apiFetch<supportGrantActivityResponse>(getSupportGrantActivityUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type revokeSupportGrantResponse200 = {
+  data: SupportGrant
+  status: 200
+}
+
+export type revokeSupportGrantResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type revokeSupportGrantResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type revokeSupportGrantResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type revokeSupportGrantResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type revokeSupportGrantResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type revokeSupportGrantResponseSuccess = (revokeSupportGrantResponse200) & {
+  headers: Headers;
+};
+export type revokeSupportGrantResponseError = (revokeSupportGrantResponse400 | revokeSupportGrantResponse401 | revokeSupportGrantResponse403 | revokeSupportGrantResponse422 | revokeSupportGrantResponse500) & {
+  headers: Headers;
+};
+
+export type revokeSupportGrantResponse = (revokeSupportGrantResponseSuccess | revokeSupportGrantResponseError)
+
+export const getRevokeSupportGrantUrl = (id: string,) => {
+
+
+
+
+  return `/api/support/grants/${id}/revoke`
+}
+
+/**
+ * @summary End support access now
+ */
+export const revokeSupportGrant = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<revokeSupportGrantResponse> => {
+
+  return apiFetch<revokeSupportGrantResponse>(getRevokeSupportGrantUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
   }
 );}
 
