@@ -19,6 +19,7 @@ vault_db_keycloak_password: "$(rnd)"
 vault_db_exporter_password: "$(rnd)"
 vault_rabbit_password: "$(rnd)"
 vault_internal_secret: "$(rnd)"
+vault_keycloak_backend_secret: "$(rnd)"   # DEV-020/021: the backend manages staff logins with it
 vault_keycloak_admin_password: "$(rnd)"
 vault_grafana_admin_password: "$(rnd)"
 vault_pgbackrest_cipher_pass: "$(rnd)"
