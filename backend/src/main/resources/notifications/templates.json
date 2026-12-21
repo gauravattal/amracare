@@ -16,6 +16,21 @@
       }
     },
     {
+      "code": "booking.code",
+      "category": "otp",
+      "whatsappName": "amracare_booking_code",
+      "whatsappParams": [
+        "code",
+        "hospital"
+      ],
+      "smsDltTemplateId": "TBD-booking-code",
+      "text": {
+        "en": "{{code}} is your code to book an appointment at {{hospital}}. It expires in 10 minutes. Do not share it.",
+        "mr": "{{hospital}} येथे अपॉइंटमेंट बुक करण्यासाठी तुमचा कोड {{code}} आहे. तो 10 मिनिटांत संपेल. तो कोणालाही सांगू नका.",
+        "hi": "{{hospital}} में अपॉइंटमेंट बुक करने के लिए आपका कोड {{code}} है। यह 10 मिनट में समाप्त हो जाएगा। इसे किसी को न बताएँ।"
+      }
+    },
+    {
       "code": "opd.token_issued",
       "category": "service",
       "whatsappName": "amracare_token_issued",
@@ -29,6 +44,23 @@
         "en": "{{hospital}}: your token is {{token}} for {{doctor}}. We will message you when your turn is near.",
         "mr": "{{hospital}}: {{doctor}} यांच्यासाठी तुमचा टोकन क्रमांक {{token}} आहे. तुमचा नंबर जवळ आल्यावर आम्ही संदेश पाठवू.",
         "hi": "{{hospital}}: {{doctor}} के लिए आपका टोकन नंबर {{token}} है। आपकी बारी नज़दीक आने पर हम संदेश भेजेंगे।"
+      }
+    },
+    {
+      "code": "opd.token_live",
+      "category": "service",
+      "whatsappName": "amracare_token_live",
+      "whatsappParams": [
+        "hospital",
+        "token",
+        "doctor",
+        "link"
+      ],
+      "smsDltTemplateId": "TBD-token-live",
+      "text": {
+        "en": "{{hospital}}: your token is {{token}} for {{doctor}}. See your place in the queue here: {{link}}",
+        "mr": "{{hospital}}: {{doctor}} यांच्यासाठी तुमचा टोकन क्रमांक {{token}} आहे. रांगेतील तुमची जागा येथे पाहा: {{link}}",
+        "hi": "{{hospital}}: {{doctor}} के लिए आपका टोकन नंबर {{token}} है। कतार में अपनी जगह यहाँ देखें: {{link}}"
       }
     },
     {

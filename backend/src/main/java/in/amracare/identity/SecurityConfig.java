@@ -25,6 +25,9 @@ class SecurityConfig {
                 .requestMatchers("/api/webhooks/**").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/display/*").permitAll()   // DEV-028: the secret link is the key
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/rx/*").permitAll()        // DEV-032: a patient's prescription link; the code is the key
+                // DEV-047: the patient pages; the link code is the key, a booking is confirmed by a code sent to the mobile
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/t/*", "/api/book/*").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/book/*/start", "/api/book/*/confirm").permitAll()
                 // Service-to-service calls (Keycloak → backend) with a shared secret; never routed from the internet.
                 .requestMatchers("/internal/**").permitAll()
                 .requestMatchers("/api/test/**").permitAll()   // DEV-017: exists only in the CI test environment; checks the internal secret itself

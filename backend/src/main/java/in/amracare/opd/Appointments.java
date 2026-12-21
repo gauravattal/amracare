@@ -163,6 +163,34 @@ public class Appointments {
         return id;
     }
 
+    /**
+     * DEV-047: the free slots of a session for the public booking page (times only, nobody's details). Same rules as
+     * the desk's book: not past, not booked, not held by a waitlist offer, none once the doctor's limit is reached.
+     */
+    List<LocalDateTime> freeSlots(UUID tenantId, ScheduleDtos.Session s) {
+        if (s.status() != SessionCalendar.Status.OPEN) return List.of();
+        TenantScope.apply(jdbc, tenantId);
+        sweepInScope(tenantId);
+        var taken = new HashSet<>(jdbc.sql("SELECT slot_start FROM appointment WHERE session_key = ? AND status <> 'CANCELLED'")
+            .param(s.key()).query(LocalDateTime.class).list());
+        if (s.maxPatients() != null && taken.size() >= s.maxPatients()) return List.of();
+        taken.addAll(jdbc.sql("SELECT offer_slot_start FROM waitlist_entry WHERE session_key = ? AND status = 'OFFERED'")
+            .param(s.key()).query(LocalDateTime.class).list());
+        LocalDateTime now = now();
+        return s.slots().stream().filter(t -> !t.isBefore(now) && !taken.contains(t)).toList();
+    }
+
+    /**
+     * DEV-047: a booking from the public page, after the patient confirmed the code sent to their mobile. Nobody is
+     * signed in: run inside AuditLog.asSystem; booked_by is "system:web-booking". The patient is told (opd.appointment_booked).
+     */
+    UUID bookFromWeb(UUID tenantId, ScheduleDtos.Session s, LocalDateTime slot, UUID patientId) {
+        TenantScope.apply(jdbc, tenantId);
+        sweepInScope(tenantId);
+        var system = new CurrentUser("system:web-booking", tenantId, java.util.Set.of(s.facilityId()), java.util.Set.of());
+        return bookInScope(system, s, slot, patientId, Source.WEB, "Booked on the web page", null, true);
+    }
+
     /** EC-14: the patient is here. On time (up to the grace minutes after the slot) keeps the slot's place. */
     @Transactional
     public Appointment checkIn(CurrentUser user, UUID id) {

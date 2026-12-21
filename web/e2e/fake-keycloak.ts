@@ -99,6 +99,7 @@ export async function fakeKeycloak(page: Page, me: unknown = RECEPTION, name = '
 
   // DEV-046: by default this browser is not a registered device and the hospital does not require one (devices.spec overrides)
   await page.route('**/api/devices/me', (route) => route.fulfill({ json: { state: 'NONE', required: false, wipe: false } }));
+  await page.route('**/api/booking-links', (route) => route.request().method() === 'GET' ? route.fulfill({ json: [] }) : route.fallback());   // DEV-047: tests that use it route it themselves
   await page.route('**/api/me', async (route) => {
     state.meRequests.push(route.request());
     if (state.meStatus !== 200) {

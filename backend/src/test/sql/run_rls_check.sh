@@ -472,3 +472,28 @@ app -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b';
   INSERT INTO consent_event (id, tenant_id, patient_id, purpose, action, channel, given_by, at, recorded_by, recorded_name)
   VALUES (gen_random_uuid(), '$TA', '$PA', 'OFFERS', 'WITHDRAWN', 'DESK', 'SELF', now(), 'u', 'U'); COMMIT;" >/dev/null 2>&1 && fail "a hospital could write another's consent"
 echo "ok  privacy tenant-isolated; consent ledger and notices insert-only; requests answered once, never without an identity check; no DELETE (DEV-045)"
+
+# DEV-047 patient pages: links found only by their own code; tenant-isolated; no DELETE; codes never changed
+TK="$(own -At -c "ALTER TABLE queue_token NO FORCE ROW LEVEL SECURITY; SELECT id FROM queue_token WHERE tenant_id = '$TA' LIMIT 1;" | grep -E '^[0-9a-f-]{36}$')"
+own -q -c "ALTER TABLE queue_token FORCE ROW LEVEL SECURITY" >/dev/null
+H1="$(printf 'a%.0s' $(seq 64))"; H2="$(printf 'b%.0s' $(seq 64))"
+if [ -n "$TK" ]; then
+  app -q -c "BEGIN; $A; INSERT INTO token_link (id, tenant_id, token_id, code_hash, created_at, expires_at) VALUES (gen_random_uuid(), '$TA', '$TK', '$H1', now(), now() + interval '1 day'); COMMIT;" >/dev/null
+fi
+app -q -c "BEGIN; $A; INSERT INTO booking_link (id, tenant_id, facility_id, name, code_hash, created_at, created_by) VALUES (gen_random_uuid(), '$TA', '$FA', 'Poster', '$H2', now(), 'u'); COMMIT;" >/dev/null
+# with no hospital set, a code finds only its own link
+got="$(app -At -c "BEGIN; SET LOCAL app.link_code = '$H2'; SELECT count(*) FROM booking_link; COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "1" ] || fail "a booking link code found $got rows (want 1)"
+got="$(app -At -c "BEGIN; SET LOCAL app.link_code = '$(printf 'c%.0s' $(seq 64))'; SELECT count(*) FROM booking_link; COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "a wrong code found booking links"
+got="$(app -At -c "BEGIN; SELECT count(*) FROM booking_link; COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "booking links were visible with no hospital and no code"
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM booking_link) + (SELECT count(*) FROM token_link); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw links"
+for sql in "UPDATE booking_link SET code_hash = '$H1'" "UPDATE booking_link SET facility_id = facility_id" "UPDATE token_link SET expires_at = now() + interval '9 days'" \
+           "UPDATE token_link SET code_hash = '$H2'" "DELETE FROM booking_link" "DELETE FROM token_link" "DELETE FROM web_booking" \
+           "UPDATE web_booking SET code_hash = '$H1'" "UPDATE web_booking SET phone = '+919999999999'" "UPDATE web_booking SET expires_at = now()"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+app -c "BEGIN; SET LOCAL app.link_code = '$H2'; UPDATE booking_link SET revoked_at = now(), revoked_by = 'x'; COMMIT;" 2>/dev/null | grep -q "UPDATE 1" && fail "a link code alone could stop a link"
+echo "ok  patient pages: links found only by their own code, tenant-isolated, codes and expiry fixed, no DELETE (DEV-047)"

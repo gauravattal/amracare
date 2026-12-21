@@ -62,11 +62,13 @@ public class TokenQueue {
     private final OpdProperties props;
     private final Clock clock;
     private final QueueEvents events;
+    private final TokenLinks links;
 
     TokenQueue(JdbcClient jdbc, Schedules schedules, Appointments appointments, PatientRegistry patients,
-               Notifications notifications, AuditLog audit, OpdProperties props, Clock clock, QueueEvents events) {
+               Notifications notifications, AuditLog audit, OpdProperties props, Clock clock, QueueEvents events, TokenLinks links) {
         this.jdbc = jdbc; this.schedules = schedules; this.appointments = appointments; this.patients = patients;
         this.notifications = notifications; this.audit = audit; this.props = props; this.clock = clock; this.events = events;
+        this.links = links;
     }
 
     private LocalDateTime now() { return new IstClock(clock).now(); }
@@ -125,8 +127,9 @@ public class TokenQueue {
         int number = jdbc.sql("SELECT number FROM queue_token WHERE id = ?").param(id).query(Integer.class).single();
         audit.record("token.issued", "queue_token", id, s.facilityId(),
             Map.of("session", s.key(), "number", number, "patient", in.patientId().toString(), "kind", emergency ? "EMERGENCY" : "WALK_IN"));
-        if (!Boolean.FALSE.equals(in.tellPatient()) && p.phone() != null)
-            send(user.tenantId(), p, "opd.token_issued", Map.of("token", String.valueOf(number), "doctor", s.doctorName()), "token-issued:" + id);
+        if (!Boolean.FALSE.equals(in.tellPatient()) && p.phone() != null)   // DEV-047: with the link to the live status page
+            send(user.tenantId(), p, "opd.token_live", Map.of("token", String.valueOf(number), "doctor", s.doctorName(),
+                "link", links.create(user.tenantId(), id, s.date())), "token-issued:" + id);
         afterChange(user.tenantId(), s, id);
         return token(id);
     }

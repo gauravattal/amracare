@@ -14,7 +14,7 @@ public final class AppointmentDtos {
     private AppointmentDtos() {}
 
     /** MOVED: re-booked with another doctor because this one was absent (EC-11, DEV-027). */
-    public enum Source { DESK, PHONE, WAITLIST, DOCTOR, MOVED }
+    public enum Source { DESK, PHONE, WAITLIST, DOCTOR, MOVED, WEB }
     public enum Status { BOOKED, ARRIVED, CANCELLED }
     /** EC-14: an on-time booked patient keeps the slot's place; a late one joins the walk-in queue. */
     public enum JoinsAs { BOOKED, WALK_IN }

@@ -24,6 +24,9 @@
     "description" : "Suppliers, purchase orders, goods receipt (GRN) and labels",
     "name" : "purchases"
   }, {
+    "description" : "Public booking links for patients without the app",
+    "name" : "booking-links"
+  }, {
     "description" : "A patient's prescription PDF by its secret link",
     "name" : "prescription-link"
   }, {
@@ -2340,6 +2343,233 @@
         },
         "summary" : "Give cash back on a cancelled or overpaid bill (BILL_CANCEL)",
         "tags" : [ "payments" ]
+      }
+    },
+    "/api/booking-links" : {
+      "get" : {
+        "operationId" : "listBookingLinks",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/BookingLink"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The branch's booking links, live first",
+        "tags" : [ "booking-links" ]
+      },
+      "post" : {
+        "operationId" : "createBookingLink",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewBookingLink"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BookingLinkCreated"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "A new public booking link for the branch; the link is shown only in this answer",
+        "tags" : [ "booking-links" ]
+      }
+    },
+    "/api/booking-links/{id}/revoke" : {
+      "post" : {
+        "operationId" : "revokeBookingLink",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BookingLink"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Stop a booking link at once",
+        "tags" : [ "booking-links" ]
       }
     },
     "/api/charge-items" : {
@@ -18772,7 +19002,7 @@
           },
           "source" : {
             "type" : "string",
-            "enum" : [ "DESK", "PHONE", "WAITLIST", "DOCTOR", "MOVED" ]
+            "enum" : [ "DESK", "PHONE", "WAITLIST", "DOCTOR", "MOVED", "WEB" ]
           },
           "status" : {
             "type" : "string",
@@ -19221,6 +19451,48 @@
           }
         },
         "required" : [ "closed", "doctorName", "end", "next", "sessionKey", "specialty", "start", "waitingCount" ]
+      },
+      "BookingLink" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "facilityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "lastSeenAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "revokedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "createdAt", "facilityId", "id", "name" ]
+      },
+      "BookingLinkCreated" : {
+        "type" : "object",
+        "properties" : {
+          "link" : {
+            "$ref" : "#/components/schemas/BookingLink"
+          },
+          "url" : {
+            "type" : "string",
+            "description" : "The full link; shown only now"
+          }
+        },
+        "required" : [ "link", "url" ]
       },
       "Branch" : {
         "type" : "object",
@@ -22009,7 +22281,7 @@
           "source" : {
             "type" : "string",
             "description" : "Default DESK. WAITLIST is set by accepting an offer and MOVED by moving a queue, not here",
-            "enum" : [ "DESK", "PHONE", "WAITLIST", "DOCTOR", "MOVED" ]
+            "enum" : [ "DESK", "PHONE", "WAITLIST", "DOCTOR", "MOVED", "WEB" ]
           },
           "tellPatient" : {
             "type" : "boolean",
@@ -22027,6 +22299,17 @@
           }
         },
         "required" : [ "patientId" ]
+      },
+      "NewBookingLink" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 80,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "name" ]
       },
       "NewCode" : {
         "type" : "object",

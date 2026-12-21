@@ -10,8 +10,8 @@ export const WEB = `https://app.${DOMAIN}`;
 export const API = `https://api.${DOMAIN}`;
 export const LOGIN = `https://login.${DOMAIN}/realms/amracare`;
 /** Backend inside the CI environment, for the test-only message endpoint (infra/ci-env/compose.yaml). */
-const BACKEND = process.env.BACKEND_TEST_URL ?? 'http://127.0.0.1:18080';
-const SECRET = process.env.INTERNAL_SECRET ?? 'ci-internal-secret-0123456789';
+export const BACKEND = process.env.BACKEND_TEST_URL ?? 'http://127.0.0.1:18080';
+export const SECRET = process.env.INTERNAL_SECRET ?? 'ci-internal-secret-0123456789';
 export const STAFF_PASSWORD = process.env.STAFF_PASSWORD ?? 'Ci-Staff-Pass-2026';
 
 export interface SeedExport {

@@ -5,6 +5,7 @@ import { getNotificationSettings, setNotificationSettings, SettingFallback, type
 import { ApiProblem } from '../api/client';
 import { t, type Key, type Lang } from '../i18n';
 import { Displays } from './Displays';
+import { BookingLinks } from './BookingLinks';
 
 const CHOICES: readonly { value: SettingFallback; label: Key; hint: Key }[] = [
   { value: 'NONE', label: 'fallbackNone', hint: 'fallbackNoneHint' },
@@ -67,6 +68,7 @@ export function Settings({ lang, branchName }: { lang: Lang; branchName: string 
       )}
     </section>
     <Displays lang={lang} branchName={branchName} />
+    <BookingLinks lang={lang} branchName={branchName} />   {/* DEV-047 */}
     </>
   );
 }

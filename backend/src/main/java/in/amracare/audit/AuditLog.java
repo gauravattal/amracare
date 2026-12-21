@@ -21,8 +21,26 @@ public class AuditLog {
 
     /** Logs a change by the signed-in user. Refuses if nobody is signed in: use recordSystem for jobs. */
     public void record(String action, String entityType, UUID entityId, UUID facilityId, Map<String, Object> details) {
+        var system = SYSTEM.get();
+        if (system != null) {   // DEV-047: work done for nobody signed in (a patient's web booking), as "system:<job>"
+            sink.write(new AuditEntry(system.tenantId(), facilityId, "system:" + system.job(), java.util.List.of(), action, entityType, entityId, details, RequestIds.current()));
+            return;
+        }
         CurrentUser u = users.current().orElseThrow(() -> new IllegalStateException("no signed-in user to audit"));
         sink.write(new AuditEntry(u.tenantId(), facilityId, u.userId(), roleNames(u), action, entityType, entityId, details, RequestIds.current()));
+    }
+
+    private record SystemActor(UUID tenantId, String job) {}
+    private static final ThreadLocal<SystemActor> SYSTEM = new ThreadLocal<>();
+
+    /**
+     * DEV-047: runs work for nobody signed in (a patient booking on the web page) so that the record(...) calls inside
+     * it are logged as "system:<job>" in that hospital. Only for public pages that have checked their own link code.
+     */
+    public <T> T asSystem(UUID tenantId, String job, java.util.function.Supplier<T> work) {
+        SystemActor before = SYSTEM.get();
+        SYSTEM.set(new SystemActor(tenantId, job));
+        try { return work.get(); } finally { if (before == null) SYSTEM.remove(); else SYSTEM.set(before); }
     }
 
     /** Logs a change made by a scheduled job or message consumer; actor is "system:<job>". */

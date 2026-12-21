@@ -264,6 +264,7 @@ export const AppointmentSource = {
   WAITLIST: 'WAITLIST',
   DOCTOR: 'DOCTOR',
   MOVED: 'MOVED',
+  WEB: 'WEB',
 } as const;
 
 export type AppointmentStatus = typeof AppointmentStatus[keyof typeof AppointmentStatus];
@@ -501,6 +502,21 @@ export interface Board {
   lines: BoardLine[];
   /** India's time on the server */
   now: string;
+}
+
+export interface BookingLink {
+  createdAt: string;
+  facilityId: string;
+  id: string;
+  lastSeenAt?: string;
+  name: string;
+  revokedAt?: string;
+}
+
+export interface BookingLinkCreated {
+  link: BookingLink;
+  /** The full link; shown only now */
+  url: string;
 }
 
 export interface Branch {
@@ -2466,6 +2482,7 @@ export const NewAppointmentSource = {
   WAITLIST: 'WAITLIST',
   DOCTOR: 'DOCTOR',
   MOVED: 'MOVED',
+  WEB: 'WEB',
 } as const;
 
 export interface NewAppointment {
@@ -2489,6 +2506,14 @@ export interface NewAppointment {
 
 export interface NewBill {
   patientId: string;
+}
+
+export interface NewBookingLink {
+  /**
+     * @minLength 0
+     * @maxLength 80
+     */
+  name: string;
 }
 
 export type NewCodeKind = typeof NewCodeKind[keyof typeof NewCodeKind];
@@ -6763,6 +6788,193 @@ export const refundBill = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('POST', refundInput, options?.headers)
+  }
+);}
+
+
+
+export type listBookingLinksResponse200 = {
+  data: BookingLink[]
+  status: 200
+}
+
+export type listBookingLinksResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listBookingLinksResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listBookingLinksResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listBookingLinksResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listBookingLinksResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listBookingLinksResponseSuccess = (listBookingLinksResponse200) & {
+  headers: Headers;
+};
+export type listBookingLinksResponseError = (listBookingLinksResponse400 | listBookingLinksResponse401 | listBookingLinksResponse403 | listBookingLinksResponse422 | listBookingLinksResponse500) & {
+  headers: Headers;
+};
+
+export type listBookingLinksResponse = (listBookingLinksResponseSuccess | listBookingLinksResponseError)
+
+export const getListBookingLinksUrl = () => {
+
+
+
+
+  return `/api/booking-links`
+}
+
+/**
+ * @summary The branch's booking links, live first
+ */
+export const listBookingLinks = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listBookingLinksResponse> => {
+
+  return apiFetch<listBookingLinksResponse>(getListBookingLinksUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createBookingLinkResponse200 = {
+  data: BookingLinkCreated
+  status: 200
+}
+
+export type createBookingLinkResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type createBookingLinkResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type createBookingLinkResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type createBookingLinkResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type createBookingLinkResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type createBookingLinkResponseSuccess = (createBookingLinkResponse200) & {
+  headers: Headers;
+};
+export type createBookingLinkResponseError = (createBookingLinkResponse400 | createBookingLinkResponse401 | createBookingLinkResponse403 | createBookingLinkResponse422 | createBookingLinkResponse500) & {
+  headers: Headers;
+};
+
+export type createBookingLinkResponse = (createBookingLinkResponseSuccess | createBookingLinkResponseError)
+
+export const getCreateBookingLinkUrl = () => {
+
+
+
+
+  return `/api/booking-links`
+}
+
+/**
+ * @summary A new public booking link for the branch; the link is shown only in this answer
+ */
+export const createBookingLink = async (newBookingLink: NewBookingLink, options?: Parameters<typeof apiFetch>[1]): Promise<createBookingLinkResponse> => {
+
+  return apiFetch<createBookingLinkResponse>(getCreateBookingLinkUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newBookingLink, options?.headers)
+  }
+);}
+
+
+
+export type revokeBookingLinkResponse200 = {
+  data: BookingLink
+  status: 200
+}
+
+export type revokeBookingLinkResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type revokeBookingLinkResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type revokeBookingLinkResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type revokeBookingLinkResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type revokeBookingLinkResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type revokeBookingLinkResponseSuccess = (revokeBookingLinkResponse200) & {
+  headers: Headers;
+};
+export type revokeBookingLinkResponseError = (revokeBookingLinkResponse400 | revokeBookingLinkResponse401 | revokeBookingLinkResponse403 | revokeBookingLinkResponse422 | revokeBookingLinkResponse500) & {
+  headers: Headers;
+};
+
+export type revokeBookingLinkResponse = (revokeBookingLinkResponseSuccess | revokeBookingLinkResponseError)
+
+export const getRevokeBookingLinkUrl = (id: string,) => {
+
+
+
+
+  return `/api/booking-links/${id}/revoke`
+}
+
+/**
+ * @summary Stop a booking link at once
+ */
+export const revokeBookingLink = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<revokeBookingLinkResponse> => {
+
+  return apiFetch<revokeBookingLinkResponse>(getRevokeBookingLinkUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
   }
 );}
 
