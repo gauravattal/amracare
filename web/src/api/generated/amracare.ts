@@ -1430,6 +1430,14 @@ export interface DeviceSettings {
   required?: boolean;
 }
 
+export interface DisableStaff {
+  /**
+     * @minLength 5
+     * @maxLength 300
+     */
+  reason: string;
+}
+
 export interface DispensedLine {
   batchId: string;
   batchNo: string;
@@ -2128,6 +2136,57 @@ export interface HospitalDetails {
   phone?: string;
 }
 
+export type InviteStaffLang = typeof InviteStaffLang[keyof typeof InviteStaffLang];
+
+
+export const InviteStaffLang = {
+  en: 'en',
+  mr: 'mr',
+  hi: 'hi',
+} as const;
+
+export type InviteStaffRolesItem = typeof InviteStaffRolesItem[keyof typeof InviteStaffRolesItem];
+
+
+export const InviteStaffRolesItem = {
+  reception: 'reception',
+  doctor: 'doctor',
+  nurse: 'nurse',
+  pharmacist: 'pharmacist',
+  billing: 'billing',
+  admin: 'admin',
+  owner: 'owner',
+} as const;
+
+export interface InviteStaff {
+  /** @minItems 1 */
+  branchIds: string[];
+  /** The doctor this login is (needs the doctor role) */
+  doctorId?: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  fullName: string;
+  lang: InviteStaffLang;
+  /**
+     * Second part of the login name: <hospital short name>.<this>
+     * @minLength 0
+     * @maxLength 31
+     */
+  loginName: string;
+  /**
+     * @minLength 0
+     * @maxLength 20
+     */
+  phone: string;
+  /**
+     * @minItems 0
+     * @maxItems 7
+     */
+  roles: InviteStaffRolesItem[];
+}
+
 export interface IssueStock {
   /** A batch to take from; leave out to take the soonest-expiring batches first */
   batchId?: string;
@@ -2636,6 +2695,14 @@ export interface Movement {
   refId?: string;
   refType?: string;
   unitCost?: string;
+}
+
+export type MultiValueMapStringStringAll = {[key: string]: string};
+
+export interface MultiValueMapStringString {
+  all?: MultiValueMapStringStringAll;
+  empty?: boolean;
+  [key: string]: unknown;
 }
 
 /**
@@ -4597,6 +4664,19 @@ export interface ScheduleException {
   undoneAt?: string;
 }
 
+export type SendLinkLang = typeof SendLinkLang[keyof typeof SendLinkLang];
+
+
+export const SendLinkLang = {
+  en: 'en',
+  mr: 'mr',
+  hi: 'hi',
+} as const;
+
+export interface SendLink {
+  lang: SendLinkLang;
+}
+
 export type SlotState = typeof SlotState[keyof typeof SlotState];
 
 
@@ -4739,6 +4819,59 @@ export interface SignupStarted {
   phoneEnd: string;
   signupId: string;
   username: string;
+}
+
+export type StaffChangeDetails = {[key: string]: unknown};
+
+export interface StaffChange {
+  action: string;
+  at: string;
+  byName: string;
+  details: StaffChangeDetails;
+}
+
+export type StaffMemberRolesItem = typeof StaffMemberRolesItem[keyof typeof StaffMemberRolesItem];
+
+
+export const StaffMemberRolesItem = {
+  reception: 'reception',
+  doctor: 'doctor',
+  nurse: 'nurse',
+  pharmacist: 'pharmacist',
+  billing: 'billing',
+  admin: 'admin',
+  owner: 'owner',
+} as const;
+
+export type StaffMemberStatus = typeof StaffMemberStatus[keyof typeof StaffMemberStatus];
+
+
+export const StaffMemberStatus = {
+  INVITED: 'INVITED',
+  ACTIVE: 'ACTIVE',
+  DISABLED: 'DISABLED',
+} as const;
+
+export interface StaffMember {
+  branchIds: string[];
+  createdAt: string;
+  createdName: string;
+  disabledReason?: string;
+  doctorId?: string;
+  doctorName?: string;
+  fullName: string;
+  id: string;
+  /** When the newest unused invitation link stops working */
+  linkExpiresAt?: string;
+  /** This is the signed-in user */
+  me: boolean;
+  phone: string;
+  roles: StaffMemberRolesItem[];
+  status: StaffMemberStatus;
+  updatedAt?: string;
+  updatedName?: string;
+  username: string;
+  version: number;
 }
 
 export interface StartCount {
@@ -5295,6 +5428,41 @@ export interface UnmergeRequest {
   reason: string;
 }
 
+export type UpdateStaffRolesItem = typeof UpdateStaffRolesItem[keyof typeof UpdateStaffRolesItem];
+
+
+export const UpdateStaffRolesItem = {
+  reception: 'reception',
+  doctor: 'doctor',
+  nurse: 'nurse',
+  pharmacist: 'pharmacist',
+  billing: 'billing',
+  admin: 'admin',
+  owner: 'owner',
+} as const;
+
+export interface UpdateStaff {
+  /** @minItems 1 */
+  branchIds: string[];
+  doctorId?: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  fullName: string;
+  /**
+     * @minLength 0
+     * @maxLength 20
+     */
+  phone: string;
+  /**
+     * @minItems 0
+     * @maxItems 7
+     */
+  roles: UpdateStaffRolesItem[];
+  version: number;
+}
+
 export interface UpiPayment {
   payment: Payment;
   /** A QR image (data: URL) when the gateway gives one */
@@ -5454,6 +5622,10 @@ export type ListH1RegisterParams = {
 export type PrintH1RegisterParams = {
   from: string;
   to: string;
+};
+
+export type ChooseBody = {
+  form: MultiValueMapStringString;
 };
 
 export type UploadLabResultParams = {
@@ -11754,6 +11926,140 @@ export const printH1Register = async (params: PrintH1RegisterParams, options?: P
 
 
 
+export type pageResponse200 = {
+  data: string
+  status: 200
+}
+
+export type pageResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type pageResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type pageResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type pageResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type pageResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type pageResponseSuccess = (pageResponse200) & {
+  headers: Headers;
+};
+export type pageResponseError = (pageResponse400 | pageResponse401 | pageResponse403 | pageResponse422 | pageResponse500) & {
+  headers: Headers;
+};
+
+export type pageResponse = (pageResponseSuccess | pageResponseError)
+
+export const getPageUrl = (code: string,) => {
+
+
+
+
+  return `/api/join/${code}`
+}
+
+export const page = async (code: string, options?: Parameters<typeof apiFetch>[1]): Promise<pageResponse> => {
+
+  return apiFetch<pageResponse>(getPageUrl(code),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type chooseResponse200 = {
+  data: string
+  status: 200
+}
+
+export type chooseResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type chooseResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type chooseResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type chooseResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type chooseResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type chooseResponseSuccess = (chooseResponse200) & {
+  headers: Headers;
+};
+export type chooseResponseError = (chooseResponse400 | chooseResponse401 | chooseResponse403 | chooseResponse422 | chooseResponse500) & {
+  headers: Headers;
+};
+
+export type chooseResponse = (chooseResponseSuccess | chooseResponseError)
+
+export const getChooseUrl = (code: string,) => {
+
+
+
+
+  return `/api/join/${code}`
+}
+
+export const choose = async (code: string,
+    chooseBody?: ChooseBody, options?: Parameters<typeof apiFetch>[1]): Promise<chooseResponse> => {
+    const formUrlEncoded = chooseBody === undefined ? undefined : (() => {
+const formUrlEncoded = new URLSearchParams();
+if(chooseBody?.form !== undefined) {
+ formUrlEncoded.append(`form`, JSON.stringify(chooseBody.form));
+ }
+return formUrlEncoded;
+})();
+
+  const requestInit: { body?: unknown } & NonNullable<Parameters<typeof apiFetch>[1]> = {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/x-www-form-urlencoded' }, options?.headers)
+
+  };
+  if (formUrlEncoded === undefined) {
+    delete requestInit.body;
+  } else {
+    requestInit.body = formUrlEncoded;
+  }
+  return apiFetch<chooseResponse>(getChooseUrl(code),
+  requestInit
+);}
+
+
+
 export type cancelLabItemResponse200 = {
   data: LabItem
   status: 200
@@ -17663,6 +17969,442 @@ export const finishSignup = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('POST', finishSignupBody, options?.headers)
+  }
+);}
+
+
+
+export type listStaffResponse200 = {
+  data: StaffMember[]
+  status: 200
+}
+
+export type listStaffResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listStaffResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listStaffResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listStaffResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listStaffResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listStaffResponseSuccess = (listStaffResponse200) & {
+  headers: Headers;
+};
+export type listStaffResponseError = (listStaffResponse400 | listStaffResponse401 | listStaffResponse403 | listStaffResponse422 | listStaffResponse500) & {
+  headers: Headers;
+};
+
+export type listStaffResponse = (listStaffResponseSuccess | listStaffResponseError)
+
+export const getListStaffUrl = () => {
+
+
+
+
+  return `/api/staff`
+}
+
+/**
+ * @summary The hospital's staff logins
+ */
+export const listStaff = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listStaffResponse> => {
+
+  return apiFetch<listStaffResponse>(getListStaffUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type inviteStaffResponse200 = {
+  data: StaffMember
+  status: 200
+}
+
+export type inviteStaffResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type inviteStaffResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type inviteStaffResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type inviteStaffResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type inviteStaffResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type inviteStaffResponseSuccess = (inviteStaffResponse200) & {
+  headers: Headers;
+};
+export type inviteStaffResponseError = (inviteStaffResponse400 | inviteStaffResponse401 | inviteStaffResponse403 | inviteStaffResponse422 | inviteStaffResponse500) & {
+  headers: Headers;
+};
+
+export type inviteStaffResponse = (inviteStaffResponseSuccess | inviteStaffResponseError)
+
+export const getInviteStaffUrl = () => {
+
+
+
+
+  return `/api/staff`
+}
+
+/**
+ * @summary Invite: the login is made switched off; a link to choose the password goes to their mobile (3 days)
+ */
+export const inviteStaff = async (inviteStaffBody: InviteStaff, options?: Parameters<typeof apiFetch>[1]): Promise<inviteStaffResponse> => {
+
+  return apiFetch<inviteStaffResponse>(getInviteStaffUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', inviteStaffBody, options?.headers)
+  }
+);}
+
+
+
+export type updateStaffResponse200 = {
+  data: StaffMember
+  status: 200
+}
+
+export type updateStaffResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type updateStaffResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type updateStaffResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type updateStaffResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type updateStaffResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type updateStaffResponseSuccess = (updateStaffResponse200) & {
+  headers: Headers;
+};
+export type updateStaffResponseError = (updateStaffResponse400 | updateStaffResponse401 | updateStaffResponse403 | updateStaffResponse422 | updateStaffResponse500) & {
+  headers: Headers;
+};
+
+export type updateStaffResponse = (updateStaffResponseSuccess | updateStaffResponseError)
+
+export const getUpdateStaffUrl = (id: string,) => {
+
+
+
+
+  return `/api/staff/${id}`
+}
+
+/**
+ * @summary Change name, mobile, roles, branches or the linked doctor
+ */
+export const updateStaff = async (id: string,
+    updateStaffBody: UpdateStaff, options?: Parameters<typeof apiFetch>[1]): Promise<updateStaffResponse> => {
+
+  return apiFetch<updateStaffResponse>(getUpdateStaffUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', updateStaffBody, options?.headers)
+  }
+);}
+
+
+
+export type disableStaffResponse200 = {
+  data: StaffMember
+  status: 200
+}
+
+export type disableStaffResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type disableStaffResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type disableStaffResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type disableStaffResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type disableStaffResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type disableStaffResponseSuccess = (disableStaffResponse200) & {
+  headers: Headers;
+};
+export type disableStaffResponseError = (disableStaffResponse400 | disableStaffResponse401 | disableStaffResponse403 | disableStaffResponse422 | disableStaffResponse500) & {
+  headers: Headers;
+};
+
+export type disableStaffResponse = (disableStaffResponseSuccess | disableStaffResponseError)
+
+export const getDisableStaffUrl = (id: string,) => {
+
+
+
+
+  return `/api/staff/${id}/disable`
+}
+
+/**
+ * @summary Turn a login off now, with a reason; their sessions end
+ */
+export const disableStaff = async (id: string,
+    disableStaffBody: DisableStaff, options?: Parameters<typeof apiFetch>[1]): Promise<disableStaffResponse> => {
+
+  return apiFetch<disableStaffResponse>(getDisableStaffUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', disableStaffBody, options?.headers)
+  }
+);}
+
+
+
+export type enableStaffResponse200 = {
+  data: StaffMember
+  status: 200
+}
+
+export type enableStaffResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type enableStaffResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type enableStaffResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type enableStaffResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type enableStaffResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type enableStaffResponseSuccess = (enableStaffResponse200) & {
+  headers: Headers;
+};
+export type enableStaffResponseError = (enableStaffResponse400 | enableStaffResponse401 | enableStaffResponse403 | enableStaffResponse422 | enableStaffResponse500) & {
+  headers: Headers;
+};
+
+export type enableStaffResponse = (enableStaffResponseSuccess | enableStaffResponseError)
+
+export const getEnableStaffUrl = (id: string,) => {
+
+
+
+
+  return `/api/staff/${id}/enable`
+}
+
+/**
+ * @summary Turn a login back on
+ */
+export const enableStaff = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<enableStaffResponse> => {
+
+  return apiFetch<enableStaffResponse>(getEnableStaffUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type staffHistoryResponse200 = {
+  data: StaffChange[]
+  status: 200
+}
+
+export type staffHistoryResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type staffHistoryResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type staffHistoryResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type staffHistoryResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type staffHistoryResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type staffHistoryResponseSuccess = (staffHistoryResponse200) & {
+  headers: Headers;
+};
+export type staffHistoryResponseError = (staffHistoryResponse400 | staffHistoryResponse401 | staffHistoryResponse403 | staffHistoryResponse422 | staffHistoryResponse500) & {
+  headers: Headers;
+};
+
+export type staffHistoryResponse = (staffHistoryResponseSuccess | staffHistoryResponseError)
+
+export const getStaffHistoryUrl = (id: string,) => {
+
+
+
+
+  return `/api/staff/${id}/history`
+}
+
+/**
+ * @summary Every change to this login, newest first, from the audit log
+ */
+export const staffHistory = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<staffHistoryResponse> => {
+
+  return apiFetch<staffHistoryResponse>(getStaffHistoryUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type sendStaffLinkResponse200 = {
+  data: StaffMember
+  status: 200
+}
+
+export type sendStaffLinkResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type sendStaffLinkResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type sendStaffLinkResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type sendStaffLinkResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type sendStaffLinkResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type sendStaffLinkResponseSuccess = (sendStaffLinkResponse200) & {
+  headers: Headers;
+};
+export type sendStaffLinkResponseError = (sendStaffLinkResponse400 | sendStaffLinkResponse401 | sendStaffLinkResponse403 | sendStaffLinkResponse422 | sendStaffLinkResponse500) & {
+  headers: Headers;
+};
+
+export type sendStaffLinkResponse = (sendStaffLinkResponseSuccess | sendStaffLinkResponseError)
+
+export const getSendStaffLinkUrl = (id: string,) => {
+
+
+
+
+  return `/api/staff/${id}/link`
+}
+
+/**
+ * @summary Send a new link to choose a password (a missed invitation or a forgotten password); older links stop
+ */
+export const sendStaffLink = async (id: string,
+    sendLink: SendLink, options?: Parameters<typeof apiFetch>[1]): Promise<sendStaffLinkResponse> => {
+
+  return apiFetch<sendStaffLinkResponse>(getSendStaffLinkUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', sendLink, options?.headers)
   }
 );}
 

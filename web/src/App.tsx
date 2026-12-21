@@ -21,6 +21,7 @@ import { Settings } from './settings/Settings';
 import { SupportAccess } from './settings/SupportAccess';
 import { DataExport } from './settings/DataExport';
 import { SetupScreen } from './setup/SetupScreen';
+import { StaffScreen } from './staff/StaffScreen';
 import { SupportConsole } from './ops/SupportConsole';
 import { Queue } from './queue/Queue';
 import { Triage } from './clinical/Triage';
@@ -325,15 +326,15 @@ function Shell({ lang, setLang, user, me, path, go, offline, wipe }: {
         {screen !== 'home' && screen !== 'denied' && screen.id === 'offline' ? <OfflineCounter lang={lang} userName={displayName(user)} hospital={branch?.name ?? ''} />
           : mustRegister
           ? <ThisDevicePanel lang={lang} state={device} onRegistered={() => void checkDevice()} />
-          : <ScreenBody screen={screen} lang={lang} items={items} link={link} go={go} permissions={me.permissions} branchId={branch?.id ?? null}
+          : <ScreenBody screen={screen} lang={lang} items={items} link={link} go={go} roles={me.roles} permissions={me.permissions} branchId={branch?.id ?? null}
               branches={me.facilities} device={device} onRegistered={() => void checkDevice()} />}
       </main>
     </div>
   );
 }
 
-function ScreenBody({ screen, lang, items, link, go, permissions, branchId, branches, device, onRegistered }: {
-  screen: MenuItem | 'home' | 'denied'; lang: Lang; items: MenuItem[]; link: (to: string) => (e: MouseEvent<HTMLAnchorElement>) => void; go: (path: string) => void;
+function ScreenBody({ screen, lang, items, link, go, roles, permissions, branchId, branches, device, onRegistered }: {
+  screen: MenuItem | 'home' | 'denied'; lang: Lang; items: MenuItem[]; link: (to: string) => (e: MouseEvent<HTMLAnchorElement>) => void; go: (path: string) => void; roles: readonly string[];
   permissions: readonly string[]; branchId: string | null; branches: readonly Branch[]; device: ThisDevice | null; onRegistered: () => void;
 }) {
   if (screen === 'denied') return null;
@@ -360,6 +361,7 @@ function ScreenBody({ screen, lang, items, link, go, permissions, branchId, bran
   </>;
   if (screen.id === 'ops') return <SupportConsole lang={lang} />;   // DEV-048
   if (screen.id === 'setup') return <SetupScreen key={branchId ?? ''} lang={lang} go={go} />;   // DEV-020
+  if (screen.id === 'staff') return <StaffScreen key={branchId ?? ''} lang={lang} branches={branches} isOwner={roles.includes('owner')} />;   // DEV-021
   if (screen.id === 'queue') return <Queue key={branchId ?? ''} lang={lang} branchId={branchId} />;
   if (screen.id === 'triage') return <Triage key={branchId ?? ''} lang={lang} branchId={branchId} />;
   if (screen.id === 'opd') return <DoctorDesk key={branchId ?? ''} lang={lang} branchId={branchId} permissions={permissions} />;

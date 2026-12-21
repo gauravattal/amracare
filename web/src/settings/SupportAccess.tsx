@@ -118,7 +118,7 @@ function Row({ lang, g, onRevoked }: { lang: Lang; g: SupportGrant; onRevoked: (
     ? fill(t(g.claimedName ? 'sptInUse' : 'sptWaiting', lang), { until: when(g.endsAt, lang), who: g.claimedName ?? '' })
     : g.state === 'REVOKED' ? t('sptEnded', lang) : t('sptExpired', lang);
   return (
-    <li className="stack-gap">
+    <li className="stack">
       <div className="row-between">
         <span>
           <strong>{g.reason}</strong>

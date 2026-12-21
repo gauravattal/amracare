@@ -359,6 +359,39 @@
         "mr": "AmraCare मध्ये स्वागत आहे, {{hospital}}. तुमचे लॉगिन नाव {{username}} आहे. {{link}} वर तुमचा पासवर्ड आणि या मोबाइलवर आलेला कोड वापरून साइन इन करा.",
         "hi": "AmraCare में स्वागत है, {{hospital}}। आपका लॉगिन नाम {{username}} है। {{link}} पर अपने पासवर्ड और इस मोबाइल पर आए कोड से साइन इन करें।"
       }
+    },
+    {
+      "code": "staff.invite",
+      "category": "required",
+      "whatsappName": "amracare_staff_invite",
+      "whatsappParams": [
+        "hospital",
+        "who",
+        "username",
+        "link"
+      ],
+      "smsDltTemplateId": "TBD-staff-invite",
+      "text": {
+        "en": "{{hospital}}: {{who}} has added you to AmraCare. Your login name is {{username}}. Choose your password here within 3 days: {{link}}",
+        "mr": "{{hospital}}: {{who}} यांनी तुम्हाला AmraCare मध्ये जोडले आहे. तुमचे लॉगिन नाव {{username}} आहे. 3 दिवसांत इथे तुमचा पासवर्ड निवडा: {{link}}",
+        "hi": "{{hospital}}: {{who}} ने आपको AmraCare में जोड़ा है। आपका लॉगिन नाम {{username}} है। 3 दिन के अंदर यहाँ अपना पासवर्ड चुनें: {{link}}"
+      }
+    },
+    {
+      "code": "staff.phone_changed",
+      "category": "required",
+      "whatsappName": "amracare_staff_phone_changed",
+      "whatsappParams": [
+        "hospital",
+        "name",
+        "phoneEnd"
+      ],
+      "smsDltTemplateId": "TBD-staff-phone-changed",
+      "text": {
+        "en": "{{hospital}}: the AmraCare sign-in codes of {{name}} now go to the mobile ending {{phoneEnd}}. If you did not ask for this, tell your hospital's owner at once.",
+        "mr": "{{hospital}}: {{name}} यांचे AmraCare साइन-इन कोड आता शेवटचे अंक {{phoneEnd}} असलेल्या मोबाइलवर जातील. तुम्ही हे मागितले नसल्यास लगेच हॉस्पिटलच्या मालकाला सांगा.",
+        "hi": "{{hospital}}: {{name}} के AmraCare साइन-इन कोड अब आखिरी अंक {{phoneEnd}} वाले मोबाइल पर जाएँगे। अगर आपने यह नहीं माँगा तो तुरंत अस्पताल के मालिक को बताएँ।"
+      }
     }
   ]
 }

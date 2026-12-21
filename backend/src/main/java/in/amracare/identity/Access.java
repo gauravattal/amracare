@@ -23,6 +23,14 @@ public final class Access {
         if (user == null || user.roles().stream().noneMatch(r -> r.permissions().contains(p))) throw new Denied(p);
     }
 
+    /**
+     * DEV-021: whether this person may give, take or change the roles of others' owner and admin logins: owners only
+     * (admins manage the other staff). Staff management asks here, never by reading roles itself.
+     */
+    public static boolean managesOwnersAndAdmins(CurrentUser user) {
+        return user != null && user.roles().contains(Role.OWNER);
+    }
+
     /** Becomes HTTP 403 with an RFC 9457 body naming the missing permission. */
     public static final class Denied extends RuntimeException {
         public final Permission permission;

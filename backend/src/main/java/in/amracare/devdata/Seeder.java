@@ -327,6 +327,18 @@ public class Seeder {
                 "phone_number", List.of(DemoHospital.staffPhone(i)));
             if (kc.ensureUser("demo." + role, "Demo", Character.toUpperCase(role.charAt(0)) + role.substring(1), attrs,
                 props.staffPassword(), role)) created++;
+            if (role.equals("platform-ops")) continue;                       // AmraCare's own, not the hospital's staff
+            String userId = kc.userId("demo." + role).orElseThrow();
+            String phone = DemoHospital.staffPhone(i);
+            tx.executeWithoutResult(st -> {                                  // DEV-021: the Staff screen lists the demo logins
+                TenantScope.apply(jdbc, DemoHospital.TENANT);
+                jdbc.sql("""
+                        INSERT INTO staff_member (id, tenant_id, user_id, username, full_name, phone, roles, branch_ids, status, created_at, created_by, created_name, joined_at)
+                        VALUES (?, ?, ?, ?, ?, ?, CAST(? AS text[]), CAST(? AS uuid[]), 'ACTIVE', now(), 'seed', 'Seed', now())
+                        ON CONFLICT (username) DO NOTHING""")
+                    .params(UUID.randomUUID(), DemoHospital.TENANT, userId, "demo." + role, "Demo " + Character.toUpperCase(role.charAt(0)) + role.substring(1),
+                        phone, "{" + role + "}", "{" + String.join(",", branches) + "}").update();
+            });
         }
         return created;
     }

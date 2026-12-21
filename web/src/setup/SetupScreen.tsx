@@ -159,7 +159,7 @@ function BranchRow({ lang, b, onSaved }: { lang: Lang; b: BranchDetails; onSaved
     } catch (x) { setErr(problem(x, lang)); }
   };
   return (
-    <li>
+    <li className="stack">
       <div className="row-between">
         <span><strong>{b.name}</strong>{!b.active && <span className="muted"> ({t('stClosed', lang)})</span>}
           <span className="muted small"> · {b.mrnPrefix ? fill(t('stPrefixShown', lang), { prefix: b.mrnPrefix }) : ''}{b.address ? ` · ${b.address}` : ` · ${t('stNoAddress', lang)}`}</span></span>

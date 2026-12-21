@@ -25,12 +25,17 @@ class KeycloakAdmin {
         this.token = (String) Objects.requireNonNull(t).get("access_token");
     }
 
+    /** The id of an existing user, if any (DEV-021: the seed records demo staff in staff_member). */
+    Optional<String> userId(String username) {
+        List<?> found = http.get().uri("/admin/realms/{r}/users?username={u}&exact=true", realm, username)
+            .header("Authorization", "Bearer " + token).retrieve().body(List.class);
+        return found == null || found.isEmpty() ? Optional.empty() : Optional.of((String) ((Map<?, ?>) found.get(0)).get("id"));
+    }
+
     /** Creates the user if it does not exist (nothing is changed on an existing one). Returns true if created. */
     boolean ensureUser(String username, String firstName, String lastName, Map<String, List<String>> attributes,
                        String password, String role) {
-        List<?> found = http.get().uri("/admin/realms/{r}/users?username={u}&exact=true", realm, username)
-            .header("Authorization", "Bearer " + token).retrieve().body(List.class);
-        if (found != null && !found.isEmpty()) return false;
+        if (userId(username).isPresent()) return false;
         var user = new LinkedHashMap<String, Object>();
         user.put("username", username);
         user.put("enabled", true);

@@ -575,3 +575,24 @@ got="$(app -At -c "BEGIN; SET LOCAL app.signup_phone = '+919822000004'; SELECT c
 app -c "BEGIN; SET LOCAL app.signup_phone = '+919822000004'; INSERT INTO signup_limit (phone, at) VALUES ('+919822000003', now()); COMMIT;" >/dev/null 2>&1 \
   && fail "a signup could be counted against another mobile"
 echo "ok  onboarding: hospitals inserted under their own id with a fixed, unique code; departments, staff records and signups tenant-isolated; staff roles only; signup limits per mobile; no DELETE (DEV-020)"
+
+# DEV-021 staff invitations: found by their own code only; tenant-isolated; code, staff and expiry fixed; at most 72 hours; no DELETE
+SI="$(app -At -c "BEGIN; $A; SELECT id FROM staff_member WHERE username = 'hosa.rita'; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+H3="$(printf 'f%.0s' $(seq 64))"
+app -q -c "BEGIN; $A; INSERT INTO staff_invite (id, tenant_id, staff_id, code_hash, lang, created_at, created_by, expires_at)
+  VALUES (gen_random_uuid(), '$TA', '$SI', '$H3', 'mr', now(), 'u', now() + interval '72 hours'); COMMIT;" >/dev/null
+app -c "BEGIN; $A; INSERT INTO staff_invite (id, tenant_id, staff_id, code_hash, lang, created_at, created_by, expires_at)
+  VALUES (gen_random_uuid(), '$TA', '$SI', '$(printf 'e%.0s' $(seq 64))', 'mr', now(), 'u', now() + interval '4 days'); COMMIT;" >/dev/null 2>&1 \
+  && fail "an invitation could last more than 72 hours"
+got="$(app -At -c "BEGIN; SET LOCAL app.invite_code = '$H3'; SELECT count(*) FROM staff_invite; COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "1" ] || fail "an invitation code found $got rows (want 1)"
+got="$(app -At -c "BEGIN; SELECT count(*) FROM staff_invite; COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "invitations were visible with no hospital and no code"
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT count(*) FROM staff_invite; COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw invitations"
+for sql in "UPDATE staff_invite SET code_hash = '$H1'" "UPDATE staff_invite SET expires_at = now() + interval '9 days'" "UPDATE staff_invite SET staff_id = staff_id" \
+           "DELETE FROM staff_invite" "UPDATE staff_member SET status = 'DISABLED'"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+app -c "BEGIN; SET LOCAL app.invite_code = '$H3'; UPDATE staff_invite SET used_at = now(); COMMIT;" 2>/dev/null | grep -q "UPDATE 1" && fail "a code alone could spend an invitation"
+echo "ok  staff invitations: found only by their own code, tenant-isolated, at most 72 hours, code and staff fixed, no DELETE; disabling needs a reason (DEV-021)"

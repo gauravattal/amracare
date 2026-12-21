@@ -31,9 +31,10 @@ public class StaffMembers {
         if (directory.usernameTaken(username)) throw new in.amracare.shared.UserError("login-name-taken", "This login name is already used.");
         String userId = directory.create(new StaffDirectory.Login(username, fullName, phone, tenantId, Set.of(branch), Set.of("owner")), password);
         jdbc.sql("""
-                INSERT INTO staff_member (id, tenant_id, user_id, username, full_name, phone, roles, branch_ids, status, created_at, created_by, created_name)
-                VALUES (?, ?, ?, ?, ?, ?, ARRAY['owner'], CAST(? AS uuid[]), 'ACTIVE', ?, 'system:signup', 'Signup')""")
-            .params(UUID.randomUUID(), tenantId, userId, username, fullName, phone, "{" + branch + "}", Timestamp.from(clock.instant())).update();
+                INSERT INTO staff_member (id, tenant_id, user_id, username, full_name, phone, roles, branch_ids, status, created_at, created_by, created_name, joined_at)
+                VALUES (?, ?, ?, ?, ?, ?, ARRAY['owner'], CAST(? AS uuid[]), 'ACTIVE', ?, 'system:signup', 'Signup', ?)""")
+            .params(UUID.randomUUID(), tenantId, userId, username, fullName, phone, "{" + branch + "}", Timestamp.from(clock.instant()),
+                Timestamp.from(clock.instant())).update();
         return userId;
     }
 
