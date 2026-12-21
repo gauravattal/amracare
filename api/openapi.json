@@ -27,6 +27,9 @@
     "description" : "Public booking links for patients without the app",
     "name" : "booking-links"
   }, {
+    "description" : "Bulk export of patient data: owners only, a reason, a watermark and an alert every time",
+    "name" : "exports"
+  }, {
     "description" : "Owner-approved, time-limited, audited access for AmraCare support",
     "name" : "support"
   }, {
@@ -6840,6 +6843,380 @@
         },
         "summary" : "Links to the prescription sent to the patient, newest first",
         "tags" : [ "encounters" ]
+      }
+    },
+    "/api/exports" : {
+      "get" : {
+        "operationId" : "listExports",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/DataExport"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "This hospital's exports, newest first (DATA_EXPORT)",
+        "tags" : [ "exports" ]
+      },
+      "post" : {
+        "operationId" : "createExport",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewExport"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DataExport"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Ask for an export with a reason; the alert goes to the alert mobile at once; download within 15 minutes",
+        "tags" : [ "exports" ]
+      }
+    },
+    "/api/exports/settings" : {
+      "get" : {
+        "operationId" : "getExportSettings",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExportSettings"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Where export alerts go (DATA_EXPORT)",
+        "tags" : [ "exports" ]
+      },
+      "put" : {
+        "operationId" : "saveExportSettings",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SaveExportSettings"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExportSettings"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Set the mobile for export alerts; a change alerts the old and the new number",
+        "tags" : [ "exports" ]
+      }
+    },
+    "/api/exports/{id}/file" : {
+      "get" : {
+        "operationId" : "downloadExport",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/csv" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The watermarked CSV: once, within 15 minutes, by the owner who asked",
+        "tags" : [ "exports" ]
       }
     },
     "/api/grns" : {
@@ -21158,6 +21535,70 @@
         },
         "required" : [ "branches", "days", "doctors", "from", "previous", "standing", "to", "totals" ]
       },
+      "DataExport" : {
+        "type" : "object",
+        "properties" : {
+          "alertPhoneEnd" : {
+            "type" : "string",
+            "description" : "Last 4 digits of the mobile the alert went to"
+          },
+          "branchId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "branchName" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdName" : {
+            "type" : "string"
+          },
+          "downloadedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "fileSha256" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "PATIENTS" ]
+          },
+          "mine" : {
+            "type" : "boolean",
+            "description" : "Asked for by the signed-in user: only they can download it"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "ref" : {
+            "type" : "string"
+          },
+          "rowCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "READY", "DOWNLOADED", "EXPIRED" ]
+          },
+          "withContact" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "alertPhoneEnd", "createdAt", "createdName", "expiresAt", "id", "kind", "mine", "reason", "ref", "state", "withContact" ]
+      },
       "DataRequest" : {
         "type" : "object",
         "properties" : {
@@ -22006,6 +22447,33 @@
           }
         },
         "required" : [ "baseUnit", "batchId", "batchNo", "daysLeft", "expiryDate", "itemId", "itemName", "locationId", "locationName", "qty" ]
+      },
+      "ExportSettings" : {
+        "type" : "object",
+        "description" : "Where export alerts go; configured is false until an owner sets it",
+        "properties" : {
+          "alertLang" : {
+            "type" : "string",
+            "enum" : [ "en", "mr", "hi" ]
+          },
+          "alertName" : {
+            "type" : "string"
+          },
+          "alertPhone" : {
+            "type" : "string"
+          },
+          "configured" : {
+            "type" : "boolean"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "configured" ]
       },
       "ExtraSession" : {
         "type" : "object",
@@ -23198,6 +23666,29 @@
           }
         },
         "required" : [ "fullName", "specialty" ]
+      },
+      "NewExport" : {
+        "type" : "object",
+        "properties" : {
+          "branchId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Only patients registered at this branch; empty for all branches"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "PATIENTS" ]
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 10
+          },
+          "withContact" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "kind", "reason", "withContact" ]
       },
       "NewLabOrder" : {
         "type" : "object",
@@ -26014,6 +26505,26 @@
           }
         },
         "required" : [ "items", "status", "version", "writtenAt", "writtenBy", "writtenByName" ]
+      },
+      "SaveExportSettings" : {
+        "type" : "object",
+        "properties" : {
+          "alertLang" : {
+            "type" : "string",
+            "enum" : [ "en", "mr", "hi" ]
+          },
+          "alertName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "alertPhone" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "alertLang", "alertName", "alertPhone" ]
       },
       "SaveNote" : {
         "type" : "object",

@@ -295,6 +295,40 @@
         "mr": "{{hospital}}: {{doctor}} यांनी तुमचे प्रिस्क्रिप्शन बदलले आहे. फक्त नवीनच वापरा (30 दिवस चालेल): {{link}}",
         "hi": "{{hospital}}: {{doctor}} ने आपका पर्चा बदल दिया है। सिर्फ़ नया इस्तेमाल करें (30 दिन तक चलेगा): {{link}}"
       }
+    },
+    {
+      "code": "security.bulk_export",
+      "category": "required",
+      "whatsappName": "amracare_security_bulk_export",
+      "whatsappParams": [
+        "hospital",
+        "who",
+        "what",
+        "when",
+        "ref"
+      ],
+      "smsDltTemplateId": "TBD-security-bulk-export",
+      "text": {
+        "en": "{{hospital}}: {{who}} started an export of patient data ({{what}}) at {{when}}. Ref {{ref}}. If you did not expect this, call AmraCare support at once.",
+        "mr": "{{hospital}}: {{who}} यांनी {{when}} वाजता रुग्णांच्या माहितीची निर्यात सुरू केली ({{what}}). संदर्भ {{ref}}. हे अपेक्षित नसल्यास लगेच AmraCare सपोर्टला फोन करा.",
+        "hi": "{{hospital}}: {{who}} ने {{when}} बजे मरीज़ों की जानकारी का निर्यात शुरू किया ({{what}})। संदर्भ {{ref}}। यह अपेक्षित न हो तो तुरंत AmraCare सपोर्ट को फ़ोन करें।"
+      }
+    },
+    {
+      "code": "security.export_alert_changed",
+      "category": "required",
+      "whatsappName": "amracare_security_export_alert_changed",
+      "whatsappParams": [
+        "hospital",
+        "who",
+        "phoneEnd"
+      ],
+      "smsDltTemplateId": "TBD-security-export-alert-changed",
+      "text": {
+        "en": "{{hospital}}: {{who}} changed where patient-data export alerts go, to the mobile ending {{phoneEnd}}. If you did not expect this, call AmraCare support at once.",
+        "mr": "{{hospital}}: {{who}} यांनी रुग्ण-माहिती निर्यातीच्या सूचना जाण्याचा मोबाइल बदलला, आता शेवटचे अंक {{phoneEnd}}. हे अपेक्षित नसल्यास लगेच AmraCare सपोर्टला फोन करा.",
+        "hi": "{{hospital}}: {{who}} ने मरीज़-जानकारी निर्यात की सूचना जाने वाला मोबाइल बदला, अब आखिरी अंक {{phoneEnd}}। यह अपेक्षित न हो तो तुरंत AmraCare सपोर्ट को फ़ोन करें।"
+      }
     }
   ]
 }

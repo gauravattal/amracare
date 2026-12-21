@@ -19,6 +19,7 @@ import { Billing } from './billing/Billing';
 import { Pharmacy } from './pharmacy/Pharmacy';
 import { Settings } from './settings/Settings';
 import { SupportAccess } from './settings/SupportAccess';
+import { DataExport } from './settings/DataExport';
 import { SupportConsole } from './ops/SupportConsole';
 import { Queue } from './queue/Queue';
 import { Triage } from './clinical/Triage';
@@ -353,6 +354,7 @@ function ScreenBody({ screen, lang, items, link, permissions, branchId, branches
     {permissions.includes('DEVICE_MANAGE') && <DevicesAdmin key={`d${branchId ?? ''}`} lang={lang} />}
     {permissions.includes('PATIENT_MERGE') && <SyncConflicts key={`c${branchId ?? ''}`} lang={lang} />}
     {permissions.includes('SUPPORT_GRANT') && <SupportAccess key={`s${branchId ?? ''}`} lang={lang} />}   {/* DEV-048 */}
+    {permissions.includes('DATA_EXPORT') && <DataExport key={`x${branchId ?? ''}`} lang={lang} branches={branches} />}   {/* DEV-049 */}
   </>;
   if (screen.id === 'ops') return <SupportConsole lang={lang} />;   // DEV-048
   if (screen.id === 'queue') return <Queue key={branchId ?? ''} lang={lang} branchId={branchId} />;

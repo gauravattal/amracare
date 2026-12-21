@@ -522,3 +522,26 @@ for sql in "UPDATE support_grant SET ends_at = ends_at + interval '1 hour'" "UPD
 done
 app -c "BEGIN; SET LOCAL app.support_engineer = 'olga'; UPDATE support_grant SET last_used_at = now(); COMMIT;" 2>/dev/null | grep -q "UPDATE 1" && fail "an engineer could change a grant outside the hospital's scope"
 echo "ok  support access: grants found only by code or their own engineer, tenant-isolated, at most 72 hours, terms fixed, no DELETE (DEV-048)"
+
+# DEV-049 bulk export: tenant-isolated; reason, alert number, expiry and reference fixed; downloaded once; no DELETE
+app -q -c "BEGIN; $A; INSERT INTO export_setting (tenant_id, alert_name, alert_phone, alert_lang, updated_at, updated_by, updated_name)
+  VALUES ('$TA', 'Owner', '+919822011111', 'en', now(), 'u', 'U'); COMMIT;" >/dev/null
+app -q -c "BEGIN; $A; INSERT INTO data_export (id, tenant_id, ref, kind, with_contact, reason, created_at, created_by, created_name, expires_at, alert_phone)
+  VALUES (gen_random_uuid(), '$TA', 'ABCD2345', 'PATIENTS', false, 'Moving to a new system', now(), 'u', 'U', now() + interval '15 minutes', '+919822011111'); COMMIT;" >/dev/null
+app -c "BEGIN; $A; INSERT INTO data_export (id, tenant_id, ref, kind, with_contact, reason, created_at, created_by, created_name, expires_at, alert_phone)
+  VALUES (gen_random_uuid(), '$TA', 'ABCD2346', 'PATIENTS', false, 'Moving to a new system', now(), 'u', 'U', now() + interval '1 hour', '+919822011111'); COMMIT;" >/dev/null 2>&1 \
+  && fail "an export could stay open more than 15 minutes"
+app -c "BEGIN; $A; INSERT INTO data_export (id, tenant_id, ref, kind, with_contact, reason, created_at, created_by, created_name, expires_at, alert_phone)
+  VALUES (gen_random_uuid(), '$TA', 'ABCD2347', 'PATIENTS', false, 'why', now(), 'u', 'U', now() + interval '5 minutes', '+919822011111'); COMMIT;" >/dev/null 2>&1 \
+  && fail "an export could be made without a reason of 10 letters"
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM data_export) + (SELECT count(*) FROM export_setting); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw exports or export settings"
+got="$(app -At -c "BEGIN; SELECT (SELECT count(*) FROM data_export) + (SELECT count(*) FROM export_setting); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "exports were visible with no hospital set"
+for sql in "UPDATE data_export SET reason = 'nothing to see here'" "UPDATE data_export SET alert_phone = '+919999999999'" \
+           "UPDATE data_export SET expires_at = expires_at + interval '5 minutes'" "UPDATE data_export SET ref = 'ZZZZ2345'" \
+           "UPDATE data_export SET with_contact = true" "UPDATE data_export SET created_by = 'x'" "DELETE FROM data_export" "DELETE FROM export_setting" \
+           "UPDATE data_export SET downloaded_at = now()"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+echo "ok  bulk exports tenant-isolated; at most 15 minutes, a reason required; reason, alert number and reference fixed; download recorded whole; no DELETE (DEV-049)"

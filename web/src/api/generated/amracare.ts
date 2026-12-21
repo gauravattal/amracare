@@ -1189,6 +1189,43 @@ export interface DashboardView {
   totals: DashFigures;
 }
 
+export type DataExportKind = typeof DataExportKind[keyof typeof DataExportKind];
+
+
+export const DataExportKind = {
+  PATIENTS: 'PATIENTS',
+} as const;
+
+export type DataExportState = typeof DataExportState[keyof typeof DataExportState];
+
+
+export const DataExportState = {
+  READY: 'READY',
+  DOWNLOADED: 'DOWNLOADED',
+  EXPIRED: 'EXPIRED',
+} as const;
+
+export interface DataExport {
+  /** Last 4 digits of the mobile the alert went to */
+  alertPhoneEnd: string;
+  branchId?: string;
+  branchName?: string;
+  createdAt: string;
+  createdName: string;
+  downloadedAt?: string;
+  expiresAt: string;
+  fileSha256?: string;
+  id: string;
+  kind: DataExportKind;
+  /** Asked for by the signed-in user: only they can download it */
+  mine: boolean;
+  reason: string;
+  ref: string;
+  rowCount?: number;
+  state: DataExportState;
+  withContact: boolean;
+}
+
 export type DataRequestKind = typeof DataRequestKind[keyof typeof DataRequestKind];
 
 
@@ -1793,6 +1830,27 @@ export interface EndLink {
      * @maxLength 300
      */
   reason: string;
+}
+
+export type ExportSettingsAlertLang = typeof ExportSettingsAlertLang[keyof typeof ExportSettingsAlertLang];
+
+
+export const ExportSettingsAlertLang = {
+  en: 'en',
+  mr: 'mr',
+  hi: 'hi',
+} as const;
+
+/**
+ * Where export alerts go; configured is false until an owner sets it
+ */
+export interface ExportSettings {
+  alertLang?: ExportSettingsAlertLang;
+  alertName?: string;
+  alertPhone?: string;
+  configured: boolean;
+  updatedAt?: string;
+  updatedName?: string;
 }
 
 export interface ExtraSession {
@@ -2622,6 +2680,25 @@ export interface NewDoctor {
      * @maxLength 80
      */
   specialty: string;
+}
+
+export type NewExportKind = typeof NewExportKind[keyof typeof NewExportKind];
+
+
+export const NewExportKind = {
+  PATIENTS: 'PATIENTS',
+} as const;
+
+export interface NewExport {
+  /** Only patients registered at this branch; empty for all branches */
+  branchId?: string;
+  kind: NewExportKind;
+  /**
+     * @minLength 10
+     * @maxLength 300
+     */
+  reason: string;
+  withContact: boolean;
 }
 
 export type NewLabOrderUrgency = typeof NewLabOrderUrgency[keyof typeof NewLabOrderUrgency];
@@ -4236,6 +4313,29 @@ export interface RxToDispense {
   reason?: string;
   signedAt: string;
   version: number;
+}
+
+export type SaveExportSettingsAlertLang = typeof SaveExportSettingsAlertLang[keyof typeof SaveExportSettingsAlertLang];
+
+
+export const SaveExportSettingsAlertLang = {
+  en: 'en',
+  mr: 'mr',
+  hi: 'hi',
+} as const;
+
+export interface SaveExportSettings {
+  alertLang: SaveExportSettingsAlertLang;
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
+  alertName: string;
+  /**
+     * @minLength 0
+     * @maxLength 20
+     */
+  alertPhone: string;
 }
 
 export interface SaveNote {
@@ -10494,6 +10594,317 @@ export const getListPrescriptionSharesUrl = (id: string,) => {
 export const listPrescriptionShares = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<listPrescriptionSharesResponse> => {
 
   return apiFetch<listPrescriptionSharesResponse>(getListPrescriptionSharesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listExportsResponse200 = {
+  data: DataExport[]
+  status: 200
+}
+
+export type listExportsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listExportsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listExportsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listExportsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listExportsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listExportsResponseSuccess = (listExportsResponse200) & {
+  headers: Headers;
+};
+export type listExportsResponseError = (listExportsResponse400 | listExportsResponse401 | listExportsResponse403 | listExportsResponse422 | listExportsResponse500) & {
+  headers: Headers;
+};
+
+export type listExportsResponse = (listExportsResponseSuccess | listExportsResponseError)
+
+export const getListExportsUrl = () => {
+
+
+
+
+  return `/api/exports`
+}
+
+/**
+ * @summary This hospital's exports, newest first (DATA_EXPORT)
+ */
+export const listExports = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listExportsResponse> => {
+
+  return apiFetch<listExportsResponse>(getListExportsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createExportResponse200 = {
+  data: DataExport
+  status: 200
+}
+
+export type createExportResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type createExportResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type createExportResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type createExportResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type createExportResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type createExportResponseSuccess = (createExportResponse200) & {
+  headers: Headers;
+};
+export type createExportResponseError = (createExportResponse400 | createExportResponse401 | createExportResponse403 | createExportResponse422 | createExportResponse500) & {
+  headers: Headers;
+};
+
+export type createExportResponse = (createExportResponseSuccess | createExportResponseError)
+
+export const getCreateExportUrl = () => {
+
+
+
+
+  return `/api/exports`
+}
+
+/**
+ * @summary Ask for an export with a reason; the alert goes to the alert mobile at once; download within 15 minutes
+ */
+export const createExport = async (newExport: NewExport, options?: Parameters<typeof apiFetch>[1]): Promise<createExportResponse> => {
+
+  return apiFetch<createExportResponse>(getCreateExportUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newExport, options?.headers)
+  }
+);}
+
+
+
+export type getExportSettingsResponse200 = {
+  data: ExportSettings
+  status: 200
+}
+
+export type getExportSettingsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getExportSettingsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getExportSettingsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getExportSettingsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getExportSettingsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getExportSettingsResponseSuccess = (getExportSettingsResponse200) & {
+  headers: Headers;
+};
+export type getExportSettingsResponseError = (getExportSettingsResponse400 | getExportSettingsResponse401 | getExportSettingsResponse403 | getExportSettingsResponse422 | getExportSettingsResponse500) & {
+  headers: Headers;
+};
+
+export type getExportSettingsResponse = (getExportSettingsResponseSuccess | getExportSettingsResponseError)
+
+export const getGetExportSettingsUrl = () => {
+
+
+
+
+  return `/api/exports/settings`
+}
+
+/**
+ * @summary Where export alerts go (DATA_EXPORT)
+ */
+export const getExportSettings = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getExportSettingsResponse> => {
+
+  return apiFetch<getExportSettingsResponse>(getGetExportSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type saveExportSettingsResponse200 = {
+  data: ExportSettings
+  status: 200
+}
+
+export type saveExportSettingsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type saveExportSettingsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type saveExportSettingsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type saveExportSettingsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type saveExportSettingsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type saveExportSettingsResponseSuccess = (saveExportSettingsResponse200) & {
+  headers: Headers;
+};
+export type saveExportSettingsResponseError = (saveExportSettingsResponse400 | saveExportSettingsResponse401 | saveExportSettingsResponse403 | saveExportSettingsResponse422 | saveExportSettingsResponse500) & {
+  headers: Headers;
+};
+
+export type saveExportSettingsResponse = (saveExportSettingsResponseSuccess | saveExportSettingsResponseError)
+
+export const getSaveExportSettingsUrl = () => {
+
+
+
+
+  return `/api/exports/settings`
+}
+
+/**
+ * @summary Set the mobile for export alerts; a change alerts the old and the new number
+ */
+export const saveExportSettings = async (saveExportSettingsBody: SaveExportSettings, options?: Parameters<typeof apiFetch>[1]): Promise<saveExportSettingsResponse> => {
+
+  return apiFetch<saveExportSettingsResponse>(getSaveExportSettingsUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', saveExportSettingsBody, options?.headers)
+  }
+);}
+
+
+
+export type downloadExportResponse200 = {
+  data: Blob
+  status: 200
+}
+
+export type downloadExportResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type downloadExportResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type downloadExportResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type downloadExportResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type downloadExportResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type downloadExportResponseSuccess = (downloadExportResponse200) & {
+  headers: Headers;
+};
+export type downloadExportResponseError = (downloadExportResponse400 | downloadExportResponse401 | downloadExportResponse403 | downloadExportResponse422 | downloadExportResponse500) & {
+  headers: Headers;
+};
+
+export type downloadExportResponse = (downloadExportResponseSuccess | downloadExportResponseError)
+
+export const getDownloadExportUrl = (id: string,) => {
+
+
+
+
+  return `/api/exports/${id}/file`
+}
+
+/**
+ * @summary The watermarked CSV: once, within 15 minutes, by the owner who asked
+ */
+export const downloadExport = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<downloadExportResponse> => {
+
+  return apiFetch<downloadExportResponse>(getDownloadExportUrl(id),
   {
     ...options,
     method: 'GET'
