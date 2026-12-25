@@ -224,3 +224,66 @@ test('DEV-053: the doctor orders, the nurse scans the wristband; another patient
   await expect(nisha.getByRole('region', { name: 'Medicine round' }).getByRole('status')).toContainText('Ceftriaxone 1 g injection');
   await expect(nisha.getByRole('list', { name: 'Dose times for Ceftriaxone 1 g injection' }).getByRole('listitem')).toContainText('given ✓');
 });
+
+test('DEV-054: a nurse scans a consumable at the bedside; the ward store goes down and the patient is charged together', async ({ browser, page }) => {
+  test.setTimeout(300_000);
+  const short = `mc${Date.now().toString(36)}`;
+  const base = Date.now();
+  const ownerMobile = `8${String(base + 29).slice(-9)}`;
+  await newClinic(page.request, short, ownerMobile, 'Owner-Pass-2026');
+  await signInAs(page, `${short}.meera`, 'Owner-Pass-2026', `+91${ownerMobile}`);
+  const token = await staffToken(page);
+  const me = await (await page.request.get(`${WEB}/api/me`, { headers: { Authorization: `Bearer ${token}` } })).json();
+  const branchId = (me.facilities as { id: string }[])[0].id;
+  const h = (t: string) => ({ Authorization: `Bearer ${t}`, 'X-Facility-Id': branchId, 'Idempotency-Key': `qa-${Date.now()}-${Math.floor(Math.random() * 1e9)}` });
+  const call = async (t: string, method: 'GET' | 'POST', path: string, data?: unknown) => {
+    const r = method === 'GET' ? await page.request.get(`${WEB}${path}`, { headers: h(t) }) : await page.request.post(`${WEB}${path}`, { headers: h(t), data });
+    expect(r.status(), `${path}: ${await r.text()}`).toBeLessThan(300);
+    return r.json();
+  };
+  const room = await call(token, 'POST', '/api/charge-items', { code: 'RM-GEN', name: 'General ward bed', kind: 'ROOM', price: '1200', taxCategory: 'EXEMPT', sacCode: '999311' });
+  const cls = await call(token, 'POST', '/api/bed-classes', { name: 'General', chargeItemId: room.id });
+  const ward = await call(token, 'POST', '/api/wards', { name: 'Female ward', kind: 'GENERAL' });
+  const beds = (await call(token, 'POST', `/api/wards/${ward.id}/beds`, { bedClassId: cls.id, codes: ['F1'] })).beds as { id: string }[];
+  const doctor = await call(token, 'POST', '/api/doctors', { fullName: 'Dr. Asha Kale', specialty: 'General Medicine' });
+  const store = await call(token, 'POST', '/api/stock-locations', { name: 'Female ward store', kind: 'WARD' });
+  const barcode = `8907${String(base).slice(-6)}`;
+  const gloves = await call(token, 'POST', '/api/stock-items', { name: 'Examination gloves', kind: 'CONSUMABLE', baseUnit: 'PAIR', allowLoose: true, gstRate: 12, hsnCode: '4015',
+    packs: [{ name: 'Pair', units: 1, barcode }, { name: 'Box', units: 50 }] });
+  const box = (gloves.packs as { id: string; name: string }[]).find((p) => p.name === 'Box')!.id;
+  const withBatch = await call(token, 'POST', `/api/stock-items/${gloves.id}/batches`, { batchNo: 'GL2701', expiry: '2028-06', mrp: '250', mrpPackId: box });
+  const batch = (withBatch.batches as { id: string }[])[0].id;
+  const pankaj = await invite(page, browser, short, { name: 'Pankaj Dhote', mobile: `7${String(base + 41).slice(-9)}`, login: 'pankaj', roles: ['Pharmacist'] });
+  const pt = await staffToken(pankaj);
+  await call(pt, 'POST', '/api/stock/receive', { locationId: store.id, batchId: batch, qty: 10, unitCost: '3.50', reason: 'Ward stock' });
+
+  const nisha = await invite(page, browser, short, { name: 'Nisha Pawar', mobile: `7${String(base + 31).slice(-9)}`, login: 'nisha', roles: ['Reception', 'Nurse'] });
+  const nt = await staffToken(nisha);
+  const p = await call(nt, 'POST', '/api/patients', { fullName: 'Sunanda Wankhede', sex: 'FEMALE', ageYears: 52, phone: `9${String(base + 37).slice(-9)}`, confirmedNew: true });
+  const a = await call(nt, 'POST', '/api/admissions', { patientId: p.id, bedId: beds[0].id, doctorId: doctor.id, reason: 'Pneumonia' });
+
+  await menu(nisha).filter({ hasText: 'In-patients' }).click();
+  await nisha.getByRole('button', { name: 'Open chart for Sunanda Wankhede' }).click();
+  const panel = nisha.getByRole('region', { name: 'Consumables used' });
+  const form = panel.getByRole('form', { name: 'Consumables for Sunanda Wankhede' });
+  await expect(form.getByLabel('Take from')).toHaveValue(store.id);
+  await form.getByLabel('Scan the barcode').fill(barcode);
+  await form.getByLabel('How many packs').fill('4');
+  await form.getByLabel('Scan the barcode').press('Enter');
+  await expect(panel.getByRole('status')).toHaveText('Examination gloves added: ₹20.00.');
+  await expect(panel).toContainText('Total ₹20.00');
+
+  // the store and the charges agree, read back from the server
+  const balances = await call(token, 'GET', `/api/stock/balances?itemId=${gloves.id}&locationId=${store.id}`);
+  expect((balances as { qty: number }[]).reduce((t, b) => t + b.qty, 0)).toBe(6);
+  const charges = await call(nt, 'GET', `/api/admissions/${a.id}/charges`);
+  expect(charges.total).toBe('20.00');
+  expect(charges.lines).toHaveLength(1);
+
+  // more than is left is refused and nothing changes
+  await form.getByLabel('Scan the barcode').fill(barcode);
+  await form.getByLabel('How many packs').fill('7');
+  await form.getByRole('button', { name: 'Add to patient' }).click();
+  await expect(panel.getByRole('alert')).toContainText('Only 6 left here');
+  expect((await call(nt, 'GET', `/api/admissions/${a.id}/charges`)).total).toBe('20.00');
+});

@@ -685,3 +685,23 @@ done
 got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM ward_medication_order) + (SELECT count(*) FROM medication_administration); COMMIT;" | grep -E '^[0-9]+$')"
 [ "$got" = "0" ] || fail "another hospital saw ward medicines"
 echo "ok  ward medicines: doses kept as recorded, a given dose scanned or explained, one per dose time, orders only stopped, tenant-isolated (DEV-053)"
+
+# DEV-054 in-patient charges: insert-only (a mistake is a reversing line), one line per stock movement, a reversal
+# points at its line and is negative with a reason, each line reversed once; tenant-isolated
+MV="$(app -At -c "BEGIN; $A; SELECT id || ' ' || item_id || ' ' || batch_id || ' ' || location_id FROM stock_movement LIMIT 1; COMMIT;" | grep -E '^[0-9a-f-]{36} ' | head -1)"
+read -r MVID MVITEM MVBATCH MVLOC <<< "$MV"
+[ -n "$MVLOC" ] || fail "could not set up the in-patient charge check"
+COLS="id, tenant_id, facility_id, admission_id, kind, description, stock_item_id, batch_id, location_id, movement_id, qty_units, amount_paise, gst_rate, group_id, charged_at, charged_by, charged_name"
+IC="$(app -At -c "BEGIN; $A; INSERT INTO ipd_charge ($COLS) VALUES (gen_random_uuid(), '$TA', '$FA', '$AD', 'CONSUMABLE', 'Gloves', '$MVITEM', '$MVBATCH', '$MVLOC', '$MVID', 2, 1000, 12, gen_random_uuid(), now(), 'u', 'U') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$IC" ] || fail "could not write an in-patient charge"
+for sql in "INSERT INTO ipd_charge ($COLS) VALUES (gen_random_uuid(), '$TA', '$FA', '$AD', 'CONSUMABLE', 'Twice', '$MVITEM', '$MVBATCH', '$MVLOC', '$MVID', 2, 1000, 12, gen_random_uuid(), now(), 'u', 'U')" \
+           "INSERT INTO ipd_charge ($COLS) VALUES (gen_random_uuid(), '$TA', '$FA', '$AD', 'CONSUMABLE', 'Negative', '$MVITEM', '$MVBATCH', '$MVLOC', NULL, -2, -1000, 12, gen_random_uuid(), now(), 'u', 'U')" \
+           "INSERT INTO ipd_charge ($COLS, reverses) VALUES (gen_random_uuid(), '$TA', '$FA', '$AD', 'CONSUMABLE', 'No reason', '$MVITEM', '$MVBATCH', '$MVLOC', NULL, -2, -1000, 12, gen_random_uuid(), now(), 'u', 'U', '$IC')" \
+           "INSERT INTO ipd_charge ($COLS) VALUES (gen_random_uuid(), '$TA', '$FA', '$AD', 'CONSUMABLE', 'No movement', '$MVITEM', '$MVBATCH', '$MVLOC', NULL, 1, 500, 12, gen_random_uuid(), now(), 'u', 'U')" \
+           "INSERT INTO ipd_charge ($COLS) VALUES (gen_random_uuid(), '00000000-0000-7000-8000-00000000000b', '$FA', '$AD', 'CONSUMABLE', 'Other hospital', '$MVITEM', '$MVBATCH', '$MVLOC', NULL, 1, 500, 12, gen_random_uuid(), now(), 'u', 'U')" \
+           "UPDATE ipd_charge SET amount_paise = 0" "UPDATE ipd_charge SET qty_units = 1" "DELETE FROM ipd_charge"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT count(*) FROM ipd_charge; COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw in-patient charges"
+echo "ok  in-patient charges: insert-only, one line per stock movement, reversals negative with a reason and pointing at their line, tenant-isolated (DEV-054)"

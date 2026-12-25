@@ -350,3 +350,6 @@ details.panel > summary { cursor: pointer; font-weight: 600; color: var(--navy);
   body.printing-band .wristband { display: flex; gap: 6mm; align-items: center; position: absolute; inset: 0 auto auto 0; width: 250mm; height: 25mm; padding: 2mm 6mm; border: 1px solid #000; font: 10pt/1.25 sans-serif; }
   body.printing-band .wristband-qr svg { width: 21mm; height: 21mm; }
 }
+
+/* DEV-054 bedside consumables: a small quantity box beside each item */
+input.qty { width: 4.5em; }

@@ -588,6 +588,14 @@ export interface BedStatusChange {
   version: number;
 }
 
+export interface BedsideItem {
+  available?: number;
+  baseUnit: string;
+  itemId: string;
+  name: string;
+  unitPrice: string;
+}
+
 export type BillStatus = typeof BillStatus[keyof typeof BillStatus];
 
 
@@ -1302,6 +1310,29 @@ export interface ConsentState {
   noticeVersion?: number;
   purpose: ConsentStatePurpose;
   state: string;
+}
+
+export interface ConsumableUndo {
+  /**
+     * @minLength 3
+     * @maxLength 200
+     */
+  reason: string;
+}
+
+export interface ConsumableUse {
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  barcode?: string;
+  itemId?: string;
+  locationId: string;
+  /**
+     * @minimum 1
+     * @maximum 100
+     */
+  qty?: number;
 }
 
 export interface Conversion {
@@ -2457,6 +2488,39 @@ export interface InviteStaff {
      * @maxItems 7
      */
   roles: InviteStaffRolesItem[];
+}
+
+export type IpdChargeLineKind = typeof IpdChargeLineKind[keyof typeof IpdChargeLineKind];
+
+
+export const IpdChargeLineKind = {
+  CONSUMABLE: 'CONSUMABLE',
+} as const;
+
+export interface IpdChargeLine {
+  amount: string;
+  batchNo?: string;
+  canUndo?: boolean;
+  chargedAt: string;
+  chargedBy: string;
+  description: string;
+  groupId: string;
+  gstRate: string;
+  id: string;
+  kind: IpdChargeLineKind;
+  location?: string;
+  qtyUnits?: number;
+  reason?: string;
+  reversed?: boolean;
+  reverses?: string;
+}
+
+export interface IpdCharges {
+  admissionId: string;
+  admissionNumber: string;
+  lines: IpdChargeLine[];
+  patientName: string;
+  total: string;
 }
 
 export interface IssueStock {
@@ -6109,6 +6173,11 @@ export type GetBedBoardParams = {
   includeInactive?: boolean;
 };
 
+export type ListBedsideStockParams = {
+  locationId: string;
+  q?: string;
+};
+
 export type ListBillsParams = {
   patientId?: string;
 };
@@ -6471,6 +6540,195 @@ export const admitPatient = async (newAdmission: NewAdmission, options?: Paramet
   {
     ...options,
     ...jsonRequestOptions('POST', newAdmission, options?.headers)
+  }
+);}
+
+
+
+export type listIpdChargesResponse200 = {
+  data: IpdCharges
+  status: 200
+}
+
+export type listIpdChargesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listIpdChargesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listIpdChargesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listIpdChargesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listIpdChargesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listIpdChargesResponseSuccess = (listIpdChargesResponse200) & {
+  headers: Headers;
+};
+export type listIpdChargesResponseError = (listIpdChargesResponse400 | listIpdChargesResponse401 | listIpdChargesResponse403 | listIpdChargesResponse422 | listIpdChargesResponse500) & {
+  headers: Headers;
+};
+
+export type listIpdChargesResponse = (listIpdChargesResponseSuccess | listIpdChargesResponseError)
+
+export const getListIpdChargesUrl = (admissionId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/charges`
+}
+
+/**
+ * @summary An admitted patient's in-patient charge lines and their total (BED_MANAGE or BILL_CREATE)
+ */
+export const listIpdCharges = async (admissionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<listIpdChargesResponse> => {
+
+  return apiFetch<listIpdChargesResponse>(getListIpdChargesUrl(admissionId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type useConsumableResponse200 = {
+  data: IpdCharges
+  status: 200
+}
+
+export type useConsumableResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type useConsumableResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type useConsumableResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type useConsumableResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type useConsumableResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type useConsumableResponseSuccess = (useConsumableResponse200) & {
+  headers: Headers;
+};
+export type useConsumableResponseError = (useConsumableResponse400 | useConsumableResponse401 | useConsumableResponse403 | useConsumableResponse422 | useConsumableResponse500) & {
+  headers: Headers;
+};
+
+export type useConsumableResponse = (useConsumableResponseSuccess | useConsumableResponseError)
+
+export const getUseConsumableUrl = (admissionId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/consumables`
+}
+
+/**
+ * @summary A consumable used at the bedside: stock leaves the location and the patient is charged, together (BED_MANAGE)
+ */
+export const useConsumable = async (admissionId: string,
+    consumableUse: ConsumableUse, options?: Parameters<typeof apiFetch>[1]): Promise<useConsumableResponse> => {
+
+  return apiFetch<useConsumableResponse>(getUseConsumableUrl(admissionId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', consumableUse, options?.headers)
+  }
+);}
+
+
+
+export type undoConsumableResponse200 = {
+  data: IpdCharges
+  status: 200
+}
+
+export type undoConsumableResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type undoConsumableResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type undoConsumableResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type undoConsumableResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type undoConsumableResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type undoConsumableResponseSuccess = (undoConsumableResponse200) & {
+  headers: Headers;
+};
+export type undoConsumableResponseError = (undoConsumableResponse400 | undoConsumableResponse401 | undoConsumableResponse403 | undoConsumableResponse422 | undoConsumableResponse500) & {
+  headers: Headers;
+};
+
+export type undoConsumableResponse = (undoConsumableResponseSuccess | undoConsumableResponseError)
+
+export const getUndoConsumableUrl = (admissionId: string,
+    groupId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/consumables/${groupId}/undo`
+}
+
+/**
+ * @summary Undo a scan made by mistake, within a day: the stock goes back and reversing lines are written (BED_MANAGE)
+ */
+export const undoConsumable = async (admissionId: string,
+    groupId: string,
+    consumableUndo: ConsumableUndo, options?: Parameters<typeof apiFetch>[1]): Promise<undoConsumableResponse> => {
+
+  return apiFetch<undoConsumableResponse>(getUndoConsumableUrl(admissionId,groupId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', consumableUndo, options?.headers)
   }
 );}
 
@@ -7486,6 +7744,76 @@ export const setBedStatus = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('POST', bedStatusChange, options?.headers)
+  }
+);}
+
+
+
+export type listBedsideStockResponse200 = {
+  data: BedsideItem[]
+  status: 200
+}
+
+export type listBedsideStockResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listBedsideStockResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listBedsideStockResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listBedsideStockResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listBedsideStockResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listBedsideStockResponseSuccess = (listBedsideStockResponse200) & {
+  headers: Headers;
+};
+export type listBedsideStockResponseError = (listBedsideStockResponse400 | listBedsideStockResponse401 | listBedsideStockResponse403 | listBedsideStockResponse422 | listBedsideStockResponse500) & {
+  headers: Headers;
+};
+
+export type listBedsideStockResponse = (listBedsideStockResponseSuccess | listBedsideStockResponseError)
+
+export const getListBedsideStockUrl = (params: ListBedsideStockParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/bedside-stock?${stringifiedParams}` : `/api/bedside-stock`
+}
+
+/**
+ * @summary Consumables with usable stock at a location of the branch, to choose by hand (BED_MANAGE)
+ */
+export const listBedsideStock = async (params: ListBedsideStockParams, options?: Parameters<typeof apiFetch>[1]): Promise<listBedsideStockResponse> => {
+
+  return apiFetch<listBedsideStockResponse>(getListBedsideStockUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 
