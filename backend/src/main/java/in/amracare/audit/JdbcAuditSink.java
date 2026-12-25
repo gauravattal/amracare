@@ -34,6 +34,10 @@ class JdbcAuditSink implements AuditSink {
 
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void writeKept(AuditEntry e) { write(e); }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void write(AccessEntry e) {
         TenantScope.apply(jdbc, e.tenantId());
         jdbc.sql("""

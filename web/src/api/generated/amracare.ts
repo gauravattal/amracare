@@ -1815,6 +1815,47 @@ export interface DoctorUpdate {
   version: number;
 }
 
+/**
+ * A dose time with no record yet: UPCOMING, DUE (within an hour either side) or OVERDUE
+ */
+export type DoseSlotState = typeof DoseSlotState[keyof typeof DoseSlotState];
+
+
+export const DoseSlotState = {
+  UPCOMING: 'UPCOMING',
+  DUE: 'DUE',
+  OVERDUE: 'OVERDUE',
+  RECORDED: 'RECORDED',
+} as const;
+
+export type MedDoseStatus = typeof MedDoseStatus[keyof typeof MedDoseStatus];
+
+
+export const MedDoseStatus = {
+  GIVEN: 'GIVEN',
+  HELD: 'HELD',
+  REFUSED: 'REFUSED',
+  NOT_AVAILABLE: 'NOT_AVAILABLE',
+} as const;
+
+export interface MedDose {
+  id: string;
+  note?: string;
+  overrideReason?: string;
+  recordedAt: string;
+  recordedBy: string;
+  slotAt?: string;
+  status: MedDoseStatus;
+  wristbandScanned: boolean;
+}
+
+export interface DoseSlot {
+  at: string;
+  dose?: MedDose;
+  /** A dose time with no record yet: UPCOMING, DUE (within an hour either side) or OVERDUE */
+  state: DoseSlotState;
+}
+
 export type DrugDefaultRoute = typeof DrugDefaultRoute[keyof typeof DrugDefaultRoute];
 
 
@@ -2846,6 +2887,79 @@ export interface MeResponse {
   userId: string;
 }
 
+/**
+ * OD 08:00; BD 08, 20; TDS 08, 14, 20; QID 06, 12, 18, 22; HS 22:00; Q4H, Q6H, Q8H; STAT once at the start; SOS when needed
+ */
+export type MedOrderFrequency = typeof MedOrderFrequency[keyof typeof MedOrderFrequency];
+
+
+export const MedOrderFrequency = {
+  OD: 'OD',
+  BD: 'BD',
+  TDS: 'TDS',
+  QID: 'QID',
+  HS: 'HS',
+  Q4H: 'Q4H',
+  Q6H: 'Q6H',
+  Q8H: 'Q8H',
+  STAT: 'STAT',
+  SOS: 'SOS',
+} as const;
+
+export type MedOrderRoute = typeof MedOrderRoute[keyof typeof MedOrderRoute];
+
+
+export const MedOrderRoute = {
+  ORAL: 'ORAL',
+  IV: 'IV',
+  IM: 'IM',
+  SC: 'SC',
+  SUBLINGUAL: 'SUBLINGUAL',
+  INHALED: 'INHALED',
+  TOPICAL: 'TOPICAL',
+  RECTAL: 'RECTAL',
+  NASAL: 'NASAL',
+  EYE: 'EYE',
+  EAR: 'EAR',
+  OTHER: 'OTHER',
+} as const;
+
+export interface MedOrder {
+  /** As-needed doses that day */
+  asNeeded: MedDose[];
+  dose: string;
+  drug: string;
+  /** OD 08:00; BD 08, 20; TDS 08, 14, 20; QID 06, 12, 18, 22; HS 22:00; Q4H, Q6H, Q8H; STAT once at the start; SOS when needed */
+  frequency: MedOrderFrequency;
+  id: string;
+  instructions?: string;
+  orderedAt: string;
+  orderedBy: string;
+  route: MedOrderRoute;
+  slots: DoseSlot[];
+  startsAt: string;
+  stopReason?: string;
+  stoppedAt?: string;
+}
+
+/**
+ * One patient's medicine round for one IST day, with what identifies them
+ */
+export interface MedicineRound {
+  admissionId: string;
+  admissionNumber: string;
+  bedCode?: string;
+  day: string;
+  orders: MedOrder[];
+  patientAge?: number;
+  patientMrn: string;
+  patientName: string;
+  patientSex?: string;
+  wardName?: string;
+  /** What the patient's wristband QR holds */
+  wristbandCode: string;
+}
+
 export interface MergeRequest {
   intoId: string;
   /**
@@ -3157,6 +3271,41 @@ export interface NewDoctor {
   specialty: string;
 }
 
+export type NewDoseStatus = typeof NewDoseStatus[keyof typeof NewDoseStatus];
+
+
+export const NewDoseStatus = {
+  GIVEN: 'GIVEN',
+  HELD: 'HELD',
+  REFUSED: 'REFUSED',
+  NOT_AVAILABLE: 'NOT_AVAILABLE',
+} as const;
+
+/**
+ * A dose recorded on the round. GIVEN needs the wristband scanned (it must be this patient's) or a reason for not scanning
+ */
+export interface NewDose {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  note?: string;
+  /**
+     * @minLength 5
+     * @maxLength 200
+     */
+  overrideReason?: string;
+  /** The dose time; leave out for an as-needed (SOS) dose */
+  slotAt?: string;
+  status: NewDoseStatus;
+  /**
+     * What the scanner read from the patient's wristband
+     * @minLength 0
+     * @maxLength 80
+     */
+  wristbandCode?: string;
+}
+
 export type NewExportKind = typeof NewExportKind[keyof typeof NewExportKind];
 
 
@@ -3246,6 +3395,66 @@ export interface NewLink {
   phone?: string;
   relatedPatientId?: string;
   relation: NewLinkRelation;
+}
+
+/**
+ * OD 08:00; BD 08, 20; TDS 08, 14, 20; QID 06, 12, 18, 22; HS 22:00; Q4H, Q6H, Q8H; STAT once at the start; SOS when needed
+ */
+export type NewMedOrderFrequency = typeof NewMedOrderFrequency[keyof typeof NewMedOrderFrequency];
+
+
+export const NewMedOrderFrequency = {
+  OD: 'OD',
+  BD: 'BD',
+  TDS: 'TDS',
+  QID: 'QID',
+  HS: 'HS',
+  Q4H: 'Q4H',
+  Q6H: 'Q6H',
+  Q8H: 'Q8H',
+  STAT: 'STAT',
+  SOS: 'SOS',
+} as const;
+
+export type NewMedOrderRoute = typeof NewMedOrderRoute[keyof typeof NewMedOrderRoute];
+
+
+export const NewMedOrderRoute = {
+  ORAL: 'ORAL',
+  IV: 'IV',
+  IM: 'IM',
+  SC: 'SC',
+  SUBLINGUAL: 'SUBLINGUAL',
+  INHALED: 'INHALED',
+  TOPICAL: 'TOPICAL',
+  RECTAL: 'RECTAL',
+  NASAL: 'NASAL',
+  EYE: 'EYE',
+  EAR: 'EAR',
+  OTHER: 'OTHER',
+} as const;
+
+export interface NewMedOrder {
+  /**
+     * @minLength 0
+     * @maxLength 40
+     */
+  dose: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  drug: string;
+  /** OD 08:00; BD 08, 20; TDS 08, 14, 20; QID 06, 12, 18, 22; HS 22:00; Q4H, Q6H, Q8H; STAT once at the start; SOS when needed */
+  frequency: NewMedOrderFrequency;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  instructions?: string;
+  route: NewMedOrderRoute;
+  /** First dose from (IST, to the minute); now if left out */
+  startsAt?: string;
 }
 
 export type NewPatientPhoneRelation = typeof NewPatientPhoneRelation[keyof typeof NewPatientPhoneRelation];
@@ -5399,6 +5608,14 @@ export interface StockResult {
   pendingQty: number;
 }
 
+export interface StopMedOrder {
+  /**
+     * @minLength 3
+     * @maxLength 200
+     */
+  reason: string;
+}
+
 export interface Supplier {
   active: boolean;
   address?: string;
@@ -5884,6 +6101,10 @@ export type ListAdmissionsParams = {
   patientId?: string;
 };
 
+export type GetMedicineRoundParams = {
+  day?: string;
+};
+
 export type GetBedBoardParams = {
   includeInactive?: boolean;
 };
@@ -6250,6 +6471,268 @@ export const admitPatient = async (newAdmission: NewAdmission, options?: Paramet
   {
     ...options,
     ...jsonRequestOptions('POST', newAdmission, options?.headers)
+  }
+);}
+
+
+
+export type getMedicineRoundResponse200 = {
+  data: MedicineRound
+  status: 200
+}
+
+export type getMedicineRoundResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getMedicineRoundResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getMedicineRoundResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getMedicineRoundResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getMedicineRoundResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getMedicineRoundResponseSuccess = (getMedicineRoundResponse200) & {
+  headers: Headers;
+};
+export type getMedicineRoundResponseError = (getMedicineRoundResponse400 | getMedicineRoundResponse401 | getMedicineRoundResponse403 | getMedicineRoundResponse422 | getMedicineRoundResponse500) & {
+  headers: Headers;
+};
+
+export type getMedicineRoundResponse = (getMedicineRoundResponseSuccess | getMedicineRoundResponseError)
+
+export const getGetMedicineRoundUrl = (admissionId: string,
+    params?: GetMedicineRoundParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admissions/${admissionId}/medicines?${stringifiedParams}` : `/api/admissions/${admissionId}/medicines`
+}
+
+/**
+ * @summary One patient's medicine round for a day (IST): orders, dose times and what was recorded (PATIENT_READ_CLINICAL)
+ */
+export const getMedicineRound = async (admissionId: string,
+    params?: GetMedicineRoundParams, options?: Parameters<typeof apiFetch>[1]): Promise<getMedicineRoundResponse> => {
+
+  return apiFetch<getMedicineRoundResponse>(getGetMedicineRoundUrl(admissionId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type orderWardMedicineResponse200 = {
+  data: MedicineRound
+  status: 200
+}
+
+export type orderWardMedicineResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type orderWardMedicineResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type orderWardMedicineResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type orderWardMedicineResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type orderWardMedicineResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type orderWardMedicineResponseSuccess = (orderWardMedicineResponse200) & {
+  headers: Headers;
+};
+export type orderWardMedicineResponseError = (orderWardMedicineResponse400 | orderWardMedicineResponse401 | orderWardMedicineResponse403 | orderWardMedicineResponse422 | orderWardMedicineResponse500) & {
+  headers: Headers;
+};
+
+export type orderWardMedicineResponse = (orderWardMedicineResponseSuccess | orderWardMedicineResponseError)
+
+export const getOrderWardMedicineUrl = (admissionId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/medicines`
+}
+
+/**
+ * @summary Order a medicine for an admitted patient (PRESCRIPTION_WRITE)
+ */
+export const orderWardMedicine = async (admissionId: string,
+    newMedOrder: NewMedOrder, options?: Parameters<typeof apiFetch>[1]): Promise<orderWardMedicineResponse> => {
+
+  return apiFetch<orderWardMedicineResponse>(getOrderWardMedicineUrl(admissionId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newMedOrder, options?.headers)
+  }
+);}
+
+
+
+export type recordDoseResponse200 = {
+  data: MedicineRound
+  status: 200
+}
+
+export type recordDoseResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type recordDoseResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type recordDoseResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type recordDoseResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type recordDoseResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type recordDoseResponseSuccess = (recordDoseResponse200) & {
+  headers: Headers;
+};
+export type recordDoseResponseError = (recordDoseResponse400 | recordDoseResponse401 | recordDoseResponse403 | recordDoseResponse422 | recordDoseResponse500) & {
+  headers: Headers;
+};
+
+export type recordDoseResponse = (recordDoseResponseSuccess | recordDoseResponseError)
+
+export const getRecordDoseUrl = (admissionId: string,
+    orderId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/medicines/${orderId}/doses`
+}
+
+/**
+ * @summary Record a dose on the round; giving one needs this patient's wristband scanned or a reason (BED_MANAGE and PATIENT_READ_CLINICAL)
+ */
+export const recordDose = async (admissionId: string,
+    orderId: string,
+    newDose: NewDose, options?: Parameters<typeof apiFetch>[1]): Promise<recordDoseResponse> => {
+
+  return apiFetch<recordDoseResponse>(getRecordDoseUrl(admissionId,orderId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newDose, options?.headers)
+  }
+);}
+
+
+
+export type stopWardMedicineResponse200 = {
+  data: MedicineRound
+  status: 200
+}
+
+export type stopWardMedicineResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type stopWardMedicineResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type stopWardMedicineResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type stopWardMedicineResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type stopWardMedicineResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type stopWardMedicineResponseSuccess = (stopWardMedicineResponse200) & {
+  headers: Headers;
+};
+export type stopWardMedicineResponseError = (stopWardMedicineResponse400 | stopWardMedicineResponse401 | stopWardMedicineResponse403 | stopWardMedicineResponse422 | stopWardMedicineResponse500) & {
+  headers: Headers;
+};
+
+export type stopWardMedicineResponse = (stopWardMedicineResponseSuccess | stopWardMedicineResponseError)
+
+export const getStopWardMedicineUrl = (admissionId: string,
+    orderId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/medicines/${orderId}/stop`
+}
+
+/**
+ * @summary Stop a medicine order, with the reason (PRESCRIPTION_WRITE)
+ */
+export const stopWardMedicine = async (admissionId: string,
+    orderId: string,
+    stopMedOrder: StopMedOrder, options?: Parameters<typeof apiFetch>[1]): Promise<stopWardMedicineResponse> => {
+
+  return apiFetch<stopWardMedicineResponse>(getStopWardMedicineUrl(admissionId,orderId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', stopMedOrder, options?.headers)
   }
 );}
 

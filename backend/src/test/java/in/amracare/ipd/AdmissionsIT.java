@@ -245,4 +245,78 @@ class AdmissionsIT extends DatabaseIT {
             .POST(HttpRequest.BodyPublishers.noBody()).build();
         assertThat(http.send(b, HttpResponse.BodyHandlers.ofString()).body()).contains("task-not-found");
     }
+
+    /** DEV-053 done-when, EC-22: scanning the wristband confirms identity for ward medicines. */
+    @Test void ec22TheWristbandConfirmsWhoGetsTheMedicine() throws Exception {
+        var beds = ward();
+        String doc = doctor(), p1 = patient("Band One"), p2 = patient("Band Two");
+        var a1 = ok(send("POST", "/api/admissions", "rita.reception", Map.of("patientId", p1, "bedId", beds.get("G1"), "doctorId", doc, "reason", "Pneumonia"))).body();
+        var a2 = ok(send("POST", "/api/admissions", "rita.reception", Map.of("patientId", p2, "bedId", beds.get("G2"), "doctorId", doc, "reason", "Pneumonia"))).body();
+        String meds = "/api/admissions/" + id(a1) + "/medicines";
+
+        // the doctor orders; a nurse cannot
+        var para = Map.of("drug", "Paracetamol 500 mg tablet", "dose", "1 tablet", "route", "ORAL", "frequency", "TDS");
+        assertThat(send("POST", meds, "nina.nurse", para).status()).isEqualTo(403);
+        ok(send("POST", meds, "dev.doctor", para));
+        ok(send("POST", meds, "dev.doctor", Map.of("drug", "Ceftriaxone 1 g injection", "dose", "1 g", "route", "IV", "frequency", "STAT", "instructions", "Slow over 3 minutes")));
+        var round = ok(send("POST", meds, "dev.doctor", Map.of("drug", "Ondansetron 4 mg", "dose", "4 mg", "route", "IV", "frequency", "SOS"))).body();
+        assertThat(round.get("wristbandCode").asString()).isEqualTo("AMRW1:" + a1.get("number").asString());
+        assertThat(round.get("bedCode").asString()).isEqualTo("G1");
+        var orders = round.get("orders");
+        String paraId = id(orders.get(0)), statId = id(orders.get(1)), sosId = id(orders.get(2));
+        assertThat(orders.get(0).get("slots").valueStream().map(x -> x.get("at").asString()).toList()).containsExactly("2027-03-08T08:30:00Z", "2027-03-08T14:30:00Z");   // 14:00, 20:00 IST
+        var stat = orders.get(1).get("slots").get(0);
+        assertThat(stat.get("state").asString()).isEqualTo("DUE");
+
+        // EC-22: the other patient's wristband is refused, by name; no scan and no reason is refused
+        String band1 = "AMRW1:" + a1.get("number").asString(), band2 = "AMRW1:" + a2.get("number").asString();
+        var wrong = send("POST", meds + "/" + statId + "/doses", "nina.nurse", Map.of("slotAt", stat.get("at").asString(), "status", "GIVEN", "wristbandCode", band2));
+        assertThat(wrong.raw()).contains("wristband-mismatch").contains("Band Two " + run).contains("Band One " + run);
+        assertThat(send("POST", meds + "/" + statId + "/doses", "nina.nurse", Map.of("slotAt", stat.get("at").asString(), "status", "GIVEN", "wristbandCode", band2, "overrideReason", "Trust me")).raw())
+            .contains("wristband-mismatch");   // a wrong band is never overridden
+        assertThat(send("POST", meds + "/" + statId + "/doses", "nina.nurse", Map.of("slotAt", stat.get("at").asString(), "status", "GIVEN")).raw()).contains("wristband-needed");
+        assertThat(send("POST", meds + "/" + statId + "/doses", "dev.doctor", Map.of("slotAt", stat.get("at").asString(), "status", "GIVEN", "wristbandCode", band1)).status()).isEqualTo(403);
+        assertThat(send("POST", meds + "/" + statId + "/doses", "ajay.admin", Map.of("slotAt", stat.get("at").asString(), "status", "GIVEN", "wristbandCode", band1)).status()).isEqualTo(403);
+        round = ok(send("POST", meds + "/" + statId + "/doses", "nina.nurse", Map.of("slotAt", stat.get("at").asString(), "status", "GIVEN", "wristbandCode", band1))).body();
+        var given = round.get("orders").get(1).get("slots").get(0);
+        assertThat(given.get("state").asString()).isEqualTo("RECORDED");
+        assertThat(given.get("dose").get("wristbandScanned").asBoolean()).isTrue();
+        assertThat(send("POST", meds + "/" + statId + "/doses", "nina.nurse", Map.of("slotAt", stat.get("at").asString(), "status", "GIVEN", "wristbandCode", band1)).raw()).contains("dose-recorded");
+
+        // dose times: not before an hour ahead, only the order's own times
+        assertThat(send("POST", meds + "/" + paraId + "/doses", "nina.nurse", Map.of("slotAt", "2027-03-08T14:30:00Z", "status", "GIVEN", "wristbandCode", band1)).raw()).contains("dose-too-early");
+        assertThat(send("POST", meds + "/" + paraId + "/doses", "nina.nurse", Map.of("slotAt", "2027-03-08T09:30:00Z", "status", "GIVEN", "wristbandCode", band1)).raw()).contains("dose-not-scheduled");
+
+        // 13:30: the 14:00 dose is due; the scanner is broken, so a reason is recorded instead
+        clock.setIst(LocalDateTime.of(2027, 3, 8, 13, 30));
+        round = ok(send("POST", meds + "/" + paraId + "/doses", "nina.nurse", Map.of("slotAt", "2027-03-08T08:30:00Z", "status", "GIVEN", "overrideReason", "Scanner not charging"))).body();
+        var d = round.get("orders").get(0).get("slots").get(0).get("dose");
+        assertThat(d.get("wristbandScanned").asBoolean()).isFalse();
+        assertThat(d.get("overrideReason").asString()).isEqualTo("Scanner not charging");
+
+        // 21:30: the 20:00 dose is overdue; refused doses need a note, not a scan
+        clock.setIst(LocalDateTime.of(2027, 3, 8, 21, 30));
+        var r = ok(send("GET", meds, "nina.nurse", null)).body();
+        assertThat(r.get("orders").get(0).get("slots").get(1).get("state").asString()).isEqualTo("OVERDUE");
+        assertThat(send("POST", meds + "/" + paraId + "/doses", "nina.nurse", Map.of("slotAt", "2027-03-08T14:30:00Z", "status", "REFUSED")).raw()).contains("dose-note-needed");
+        ok(send("POST", meds + "/" + paraId + "/doses", "nina.nurse", Map.of("slotAt", "2027-03-08T14:30:00Z", "status", "REFUSED", "note", "Vomiting, will retry")));
+
+        // an as-needed dose has no time
+        round = ok(send("POST", meds + "/" + sosId + "/doses", "nina.nurse", Map.of("status", "GIVEN", "wristbandCode", band1, "note", "Nausea"))).body();
+        assertThat(round.get("orders").get(2).get("asNeeded").size()).isEqualTo(1);
+
+        // the doctor stops paracetamol: tomorrow it has no dose times
+        assertThat(send("POST", meds + "/" + paraId + "/stop", "nina.nurse", Map.of("reason", "Afebrile")).status()).isEqualTo(403);
+        ok(send("POST", meds + "/" + paraId + "/stop", "dev.doctor", Map.of("reason", "Afebrile for 24 hours")));
+        var tomorrow = ok(send("GET", meds + "?day=2027-03-09", "nina.nurse", null)).body();
+        assertThat(tomorrow.get("orders").valueStream().noneMatch(o -> id(o).equals(paraId))).isTrue();
+
+        // who reads the round: clinical staff; not reception or billing
+        assertThat(send("GET", meds, "rita.reception", null).status()).isEqualTo(403);
+        assertThat(send("GET", meds, "bina.billing", null).status()).isEqualTo(403);
+
+        int mismatches = tx.execute(t -> { TenantScope.apply(jdbc, TestData.TENANT_A);
+            return jdbc.sql("SELECT count(*) FROM audit_event WHERE entity_id = ?::uuid AND action = 'ipd.wristband_mismatch'").param(id(a1)).query(Integer.class).single(); });
+        assertThat(mismatches).isEqualTo(2);
+    }
 }

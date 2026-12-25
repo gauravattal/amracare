@@ -30,6 +30,15 @@ public class AuditLog {
         sink.write(new AuditEntry(u.tenantId(), facilityId, u.userId(), roleNames(u), action, entityType, entityId, details, RequestIds.current()));
     }
 
+    /**
+     * DEV-053: logs a refused attempt by the signed-in user in its own transaction, so it stays although the request
+     * fails (a nurse scanning the wrong patient's wristband).
+     */
+    public void recordRefused(String action, String entityType, UUID entityId, UUID facilityId, Map<String, Object> details) {
+        CurrentUser u = users.current().orElseThrow(() -> new IllegalStateException("no signed-in user to audit"));
+        sink.writeKept(new AuditEntry(u.tenantId(), facilityId, u.userId(), roleNames(u), action, entityType, entityId, details, RequestIds.current()));
+    }
+
     private record SystemActor(UUID tenantId, String job) {}
     private static final ThreadLocal<SystemActor> SYSTEM = new ThreadLocal<>();
 

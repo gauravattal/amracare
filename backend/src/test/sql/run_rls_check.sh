@@ -667,3 +667,21 @@ done
 got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT count(*) FROM housekeeping_task; COMMIT;" | grep -E '^[0-9]+$')"
 [ "$got" = "0" ] || fail "another hospital saw housekeeping tasks"
 echo "ok  housekeeping: one open task per bed, done time and who together, request fixed, tenant-isolated, no DELETE (DEV-052)"
+
+# DEV-053 ward medicines: orders only stopped (with who and why), doses never changed or deleted; a GIVEN dose has a
+# wristband scan or a reason; a dose not given has a note; one dose per dose time; tenant-isolated
+MO="$(app -At -c "BEGIN; $A; INSERT INTO ward_medication_order (id, tenant_id, facility_id, admission_id, drug, dose, route, frequency, starts_at, ordered_at, ordered_by)
+  VALUES (gen_random_uuid(), '$TA', '$FA', '$AD', 'Paracetamol', '500 mg', 'ORAL', 'TDS', date_trunc('minute', now()), now(), 'u') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$MO" ] || fail "could not set up the ward medicine check"
+app -q -c "BEGIN; $A; INSERT INTO medication_administration (id, tenant_id, order_id, admission_id, slot_at, status, recorded_at, recorded_by, wristband_scanned)
+  VALUES (gen_random_uuid(), '$TA', '$MO', '$AD', '2027-01-01 08:00+05:30', 'GIVEN', now(), 'u', true); COMMIT;" >/dev/null || fail "could not record a scanned dose"
+for sql in "INSERT INTO medication_administration (id, tenant_id, order_id, admission_id, slot_at, status, recorded_at, recorded_by, wristband_scanned) VALUES (gen_random_uuid(), '$TA', '$MO', '$AD', '2027-01-01 14:00+05:30', 'GIVEN', now(), 'u', false)" \
+           "INSERT INTO medication_administration (id, tenant_id, order_id, admission_id, slot_at, status, recorded_at, recorded_by, wristband_scanned) VALUES (gen_random_uuid(), '$TA', '$MO', '$AD', '2027-01-01 20:00+05:30', 'REFUSED', now(), 'u', false)" \
+           "INSERT INTO medication_administration (id, tenant_id, order_id, admission_id, slot_at, status, recorded_at, recorded_by, wristband_scanned) VALUES (gen_random_uuid(), '$TA', '$MO', '$AD', '2027-01-01 08:00+05:30', 'GIVEN', now(), 'u', true)" \
+           "UPDATE medication_administration SET status = 'HELD'" "DELETE FROM medication_administration" \
+           "UPDATE ward_medication_order SET dose = '1 g'" "UPDATE ward_medication_order SET stopped_at = now()" "DELETE FROM ward_medication_order"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM ward_medication_order) + (SELECT count(*) FROM medication_administration); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw ward medicines"
+echo "ok  ward medicines: doses kept as recorded, a given dose scanned or explained, one per dose time, orders only stopped, tenant-isolated (DEV-053)"

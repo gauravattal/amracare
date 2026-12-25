@@ -145,3 +145,82 @@ test('DEV-051: a receptionist admits a patient to a free bed and moves her; the 
   await panel.getByRole('button', { name: 'Admit Kavita Raut' }).click();
   await expect(panel.getByLabel('Bed').locator('option')).toHaveText(['Choose…', 'F3 · General · ₹1200.00/day']);
 });
+
+/** The owner invites someone; they choose a password on the link (phone, no JavaScript) and sign in for real. */
+async function invite(owner: Page, browser: import('@playwright/test').Browser, short: string, p: { name: string; mobile: string; login: string; roles: string[]; doctor?: string }) {
+  await menu(owner).filter({ hasText: 'Staff & roles' }).click();
+  await owner.getByRole('button', { name: 'Invite staff' }).click();
+  const form = owner.getByRole('form', { name: 'Invite staff' });
+  await form.getByLabel('Full name').fill(p.name);
+  await form.getByLabel(/Their own mobile/).fill(p.mobile);
+  await form.getByLabel('Your login name').fill(p.login);
+  for (const r of p.roles) await form.getByRole('checkbox', { name: r }).check();
+  if (p.doctor) await form.getByLabel('Which doctor is this?').selectOption({ label: p.doctor });
+  await form.getByRole('button', { name: 'Send the invitation' }).click();
+  const link = (await waitForTemplate(owner.request, `+91${p.mobile}`, 'amracare_staff_invite')).at(-1)!;
+  const phone = await (await browser.newContext({ ignoreHTTPSErrors: true, javaScriptEnabled: false })).newPage();
+  await phone.goto(link);
+  await phone.getByLabel('Choose a password').fill(`${p.login}-Pass-2026`);
+  await phone.getByLabel('Type it again').fill(`${p.login}-Pass-2026`);
+  await phone.getByRole('button', { name: 'Save my password' }).click();
+  const page = await (await browser.newContext({ baseURL: WEB, ignoreHTTPSErrors: true })).newPage();
+  await signInAs(page, `${short}.${p.login}`, `${p.login}-Pass-2026`, `+91${p.mobile}`);
+  return page;
+}
+
+test('DEV-053: the doctor orders, the nurse scans the wristband; another patient\'s wristband is refused (EC-22)', async ({ browser, page }) => {
+  test.setTimeout(360_000);
+  const short = `mq${Date.now().toString(36)}`;
+  const base = Date.now();
+  const ownerMobile = `8${String(base + 7).slice(-9)}`;
+  await newClinic(page.request, short, ownerMobile, 'Owner-Pass-2026');
+  await signInAs(page, `${short}.meera`, 'Owner-Pass-2026', `+91${ownerMobile}`);
+  const token = await staffToken(page);
+  const me = await (await page.request.get(`${WEB}/api/me`, { headers: { Authorization: `Bearer ${token}` } })).json();
+  const branchId = (me.facilities as { id: string }[])[0].id;
+  const h = (t: string) => ({ Authorization: `Bearer ${t}`, 'X-Facility-Id': branchId, 'Idempotency-Key': `qa-${Date.now()}-${Math.floor(Math.random() * 1e9)}` });
+  const post = async (t: string, path: string, data: unknown) => {
+    const r = await page.request.post(`${WEB}${path}`, { headers: h(t), data });
+    expect(r.status(), `${path}: ${await r.text()}`).toBeLessThan(300);
+    return r.json();
+  };
+  const room = await post(token, '/api/charge-items', { code: 'RM-GEN', name: 'General ward bed', kind: 'ROOM', price: '1200', taxCategory: 'EXEMPT', sacCode: '999311' });
+  const cls = await post(token, '/api/bed-classes', { name: 'General', chargeItemId: room.id });
+  const ward = await post(token, '/api/wards', { name: 'Female ward', kind: 'GENERAL' });
+  const beds = (await post(token, `/api/wards/${ward.id}/beds`, { bedClassId: cls.id, codes: ['F1', 'F2'] })).beds as { id: string; code: string }[];
+  const doctor = await post(token, '/api/doctors', { fullName: 'Dr. Asha Kale', specialty: 'General Medicine' });
+
+  const asha = await invite(page, browser, short, { name: 'Dr. Asha Kale', mobile: `7${String(base + 13).slice(-9)}`, login: 'asha', roles: ['Doctor'], doctor: 'Dr. Asha Kale' });
+  const nisha = await invite(page, browser, short, { name: 'Nisha Pawar', mobile: `7${String(base + 17).slice(-9)}`, login: 'nisha', roles: ['Reception', 'Nurse'] });
+  const nt = await staffToken(nisha);
+  const p1 = await post(nt, '/api/patients', { fullName: 'Sunanda Wankhede', sex: 'FEMALE', ageYears: 52, phone: `9${String(base + 19).slice(-9)}`, confirmedNew: true });
+  const p2 = await post(nt, '/api/patients', { fullName: 'Kavita Raut', sex: 'FEMALE', ageYears: 30, phone: `9${String(base + 23).slice(-9)}`, confirmedNew: true });
+  const a1 = await post(nt, '/api/admissions', { patientId: p1.id, bedId: beds[0].id, doctorId: doctor.id, reason: 'Pneumonia' });
+  const a2 = await post(nt, '/api/admissions', { patientId: p2.id, bedId: beds[1].id, doctorId: doctor.id, reason: 'Dengue' });
+
+  // the doctor orders a STAT injection on Sunanda's chart
+  await menu(asha).filter({ hasText: 'In-patients' }).click();
+  await asha.getByRole('button', { name: 'Open chart for Sunanda Wankhede' }).click();
+  await expect(asha.getByRole('region', { name: 'Patient' })).toContainText(`UHID ${p1.number}`);
+  const order = asha.getByRole('form', { name: 'Order a medicine' });
+  await order.getByLabel('Medicine and strength').fill('Ceftriaxone 1 g injection');
+  await order.getByLabel('Dose').fill('1 g');
+  await order.getByLabel('Route').selectOption('IV');
+  await order.getByLabel('How often').selectOption('STAT');
+  await order.getByRole('button', { name: 'Order' }).click();
+  await expect(asha.getByRole('region', { name: 'Medicine round' }).getByRole('status')).toHaveText('Ceftriaxone 1 g injection ordered.');
+
+  // the nurse scans Kavita's wristband by mistake: refused, naming both; then Sunanda's
+  await menu(nisha).filter({ hasText: 'In-patients' }).click();
+  await nisha.getByRole('button', { name: 'Open chart for Sunanda Wankhede' }).click();
+  await nisha.getByRole('list', { name: 'Dose times for Ceftriaxone 1 g injection' }).getByRole('button').click();
+  const dose = nisha.getByRole('form', { name: /Ceftriaxone 1 g injection at .* for Sunanda Wankhede/ });
+  const scan = dose.getByLabel("Scan the patient's wristband");
+  await scan.fill(`AMRW1:${a2.number}`);
+  await scan.press('Enter');
+  await expect(dose.getByRole('alert')).toHaveText(`This wristband is Kavita Raut (${a2.number})'s, not Sunanda Wankhede's. Do not give the medicine; check the patient.`);
+  await scan.fill(`AMRW1:${a1.number}`);
+  await scan.press('Enter');
+  await expect(nisha.getByRole('region', { name: 'Medicine round' }).getByRole('status')).toContainText('Ceftriaxone 1 g injection');
+  await expect(nisha.getByRole('list', { name: 'Dose times for Ceftriaxone 1 g injection' }).getByRole('listitem')).toContainText('given ✓');
+});

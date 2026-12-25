@@ -329,3 +329,24 @@ details.panel > summary { cursor: pointer; font-weight: 600; color: var(--navy);
 .bed-discharge_due { border-left-color: #b45309; } .flag.bed-discharge_due { background: #fdf0d5; color: #7a4100; }
 .bed-cleaning { border-left-color: #7c3aed; } .flag.bed-cleaning { background: #efe7fd; color: #4c1d95; }
 .bed-blocked { border-left-color: #6b7280; background: #f3f4f6; } .flag.bed-blocked { background: #e5e7eb; color: #1f2937; }
+
+/* DEV-053 the patient chart: a banner that says who this is, the wristband to print, vitals sparklines, dose times */
+.patient-banner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem; border-left: 6px solid var(--brand, #1d4ed8); }
+.banner-id { display: flex; gap: 0.8rem; align-items: center; }
+.banner-initials { width: 3.2rem; height: 3.2rem; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 1.2rem; background: #e0e8fb; color: #1e3a8a; flex: none; }
+.banner-name { font-size: 1.5rem; margin: 0; }
+.patient-banner p { margin: 0.15rem 0; }
+.wristband { display: none; }
+.sparks { display: flex; flex-wrap: wrap; gap: 1rem; }
+.spark { margin: 0; } .spark figcaption { font-size: 0.9rem; } .spark svg { color: #1d4ed8; display: block; }
+.slots { list-style: none; padding: 0; margin: 0.4rem 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.slot > span, .slot > button { display: inline-block; padding: 0.35rem 0.6rem; border-radius: var(--radius); border: 1px solid var(--line); min-height: var(--tap); }
+.slot-due > * { background: #fdf0d5; color: #7a4100; font-weight: 700; }
+.slot-overdue > * { background: #fde2e1; color: #8a1c13; font-weight: 700; }
+.slot-recorded > * { background: #e5f3ea; color: #14532d; }
+@media print {
+  body.printing-band * { visibility: hidden; }
+  body.printing-band .wristband, body.printing-band .wristband * { visibility: visible; }
+  body.printing-band .wristband { display: flex; gap: 6mm; align-items: center; position: absolute; inset: 0 auto auto 0; width: 250mm; height: 25mm; padding: 2mm 6mm; border: 1px solid #000; font: 10pt/1.25 sans-serif; }
+  body.printing-band .wristband-qr svg { width: 21mm; height: 21mm; }
+}
