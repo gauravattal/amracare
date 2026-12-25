@@ -139,7 +139,7 @@ test('the nurse scans a consumable: stock and the patient\'s charges change toge
   const used = panel.getByRole('list', { name: 'Consumables charged' });
   await expect(used.getByRole('listitem', { name: 'Gloves (pair)' })).toContainText('5 units · ₹27.00');
   await expect(used.getByRole('listitem', { name: 'Gloves (pair)' })).toContainText('batch B1, B2');
-  await expect(panel).toContainText('Total ₹27.00');
+  await expect(panel).toContainText('Consumables total ₹27.00');
   await expect(form.getByLabel('Scan the barcode')).toBeFocused();
   await expectAccessible(page, 'consumables');
 
@@ -148,7 +148,7 @@ test('the nurse scans a consumable: stock and the patient\'s charges change toge
   await form.getByLabel('How many packs').fill('50');
   await form.getByRole('button', { name: 'Add to patient' }).click();
   await expect(panel.getByRole('alert')).toHaveText('Only 8 left here. Choose another batch or a smaller quantity.');
-  await expect(panel).toContainText('Total ₹27.00');
+  await expect(panel).toContainText('Consumables total ₹27.00');
 
   // scanned for the wrong patient: undone with a reason
   await used.getByRole('button', { name: 'Undo Gloves (pair)' }).click();
@@ -159,8 +159,31 @@ test('the nurse scans a consumable: stock and the patient\'s charges change toge
   await undo.getByRole('button', { name: 'Undo and put back' }).click();
   await expect(panel.getByRole('status')).toHaveText('Gloves (pair) undone; the stock is back.');
   await expect(used.getByRole('listitem', { name: 'Undo of Gloves (pair)' })).toContainText('Scanned for the wrong bed');
-  await expect(panel).toContainText('Total ₹0.00');
+  await expect(panel).toContainText('Consumables total ₹0.00');
   await expect(used.getByRole('button', { name: /Undo/ })).toHaveCount(0);
   expect(posts.map((p) => p.body)).toEqual([
     { locationId: 'w2', barcode: '8907123456', qty: 5 }, { locationId: 'w2', barcode: '8908123456', qty: 50 }, { reason: 'Scanned for the wrong bed' }]);
+});
+
+test('the chart shows the bed days charged so far and every in-patient charge together (DEV-056)', async ({ page }) => {
+  await fakeKeycloak(page, NURSE, 'Nisha Pawar');
+  await fakeChart(page);
+  const bed = (id: string, n: number, p: Record<string, unknown>) => ({ id, groupId: `g${id}`, kind: 'BED', gstRate: '0', chargedAt: '2027-03-08T03:35:00Z', chargedBy: 'Bed charges',
+    qtyUnits: 1, bedDay: n, canUndo: false, ...p });
+  await page.route(/\/api\/admissions\/a1\/charges$/, (r) => r.fulfill({ json: { admissionId: 'a1', admissionNumber: 'IP/2627/000006', patientName: 'Sunanda Wankhede', total: '7527.00', lines: [
+    bed('b1', 1, { description: 'Bed day 1 (8 Mar 2027) · General · bed B3', amount: '1500.00' }),
+    bed('b2', 2, { description: 'Bed day 2 (9 Mar 2027) · General · bed B3', amount: '1500.00', reversed: true }),
+    bed('r2', 2, { description: 'Bed day 2 (9 Mar 2027) · General · bed B3', amount: '-1500.00', qtyUnits: -1, reverses: 'b2', reason: 'Bed changed: day 2 is now ICU' }),
+    bed('b3', 2, { description: 'Bed day 2 (9 Mar 2027) · ICU · bed I1', amount: '6000.00' }),
+    { id: 'c1', groupId: 'gc', kind: 'CONSUMABLE', description: 'Gloves (pair)', amount: '27.00', gstRate: '12', chargedAt: '2027-03-08T04:30:00Z', chargedBy: 'Nisha Pawar', qtyUnits: 5, canUndo: true },
+  ] } }));
+  await page.goto('/inpatients');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Open chart for Sunanda Wankhede' }).click();
+  const panel = page.getByRole('region', { name: 'Bed days charged' });
+  await expect(panel.getByRole('listitem')).toHaveText(['Bed day 1 (8 Mar 2027) · General · bed B3 · ₹1500.00', 'Bed day 2 (9 Mar 2027) · ICU · bed I1 · ₹6000.00']);
+  await expect(panel).toContainText('All in-patient charges so far ₹7527.00');
+  await expect(page.getByRole('region', { name: 'Consumables used' })).toContainText('Consumables total ₹27.00');
+  await expect(page.getByRole('region', { name: 'Consumables used' }).getByRole('listitem')).toHaveCount(1);
+  await expectAccessible(page, 'bed days');
 });

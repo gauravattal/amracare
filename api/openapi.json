@@ -10130,6 +10130,152 @@
         "tags" : [ "indents" ]
       }
     },
+    "/api/ipd-settings" : {
+      "get" : {
+        "operationId" : "getIpdSetting",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IpdSetting"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "How the working branch counts bed days (SETTINGS_MANAGE, BED_MANAGE or BILL_CREATE)",
+        "tags" : [ "ipd" ]
+      },
+      "put" : {
+        "operationId" : "saveIpdSetting",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/IpdSetting"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IpdSetting"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Set how bed days are counted; new admissions use it, stays already begun keep theirs (SETTINGS_MANAGE)",
+        "tags" : [ "ipd" ]
+      }
+    },
     "/api/join/{code}" : {
       "get" : {
         "operationId" : "page",
@@ -28359,6 +28505,11 @@
           "batchNo" : {
             "type" : "string"
           },
+          "bedDay" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Bed lines: the bed day, from 1"
+          },
           "canUndo" : {
             "type" : "boolean"
           },
@@ -28385,7 +28536,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "CONSUMABLE" ]
+            "enum" : [ "CONSUMABLE", "BED" ]
           },
           "location" : {
             "type" : "string"
@@ -28431,6 +28582,27 @@
           }
         },
         "required" : [ "admissionId", "admissionNumber", "lines", "patientName", "total" ]
+      },
+      "IpdSetting" : {
+        "type" : "object",
+        "properties" : {
+          "bedDayRule" : {
+            "type" : "string",
+            "description" : "CALENDAR_DAY: every IST date from admission to discharge; TWENTY_FOUR_HOURS: every 24 hours begun; MINIMUM_STAY: whole 24 hours, and the rest when it is at least minStayHours",
+            "enum" : [ "CALENDAR_DAY", "TWENTY_FOUR_HOURS", "MINIMUM_STAY" ]
+          },
+          "minStayHours" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 23,
+            "minimum" : 1
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "bedDayRule" ]
       },
       "IssueStock" : {
         "type" : "object",

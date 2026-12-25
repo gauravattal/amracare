@@ -7,6 +7,7 @@ import { t, type Key, type Lang } from '../i18n';
 import { Displays } from './Displays';
 import { BookingLinks } from './BookingLinks';
 import { SelfRegLinks } from './SelfRegLinks';
+import { BedDaySetting } from './BedDaySetting';
 
 const CHOICES: readonly { value: SettingFallback; label: Key; hint: Key }[] = [
   { value: 'NONE', label: 'fallbackNone', hint: 'fallbackNoneHint' },
@@ -71,6 +72,7 @@ export function Settings({ lang, branchName }: { lang: Lang; branchName: string 
     <Displays lang={lang} branchName={branchName} />
     <BookingLinks lang={lang} branchName={branchName} />   {/* DEV-047 */}
     <SelfRegLinks lang={lang} branchName={branchName} />   {/* DEV-024 */}
+    <BedDaySetting lang={lang} branchName={branchName} />   {/* DEV-056 */}
     </>
   );
 }

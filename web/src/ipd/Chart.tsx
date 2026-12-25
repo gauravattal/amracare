@@ -11,7 +11,7 @@ import { fill } from '../appointments/appointments';
 import { t, type Lang } from '../i18n';
 import { todayIst } from '../schedules/schedules';
 import { dayOfStay } from './admissions';
-import { ConsumablesPanel } from './Consumables';
+import { BedDaysPanel, ConsumablesPanel } from './Consumables';
 import { FREQ_KEY, istTime, polyline, recordable, roundProblem, series, shiftDay, SLOT_KEY } from './round';
 
 type Msg = { ok: boolean; text: string } | null;
@@ -29,6 +29,7 @@ export function PatientChart({ lang, admission, permissions, onClose }: { lang: 
       <VitalsPanel lang={lang} a={admission} canRecord={canVitals} />
       <RoundPanel lang={lang} a={admission} canOrder={canOrder} canGive={canGive} />
       {permissions.includes('BED_MANAGE') && <ConsumablesPanel lang={lang} a={admission} />}
+      {(permissions.includes('BED_MANAGE') || permissions.includes('BILL_CREATE')) && <BedDaysPanel lang={lang} a={admission} />}
     </>
   );
 }

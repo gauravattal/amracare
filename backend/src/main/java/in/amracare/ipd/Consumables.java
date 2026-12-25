@@ -74,7 +74,7 @@ public class Consumables {
         record Line(UUID id, String description, UUID batchId, UUID locationId, long units, long amount, BigDecimal gst, String hsn, Instant at) {}
         List<Line> lines = jdbc.sql("""
                 SELECT id, description, batch_id, location_id, qty_units, amount_paise, gst_rate, hsn_sac, charged_at FROM ipd_charge
-                 WHERE admission_id = ? AND group_id = ? AND reverses IS NULL ORDER BY charged_at, id""").params(admissionId, groupId)
+                 WHERE admission_id = ? AND group_id = ? AND reverses IS NULL AND kind = 'CONSUMABLE' ORDER BY charged_at, id""").params(admissionId, groupId)
             .query((rs, n) -> new Line(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class), rs.getObject(4, UUID.class), rs.getLong(5),
                 rs.getLong(6), rs.getBigDecimal(7), rs.getString(8), rs.getTimestamp(9).toInstant())).list();
         if (lines.isEmpty()) throw new UserError("charge-not-found", "That charge was not found for this patient.");
@@ -143,7 +143,8 @@ public class Consumables {
                 return new ChargeLine(rs.getObject("id", UUID.class), rs.getObject("group_id", UUID.class), ChargeKind.valueOf(rs.getString("kind")),
                     rs.getString("description"), rs.getString("batch_no"), rs.getString("loc"), rs.getLong("qty_units"), Beds.rupees(rs.getLong("amount_paise")),
                     rs.getBigDecimal("gst_rate").stripTrailingZeros().toPlainString(), at, rs.getString("charged_name"), reverses, rs.getString("reason"),
-                    reversed, reverses == null && !reversed && !at.plus(UNDO_WINDOW).isBefore(now));
+                    reversed, "CONSUMABLE".equals(rs.getString("kind")) && reverses == null && !reversed && !at.plus(UNDO_WINDOW).isBefore(now),
+                    (Integer) rs.getObject("bed_day"));
             }).list();
         long total = jdbc.sql("SELECT coalesce(sum(amount_paise), 0) FROM ipd_charge WHERE admission_id = ?").param(a.id()).query(Long.class).single();
         return new Charges(a.id(), a.number(), a.patientName(), lines, Beds.rupees(total));

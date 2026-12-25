@@ -67,7 +67,7 @@ class ConsumablesIT extends DatabaseIT {
 
     /** An admitted patient in a fresh ward; returns the admission id. */
     String admitted(String name) throws Exception {
-        String charge = id(ok(send("POST", "/api/charge-items", "ajay.admin", Map.of("code", "CB" + run + phone, "name", "Cons bed " + run + phone, "kind", "ROOM", "price", "1500", "taxCategory", "EXEMPT"))).body());
+        String charge = id(ok(send("POST", "/api/charge-items", "ajay.admin", Map.of("code", "CB" + run + phone, "name", "Cons bed " + run + phone, "kind", "ROOM", "price", "0", "taxCategory", "EXEMPT"))).body());   // bed days at ₹0: the totals here are consumables
         String cls = id(ok(send("POST", "/api/bed-classes", "ajay.admin", Map.of("name", "Cons " + run + phone, "chargeItemId", charge))).body());
         String w = id(ok(send("POST", "/api/wards", "ajay.admin", Map.of("name", "Cons ward " + run + phone, "kind", "GENERAL"))).body());
         String bed = id(ok(send("POST", "/api/wards/" + w + "/beds", "ajay.admin", Map.of("bedClassId", cls, "codes", List.of("C1")))).body().get("beds").get(0));
@@ -106,13 +106,19 @@ class ConsumablesIT extends DatabaseIT {
     /** Every bedside movement has its own charge line with the same units, and every consumable line has its movement. */
     void stockAndChargesAgree(String admission) {
         long movements = app.sql("SELECT coalesce(-sum(qty_units), 0) FROM stock_movement WHERE ref_id = ?::uuid AND ref_type IN ('bedside', 'bedside-undo')").param(admission).query(Long.class).single();
-        long charged = app.sql("SELECT coalesce(sum(qty_units), 0) FROM ipd_charge WHERE admission_id = ?::uuid").param(admission).query(Long.class).single();
+        long charged = app.sql("SELECT coalesce(sum(qty_units), 0) FROM ipd_charge WHERE admission_id = ?::uuid AND kind = 'CONSUMABLE'").param(admission).query(Long.class).single();
         assertThat(charged).isEqualTo(movements);
         assertThat(app.sql("""
             SELECT count(*) FROM stock_movement m WHERE m.ref_id = ?::uuid AND m.ref_type IN ('bedside', 'bedside-undo')
                AND NOT EXISTS (SELECT 1 FROM ipd_charge c WHERE c.movement_id = m.id AND c.qty_units = -m.qty_units)""").param(admission).query(Long.class).single()).isZero();
-        assertThat(app.sql("SELECT count(*) FROM ipd_charge c WHERE c.admission_id = ?::uuid AND NOT EXISTS (SELECT 1 FROM stock_movement m WHERE m.id = c.movement_id)")
+        assertThat(app.sql("SELECT count(*) FROM ipd_charge c WHERE c.admission_id = ?::uuid AND c.kind = 'CONSUMABLE' AND NOT EXISTS (SELECT 1 FROM stock_movement m WHERE m.id = c.movement_id)")
             .param(admission).query(Long.class).single()).isZero();
+    }
+
+    static tools.jackson.databind.node.ArrayNode consumables(JsonNode charges) {
+        var out = JsonMapper.builder().build().createArrayNode();
+        for (var l : charges.get("lines")) if (l.get("kind").asString().equals("CONSUMABLE")) out.add(l);
+        return out;
     }
 
     @Test void aScanLowersStockAndChargesThePatientTogether() throws Exception {
@@ -124,7 +130,7 @@ class ConsumablesIT extends DatabaseIT {
 
         // five pairs scanned: the three of the older batch first (₹5 each), then two of the newer (₹6 each)
         var charges = ok(send("POST", "/api/admissions/" + adm + "/consumables", "nina.nurse", Map.of("locationId", store, "barcode", g.pairCode(), "qty", 5))).body();
-        var lines = charges.get("lines");
+        var lines = consumables(charges);
         assertThat(lines).hasSize(2);
         assertThat(lines.findValuesAsString("amount")).containsExactly("15.00", "12.00");
         assertThat(lines.get(0).get("qtyUnits").asLong()).isEqualTo(3);
@@ -144,7 +150,7 @@ class ConsumablesIT extends DatabaseIT {
         String medicine = app.sql("SELECT id::text FROM stock_item WHERE kind = 'MEDICINE' LIMIT 1").query(String.class).single();
         assertThat(send("POST", "/api/admissions/" + adm + "/consumables", "nina.nurse", Map.of("locationId", store, "itemId", medicine, "qty", 1)).raw()).contains("consumable-only");
         assertThat(balance(store, g.newer())).isEqualTo(8);
-        assertThat(app.sql("SELECT count(*) FROM ipd_charge WHERE admission_id = ?::uuid").param(adm).query(Long.class).single()).isEqualTo(2);
+        assertThat(app.sql("SELECT count(*) FROM ipd_charge WHERE admission_id = ?::uuid AND kind = 'CONSUMABLE'").param(adm).query(Long.class).single()).isEqualTo(2);
 
         // picked by hand, in pairs; the pick list shows what is usable here
         var usable = ok(send("GET", "/api/bedside-stock?locationId=" + store + "&q=gloves%20" + run.toLowerCase(Locale.ROOT), "nina.nurse", null)).body();
@@ -163,15 +169,15 @@ class ConsumablesIT extends DatabaseIT {
         stockAndChargesAgree(adm);
 
         // after a day it cannot be undone; billing gives a credit instead
-        String lastGroup = undone.get("lines").get(2).get("groupId").asString();
+        String lastGroup = consumables(undone).get(2).get("groupId").asString();
         clock.setIst(LocalDateTime.of(2027, 3, 9, 10, 1));
         assertThat(send("POST", "/api/admissions/" + adm + "/consumables/" + lastGroup + "/undo", "nina.nurse", Map.of("reason", "Too late")).raw()).contains("undo-too-late");
 
         // a location being counted is frozen: the scan is refused and nothing is charged
         ok(send("POST", "/api/stock-counts", "pat.pharmacist", Map.of("locationId", store)));
-        long before = app.sql("SELECT count(*) FROM ipd_charge WHERE admission_id = ?::uuid").param(adm).query(Long.class).single();
+        long before = app.sql("SELECT count(*) FROM ipd_charge WHERE admission_id = ?::uuid AND kind = 'CONSUMABLE'").param(adm).query(Long.class).single();
         assertThat(send("POST", "/api/admissions/" + adm + "/consumables", "nina.nurse", Map.of("locationId", store, "barcode", g.pairCode(), "qty", 1)).raw()).contains("location-counting");
-        assertThat(app.sql("SELECT count(*) FROM ipd_charge WHERE admission_id = ?::uuid").param(adm).query(Long.class).single()).isEqualTo(before);
+        assertThat(app.sql("SELECT count(*) FROM ipd_charge WHERE admission_id = ?::uuid AND kind = 'CONSUMABLE'").param(adm).query(Long.class).single()).isEqualTo(before);
 
         // who may: billing reads the charges; a doctor neither scans nor reads them
         ok(send("GET", "/api/admissions/" + adm + "/charges", "bina.billing", null));
@@ -210,7 +216,7 @@ class ConsumablesIT extends DatabaseIT {
         assertThat(balance(store, g.older()) + balance(store, g.newer())).isZero();
         stockAndChargesAgree(adm1);
         stockAndChargesAgree(adm2);
-        long amount = app.sql("SELECT sum(amount_paise) FROM ipd_charge WHERE admission_id IN (?::uuid, ?::uuid)").params(adm1, adm2).query(Long.class).single();
+        long amount = app.sql("SELECT sum(amount_paise) FROM ipd_charge WHERE admission_id IN (?::uuid, ?::uuid) AND kind = 'CONSUMABLE'").params(adm1, adm2).query(Long.class).single();
         assertThat(amount).isEqualTo(12 * 500 + 8 * 600);
     }
 }

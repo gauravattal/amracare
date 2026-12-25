@@ -2595,11 +2595,14 @@ export type IpdChargeLineKind = typeof IpdChargeLineKind[keyof typeof IpdChargeL
 
 export const IpdChargeLineKind = {
   CONSUMABLE: 'CONSUMABLE',
+  BED: 'BED',
 } as const;
 
 export interface IpdChargeLine {
   amount: string;
   batchNo?: string;
+  /** Bed lines: the bed day, from 1 */
+  bedDay?: number;
   canUndo?: boolean;
   chargedAt: string;
   chargedBy: string;
@@ -2621,6 +2624,29 @@ export interface IpdCharges {
   lines: IpdChargeLine[];
   patientName: string;
   total: string;
+}
+
+/**
+ * CALENDAR_DAY: every IST date from admission to discharge; TWENTY_FOUR_HOURS: every 24 hours begun; MINIMUM_STAY: whole 24 hours, and the rest when it is at least minStayHours
+ */
+export type IpdSettingBedDayRule = typeof IpdSettingBedDayRule[keyof typeof IpdSettingBedDayRule];
+
+
+export const IpdSettingBedDayRule = {
+  CALENDAR_DAY: 'CALENDAR_DAY',
+  TWENTY_FOUR_HOURS: 'TWENTY_FOUR_HOURS',
+  MINIMUM_STAY: 'MINIMUM_STAY',
+} as const;
+
+export interface IpdSetting {
+  /** CALENDAR_DAY: every IST date from admission to discharge; TWENTY_FOUR_HOURS: every 24 hours begun; MINIMUM_STAY: whole 24 hours, and the rest when it is at least minStayHours */
+  bedDayRule: IpdSettingBedDayRule;
+  /**
+     * @minimum 1
+     * @maximum 23
+     */
+  minStayHours?: number;
+  version?: number;
 }
 
 export interface IssueStock {
@@ -14392,6 +14418,130 @@ export const issueIndent = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('POST', indentIssue, options?.headers)
+  }
+);}
+
+
+
+export type getIpdSettingResponse200 = {
+  data: IpdSetting
+  status: 200
+}
+
+export type getIpdSettingResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getIpdSettingResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getIpdSettingResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getIpdSettingResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getIpdSettingResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getIpdSettingResponseSuccess = (getIpdSettingResponse200) & {
+  headers: Headers;
+};
+export type getIpdSettingResponseError = (getIpdSettingResponse400 | getIpdSettingResponse401 | getIpdSettingResponse403 | getIpdSettingResponse422 | getIpdSettingResponse500) & {
+  headers: Headers;
+};
+
+export type getIpdSettingResponse = (getIpdSettingResponseSuccess | getIpdSettingResponseError)
+
+export const getGetIpdSettingUrl = () => {
+
+
+
+
+  return `/api/ipd-settings`
+}
+
+/**
+ * @summary How the working branch counts bed days (SETTINGS_MANAGE, BED_MANAGE or BILL_CREATE)
+ */
+export const getIpdSetting = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getIpdSettingResponse> => {
+
+  return apiFetch<getIpdSettingResponse>(getGetIpdSettingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type saveIpdSettingResponse200 = {
+  data: IpdSetting
+  status: 200
+}
+
+export type saveIpdSettingResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type saveIpdSettingResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type saveIpdSettingResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type saveIpdSettingResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type saveIpdSettingResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type saveIpdSettingResponseSuccess = (saveIpdSettingResponse200) & {
+  headers: Headers;
+};
+export type saveIpdSettingResponseError = (saveIpdSettingResponse400 | saveIpdSettingResponse401 | saveIpdSettingResponse403 | saveIpdSettingResponse422 | saveIpdSettingResponse500) & {
+  headers: Headers;
+};
+
+export type saveIpdSettingResponse = (saveIpdSettingResponseSuccess | saveIpdSettingResponseError)
+
+export const getSaveIpdSettingUrl = () => {
+
+
+
+
+  return `/api/ipd-settings`
+}
+
+/**
+ * @summary Set how bed days are counted; new admissions use it, stays already begun keep theirs (SETTINGS_MANAGE)
+ */
+export const saveIpdSetting = async (ipdSetting: IpdSetting, options?: Parameters<typeof apiFetch>[1]): Promise<saveIpdSettingResponse> => {
+
+  return apiFetch<saveIpdSettingResponse>(getSaveIpdSettingUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', ipdSetting, options?.headers)
   }
 );}
 

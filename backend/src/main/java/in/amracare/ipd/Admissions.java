@@ -4,6 +4,7 @@ import in.amracare.audit.AuditLog;
 import in.amracare.identity.Access;
 import in.amracare.identity.CurrentUser;
 import in.amracare.identity.Permission;
+import in.amracare.identity.StaffNames;
 import in.amracare.ipd.AdmissionDtos.*;
 import in.amracare.numbering.NumberSeries;
 import in.amracare.shared.Ids;
@@ -37,9 +38,10 @@ public class Admissions {
     private final Clock clock;
     private final IstClock ist;
     private final Beds beds;
+    private final BedCharges bedCharges;
 
-    Admissions(JdbcClient jdbc, AuditLog audit, NumberSeries numbers, Clock clock, Beds beds) {
-        this.jdbc = jdbc; this.audit = audit; this.numbers = numbers; this.clock = clock; this.ist = new IstClock(clock); this.beds = beds;
+    Admissions(JdbcClient jdbc, AuditLog audit, NumberSeries numbers, Clock clock, Beds beds, BedCharges bedCharges) {
+        this.jdbc = jdbc; this.audit = audit; this.numbers = numbers; this.clock = clock; this.ist = new IstClock(clock); this.beds = beds; this.bedCharges = bedCharges;
     }
 
     @Transactional
@@ -60,14 +62,18 @@ public class Admissions {
         numbers.ensure(user.tenantId(), branch, SERIES, "IP");
         String number = numbers.next(user.tenantId(), branch, SERIES, ist.today()).toString();
         UUID id = Ids.newId();
+        var rule = bedCharges.read(branch);   // DEV-056: the stay is charged by the rule in force now
         try {
-            jdbc.sql("INSERT INTO admission (id, tenant_id, facility_id, patient_id, number, doctor_id, reason, admitted_at, admitted_by, expected_discharge_on) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-                .params(id, user.tenantId(), branch, in.patientId(), number, in.doctorId(), in.reason().strip(), Timestamp.from(at), user.userId(), in.expectedDischargeOn()).update();
+            jdbc.sql("INSERT INTO admission (id, tenant_id, facility_id, patient_id, number, doctor_id, reason, admitted_at, admitted_by, expected_discharge_on, bed_day_rule, min_stay_hours) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                .params(id, user.tenantId(), branch, in.patientId(), number, in.doctorId(), in.reason().strip(), Timestamp.from(at), user.userId(), in.expectedDischargeOn(),
+                    rule.bedDayRule().name(), rule.minStayHours()).update();
         } catch (DuplicateKeyException e) {
             throw new UserError("patient-already-admitted", p[0] + " is already admitted. Transfer them to another bed instead.");
         }
         startStay(user, id, bed, at, null);
         occupy(user, bed, at, in.expectedDischargeOn());
+        jdbc.sql("INSERT INTO ipd_tenant (tenant_id) VALUES (?) ON CONFLICT DO NOTHING").param(user.tenantId()).update();
+        bedCharges.post(user.tenantId(), id, clock.instant(), user.userId(), StaffNames.of(user));   // day 1 at once
         audit.record("ipd.admitted", "admission", id, branch, Map.of("number", number, "patient", in.patientId().toString(), "bed", bed.code()));
         return get(user, branch, id);
     }
@@ -94,6 +100,7 @@ public class Admissions {
         String note = in.note() == null || in.note().isBlank() ? null : in.note().strip();
         startStay(user, admissionId, to, at, note);
         occupy(user, to, at, a.expectedDischargeOn());
+        bedCharges.post(user.tenantId(), admissionId, clock.instant(), user.userId(), StaffNames.of(user));   // DEV-056: today at the dearer bed
         jdbc.sql("UPDATE admission SET version = version + 1 WHERE id = ?").param(admissionId).update();
         Map<String, Object> d = new LinkedHashMap<>(Map.of("number", a.number(), "from", from.bedCode(), "to", to.code()));
         if (note != null) d.put("note", note);

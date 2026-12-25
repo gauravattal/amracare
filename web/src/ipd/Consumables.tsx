@@ -7,7 +7,7 @@ import {
 } from '../api/generated/amracare';
 import { fill } from '../appointments/appointments';
 import { t, type Lang } from '../i18n';
-import { bedsideLocations, consumableProblem, scans, type Scan } from './consumables';
+import { bedDays, bedsideLocations, consumableProblem, consumablesTotal, scans, type Scan } from './consumables';
 import { istTime } from './round';
 
 type Msg = { ok: boolean; text: string } | null;
@@ -43,7 +43,7 @@ export function ConsumablesPanel({ lang, a }: { lang: Lang; a: Admission }) {
     if (!code.trim() || !Number.isInteger(n) || n < 1 || n > 100) { setMsg({ ok: false, text: t('cuErrInput', lang) }); return; }
     void use({ barcode: code.trim(), qty: n }, code.trim());
   };
-  const list = charges ? scans(charges.lines) : [];
+  const list = charges ? scans(charges.lines.filter((l) => l.kind === 'CONSUMABLE')) : [];
   return (
     <section className="panel stack wide" aria-labelledby={`${id}-h`}>
       <h2 id={`${id}-h`}>{t('cuTitle', lang)}</h2>
@@ -71,7 +71,7 @@ export function ConsumablesPanel({ lang, a }: { lang: Lang; a: Admission }) {
             {list.map((s) => <ScanRow key={s.groupId} lang={lang} a={a} s={s} onDone={(r, text) => { setCharges(r); setMsg({ ok: true, text }); }}
               onError={(x) => setMsg({ ok: false, text: consumableProblem(x, lang) })} />)}
           </ul>
-          <p><strong>{fill(t('cuTotal', lang), { amount: charges.total })}</strong></p>
+          <p><strong>{fill(t('cuTotal', lang), { amount: consumablesTotal(charges.lines) })}</strong></p>
         </>
       ))}
     </section>
@@ -137,5 +137,25 @@ function ChooseByHand({ lang, locationId, onUse }: { lang: Lang; locationId: str
         </ul>
       )}
     </div>
+  );
+}
+
+/** DEV-056 the bed days charged so far (handbook 9ap), and every in-patient charge together. */
+export function BedDaysPanel({ lang, a, stamp }: { lang: Lang; a: Admission; stamp?: number }) {
+  const [charges, setCharges] = useState<IpdCharges | null>(null);
+  const id = useId();
+  useEffect(() => { listIpdCharges(a.id).then((r) => setCharges(r.data as IpdCharges)).catch(() => setCharges(null)); }, [a.id, stamp]);
+  if (!charges) return null;
+  const days = bedDays(charges.lines);
+  return (
+    <section className="panel stack" aria-labelledby={`${id}-h`}>
+      <h2 id={`${id}-h`}>{t('bdCharged', lang)}</h2>
+      {days.length === 0 ? <p className="muted">{t('bdNone', lang)}</p> : (
+        <ul className="note-versions" aria-label={t('bdCharged', lang)}>
+          {days.map((d) => <li key={d.id}>{d.description} · ₹{d.amount}</li>)}
+        </ul>
+      )}
+      <p><strong>{fill(t('bdAll', lang), { amount: charges.total })}</strong></p>
+    </section>
   );
 }

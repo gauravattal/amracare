@@ -727,3 +727,24 @@ app -q -c "BEGIN; $A; UPDATE ward_indent SET status = 'ISSUED', closed_at = now(
 got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM substore_par) + (SELECT count(*) FROM ward_indent) + (SELECT count(*) FROM ward_indent_line); COMMIT;" | grep -E '^[0-9]+$')"
 [ "$got" = "0" ] || fail "another hospital saw par levels or indents"
 echo "ok  par levels and indents: one open indent per ward store and supplier, closing says who and when, a cancel says why, tenant-isolated, no DELETE (DEV-055)"
+
+# DEV-056 bed days: a bed line is one day (one unit) with its bed and charge item, one live line per day and posting;
+# the bed-day rule is a setting the app may change but never delete; tenant-isolated
+CI="$(app -At -c "BEGIN; $A; SELECT c.id || ' ' || c.charge_item_id FROM bed_class c LIMIT 1; COMMIT;" | grep -E '^[0-9a-f-]{36} ' | head -1)"
+read -r BCLS BITEM <<< "$CI"
+[ -n "$BITEM" ] || fail "could not set up the bed day check"
+BCOLS="id, tenant_id, facility_id, admission_id, kind, description, qty_units, amount_paise, gst_rate, group_id, charged_at, charged_by, charged_name, bed_day, bed_day_start, bed_seq, charge_item_id, bed_class_id"
+app -q -c "BEGIN; $A; INSERT INTO ipd_charge ($BCOLS) VALUES (gen_random_uuid(), '$TA', '$FA', '$AD', 'BED', 'Bed day 1', 1, 150000, 0, gen_random_uuid(), now(), 'u', 'U', 1, now(), 1, '$BITEM', '$BCLS'); COMMIT;" >/dev/null || fail "could not post a bed day"
+for sql in "INSERT INTO ipd_charge ($BCOLS) VALUES (gen_random_uuid(), '$TA', '$FA', '$AD', 'BED', 'Twice', 1, 150000, 0, gen_random_uuid(), now(), 'u', 'U', 1, now(), 1, '$BITEM', '$BCLS')" \
+           "INSERT INTO ipd_charge ($BCOLS) VALUES (gen_random_uuid(), '$TA', '$FA', '$AD', 'BED', 'Two units', 2, 300000, 0, gen_random_uuid(), now(), 'u', 'U', 2, now(), 1, '$BITEM', '$BCLS')" \
+           "INSERT INTO ipd_charge (id, tenant_id, facility_id, admission_id, kind, description, qty_units, amount_paise, gst_rate, group_id, charged_at, charged_by, charged_name) VALUES (gen_random_uuid(), '$TA', '$FA', '$AD', 'BED', 'No day', 1, 150000, 0, gen_random_uuid(), now(), 'u', 'U')" \
+           "INSERT INTO ipd_charge ($BCOLS) VALUES (gen_random_uuid(), '$TA', '$FA', '$AD', 'ROOM', 'Kind', 1, 150000, 0, gen_random_uuid(), now(), 'u', 'U', 3, now(), 1, '$BITEM', '$BCLS')" \
+           "UPDATE admission SET bed_day_rule = 'TWENTY_FOUR_HOURS'" "DELETE FROM ipd_setting" "UPDATE ipd_setting SET facility_id = facility_id" \
+           "INSERT INTO ipd_setting (tenant_id, facility_id, bed_day_rule, min_stay_hours, updated_at, updated_by) VALUES ('$TA', '$FA', 'WEEKLY', 6, now(), 'u')" \
+           "DELETE FROM ipd_tenant"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+app -q -c "BEGIN; $A; INSERT INTO ipd_setting (tenant_id, facility_id, bed_day_rule, min_stay_hours, updated_at, updated_by) VALUES ('$TA', '$FA', 'MINIMUM_STAY', 4, now(), 'u') ON CONFLICT (facility_id) DO UPDATE SET min_stay_hours = 4; COMMIT;" >/dev/null || fail "could not set the bed-day rule"
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT count(*) FROM ipd_setting; COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw the bed-day setting"
+echo "ok  bed days: one unit a day with its bed, one live line per day and posting, the rule fixed on the admission, tenant-isolated (DEV-056)"

@@ -36,3 +36,18 @@ describe('bedside consumables', () => {
     expect(consumableProblem(new ApiProblem(403, {}), 'en')).toBeTruthy();
   });
 });
+
+describe('bed days on the chart (DEV-056)', () => {
+  it('lists each charged day once, latest posting only, and totals consumables apart', async () => {
+    const { bedDays, consumablesTotal } = await import('./consumables');
+    const lines = [
+      line({ id: 'b1', groupId: 'x1', kind: 'BED', description: 'Bed day 1', amount: '1500.00', bedDay: 1, canUndo: false }),
+      line({ id: 'b2', groupId: 'x2', kind: 'BED', description: 'Bed day 2', amount: '1500.00', bedDay: 2, reversed: true, canUndo: false }),
+      line({ id: 'r2', groupId: 'x3', kind: 'BED', description: 'Bed day 2', amount: '-1500.00', qtyUnits: -1, bedDay: 2, reverses: 'b2', reason: 'Bed changed', canUndo: false }),
+      line({ id: 'b2b', groupId: 'x3', kind: 'BED', description: 'Bed day 2 · ICU', amount: '6000.00', bedDay: 2, canUndo: false }),
+      line({ id: 'c1', amount: '27.00' }),
+    ];
+    expect(bedDays(lines).map((l) => l.description)).toEqual(['Bed day 1', 'Bed day 2 · ICU']);
+    expect(consumablesTotal(lines)).toBe('27.00');
+  });
+});

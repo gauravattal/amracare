@@ -271,21 +271,22 @@ test('DEV-054: a nurse scans a consumable at the bedside; the ward store goes do
   await form.getByLabel('How many packs').fill('4');
   await form.getByLabel('Scan the barcode').press('Enter');
   await expect(panel.getByRole('status')).toHaveText('Examination gloves added: ₹20.00.');
-  await expect(panel).toContainText('Total ₹20.00');
+  await expect(panel).toContainText('Consumables total ₹20.00');
+  await expect(nisha.getByRole('region', { name: 'Bed days charged' })).toContainText('· General · bed F1 · ₹1200.00');   // DEV-056: day 1 at admission
 
   // the store and the charges agree, read back from the server
   const balances = await call(token, 'GET', `/api/stock/balances?itemId=${gloves.id}&locationId=${store.id}`);
   expect((balances as { qty: number }[]).reduce((t, b) => t + b.qty, 0)).toBe(6);
   const charges = await call(nt, 'GET', `/api/admissions/${a.id}/charges`);
-  expect(charges.total).toBe('20.00');
-  expect(charges.lines).toHaveLength(1);
+  expect(charges.total).toBe('1220.00');                                            // day 1 of the ₹1200 bed (DEV-056) and the gloves
+  expect((charges.lines as { kind: string }[]).filter((l) => l.kind === 'CONSUMABLE')).toHaveLength(1);
 
   // more than is left is refused and nothing changes
   await form.getByLabel('Scan the barcode').fill(barcode);
   await form.getByLabel('How many packs').fill('7');
   await form.getByRole('button', { name: 'Add to patient' }).click();
   await expect(panel.getByRole('alert')).toContainText('Only 6 left here');
-  expect((await call(nt, 'GET', `/api/admissions/${a.id}/charges`)).total).toBe('20.00');
+  expect((await call(nt, 'GET', `/api/admissions/${a.id}/charges`)).total).toBe('1220.00');
 });
 
 test('DEV-055: a bedside scan takes the ward store below par; the indent appears by itself and the store issues it', async ({ browser, page }) => {

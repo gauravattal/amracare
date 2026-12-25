@@ -51,3 +51,11 @@ export function consumableProblem(e: unknown, lang: Lang): string {
   }
   return t('errGeneric', lang);
 }
+
+/** The consumable lines' total, undos included. */
+export const consumablesTotal = (lines: readonly IpdChargeLine[]): string =>
+  rupees(lines.filter((l) => l.kind === 'CONSUMABLE').reduce((n, l) => n + paise(l.amount), 0));
+
+/** DEV-056: the bed days charged now, one per day (a day posted again after a move shows its latest line). */
+export const bedDays = (lines: readonly IpdChargeLine[]): IpdChargeLine[] =>
+  lines.filter((l) => l.kind === 'BED' && !l.reverses && !l.reversed).sort((a, b) => (a.bedDay ?? 0) - (b.bedDay ?? 0));
