@@ -705,3 +705,25 @@ done
 got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT count(*) FROM ipd_charge; COMMIT;" | grep -E '^[0-9]+$')"
 [ "$got" = "0" ] || fail "another hospital saw in-patient charges"
 echo "ok  in-patient charges: insert-only, one line per stock movement, reversals negative with a reason and pointing at their line, tenant-isolated (DEV-054)"
+
+# DEV-055 par levels and indents: a par above its minimum and never its own supplier; one open indent per ward store
+# and supplier; a closed indent says when and who, a cancelled one why; who asked and what is fixed; no DELETE
+WL="$(app -At -c "BEGIN; $A; INSERT INTO stock_location (id, tenant_id, facility_id, name, kind, created_at, created_by) VALUES (gen_random_uuid(), '$TA', '$FA', 'RLS ward store', 'WARD', now(), 'u') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$WL" ] || fail "could not set up the indent check"
+app -q -c "BEGIN; $A; INSERT INTO substore_par (tenant_id, location_id, item_id, supply_location_id, min_units, par_units, updated_at, updated_by) VALUES ('$TA', '$WL', '$MVITEM', '$MVLOC', 5, 20, now(), 'u'); COMMIT;" >/dev/null || fail "could not set a par level"
+IN="$(app -At -c "BEGIN; $A; INSERT INTO ward_indent (id, tenant_id, facility_id, number, location_id, supply_location_id, auto, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', '$FA', 'IND/RLS/1', '$WL', '$MVLOC', true, now(), 'u', 'U') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$IN" ] || fail "could not open an indent"
+app -q -c "BEGIN; $A; INSERT INTO ward_indent_line (id, tenant_id, indent_id, item_id, requested_units, auto, added_at, added_by) VALUES (gen_random_uuid(), '$TA', '$IN', '$MVITEM', 15, true, now(), 'u'); COMMIT;" >/dev/null || fail "could not add an indent line"
+for sql in "INSERT INTO substore_par (tenant_id, location_id, item_id, supply_location_id, min_units, par_units, updated_at, updated_by) VALUES ('$TA', '$MVLOC', '$MVITEM', '$WL', 5, 5, now(), 'u')" \
+           "UPDATE substore_par SET supply_location_id = location_id" "UPDATE substore_par SET item_id = item_id" "DELETE FROM substore_par" \
+           "INSERT INTO ward_indent (id, tenant_id, facility_id, number, location_id, supply_location_id, auto, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', '$FA', 'IND/RLS/2', '$WL', '$MVLOC', false, now(), 'u', 'U')" \
+           "UPDATE ward_indent SET status = 'ISSUED'" "UPDATE ward_indent SET status = 'CANCELLED', closed_at = now(), closed_by = 'u', closed_name = 'U'" \
+           "UPDATE ward_indent SET created_by = 'x'" "UPDATE ward_indent SET location_id = location_id" "DELETE FROM ward_indent" \
+           "INSERT INTO ward_indent_line (id, tenant_id, indent_id, item_id, requested_units, auto, added_at, added_by) VALUES (gen_random_uuid(), '$TA', '$IN', '$MVITEM', 1, false, now(), 'u')" \
+           "UPDATE ward_indent_line SET requested_units = 0" "UPDATE ward_indent_line SET item_id = item_id" "DELETE FROM ward_indent_line"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+app -q -c "BEGIN; $A; UPDATE ward_indent SET status = 'ISSUED', closed_at = now(), closed_by = 'u', closed_name = 'U' WHERE id = '$IN'; UPDATE ward_indent_line SET issued_units = 15 WHERE indent_id = '$IN'; COMMIT;" >/dev/null || fail "could not issue an indent"
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM substore_par) + (SELECT count(*) FROM ward_indent) + (SELECT count(*) FROM ward_indent_line); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw par levels or indents"
+echo "ok  par levels and indents: one open indent per ward store and supplier, closing says who and when, a cancel says why, tenant-isolated, no DELETE (DEV-055)"

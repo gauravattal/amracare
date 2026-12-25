@@ -8,6 +8,7 @@ import {
 } from '../api/generated/amracare';
 import { fill } from '../appointments/appointments';
 import { t, type Key, type Lang } from '../i18n';
+import { IndentsPanel } from '../pharmacy/Indents';
 import { bedProblem, parseBedCodes, STATE_KEY, STATE_ORDER } from './beds';
 
 type Msg = { ok: boolean; text: string } | null;
@@ -22,6 +23,7 @@ export function WardScreen({ lang, permissions }: { lang: Lang; permissions: rea
       <h1>{t('ward', lang)}</h1>
       <CleaningPanel lang={lang} stamp={stamp} canMark={permissions.includes('BED_MANAGE')} onChanged={refresh} />
       <BedBoardPanel lang={lang} stamp={stamp} canMove={permissions.includes('BED_MANAGE')} onChanged={refresh} />
+      {permissions.includes('BED_MANAGE') && permissions.includes('STOCK_READ') && <IndentsPanel lang={lang} canIssue={false} canRequest stamp={stamp} />}
       {permissions.includes('SETTINGS_MANAGE') && <WardSetup lang={lang} stamp={stamp} onChanged={refresh} />}
     </>
   );

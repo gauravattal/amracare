@@ -2439,6 +2439,106 @@ export interface Housekeeping {
   open: CleaningTask[];
 }
 
+export type IndentStatus = typeof IndentStatus[keyof typeof IndentStatus];
+
+
+export const IndentStatus = {
+  OPEN: 'OPEN',
+  ISSUED: 'ISSUED',
+  CANCELLED: 'CANCELLED',
+} as const;
+
+export type IndentLineBaseUnit = typeof IndentLineBaseUnit[keyof typeof IndentLineBaseUnit];
+
+
+export const IndentLineBaseUnit = {
+  TABLET: 'TABLET',
+  CAPSULE: 'CAPSULE',
+  BOTTLE: 'BOTTLE',
+  VIAL: 'VIAL',
+  AMPOULE: 'AMPOULE',
+  TUBE: 'TUBE',
+  SACHET: 'SACHET',
+  INHALER: 'INHALER',
+  PIECE: 'PIECE',
+  PAIR: 'PAIR',
+  ML: 'ML',
+} as const;
+
+export interface IndentLine {
+  auto?: boolean;
+  availableAtSupply?: number;
+  baseUnit: IndentLineBaseUnit;
+  id: string;
+  issuedUnits?: number;
+  itemId: string;
+  itemName: string;
+  note?: string;
+  onHand?: number;
+  requestedUnits?: number;
+}
+
+export interface Indent {
+  auto?: boolean;
+  closeNote?: string;
+  closedAt?: string;
+  closedBy?: string;
+  createdAt: string;
+  createdBy: string;
+  id: string;
+  lines: IndentLine[];
+  locationId: string;
+  locationName: string;
+  number: string;
+  status: IndentStatus;
+  supplyLocationId: string;
+  supplyLocationName: string;
+}
+
+export interface IndentCancel {
+  /**
+     * @minLength 3
+     * @maxLength 200
+     */
+  note: string;
+}
+
+export interface IndentIssueLine {
+  lineId: string;
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
+  units?: number;
+}
+
+export interface IndentIssue {
+  /**
+     * @minItems 1
+     * @maxItems 200
+     */
+  lines: IndentIssueLine[];
+}
+
+/**
+ * A nurse asks for more of an item for a ward store; the supplying store comes from the par level when there is one
+ */
+export interface IndentRequest {
+  itemId: string;
+  locationId: string;
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  note?: string;
+  supplyLocationId?: string;
+  /**
+     * @minimum 1
+     * @maximum 100000
+     */
+  units?: number;
+}
+
 export type InviteStaffLang = typeof InviteStaffLang[keyof typeof InviteStaffLang];
 
 
@@ -3866,6 +3966,57 @@ export interface PackUpdate {
      * @maxLength 40
      */
   name: string;
+}
+
+/**
+ * Ask for more when usable stock falls below minUnits; ask for enough to reach parUnits
+ */
+export interface ParInput {
+  active?: boolean;
+  itemId: string;
+  locationId: string;
+  /** @minimum 0 */
+  minUnits?: number;
+  /**
+     * @minimum 1
+     * @maximum 1000000
+     */
+  parUnits?: number;
+  supplyLocationId: string;
+  version?: number;
+}
+
+export type ParLevelBaseUnit = typeof ParLevelBaseUnit[keyof typeof ParLevelBaseUnit];
+
+
+export const ParLevelBaseUnit = {
+  TABLET: 'TABLET',
+  CAPSULE: 'CAPSULE',
+  BOTTLE: 'BOTTLE',
+  VIAL: 'VIAL',
+  AMPOULE: 'AMPOULE',
+  TUBE: 'TUBE',
+  SACHET: 'SACHET',
+  INHALER: 'INHALER',
+  PIECE: 'PIECE',
+  PAIR: 'PAIR',
+  ML: 'ML',
+} as const;
+
+export interface ParLevel {
+  active?: boolean;
+  baseUnit: ParLevelBaseUnit;
+  below?: boolean;
+  itemId: string;
+  itemName: string;
+  locationId: string;
+  locationName: string;
+  minUnits?: number;
+  parUnits?: number;
+  supplyLocationId: string;
+  supplyLocationName: string;
+  usable?: number;
+  version?: number;
 }
 
 /**
@@ -6252,6 +6403,19 @@ export type PrintH1RegisterParams = {
   to: string;
 };
 
+export type ListIndentsParams = {
+  status?: ListIndentsStatus;
+};
+
+export type ListIndentsStatus = typeof ListIndentsStatus[keyof typeof ListIndentsStatus];
+
+
+export const ListIndentsStatus = {
+  OPEN: 'OPEN',
+  ISSUED: 'ISSUED',
+  CANCELLED: 'CANCELLED',
+} as const;
+
 export type ChooseBody = {
   form: MultiValueMapStringString;
 };
@@ -6272,6 +6436,10 @@ export type SearchLabTestsParams = {
   q?: string;
   includeInactive?: boolean;
   limit?: number;
+};
+
+export type ListParLevelsParams = {
+  locationId?: string;
 };
 
 export type SearchPatientsParams = {
@@ -13911,6 +14079,324 @@ export const markBedCleaned = async (id: string, options?: Parameters<typeof api
 
 
 
+export type listIndentsResponse200 = {
+  data: Indent[]
+  status: 200
+}
+
+export type listIndentsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listIndentsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listIndentsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listIndentsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listIndentsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listIndentsResponseSuccess = (listIndentsResponse200) & {
+  headers: Headers;
+};
+export type listIndentsResponseError = (listIndentsResponse400 | listIndentsResponse401 | listIndentsResponse403 | listIndentsResponse422 | listIndentsResponse500) & {
+  headers: Headers;
+};
+
+export type listIndentsResponse = (listIndentsResponseSuccess | listIndentsResponseError)
+
+export const getListIndentsUrl = (params?: ListIndentsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/indents?${stringifiedParams}` : `/api/indents`
+}
+
+/**
+ * @summary Indents at the working branch, newest first; open ones unless a status is given
+ */
+export const listIndents = async (params?: ListIndentsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listIndentsResponse> => {
+
+  return apiFetch<listIndentsResponse>(getListIndentsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type requestIndentResponse200 = {
+  data: Indent
+  status: 200
+}
+
+export type requestIndentResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type requestIndentResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type requestIndentResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type requestIndentResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type requestIndentResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type requestIndentResponseSuccess = (requestIndentResponse200) & {
+  headers: Headers;
+};
+export type requestIndentResponseError = (requestIndentResponse400 | requestIndentResponse401 | requestIndentResponse403 | requestIndentResponse422 | requestIndentResponse500) & {
+  headers: Headers;
+};
+
+export type requestIndentResponse = (requestIndentResponseSuccess | requestIndentResponseError)
+
+export const getRequestIndentUrl = () => {
+
+
+
+
+  return `/api/indents/requests`
+}
+
+/**
+ * @summary Ask for more of an item for a ward store: it goes on the store's open indent (BED_MANAGE or STOCK_ADJUST)
+ */
+export const requestIndent = async (indentRequest: IndentRequest, options?: Parameters<typeof apiFetch>[1]): Promise<requestIndentResponse> => {
+
+  return apiFetch<requestIndentResponse>(getRequestIndentUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', indentRequest, options?.headers)
+  }
+);}
+
+
+
+export type getIndentResponse200 = {
+  data: Indent
+  status: 200
+}
+
+export type getIndentResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getIndentResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getIndentResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getIndentResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getIndentResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getIndentResponseSuccess = (getIndentResponse200) & {
+  headers: Headers;
+};
+export type getIndentResponseError = (getIndentResponse400 | getIndentResponse401 | getIndentResponse403 | getIndentResponse422 | getIndentResponse500) & {
+  headers: Headers;
+};
+
+export type getIndentResponse = (getIndentResponseSuccess | getIndentResponseError)
+
+export const getGetIndentUrl = (id: string,) => {
+
+
+
+
+  return `/api/indents/${id}`
+}
+
+/**
+ * @summary One indent
+ */
+export const getIndent = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getIndentResponse> => {
+
+  return apiFetch<getIndentResponse>(getGetIndentUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type cancelIndentResponse200 = {
+  data: Indent
+  status: 200
+}
+
+export type cancelIndentResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type cancelIndentResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type cancelIndentResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type cancelIndentResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type cancelIndentResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type cancelIndentResponseSuccess = (cancelIndentResponse200) & {
+  headers: Headers;
+};
+export type cancelIndentResponseError = (cancelIndentResponse400 | cancelIndentResponse401 | cancelIndentResponse403 | cancelIndentResponse422 | cancelIndentResponse500) & {
+  headers: Headers;
+};
+
+export type cancelIndentResponse = (cancelIndentResponseSuccess | cancelIndentResponseError)
+
+export const getCancelIndentUrl = (id: string,) => {
+
+
+
+
+  return `/api/indents/${id}/cancel`
+}
+
+/**
+ * @summary Cancel an open indent, with a note (STOCK_ADJUST)
+ */
+export const cancelIndent = async (id: string,
+    indentCancel: IndentCancel, options?: Parameters<typeof apiFetch>[1]): Promise<cancelIndentResponse> => {
+
+  return apiFetch<cancelIndentResponse>(getCancelIndentUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', indentCancel, options?.headers)
+  }
+);}
+
+
+
+export type issueIndentResponse200 = {
+  data: Indent
+  status: 200
+}
+
+export type issueIndentResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type issueIndentResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type issueIndentResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type issueIndentResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type issueIndentResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type issueIndentResponseSuccess = (issueIndentResponse200) & {
+  headers: Headers;
+};
+export type issueIndentResponseError = (issueIndentResponse400 | issueIndentResponse401 | issueIndentResponse403 | issueIndentResponse422 | issueIndentResponse500) & {
+  headers: Headers;
+};
+
+export type issueIndentResponse = (issueIndentResponseSuccess | issueIndentResponseError)
+
+export const getIssueIndentUrl = (id: string,) => {
+
+
+
+
+  return `/api/indents/${id}/issue`
+}
+
+/**
+ * @summary Give what an indent asks for (or less): the stock moves to the ward store and the indent closes (STOCK_ADJUST)
+ */
+export const issueIndent = async (id: string,
+    indentIssue: IndentIssue, options?: Parameters<typeof apiFetch>[1]): Promise<issueIndentResponse> => {
+
+  return apiFetch<issueIndentResponse>(getIssueIndentUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', indentIssue, options?.headers)
+  }
+);}
+
+
+
 export type pageResponse200 = {
   data: string
   status: 200
@@ -14768,6 +15254,137 @@ export const getMe = async ( options?: Parameters<typeof apiFetch>[1]): Promise<
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type listParLevelsResponse200 = {
+  data: ParLevel[]
+  status: 200
+}
+
+export type listParLevelsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listParLevelsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listParLevelsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listParLevelsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listParLevelsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listParLevelsResponseSuccess = (listParLevelsResponse200) & {
+  headers: Headers;
+};
+export type listParLevelsResponseError = (listParLevelsResponse400 | listParLevelsResponse401 | listParLevelsResponse403 | listParLevelsResponse422 | listParLevelsResponse500) & {
+  headers: Headers;
+};
+
+export type listParLevelsResponse = (listParLevelsResponseSuccess | listParLevelsResponseError)
+
+export const getListParLevelsUrl = (params?: ListParLevelsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/par-levels?${stringifiedParams}` : `/api/par-levels`
+}
+
+/**
+ * @summary Ward store par levels at the working branch, with usable stock now (STOCK_READ, BED_MANAGE, STOCK_ADJUST or DRUG_MANAGE)
+ */
+export const listParLevels = async (params?: ListParLevelsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listParLevelsResponse> => {
+
+  return apiFetch<listParLevelsResponse>(getListParLevelsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type setParLevelResponse200 = {
+  data: ParLevel
+  status: 200
+}
+
+export type setParLevelResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type setParLevelResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type setParLevelResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type setParLevelResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type setParLevelResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type setParLevelResponseSuccess = (setParLevelResponse200) & {
+  headers: Headers;
+};
+export type setParLevelResponseError = (setParLevelResponse400 | setParLevelResponse401 | setParLevelResponse403 | setParLevelResponse422 | setParLevelResponse500) & {
+  headers: Headers;
+};
+
+export type setParLevelResponse = (setParLevelResponseSuccess | setParLevelResponseError)
+
+export const getSetParLevelUrl = () => {
+
+
+
+
+  return `/api/par-levels`
+}
+
+/**
+ * @summary Set an item's par level in a ward store; an item already below goes on the indent at once (STOCK_ADJUST or DRUG_MANAGE)
+ */
+export const setParLevel = async (parInput: ParInput, options?: Parameters<typeof apiFetch>[1]): Promise<setParLevelResponse> => {
+
+  return apiFetch<setParLevelResponse>(getSetParLevelUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', parInput, options?.headers)
   }
 );}
 

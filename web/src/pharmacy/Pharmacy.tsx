@@ -18,6 +18,7 @@ import { Dispense } from './Dispense';
 import { dispenseProblem } from './dispense';
 import { Purchases } from './Purchases';
 import { PharmacySettings, ReturnsDesk, StockCounts } from './Returns';
+import { IndentsPanel, ParLevelsPanel } from './Indents';
 import { ReorderLevelForm, ReorderList, StockAlerts } from './Reorder';
 import { BASE_UNITS, balanceText, baseUnitText, changeError, conversionText, mrpOk, packsText, stockProblem, type BaseUnit, type StockAction } from './stock';
 
@@ -37,6 +38,8 @@ export function Pharmacy({ lang, permissions }: { lang: Lang; permissions: reado
       <StockHere lang={lang} canAdjust={canAdjust} canIssue={canIssue} stamp={stamp} onChanged={() => setStamp((n) => n + 1)} />
       {canAdjust && <Purchases lang={lang} onStock={() => setStamp((n) => n + 1)} />}
       {canAdjust && <ReorderList lang={lang} stamp={stamp} />}
+      {(canAdjust || canManage) && <IndentsPanel lang={lang} canIssue={canAdjust} canRequest={canAdjust} stamp={stamp} onStock={() => setStamp((n) => n + 1)} />}
+      {(canAdjust || canManage) && <ParLevelsPanel lang={lang} stamp={stamp} />}
       <PendingIssues lang={lang} stamp={stamp} />
       {(canAdjust || canApprove) && <WriteOffs lang={lang} canApprove={canApprove} stamp={stamp} onStock={() => setStamp((n) => n + 1)} />}
       {canDispense && <ReturnsDesk lang={lang} onStock={() => setStamp((n) => n + 1)} />}

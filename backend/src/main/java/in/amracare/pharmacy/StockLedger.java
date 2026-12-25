@@ -40,7 +40,9 @@ public class StockLedger {
     private final AuditLog audit;
     private final Clock clock;
 
-    StockLedger(JdbcClient jdbc, AuditLog audit, Clock clock) { this.jdbc = jdbc; this.audit = audit; this.clock = clock; }
+    private final ParCheck pars;
+
+    StockLedger(JdbcClient jdbc, AuditLog audit, Clock clock, ParCheck pars) { this.jdbc = jdbc; this.audit = audit; this.clock = clock; this.pars = pars; }
 
     // ---------------------------------------------------------------- changing stock
 
@@ -316,6 +318,36 @@ public class StockLedger {
         settlePending(tenant, loc, b.itemId(), group, by, byName);
     }
 
+    /**
+     * DEV-055: moves qty of an item from one location to another, soonest expiry first, skipping expired and recalled
+     * batches (an indent being issued). Balance rows are locked before they change; the lower location id first.
+     */
+    void transferItemInternal(UUID tenant, Loc from, Loc to, UUID itemId, long qty, String reason, String refType, UUID refId,
+                              UUID group, String by, String byName) {
+        if (from.quarantine() || to.quarantine()) throw new UserError("location-quarantine", "Stock in quarantine is never given out; it can only be written off.");
+        requireWhole(itemId, qty);
+        if (to.id().compareTo(from.id()) < 0)
+            jdbc.sql("SELECT qty_units FROM stock_balance WHERE location_id = ? AND item_id = ? ORDER BY batch_id FOR UPDATE").params(to.id(), itemId).query(Long.class).list();
+        List<Row> rows = lockAvailable(from.id(), itemId);
+        long total = rows.stream().mapToLong(Row::qty).sum();
+        if (total < qty) throw new UserError("stock-insufficient", "Only " + total + " left in " + from.name() + ". Give fewer or none.");
+        long left = qty;
+        for (Row r : rows) {
+            if (left == 0) break;
+            long n = Math.min(left, r.qty());
+            Bat b = batch(r.batchId());
+            long outAfter = decrease(from.id(), b.id(), n);
+            movement(tenant, from, b, Kind.TRANSFER_OUT, -n, outAfter, null, reason, refType, refId, group, by, byName);
+            long inAfter = jdbc.sql("""
+                    INSERT INTO stock_balance (tenant_id, location_id, batch_id, item_id, qty_units, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT (location_id, batch_id) DO UPDATE SET qty_units = stock_balance.qty_units + EXCLUDED.qty_units, updated_at = EXCLUDED.updated_at
+                    RETURNING qty_units""").params(tenant, to.id(), b.id(), b.itemId(), n, now()).query(Long.class).single();
+            movement(tenant, to, b, Kind.TRANSFER_IN, n, inAfter, null, reason, refType, refId, group, by, byName);
+            left -= n;
+        }
+        settlePending(tenant, to, itemId, group, by, byName);
+    }
+
     boolean recalled(UUID batchId) {
         return jdbc.sql("SELECT count(*) FROM stock_batch_recall WHERE batch_id = ?").param(batchId).query(Long.class).single() > 0;
     }
@@ -411,6 +443,8 @@ public class StockLedger {
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")
             .params(Ids.newId(), tenant, loc.facilityId(), loc.id(), b.itemId(), b.id(), kind.name(), qty, after, unitCostPaise, reason, refType, refId,
                 group, now(), by, byName).update();
+        // DEV-055: stock leaving a ward store may put the item on the store's indent, in this same transaction
+        if (qty < 0 && "WARD".equals(loc.kind())) pars.check(tenant, loc, b.itemId(), by, byName);
     }
 
     private static final String MOVEMENT = """
