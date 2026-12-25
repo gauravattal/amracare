@@ -93,7 +93,7 @@ amracare/
 ├── scripts/api-breaking-check.sh  Breaking-change check with oasdiff (section 9e)
 ├── docs/DEVELOPMENT.md            This handbook
 ├── docs/RUNBOOK-servers.md        Servers step by step for the founder: buy, set up, run, back up, recover (11a)
-├── scripts/infra/                 new-secrets.sh, check-vault.sh (11a.3)
+├── scripts/infra/                 new-secrets.sh, check-vault.sh, check-secret-list.sh (11a.3)
 ├── .github/workflows/ci.yml       CI pipeline (section 13)
 ├── .github/workflows/mobile-native.yml   Android and iOS builds of the patient app (section 13)
 ├── backend/                       Java / Spring Boot API (Gradle)
@@ -2485,7 +2485,7 @@ Docker networks on app-1: `amracare_edge` (Traefik, web, backend, Keycloak; has 
 
 ### 11a.3 Settings and secrets
 
-`inventories/production/hosts.yml` (IPs, `wg_address`), `inventories/production/group_vars/all/main.yml` (domain → `web_host`, `api_host`, `login_host`; `acme_email`, `tls_mode`, `admin_ssh_keys`, `ssh_allowed_from`, `image_registry` `ghcr.io/gauravattal`, `image_tag`, `luks_size_gb`, `offsite_s3_*`, `alert_email_to`, `smtp_*`, `wa_*`). Secrets: `vault.yml` next to it, **encrypted with ansible-vault**; the names are in `vault.example.yml`; `scripts/infra/new-secrets.sh` writes one with random values; `scripts/infra/check-vault.sh` (CI) fails if a committed `vault.yml` other than the test one is not encrypted.
+`inventories/production/hosts.yml` (IPs, `wg_address`), `inventories/production/group_vars/all/main.yml` (domain → `web_host`, `api_host`, `login_host`; `acme_email`, `tls_mode`, `admin_ssh_keys`, `ssh_allowed_from`, `image_registry` `ghcr.io/gauravattal`, `image_tag`, `luks_size_gb`, `offsite_s3_*`, `alert_email_to`, `smtp_*`, `wa_*`). Secrets: `vault.yml` next to it, **encrypted with ansible-vault**; the names are in `vault.example.yml`; `scripts/infra/new-secrets.sh` writes one with random values; `scripts/infra/check-vault.sh` (CI) fails if a committed `vault.yml` other than the test one is not encrypted; `scripts/infra/check-secret-list.sh` (CI) fails if a `vault_` variable the roles use is missing from `new-secrets.sh` or `vault.example.yml`, so a freshly made vault always has every key the first deploy needs.
 
 On the servers: `/etc/amracare/env/{backend,keycloak,rabbitmq,grafana}.env` (0600 root), `/srv/amracare/db/pgbackrest.conf` and password files (0400, owned by the container user), `/etc/amracare/restic.env` (0600).
 
@@ -2799,7 +2799,7 @@ Run locally: build the images (`PUSH=0 infra/scripts/build-images.sh localhost c
 | `backend` | Java 25 (Temurin), `./gradlew build`: the backend and the `keycloak-otp` extension, all their tests; then checks `api/openapi.json` is unchanged | Compile error, test failure, module boundary broken, app does not start, API description not committed |
 | `web` | Node 22, pnpm 10: install (frozen lockfile), `pnpm generate:api` + check unchanged, `pnpm test`, `pnpm build`, `pnpm audit --audit-level=critical`, then `playwright install --with-deps chromium`, `pnpm build:e2e && pnpm e2e`, `pnpm lighthouse` | Generated client out of date, test or type error, a critical vulnerability, a browser test (including any axe accessibility problem or Chrome installability error), or Lighthouse accessibility < 0.95 / best practices < 0.9 |
 | `api-contract` | Go 1.24, oasdiff 1.45.0: self-test (a removed field must be caught), then `scripts/api-breaking-check.sh` for `api/openapi.json` and `api/openapi-patient.json` against the base branch or previous commit | A breaking API change without approval |
-| `infra` | Python 3.13: `scripts/infra/check-vault.sh`, realm generator tests, shellcheck, `ansible-lint` (production profile), playbook syntax for both inventories, `render-check.yml` for both inventories then `docker compose config`, `promtool check rules`, `amtool check-config` | An unencrypted production vault, a lint or syntax error, a template that does not render, or an invalid compose, alert or Alertmanager file |
+| `infra` | Python 3.13: `scripts/infra/check-vault.sh`, `scripts/infra/check-secret-list.sh`, realm generator tests, shellcheck, `ansible-lint` (production profile), playbook syntax for both inventories, `render-check.yml` for both inventories then `docker compose config`, `promtool check rules`, `amtool check-config` | An unencrypted production vault, a secret the roles use that `new-secrets.sh` does not write, a lint or syntax error, a template that does not render, or an invalid compose, alert or Alertmanager file |
 | `mobile` | Node 22, pnpm 10 in `mobile/`: install, `pnpm generate:api` + check unchanged, `pnpm typecheck`, `pnpm test`, `pnpm bundle` (Android and iOS JavaScript bundles), `expo install --check`, `pnpm audit --audit-level=critical` | Generated client out of date, type or test error, a bundle does not build, a library version Expo 58 does not expect, or a critical vulnerability |
 | `database` | PostgreSQL 18 service, `run_rls_check.sh` | Any tenant isolation or audit check fails |
 | `dependencies` | Pull requests only: `dependency-review-action`, `fail-on-severity: critical` | A new dependency with a critical vulnerability |

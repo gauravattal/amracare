@@ -33,6 +33,8 @@ vault_smtp_password: ""
 vault_wa_access_token: "not-set"
 vault_wa_app_secret: "not-set"
 vault_wa_verify_token: "$(rnd)"
+vault_cashfree_app_id: "not-set"       # Cashfree live App ID (Developers > API Keys); never in chat or git
+vault_cashfree_secret_key: "not-set"
 YAML
 echo "wrote $out"
 echo "1. fill in the empty values   2. ansible-vault encrypt $out   3. keep the vault password AND a copy of"

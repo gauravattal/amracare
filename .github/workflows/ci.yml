@@ -103,6 +103,8 @@ jobs:
       - run: pip install -r infra/ansible/requirements.txt shellcheck-py==0.12.0.1
       - name: No unencrypted production secrets
         run: scripts/infra/check-vault.sh
+      - name: The secrets script writes every secret the servers use
+        run: scripts/infra/check-secret-list.sh
       - name: Realm generator tests
         run: python3 -m unittest discover -s infra/keycloak -v
       - name: Shell scripts
