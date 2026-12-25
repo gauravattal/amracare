@@ -169,6 +169,67 @@ export interface AdjustStock {
   reason: string;
 }
 
+export type AdmissionStatus = typeof AdmissionStatus[keyof typeof AdmissionStatus];
+
+
+export const AdmissionStatus = {
+  ADMITTED: 'ADMITTED',
+  DISCHARGED: 'DISCHARGED',
+} as const;
+
+/**
+ * Why a patient left a bed
+ */
+export type StayEndReason = typeof StayEndReason[keyof typeof StayEndReason];
+
+
+export const StayEndReason = {
+  TRANSFER: 'TRANSFER',
+  DISCHARGE: 'DISCHARGE',
+} as const;
+
+export interface Stay {
+  bedClassName: string;
+  bedCode: string;
+  bedId: string;
+  /** The bed class's daily rate now, in rupees */
+  dailyRate: string;
+  /** Why a patient left a bed */
+  endReason?: StayEndReason;
+  endedAt?: string;
+  id: string;
+  note?: string;
+  startedAt: string;
+  wardName: string;
+}
+
+export interface Admission {
+  admittedAt: string;
+  /** The bed the patient is in now (none once discharged) */
+  currentStay?: Stay;
+  dischargedAt?: string;
+  doctorId: string;
+  doctorName: string;
+  expectedDischargeOn?: string;
+  id: string;
+  number: string;
+  patientAge?: number;
+  patientId: string;
+  patientMrn: string;
+  patientName: string;
+  patientSex?: string;
+  reason: string;
+  status: AdmissionStatus;
+  stays: Stay[];
+  version: number;
+}
+
+export interface AdmissionChange {
+  doctorId: string;
+  expectedDischargeOn?: string;
+  version: number;
+}
+
 export interface Alert {
   createdAt: string;
   dispensedVersion: number;
@@ -2841,6 +2902,18 @@ export interface MultiValueMapStringString {
   [key: string]: unknown;
 }
 
+export interface NewAdmission {
+  bedId: string;
+  doctorId: string;
+  expectedDischargeOn?: string;
+  patientId: string;
+  /**
+     * @minLength 3
+     * @maxLength 500
+     */
+  reason: string;
+}
+
 /**
  * Default DESK. WAITLIST is set by accepting an offer and MOVED by moving a queue, not here
  */
@@ -5494,6 +5567,19 @@ export interface ThisDevice {
   wipe?: boolean;
 }
 
+/**
+ * Move the patient to another bed at this branch; the old bed goes to cleaning
+ */
+export interface Transfer {
+  bedId: string;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  note?: string;
+  version: number;
+}
+
 export interface TransferStock {
   batchId: string;
   fromLocationId: string;
@@ -5760,6 +5846,10 @@ export interface WriteOffInput {
   reason: string;
 }
 
+export type ListAdmissionsParams = {
+  patientId?: string;
+};
+
 export type GetBedBoardParams = {
   includeInactive?: boolean;
 };
@@ -5999,6 +6089,324 @@ const jsonRequestOptions = <Method extends string>(method: Method, body: unknown
   headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
   body: JSON.stringify(body),
 });
+
+export type listAdmissionsResponse200 = {
+  data: Admission[]
+  status: 200
+}
+
+export type listAdmissionsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listAdmissionsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listAdmissionsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listAdmissionsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listAdmissionsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listAdmissionsResponseSuccess = (listAdmissionsResponse200) & {
+  headers: Headers;
+};
+export type listAdmissionsResponseError = (listAdmissionsResponse400 | listAdmissionsResponse401 | listAdmissionsResponse403 | listAdmissionsResponse422 | listAdmissionsResponse500) & {
+  headers: Headers;
+};
+
+export type listAdmissionsResponse = (listAdmissionsResponseSuccess | listAdmissionsResponseError)
+
+export const getListAdmissionsUrl = (params?: ListAdmissionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admissions?${stringifiedParams}` : `/api/admissions`
+}
+
+/**
+ * @summary Patients admitted at the working branch now, by ward and bed; or one patient's admissions
+ */
+export const listAdmissions = async (params?: ListAdmissionsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listAdmissionsResponse> => {
+
+  return apiFetch<listAdmissionsResponse>(getListAdmissionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type admitPatientResponse200 = {
+  data: Admission
+  status: 200
+}
+
+export type admitPatientResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type admitPatientResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type admitPatientResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type admitPatientResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type admitPatientResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type admitPatientResponseSuccess = (admitPatientResponse200) & {
+  headers: Headers;
+};
+export type admitPatientResponseError = (admitPatientResponse400 | admitPatientResponse401 | admitPatientResponse403 | admitPatientResponse422 | admitPatientResponse500) & {
+  headers: Headers;
+};
+
+export type admitPatientResponse = (admitPatientResponseSuccess | admitPatientResponseError)
+
+export const getAdmitPatientUrl = () => {
+
+
+
+
+  return `/api/admissions`
+}
+
+/**
+ * @summary Admit a patient to a free bed (PATIENT_REGISTER or BED_MANAGE)
+ */
+export const admitPatient = async (newAdmission: NewAdmission, options?: Parameters<typeof apiFetch>[1]): Promise<admitPatientResponse> => {
+
+  return apiFetch<admitPatientResponse>(getAdmitPatientUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newAdmission, options?.headers)
+  }
+);}
+
+
+
+export type getAdmissionResponse200 = {
+  data: Admission
+  status: 200
+}
+
+export type getAdmissionResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getAdmissionResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getAdmissionResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getAdmissionResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getAdmissionResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getAdmissionResponseSuccess = (getAdmissionResponse200) & {
+  headers: Headers;
+};
+export type getAdmissionResponseError = (getAdmissionResponse400 | getAdmissionResponse401 | getAdmissionResponse403 | getAdmissionResponse422 | getAdmissionResponse500) & {
+  headers: Headers;
+};
+
+export type getAdmissionResponse = (getAdmissionResponseSuccess | getAdmissionResponseError)
+
+export const getGetAdmissionUrl = (id: string,) => {
+
+
+
+
+  return `/api/admissions/${id}`
+}
+
+/**
+ * @summary One admission with every bed the patient has been in
+ */
+export const getAdmission = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getAdmissionResponse> => {
+
+  return apiFetch<getAdmissionResponse>(getGetAdmissionUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type changeAdmissionResponse200 = {
+  data: Admission
+  status: 200
+}
+
+export type changeAdmissionResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type changeAdmissionResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type changeAdmissionResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type changeAdmissionResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type changeAdmissionResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type changeAdmissionResponseSuccess = (changeAdmissionResponse200) & {
+  headers: Headers;
+};
+export type changeAdmissionResponseError = (changeAdmissionResponse400 | changeAdmissionResponse401 | changeAdmissionResponse403 | changeAdmissionResponse422 | changeAdmissionResponse500) & {
+  headers: Headers;
+};
+
+export type changeAdmissionResponse = (changeAdmissionResponseSuccess | changeAdmissionResponseError)
+
+export const getChangeAdmissionUrl = (id: string,) => {
+
+
+
+
+  return `/api/admissions/${id}`
+}
+
+/**
+ * @summary Change the treating doctor or expected discharge date (BED_MANAGE, DISCHARGE_SIGN or PATIENT_REGISTER)
+ */
+export const changeAdmission = async (id: string,
+    admissionChange: AdmissionChange, options?: Parameters<typeof apiFetch>[1]): Promise<changeAdmissionResponse> => {
+
+  return apiFetch<changeAdmissionResponse>(getChangeAdmissionUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', admissionChange, options?.headers)
+  }
+);}
+
+
+
+export type transferPatientResponse200 = {
+  data: Admission
+  status: 200
+}
+
+export type transferPatientResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type transferPatientResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type transferPatientResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type transferPatientResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type transferPatientResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type transferPatientResponseSuccess = (transferPatientResponse200) & {
+  headers: Headers;
+};
+export type transferPatientResponseError = (transferPatientResponse400 | transferPatientResponse401 | transferPatientResponse403 | transferPatientResponse422 | transferPatientResponse500) & {
+  headers: Headers;
+};
+
+export type transferPatientResponse = (transferPatientResponseSuccess | transferPatientResponseError)
+
+export const getTransferPatientUrl = (id: string,) => {
+
+
+
+
+  return `/api/admissions/${id}/transfer`
+}
+
+/**
+ * @summary Move an admitted patient to another free bed; the old bed goes to cleaning (PATIENT_REGISTER or BED_MANAGE)
+ */
+export const transferPatient = async (id: string,
+    transfer: Transfer, options?: Parameters<typeof apiFetch>[1]): Promise<transferPatientResponse> => {
+
+  return apiFetch<transferPatientResponse>(getTransferPatientUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', transfer, options?.headers)
+  }
+);}
+
+
 
 export type bookAppointmentResponse201 = {
   data: Appointment

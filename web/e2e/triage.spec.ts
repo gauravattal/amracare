@@ -23,7 +23,7 @@ async function open(page: Page, user: typeof NURSE, path: string) {
 
 test('the nurse records vitals in °F; the server gets °C; flags show at once; a wrong reading is marked in error', async ({ page }) => {
   const reg = await open(page, NURSE, '/triage');
-  await expect(page.getByRole('navigation', { name: 'Menu' }).getByRole('link')).toHaveText(['Home', 'Triage (vitals)', 'Doctor schedules', 'Ward & nursing', 'Lab & investigations']);
+  await expect(page.getByRole('navigation', { name: 'Menu' }).getByRole('link')).toHaveText(['Home', 'Triage (vitals)', 'Doctor schedules', 'In-patients', 'Ward & nursing', 'Lab & investigations']);
   const list = page.getByRole('list', { name: 'Waiting' });
   const vandana = list.getByRole('listitem').filter({ hasText: 'Vandana Gulhane' });
   await expect(vandana).toContainText('54 y, Female (about)');

@@ -72,16 +72,16 @@ class NumberSeriesIT extends DatabaseIT {
 
     // Tests share one database, so each uses series names no other test uses.
     @Test void rulesAreEnforced() {
-        numbers.configure(A, FA, "admission", "ADM");
+        numbers.configure(A, FA, "sample-docs", "ADM");
         assertThatThrownBy(() -> numbers.configure(A, FA, "lab-report", "ADM"))
             .isInstanceOfSatisfying(UserError.class, e -> assertThat(e.code()).isEqualTo("prefix-in-use"));
-        assertThatThrownBy(() -> numbers.configure(A, FA, "admission", "AD2"))
+        assertThatThrownBy(() -> numbers.configure(A, FA, "sample-docs", "AD2"))
             .isInstanceOfSatisfying(UserError.class, e -> assertThat(e.code()).isEqualTo("series-exists"));
         assertThatThrownBy(() -> numbers.configure(A, FA, "Bill", "X"))
             .isInstanceOfSatisfying(UserError.class, e -> assertThat(e.code()).isEqualTo("bad-series-name"));
         assertThatThrownBy(() -> next(A, FA, "payslip", DEC_2026))
             .isInstanceOfSatisfying(UserError.class, e -> assertThat(e.code()).isEqualTo("series-not-set-up"));
-        assertThatThrownBy(() -> numbers.next(A, FA, "admission", DEC_2026))          // outside a transaction
+        assertThatThrownBy(() -> numbers.next(A, FA, "sample-docs", DEC_2026))          // outside a transaction
             .isInstanceOf(org.springframework.transaction.IllegalTransactionStateException.class);
     }
 

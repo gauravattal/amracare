@@ -28,6 +28,7 @@ import { Triage } from './clinical/Triage';
 import { DoctorDesk } from './clinical/DoctorDesk';
 import { Appointments } from './appointments/Appointments';
 import { Reception } from './reception/Reception';
+import { InPatients } from './ipd/InPatients';
 import { WardScreen } from './ipd/Ward';
 import { Schedules } from './schedules/Schedules';
 import { OwnerDashboard } from './reports/OwnerDashboard';
@@ -372,6 +373,7 @@ function ScreenBody({ screen, lang, items, link, go, roles, permissions, branchI
   if (screen.id === 'medicines') return <Medicines key={branchId ?? ''} lang={lang} />;
   if (screen.id === 'privacy') return <PrivacyAdmin key={branchId ?? ''} lang={lang} />;   // DEV-045
   if (screen.id === 'reports') return <OwnerDashboard key={branchId ?? ''} lang={lang} branchCount={branches.length} />;   // DEV-044
+  if (screen.id === 'inpatients') return <InPatients key={branchId ?? ''} lang={lang} permissions={permissions} />;   // DEV-051
   if (screen.id === 'ward') return <WardScreen key={branchId ?? ''} lang={lang} permissions={permissions} />;   // DEV-050
   if (screen.id === 'schedules') return <Schedules key={branchId ?? ''} lang={lang} permissions={permissions} branches={branches} branchId={branchId} />;
   return <p className="placeholder">{t('comingSoon', lang)}</p>;

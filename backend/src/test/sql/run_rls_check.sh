@@ -634,3 +634,25 @@ for sql in "UPDATE bed SET status = 'BLOCKED'" "UPDATE bed SET status = 'OCCUPIE
   app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
 done
 echo "ok  wards and beds: tenant-isolated, bed states carry their reason or start, codes and wards fixed, no DELETE (DEV-050)"
+
+# DEV-051 admissions: tenant-isolated; one open assignment per bed and per admission (EC-32); assignments to the
+# minute, never ending before they start; the patient, branch, bed and start are fixed; no DELETE
+PT="$(app -At -c "BEGIN; $A; SELECT id FROM patient LIMIT 1; COMMIT;" | grep -E '^[0-9a-f-]{36}$' | head -1)"
+DR="$(app -At -c "BEGIN; $A; INSERT INTO doctor (id, tenant_id, full_name, specialty) VALUES (gen_random_uuid(), '$TA', 'Dr RLS', 'General') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+BD="$(app -At -c "BEGIN; $A; SELECT id FROM bed WHERE code = 'R1'; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+AD="$(app -At -c "BEGIN; $A; INSERT INTO admission (id, tenant_id, facility_id, patient_id, number, doctor_id, reason, admitted_at, admitted_by)
+  VALUES (gen_random_uuid(), '$TA', '$FA', '$PT', 'IP/2627/000001', '$DR', 'RLS check', date_trunc('minute', now()), 'u') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$PT" ] && [ -n "$BD" ] && [ -n "$AD" ] || fail "could not set up the admission check (patient $PT, bed $BD, admission $AD)"
+app -q -c "BEGIN; $A; INSERT INTO bed_assignment (id, tenant_id, admission_id, bed_id, started_at, started_by) VALUES (gen_random_uuid(), '$TA', '$AD', '$BD', date_trunc('minute', now()), 'u'); COMMIT;" >/dev/null
+for sql in "INSERT INTO bed_assignment (id, tenant_id, admission_id, bed_id, started_at, started_by) VALUES (gen_random_uuid(), '$TA', '$AD', '$BD', date_trunc('minute', now()), 'u')" \
+           "INSERT INTO admission (id, tenant_id, facility_id, patient_id, number, doctor_id, reason, admitted_at, admitted_by) VALUES (gen_random_uuid(), '$TA', '$FA', '$PT', 'IP/2627/000002', '$DR', 'Twice', now(), 'u')" \
+           "UPDATE bed_assignment SET ended_at = started_at - interval '1 minute', ended_by = 'u', end_reason = 'TRANSFER'" \
+           "UPDATE bed_assignment SET ended_at = started_at + interval '30 seconds', ended_by = 'u', end_reason = 'TRANSFER'" \
+           "UPDATE bed_assignment SET ended_at = started_at" "UPDATE bed_assignment SET bed_id = bed_id" "UPDATE bed_assignment SET started_at = started_at" \
+           "UPDATE admission SET patient_id = patient_id" "UPDATE admission SET facility_id = facility_id" "UPDATE admission SET number = 'X'" \
+           "UPDATE admission SET status = 'DISCHARGED'" "DELETE FROM bed_assignment" "DELETE FROM admission"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM admission) + (SELECT count(*) FROM bed_assignment); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw admissions or bed assignments"
+echo "ok  admissions: one patient per bed and one bed per patient (EC-32), to the minute, patient, bed and start fixed, tenant-isolated, no DELETE (DEV-051)"

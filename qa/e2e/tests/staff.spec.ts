@@ -6,7 +6,7 @@ const menu = (page: Page) => page.getByRole('navigation', { name: 'Menu' }).getB
 
 test('reception: password + WhatsApp code, own desks, both branches, sign out', async ({ page }) => {
   await signIn(page, 'reception');
-  await expect(menu(page)).toHaveText(['Home', 'Reception', 'Appointments', 'OPD queue', 'Doctor schedules', 'Lab & investigations', 'Billing']);
+  await expect(menu(page)).toHaveText(['Home', 'Reception', 'Appointments', 'OPD queue', 'Doctor schedules', 'In-patients', 'Lab & investigations', 'Billing']);
   await expect(page.getByLabel('Branch').locator('option')).toHaveText(seed().branches.map((b) => b.name).sort());
   await expect(page.getByText('Demo Reception')).toBeVisible();
 
@@ -75,7 +75,7 @@ test('reception: password + WhatsApp code, own desks, both branches, sign out', 
 
 test('doctor sees the OPD desk only', async ({ page }) => {
   await signIn(page, 'doctor');
-  await expect(menu(page)).toHaveText(['Home', 'Appointments', 'OPD queue', 'Triage (vitals)', 'OPD / Doctor', 'Doctor schedules']);
+  await expect(menu(page)).toHaveText(['Home', 'Appointments', 'OPD queue', 'Triage (vitals)', 'OPD / Doctor', 'Doctor schedules', 'In-patients']);
 });
 
 test('owner sees the management screens', async ({ page }) => {
