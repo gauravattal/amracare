@@ -109,10 +109,18 @@ services:
     labels:
       traefik.enable: "true"
       # Public: only the AmraCare realm's login pages and static files. No admin console, no master realm.
-      traefik.http.routers.login.rule: Host(`{{ login_host }}`) && (PathPrefix(`/realms/amracare/`) || PathPrefix(`/resources/`))
+      traefik.http.routers.login.rule: Host(`{{ login_host }}`) && PathPrefix(`/realms/amracare/`)
       traefik.http.routers.login.entrypoints: websecure
       {{ tls_labels | format('login') }}
       traefik.http.routers.login.middlewares: login-rate@file
+      traefik.http.routers.login.service: login
+      # The login pages' styles, scripts and images have their own, wider limit: one sign-in loads dozens of them, and a
+      # clinic's staff signing in together share one IP address, so under login-rate they would be refused.
+      traefik.http.routers.login-static.rule: Host(`{{ login_host }}`) && PathPrefix(`/resources/`)
+      traefik.http.routers.login-static.entrypoints: websecure
+      {{ tls_labels | format('login-static') }}
+      traefik.http.routers.login-static.middlewares: static-rate@file
+      traefik.http.routers.login-static.service: login
       traefik.http.services.login.loadbalancer.server.port: "8080"
 
   rabbitmq:

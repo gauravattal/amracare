@@ -78,10 +78,16 @@ services:
       start_period: 30s
     labels:
       traefik.enable: "true"
-      traefik.http.routers.login.rule: Host(`login.${DOMAIN}`) && (PathPrefix(`/realms/amracare/`) || PathPrefix(`/resources/`))
+      traefik.http.routers.login.rule: Host(`login.${DOMAIN}`) && PathPrefix(`/realms/amracare/`)
       traefik.http.routers.login.entrypoints: websecure
       traefik.http.routers.login.tls: "true"
       traefik.http.routers.login.middlewares: login-rate@file
+      traefik.http.routers.login.service: login
+      traefik.http.routers.login-static.rule: Host(`login.${DOMAIN}`) && PathPrefix(`/resources/`)
+      traefik.http.routers.login-static.entrypoints: websecure
+      traefik.http.routers.login-static.tls: "true"
+      traefik.http.routers.login-static.middlewares: static-rate@file
+      traefik.http.routers.login-static.service: login
       traefik.http.services.login.loadbalancer.server.port: "8080"
 
   backend:
