@@ -124,7 +124,12 @@ jobs:
         run: |
           set -e
           for inv in production test; do
-            extra=""; [ $inv = production ] && extra="-e @inventories/production/group_vars/all/vault.example.yml"
+            extra=""
+            if [ $inv = production ]; then
+              # CI never has the production vault password: render with the example values, not the encrypted vault.yml
+              extra="-e @inventories/production/group_vars/all/vault.example.yml"
+              v=inventories/production/group_vars/all/vault.yml; if [ -f $v ]; then mv $v /tmp/production-vault.yml; fi
+            fi
             ansible-playbook -i inventories/$inv/hosts.yml render-check.yml -e render_dir=/tmp/render-$inv $extra
             sudo mkdir -p /etc/amracare/env && sudo cp /tmp/render-$inv/app-1/env/*.env /etc/amracare/env/
             for h in app-1 db-1; do docker compose -f /tmp/render-$inv/$h/compose.yaml config -q; done
