@@ -179,10 +179,59 @@ public class Beds {
             .orElseThrow(() -> new UserError("bed-block-reason", "Say why the bed is blocked.")) : null;
         jdbc.sql("UPDATE bed SET status = ?, blocked_reason = ?, status_changed_at = ?, status_changed_by = ?, version = version + 1 WHERE id = ? AND version = ?")
             .params(to.name(), reason, now(), user.userId(), bedId, in.version()).update();
+        if (from == BedStatus.CLEANING)   // DEV-052: the cleaning is done
+            jdbc.sql("UPDATE housekeeping_task SET done_at = ?, done_by = ? WHERE bed_id = ? AND done_at IS NULL").params(now(), user.userId(), bedId).update();
         Map<String, Object> details = new LinkedHashMap<>(Map.of("code", b.code(), "from", from.name(), "to", to.name()));
         if (reason != null) details.put("reason", reason);
         audit.record("ipd.bed_status", "bed", bedId, branch, details);
         return bed(branch, bedId);
+    }
+
+    // ---- housekeeping (DEV-052) ----
+
+    /** With the bed row locked by the caller: the patient has left, so the bed goes to cleaning and a task opens. */
+    void sendToCleaning(CurrentUser user, UUID branch, UUID bedId, HousekeepingReason reason) {
+        Timestamp at = now();
+        jdbc.sql("UPDATE bed SET status = 'CLEANING', occupied_since = NULL, expected_discharge_on = NULL, status_changed_at = ?, status_changed_by = ?, version = version + 1 WHERE id = ?")
+            .params(at, user.userId(), bedId).update();
+        jdbc.sql("INSERT INTO housekeeping_task (id, tenant_id, facility_id, bed_id, reason, requested_at, requested_by) VALUES (?, ?, ?, ?, ?, ?, ?)")
+            .params(Ids.newId(), user.tenantId(), branch, bedId, reason.name(), at, user.userId()).update();
+    }
+
+    /** Beds waiting to be cleaned, longest first, and today's finished cleanings with how long each took. */
+    @Transactional
+    public Housekeeping housekeeping(CurrentUser user, UUID branch) {
+        readBoard(user, branch);
+        Instant now = clock.instant();
+        Instant dayStart = ist.today().atStartOfDay(IstClock.IST).toInstant();
+        String sql = "SELECT t.*, b.code, b.version AS bed_version, w.name AS ward_name FROM housekeeping_task t JOIN bed b ON b.id = t.bed_id JOIN ward w ON w.id = b.ward_id WHERE t.facility_id = ? ";
+        List<CleaningTask> open = jdbc.sql(sql + "AND t.done_at IS NULL ORDER BY t.requested_at").param(branch).query((rs, n) -> task(rs, now)).list();
+        List<CleaningTask> done = jdbc.sql(sql + "AND t.done_at >= ? ORDER BY t.done_at DESC").params(branch, Timestamp.from(dayStart)).query((rs, n) -> task(rs, now)).list();
+        Integer avg = done.isEmpty() ? null : (int) Math.round(done.stream().mapToInt(CleaningTask::minutes).average().orElse(0));
+        return new Housekeeping(open, done, avg);
+    }
+
+    /** Housekeeping marks a bed cleaned: the task closes and the bed is free (EC-35). */
+    @Transactional
+    public Bed markCleaned(CurrentUser user, UUID branch, UUID taskId) {
+        Access.require(user, Permission.BED_MANAGE, branch);
+        TenantScope.apply(jdbc, user.tenantId());
+        var t = jdbc.sql("SELECT bed_id, done_at FROM housekeeping_task WHERE id = ? AND facility_id = ?").params(taskId, branch)
+            .query((rs, n) -> new Object[]{rs.getObject(1, UUID.class), rs.getTimestamp(2)}).optional()
+            .orElseThrow(() -> new UserError("task-not-found", "That cleaning task was not found at this branch."));
+        if (t[1] != null) throw new UserError("task-done", "This bed has already been marked cleaned.");
+        UUID bedId = (UUID) t[0];
+        int version = jdbc.sql("SELECT version FROM bed WHERE id = ? FOR UPDATE").param(bedId).query(Integer.class).single();
+        return setStatus(user, branch, bedId, new BedStatusChange(BedStatus.FREE, null, version));
+    }
+
+    private static CleaningTask task(ResultSet rs, Instant now) throws SQLException {
+        Instant req = rs.getTimestamp("requested_at").toInstant();
+        Timestamp done = rs.getTimestamp("done_at");
+        Instant end = done == null ? now : done.toInstant();
+        return new CleaningTask(rs.getObject("id", UUID.class), rs.getObject("bed_id", UUID.class), rs.getString("code"), rs.getString("ward_name"),
+            HousekeepingReason.valueOf(rs.getString("reason")), req, done == null ? null : done.toInstant(),
+            (int) Math.max(0, Duration.between(req, end).toMinutes()), rs.getInt("bed_version"));
     }
 
     // ---- the bed board ----

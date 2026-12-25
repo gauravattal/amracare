@@ -2041,6 +2041,13 @@ const words = {
   ipErrDoctor: { en: 'This doctor is switched off.', mr: 'हे डॉक्टर बंद केलेले आहेत.', hi: 'ये डॉक्टर बंद किए गए हैं।' },
   ipErrSeries: { en: 'The IP number series is not set up for this branch. Ask your admin.', mr: 'या शाखेसाठी IP क्रमांक मालिका सेट नाही. ॲडमिनला विचारा.', hi: 'इस शाखा के लिए IP नंबर श्रृंखला सेट नहीं है। एडमिन से पूछें।' },
   ipErrInput: { en: 'Check the details: the reason needs at least 3 letters.', mr: 'तपशील तपासा: कारण किमान 3 अक्षरांचे हवे.', hi: 'विवरण जाँचें: कारण कम से कम 3 अक्षरों का हो।' },
+  hkTitle: { en: 'Beds to clean ({n})', mr: 'स्वच्छ करायचे बेड ({n})', hi: 'साफ़ करने वाले बेड ({n})' },
+  hkNone: { en: 'No bed is waiting to be cleaned.', mr: 'स्वच्छतेसाठी कोणताही बेड थांबलेला नाही.', hi: 'कोई बेड सफ़ाई के इंतज़ार में नहीं है।' },
+  hkWaiting: { en: 'waiting {m} min', mr: '{m} मिनिटे थांबला', hi: '{m} मिनट से इंतज़ार' },
+  hkTransfer: { en: 'patient moved', mr: 'रुग्ण हलवला', hi: 'मरीज़ को दूसरे बेड पर ले जाया गया' },
+  hkDischarge: { en: 'patient discharged', mr: 'रुग्णाला डिस्चार्ज', hi: 'मरीज़ की छुट्टी' },
+  hkAverage: { en: 'Today {n} beds cleaned, on average {m} min from release to ready.', mr: 'आज {n} बेड स्वच्छ झाले, सरासरी {m} मिनिटांत तयार.', hi: 'आज {n} बेड साफ़ हुए, औसतन {m} मिनट में तैयार।' },
+  wbErrTaskDone: { en: 'This bed has already been marked cleaned.', mr: 'हा बेड आधीच स्वच्छ म्हणून नोंदवला आहे.', hi: 'यह बेड पहले ही साफ़ दर्ज हो चुका है।' },
 } as const satisfies Record<string, Record<Lang, string>>;
 
 export type Key = keyof typeof words;

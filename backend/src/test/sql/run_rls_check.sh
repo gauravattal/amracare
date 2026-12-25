@@ -656,3 +656,14 @@ done
 got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM admission) + (SELECT count(*) FROM bed_assignment); COMMIT;" | grep -E '^[0-9]+$')"
 [ "$got" = "0" ] || fail "another hospital saw admissions or bed assignments"
 echo "ok  admissions: one patient per bed and one bed per patient (EC-32), to the minute, patient, bed and start fixed, tenant-isolated, no DELETE (DEV-051)"
+
+# DEV-052 housekeeping: one open task per bed; done time and who together, never before the request; bed and request fixed; no DELETE
+app -q -c "BEGIN; $A; INSERT INTO housekeeping_task (id, tenant_id, facility_id, bed_id, reason, requested_at, requested_by) VALUES (gen_random_uuid(), '$TA', '$FA', '$BD', 'TRANSFER', now(), 'u'); COMMIT;" >/dev/null || fail "could not open a housekeeping task"
+for sql in "INSERT INTO housekeeping_task (id, tenant_id, facility_id, bed_id, reason, requested_at, requested_by) VALUES (gen_random_uuid(), '$TA', '$FA', '$BD', 'TRANSFER', now(), 'u')" \
+           "UPDATE housekeeping_task SET done_at = now()" "UPDATE housekeeping_task SET done_at = requested_at - interval '1 minute', done_by = 'u'" \
+           "UPDATE housekeeping_task SET bed_id = bed_id" "UPDATE housekeeping_task SET requested_at = now()" "DELETE FROM housekeeping_task"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT count(*) FROM housekeeping_task; COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw housekeeping tasks"
+echo "ok  housekeeping: one open task per bed, done time and who together, request fixed, tenant-isolated, no DELETE (DEV-052)"

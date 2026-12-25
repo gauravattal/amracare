@@ -137,6 +137,9 @@ test('DEV-051: a receptionist admits a patient to a free bed and moves her; the 
   const board = await (await desk.request.get(`${WEB}/api/bed-board`, { headers: h(rita, 'b') })).json();
   const state = (code: string) => board.wards[0].beds.find((b: { code: string }) => b.code === code).status;
   expect([state('F1'), state('F2'), state('F3')]).toEqual(['CLEANING', 'OCCUPIED', 'FREE']);
+  // DEV-052: F1 waits on the housekeeping list for being moved out of
+  const hk = await (await desk.request.get(`${WEB}/api/housekeeping`, { headers: h(rita, 'hk') })).json();
+  expect(hk.open.map((t: { bedCode: string; reason: string }) => `${t.bedCode} ${t.reason}`)).toEqual(['F1 TRANSFER']);
   // EC-35: the bed being cleaned is not offered for the next admission
   await panel.getByLabel('Find a patient').fill('Kavita');
   await panel.getByRole('button', { name: 'Admit Kavita Raut' }).click();

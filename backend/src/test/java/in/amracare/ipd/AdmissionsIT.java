@@ -200,4 +200,49 @@ class AdmissionsIT extends DatabaseIT {
             .header("Authorization", "Bearer bob.admin~" + TestData.TENANT_B + "~" + TestData.FACILITY_B).header("X-Facility-Id", TestData.FACILITY_B.toString()).GET().build();
         assertThat(http.send(b, HttpResponse.BodyHandlers.ofString()).body()).contains("admission-not-found");
     }
+
+    /** DEV-052 done-when, EC-35: a released bed shows cleaning and cannot be given until housekeeping marks it ready. */
+    @Test void ec35AReleasedBedIsCleanedBeforeItIsGivenAgain() throws Exception {
+        var beds = ward();
+        String doc = doctor(), p1 = patient("Clean One"), p2 = patient("Clean Two");
+        var a = ok(send("POST", "/api/admissions", "rita.reception", Map.of("patientId", p1, "bedId", beds.get("G1"), "doctorId", doc, "reason", "Typhoid"))).body();
+        clock.setIst(LocalDateTime.of(2027, 3, 8, 10, 0));
+        ok(send("POST", "/api/admissions/" + id(a) + "/transfer", "nina.nurse", Map.of("bedId", beds.get("G2"), "version", a.get("version").asInt())));
+
+        // G1 is waiting for cleaning, and cannot take the next patient
+        clock.setIst(LocalDateTime.of(2027, 3, 8, 10, 25));
+        var hk = ok(send("GET", "/api/housekeeping", "rita.reception", null)).body();
+        var task = hk.get("open").valueStream().filter(t -> t.get("bedId").asString().equals(beds.get("G1"))).findFirst().orElseThrow();
+        assertThat(task.get("reason").asString()).isEqualTo("TRANSFER");
+        assertThat(task.get("minutes").asInt()).isEqualTo(25);
+        assertThat(bed(beds.get("G1")).get("boardState").asString()).isEqualTo("CLEANING");
+        assertThat(send("POST", "/api/admissions", "rita.reception", Map.of("patientId", p2, "bedId", beds.get("G1"), "doctorId", doc, "reason", "Fever")).raw()).contains("bed-cleaning");
+
+        // only nurses and admins mark it cleaned; then the bed is free and can be given
+        assertThat(send("POST", "/api/housekeeping/" + id(task) + "/done", "rita.reception", null).status()).isEqualTo(403);
+        clock.setIst(LocalDateTime.of(2027, 3, 8, 10, 40));
+        assertThat(ok(send("POST", "/api/housekeeping/" + id(task) + "/done", "nina.nurse", null)).body().get("status").asString()).isEqualTo("FREE");
+        assertThat(send("POST", "/api/housekeeping/" + id(task) + "/done", "nina.nurse", null).raw()).contains("task-done");
+        hk = ok(send("GET", "/api/housekeeping", "nina.nurse", null)).body();
+        var done = hk.get("doneToday").valueStream().filter(t -> id(t).equals(id(task))).findFirst().orElseThrow();
+        assertThat(done.get("minutes").asInt()).isEqualTo(40);
+        assertThat(hk.get("open").valueStream().noneMatch(t -> id(t).equals(id(task)))).isTrue();
+        assertThat(hk.get("averageMinutesToday").isNull()).isFalse();
+        ok(send("POST", "/api/admissions", "rita.reception", Map.of("patientId", p2, "bedId", beds.get("G1"), "doctorId", doc, "reason", "Fever")));
+
+        // marking a cleaning bed free from the board closes its task too
+        var a2 = ok(send("GET", "/api/admissions?patientId=" + p1, "nina.nurse", null)).body().get(0);
+        ok(send("POST", "/api/admissions/" + id(a2) + "/transfer", "nina.nurse", Map.of("bedId", beds.get("G3"), "version", a2.get("version").asInt())));
+        var g2 = bed(beds.get("G2"));
+        ok(send("POST", "/api/beds/" + beds.get("G2") + "/status", "nina.nurse", Map.of("status", "FREE", "version", g2.get("version").asInt())));
+        int open = tx.execute(t -> { TenantScope.apply(jdbc, TestData.TENANT_A);
+            return jdbc.sql("SELECT count(*) FROM housekeeping_task WHERE bed_id = ?::uuid AND done_at IS NULL").param(beds.get("G2")).query(Integer.class).single(); });
+        assertThat(open).isZero();
+
+        // another branch cannot touch the task
+        var b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/housekeeping/" + id(task) + "/done"))
+            .header("Authorization", "Bearer two-ajay.admin").header("X-Facility-Id", TestData.FACILITY_A2.toString()).header("Idempotency-Key", "k-" + UUID.randomUUID())
+            .POST(HttpRequest.BodyPublishers.noBody()).build();
+        assertThat(http.send(b, HttpResponse.BodyHandlers.ofString()).body()).contains("task-not-found");
+    }
 }

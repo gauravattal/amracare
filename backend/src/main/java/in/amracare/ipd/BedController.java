@@ -61,6 +61,15 @@ class BedController {
     @Operation(operationId = "changeBed", summary = "Change a bed's class or switch it off (SETTINGS_MANAGE)")
     Bed changeBed(@PathVariable UUID id, @Valid @RequestBody BedChange in) { CurrentUser u = user(); return beds.changeBed(u, branch.current(u), id, in); }
 
+    @GetMapping("/housekeeping")
+    @Operation(operationId = "getHousekeeping", summary = "Beds waiting to be cleaned at the working branch, and today's finished cleanings (DEV-052)")
+    Housekeeping housekeeping() { CurrentUser u = user(); return beds.housekeeping(u, branch.current(u)); }
+
+    @PostMapping("/housekeeping/{id}/done")
+    @Idempotent
+    @Operation(operationId = "markBedCleaned", summary = "Mark a bed cleaned: the task closes and the bed is free (BED_MANAGE)")
+    Bed cleaned(@PathVariable UUID id) { CurrentUser u = user(); return beds.markCleaned(u, branch.current(u), id); }
+
     @PostMapping(value = "/beds/{id}/status", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Idempotent
     @Operation(operationId = "setBedStatus", summary = "Mark a cleaned bed free, or block or unblock a bed (BED_MANAGE)")

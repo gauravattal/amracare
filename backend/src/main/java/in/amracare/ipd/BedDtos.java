@@ -46,6 +46,16 @@ public final class BedDtos {
     @Schema(description = "A nurse or admin moves a bed: CLEANING to FREE when it is ready, FREE to BLOCKED (with a reason) and back")
     public record BedStatusChange(@NotNull BedStatus status, @Size(min = 3, max = 200) String reason, @NotNull Integer version) {}
 
+    @Schema(name = "HousekeepingReason", description = "Why the bed needs cleaning")
+    public enum HousekeepingReason { TRANSFER, DISCHARGE }
+
+    @Schema(description = "A bed to clean (DEV-052): minutes waiting so far, or minutes the cleaning took once done")
+    public record CleaningTask(@NotNull UUID id, @NotNull UUID bedId, @NotNull String bedCode, @NotNull String wardName, @NotNull HousekeepingReason reason,
+                               @NotNull java.time.Instant requestedAt, java.time.Instant doneAt, @NotNull Integer minutes, @NotNull Integer bedVersion) {}
+
+    public record Housekeeping(@NotNull List<CleaningTask> open, @NotNull List<CleaningTask> doneToday,
+                               @Schema(description = "Average minutes from release to ready, today") Integer averageMinutesToday) {}
+
     public record BoardCounts(@NotNull Integer free, @NotNull Integer occupied, @NotNull Integer dischargeDue, @NotNull Integer cleaning, @NotNull Integer blocked) {}
 
     public record BedBoard(@NotNull LocalDate today, @NotNull BoardCounts counts, @NotNull @Valid List<Ward> wards) {}

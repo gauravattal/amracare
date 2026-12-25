@@ -32,7 +32,7 @@ const CODES: Record<string, Key> = {
   'bed-charge-not-room': 'wbErrNotRoom', 'bed-class-exists': 'wbErrClassExists', 'bed-class-in-use': 'wbErrClassInUse', 'bed-class-off': 'wbErrClassOff',
   'ward-exists': 'wbErrWardExists', 'ward-in-use': 'wbErrWardInUse', 'ward-off': 'wbErrWardOff', 'bed-exists': 'wbErrBedExists',
   'bed-code-repeated': 'wbErrCodes', 'bed-in-use': 'wbErrBedInUse', 'bed-block-reason': 'wbErrReason', 'bed-move-not-allowed': 'wbErrMove',
-  'bed-changed': 'wbErrChanged', 'ward-changed': 'wbErrChanged', 'bed-class-changed': 'wbErrChanged',
+  'task-done': 'wbErrTaskDone', 'bed-changed': 'wbErrChanged', 'ward-changed': 'wbErrChanged', 'bed-class-changed': 'wbErrChanged',
 };
 
 export function bedProblem(e: unknown, lang: Lang): string {

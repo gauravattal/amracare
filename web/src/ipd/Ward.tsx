@@ -3,8 +3,8 @@
 // (SETTINGS_MANAGE). Admissions (DEV-051) are what make a bed occupied.
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import {
-  addBedClass, addBeds, addWard, getBedBoard, listBedClasses, listChargeItems, setBedStatus,
-  type Bed, type BedBoard, type BedClass, type BedBoardState as BoardState, type ChargeItem, type WardKind,
+  addBedClass, addBeds, addWard, getBedBoard, getHousekeeping, listBedClasses, listChargeItems, markBedCleaned, setBedStatus,
+  type Bed, type Housekeeping, type BedBoard, type BedClass, type BedBoardState as BoardState, type ChargeItem, type WardKind,
 } from '../api/generated/amracare';
 import { fill } from '../appointments/appointments';
 import { t, type Key, type Lang } from '../i18n';
@@ -20,9 +20,43 @@ export function WardScreen({ lang, permissions }: { lang: Lang; permissions: rea
   return (
     <>
       <h1>{t('ward', lang)}</h1>
+      <CleaningPanel lang={lang} stamp={stamp} canMark={permissions.includes('BED_MANAGE')} onChanged={refresh} />
       <BedBoardPanel lang={lang} stamp={stamp} canMove={permissions.includes('BED_MANAGE')} onChanged={refresh} />
       {permissions.includes('SETTINGS_MANAGE') && <WardSetup lang={lang} stamp={stamp} onChanged={refresh} />}
     </>
+  );
+}
+
+// DEV-052: beds waiting to be cleaned, longest first; housekeeping marks each ready, and today's times
+function CleaningPanel({ lang, stamp, canMark, onChanged }: { lang: Lang; stamp: number; canMark: boolean; onChanged: () => void }) {
+  const [hk, setHk] = useState<Housekeeping | null>(null);
+  const [msg, setMsg] = useState<Msg>(null);
+  const id = useId();
+  useEffect(() => { getHousekeeping().then((r) => setHk(r.data as Housekeeping)).catch(() => setHk(null)); }, [stamp]);
+  if (!hk) return null;
+  const mark = async (taskId: string, bed: string) => {
+    setMsg(null);
+    try { await markBedCleaned(taskId); setMsg({ ok: true, text: fill(t('wbNowFree', lang), { bed }) }); onChanged(); }
+    catch (x) { setMsg({ ok: false, text: bedProblem(x, lang) }); }
+  };
+  return (
+    <section className="panel stack" aria-labelledby={`${id}-h`}>
+      <h2 id={`${id}-h`}>{fill(t('hkTitle', lang), { n: hk.open.length })}</h2>
+      {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'success' : 'notice'}>{msg.text}</p>}
+      {hk.open.length === 0 ? <p className="muted">{t('hkNone', lang)}</p> : (
+        <ul className="note-versions" aria-labelledby={`${id}-h`}>
+          {hk.open.map((k) => (
+            <li key={k.id} aria-label={`${t('wbBed', lang)} ${k.bedCode}`}>
+              <strong>{k.wardName} · {t('wbBed', lang)} {k.bedCode}</strong>{' '}
+              <span className={k.minutes >= 60 ? 'flag warn' : 'muted'}>{fill(t('hkWaiting', lang), { m: k.minutes })}</span>
+              <span className="muted"> · {t(k.reason === 'TRANSFER' ? 'hkTransfer' : 'hkDischarge', lang)}</span>
+              {canMark && <div className="actions"><button type="button" className="btn ghost" onClick={() => void mark(k.id, k.bedCode)}>{t('wbReady', lang)}</button></div>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {hk.averageMinutesToday != null && <p className="muted">{fill(t('hkAverage', lang), { n: hk.doneToday.length, m: hk.averageMinutesToday })}</p>}
+    </section>
   );
 }
 

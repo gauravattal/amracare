@@ -1036,6 +1036,33 @@ export interface Checklist {
   steps: SetupStep[];
 }
 
+/**
+ * Why the bed needs cleaning
+ */
+export type CleaningTaskReason = typeof CleaningTaskReason[keyof typeof CleaningTaskReason];
+
+
+export const CleaningTaskReason = {
+  TRANSFER: 'TRANSFER',
+  DISCHARGE: 'DISCHARGE',
+} as const;
+
+/**
+ * A bed to clean (DEV-052): minutes waiting so far, or minutes the cleaning took once done
+ */
+export interface CleaningTask {
+  bedCode: string;
+  bedId: string;
+  bedVersion: number;
+  doneAt?: string;
+  id: string;
+  minutes: number;
+  /** Why the bed needs cleaning */
+  reason: CleaningTaskReason;
+  requestedAt: string;
+  wardName: string;
+}
+
 export type CodeRequestKind = typeof CodeRequestKind[keyof typeof CodeRequestKind];
 
 
@@ -2331,6 +2358,13 @@ export interface HospitalDetails {
   kind?: HospitalDetailsKind;
   name: string;
   phone?: string;
+}
+
+export interface Housekeeping {
+  /** Average minutes from release to ready, today */
+  averageMinutesToday?: number;
+  doneToday: CleaningTask[];
+  open: CleaningTask[];
 }
 
 export type InviteStaffLang = typeof InviteStaffLang[keyof typeof InviteStaffLang];
@@ -12933,6 +12967,132 @@ export const printH1Register = async (params: PrintH1RegisterParams, options?: P
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getHousekeepingResponse200 = {
+  data: Housekeeping
+  status: 200
+}
+
+export type getHousekeepingResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getHousekeepingResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getHousekeepingResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getHousekeepingResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getHousekeepingResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getHousekeepingResponseSuccess = (getHousekeepingResponse200) & {
+  headers: Headers;
+};
+export type getHousekeepingResponseError = (getHousekeepingResponse400 | getHousekeepingResponse401 | getHousekeepingResponse403 | getHousekeepingResponse422 | getHousekeepingResponse500) & {
+  headers: Headers;
+};
+
+export type getHousekeepingResponse = (getHousekeepingResponseSuccess | getHousekeepingResponseError)
+
+export const getGetHousekeepingUrl = () => {
+
+
+
+
+  return `/api/housekeeping`
+}
+
+/**
+ * @summary Beds waiting to be cleaned at the working branch, and today's finished cleanings (DEV-052)
+ */
+export const getHousekeeping = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getHousekeepingResponse> => {
+
+  return apiFetch<getHousekeepingResponse>(getGetHousekeepingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type markBedCleanedResponse200 = {
+  data: Bed
+  status: 200
+}
+
+export type markBedCleanedResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type markBedCleanedResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type markBedCleanedResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type markBedCleanedResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type markBedCleanedResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type markBedCleanedResponseSuccess = (markBedCleanedResponse200) & {
+  headers: Headers;
+};
+export type markBedCleanedResponseError = (markBedCleanedResponse400 | markBedCleanedResponse401 | markBedCleanedResponse403 | markBedCleanedResponse422 | markBedCleanedResponse500) & {
+  headers: Headers;
+};
+
+export type markBedCleanedResponse = (markBedCleanedResponseSuccess | markBedCleanedResponseError)
+
+export const getMarkBedCleanedUrl = (id: string,) => {
+
+
+
+
+  return `/api/housekeeping/${id}/done`
+}
+
+/**
+ * @summary Mark a bed cleaned: the task closes and the bed is free (BED_MANAGE)
+ */
+export const markBedCleaned = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<markBedCleanedResponse> => {
+
+  return apiFetch<markBedCleanedResponse>(getMarkBedCleanedUrl(id),
+  {
+    ...options,
+    method: 'POST'
 
 
   }

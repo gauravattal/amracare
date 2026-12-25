@@ -122,3 +122,26 @@ test('an admin adds a bed class, a ward and a range of beds', async ({ page }) =
   ]);
   await expectAccessible(page, 'ward setup');
 });
+
+test('DEV-052: beds to clean, longest waiting first; a nurse marks one ready', async ({ page }) => {
+  await fakeKeycloak(page, NURSE, 'Nina Deshmukh');
+  await fakeBoard(page);
+  const done: string[] = [];
+  const tasks = [
+    { id: 't1', bedId: 'bed-B3', bedCode: 'B3', wardName: 'Male ward', reason: 'TRANSFER', requestedAt: '2027-02-15T03:30:00Z', minutes: 75, bedVersion: 1 },
+    { id: 't2', bedId: 'bed-B6', bedCode: 'B6', wardName: 'Male ward', reason: 'DISCHARGE', requestedAt: '2027-02-15T04:30:00Z', minutes: 15, bedVersion: 1 },
+  ];
+  await page.route('**/api/housekeeping', (r) => r.fulfill({ json: { open: tasks.filter((t) => !done.includes(t.id)),
+    doneToday: done.length ? [{ ...tasks[0], doneAt: '2027-02-15T04:50:00Z', minutes: 80 }] : [], averageMinutesToday: done.length ? 80 : null } }));
+  await page.route(/\/api\/housekeeping\/[^/]+\/done$/, (r) => { done.push(new URL(r.request().url()).pathname.split('/')[3]); return r.fulfill({ json: bed('B3', 'FREE') }); });
+  await page.goto('/ward');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  const panel = page.getByRole('region', { name: 'Beds to clean (2)' });
+  await expect(panel.getByRole('listitem')).toHaveText([/Bed B3.*waiting 75 min.*patient moved/, /Bed B6.*waiting 15 min.*patient discharged/]);
+  await expectAccessible(page, 'beds to clean');
+  await panel.getByRole('listitem', { name: 'Bed B3' }).getByRole('button', { name: 'Cleaned: mark free' }).click();
+  const after = page.getByRole('region', { name: 'Beds to clean (1)' });
+  await expect(after.getByRole('status')).toHaveText('Bed B3 is free.');
+  await expect(after).toContainText('Today 1 beds cleaned, on average 80 min from release to ready.');
+  expect(done).toEqual(['t1']);
+});

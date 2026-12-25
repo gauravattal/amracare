@@ -36,9 +36,10 @@ public class Admissions {
     private final NumberSeries numbers;
     private final Clock clock;
     private final IstClock ist;
+    private final Beds beds;
 
-    Admissions(JdbcClient jdbc, AuditLog audit, NumberSeries numbers, Clock clock) {
-        this.jdbc = jdbc; this.audit = audit; this.numbers = numbers; this.clock = clock; this.ist = new IstClock(clock);
+    Admissions(JdbcClient jdbc, AuditLog audit, NumberSeries numbers, Clock clock, Beds beds) {
+        this.jdbc = jdbc; this.audit = audit; this.numbers = numbers; this.clock = clock; this.ist = new IstClock(clock); this.beds = beds;
     }
 
     @Transactional
@@ -89,8 +90,7 @@ public class Admissions {
         Instant at = minute();
         if (at.isBefore(from.startedAt())) at = from.startedAt();
         endStay(user, from.id(), at, AssignmentEnd.TRANSFER);
-        jdbc.sql("UPDATE bed SET status = 'CLEANING', occupied_since = NULL, expected_discharge_on = NULL, status_changed_at = ?, status_changed_by = ?, version = version + 1 WHERE id = ?")
-            .params(Timestamp.from(clock.instant()), user.userId(), from.bedId()).update();
+        beds.sendToCleaning(user, branch, from.bedId(), BedDtos.HousekeepingReason.TRANSFER);   // DEV-052
         String note = in.note() == null || in.note().isBlank() ? null : in.note().strip();
         startStay(user, admissionId, to, at, note);
         occupy(user, to, at, a.expectedDischargeOn());

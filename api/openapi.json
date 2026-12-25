@@ -8852,6 +8852,153 @@
         "tags" : [ "dispensing" ]
       }
     },
+    "/api/housekeeping" : {
+      "get" : {
+        "operationId" : "getHousekeeping",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Housekeeping"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Beds waiting to be cleaned at the working branch, and today's finished cleanings (DEV-052)",
+        "tags" : [ "ipd" ]
+      }
+    },
+    "/api/housekeeping/{id}/done" : {
+      "post" : {
+        "operationId" : "markBedCleaned",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Bed"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Mark a bed cleaned: the task closes and the bed is free (BED_MANAGE)",
+        "tags" : [ "ipd" ]
+      }
+    },
     "/api/join/{code}" : {
       "get" : {
         "operationId" : "page",
@@ -24584,6 +24731,48 @@
         },
         "required" : [ "code", "done", "hospital", "required", "steps" ]
       },
+      "CleaningTask" : {
+        "type" : "object",
+        "description" : "A bed to clean (DEV-052): minutes waiting so far, or minutes the cleaning took once done",
+        "properties" : {
+          "bedCode" : {
+            "type" : "string"
+          },
+          "bedId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "bedVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "doneAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "minutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reason" : {
+            "type" : "string",
+            "description" : "Why the bed needs cleaning",
+            "enum" : [ "TRANSFER", "DISCHARGE" ]
+          },
+          "requestedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "wardName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "bedCode", "bedId", "bedVersion", "id", "minutes", "reason", "requestedAt", "wardName" ]
+      },
       "CodeRequest" : {
         "type" : "object",
         "properties" : {
@@ -26552,6 +26741,29 @@
           }
         },
         "required" : [ "city", "code", "name" ]
+      },
+      "Housekeeping" : {
+        "type" : "object",
+        "properties" : {
+          "averageMinutesToday" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Average minutes from release to ready, today"
+          },
+          "doneToday" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CleaningTask"
+            }
+          },
+          "open" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CleaningTask"
+            }
+          }
+        },
+        "required" : [ "doneToday", "open" ]
       },
       "InviteStaff" : {
         "type" : "object",
