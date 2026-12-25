@@ -391,6 +391,142 @@ export interface BatchInput {
   mrpPackId: string;
 }
 
+/**
+ * What the bed board shows: OCCUPIED beds whose expected discharge is today or earlier are DISCHARGE_DUE
+ */
+export type BedBoardState = typeof BedBoardState[keyof typeof BedBoardState];
+
+
+export const BedBoardState = {
+  FREE: 'FREE',
+  OCCUPIED: 'OCCUPIED',
+  DISCHARGE_DUE: 'DISCHARGE_DUE',
+  CLEANING: 'CLEANING',
+  BLOCKED: 'BLOCKED',
+} as const;
+
+/**
+ * FREE, OCCUPIED (set by admissions), CLEANING (after a discharge) or BLOCKED (with a reason)
+ */
+export type BedStatus = typeof BedStatus[keyof typeof BedStatus];
+
+
+export const BedStatus = {
+  FREE: 'FREE',
+  OCCUPIED: 'OCCUPIED',
+  CLEANING: 'CLEANING',
+  BLOCKED: 'BLOCKED',
+} as const;
+
+export interface Bed {
+  active: boolean;
+  bedClassId: string;
+  bedClassName: string;
+  blockedReason?: string;
+  /** What the bed board shows: OCCUPIED beds whose expected discharge is today or earlier are DISCHARGE_DUE */
+  boardState: BedBoardState;
+  code: string;
+  dailyRate: string;
+  expectedDischargeOn?: string;
+  id: string;
+  occupiedSince?: string;
+  /** FREE, OCCUPIED (set by admissions), CLEANING (after a discharge) or BLOCKED (with a reason) */
+  status: BedStatus;
+  version: number;
+  wardId: string;
+}
+
+export interface BoardCounts {
+  blocked: number;
+  cleaning: number;
+  dischargeDue: number;
+  free: number;
+  occupied: number;
+}
+
+export type WardKind = typeof WardKind[keyof typeof WardKind];
+
+
+export const WardKind = {
+  GENERAL: 'GENERAL',
+  ICU: 'ICU',
+  MATERNITY: 'MATERNITY',
+  PAEDIATRIC: 'PAEDIATRIC',
+  PRIVATE: 'PRIVATE',
+  OTHER: 'OTHER',
+} as const;
+
+export interface Ward {
+  active: boolean;
+  beds: Bed[];
+  floor?: string;
+  id: string;
+  kind: WardKind;
+  name: string;
+  version: number;
+}
+
+export interface BedBoard {
+  counts: BoardCounts;
+  today: string;
+  wards: Ward[];
+}
+
+export interface BedChange {
+  active: boolean;
+  bedClassId: string;
+  version: number;
+}
+
+export interface BedClass {
+  active: boolean;
+  chargeItemId: string;
+  chargeName: string;
+  /** Daily rate in rupees, GST included (the ROOM charge) */
+  dailyRate: string;
+  id: string;
+  name: string;
+  version: number;
+}
+
+export interface BedClassInput {
+  active?: boolean;
+  chargeItemId: string;
+  /**
+     * @minLength 0
+     * @maxLength 60
+     */
+  name: string;
+  version?: number;
+}
+
+/**
+ * FREE, OCCUPIED (set by admissions), CLEANING (after a discharge) or BLOCKED (with a reason)
+ */
+export type BedStatusChangeStatus = typeof BedStatusChangeStatus[keyof typeof BedStatusChangeStatus];
+
+
+export const BedStatusChangeStatus = {
+  FREE: 'FREE',
+  OCCUPIED: 'OCCUPIED',
+  CLEANING: 'CLEANING',
+  BLOCKED: 'BLOCKED',
+} as const;
+
+/**
+ * A nurse or admin moves a bed: CLEANING to FREE when it is ready, FREE to BLOCKED (with a reason) and back
+ */
+export interface BedStatusChange {
+  /**
+     * @minLength 3
+     * @maxLength 200
+     */
+  reason?: string;
+  /** FREE, OCCUPIED (set by admissions), CLEANING (after a discharge) or BLOCKED (with a reason) */
+  status: BedStatusChangeStatus;
+  version: number;
+}
+
 export type BillStatus = typeof BillStatus[keyof typeof BillStatus];
 
 
@@ -2737,6 +2873,20 @@ export interface NewAppointment {
   source?: NewAppointmentSource;
   /** Send the patient a message (app first, then the hospital's choice). Default: false for DESK, true otherwise */
   tellPatient?: boolean;
+}
+
+/**
+ * Add beds to a ward: one code each, all of one class
+ */
+export interface NewBeds {
+  bedClassId: string;
+  /**
+     * @minItems 1
+     * @maxItems 60
+     * @items.minLength 1
+     * @items.pattern [A-Za-z0-9-]{1,12}
+     */
+  codes: string[];
 }
 
 export interface NewBill {
@@ -5531,6 +5681,34 @@ export interface VoidVitals {
   reason: string;
 }
 
+export type WardInputKind = typeof WardInputKind[keyof typeof WardInputKind];
+
+
+export const WardInputKind = {
+  GENERAL: 'GENERAL',
+  ICU: 'ICU',
+  MATERNITY: 'MATERNITY',
+  PAEDIATRIC: 'PAEDIATRIC',
+  PRIVATE: 'PRIVATE',
+  OTHER: 'OTHER',
+} as const;
+
+export interface WardInput {
+  active?: boolean;
+  /**
+     * @minLength 0
+     * @maxLength 30
+     */
+  floor?: string;
+  kind: WardInputKind;
+  /**
+     * @minLength 0
+     * @maxLength 60
+     */
+  name: string;
+  version?: number;
+}
+
 export type WriteOffStatus = typeof WriteOffStatus[keyof typeof WriteOffStatus];
 
 
@@ -5581,6 +5759,10 @@ export interface WriteOffInput {
      */
   reason: string;
 }
+
+export type GetBedBoardParams = {
+  includeInactive?: boolean;
+};
 
 export type ListBillsParams = {
   patientId?: string;
@@ -5999,6 +6181,386 @@ export const checkInAppointment = async (id: string, options?: Parameters<typeof
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export type getBedBoardResponse200 = {
+  data: BedBoard
+  status: 200
+}
+
+export type getBedBoardResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getBedBoardResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getBedBoardResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getBedBoardResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getBedBoardResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getBedBoardResponseSuccess = (getBedBoardResponse200) & {
+  headers: Headers;
+};
+export type getBedBoardResponseError = (getBedBoardResponse400 | getBedBoardResponse401 | getBedBoardResponse403 | getBedBoardResponse422 | getBedBoardResponse500) & {
+  headers: Headers;
+};
+
+export type getBedBoardResponse = (getBedBoardResponseSuccess | getBedBoardResponseError)
+
+export const getGetBedBoardUrl = (params?: GetBedBoardParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/bed-board?${stringifiedParams}` : `/api/bed-board`
+}
+
+/**
+ * @summary Every ward and bed at the working branch: free, occupied, discharge due, cleaning or blocked
+ */
+export const getBedBoard = async (params?: GetBedBoardParams, options?: Parameters<typeof apiFetch>[1]): Promise<getBedBoardResponse> => {
+
+  return apiFetch<getBedBoardResponse>(getGetBedBoardUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listBedClassesResponse200 = {
+  data: BedClass[]
+  status: 200
+}
+
+export type listBedClassesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listBedClassesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listBedClassesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listBedClassesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listBedClassesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listBedClassesResponseSuccess = (listBedClassesResponse200) & {
+  headers: Headers;
+};
+export type listBedClassesResponseError = (listBedClassesResponse400 | listBedClassesResponse401 | listBedClassesResponse403 | listBedClassesResponse422 | listBedClassesResponse500) & {
+  headers: Headers;
+};
+
+export type listBedClassesResponse = (listBedClassesResponseSuccess | listBedClassesResponseError)
+
+export const getListBedClassesUrl = () => {
+
+
+
+
+  return `/api/bed-classes`
+}
+
+/**
+ * @summary Bed classes with their daily rate
+ */
+export const listBedClasses = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listBedClassesResponse> => {
+
+  return apiFetch<listBedClassesResponse>(getListBedClassesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addBedClassResponse200 = {
+  data: BedClass
+  status: 200
+}
+
+export type addBedClassResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addBedClassResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addBedClassResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addBedClassResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addBedClassResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addBedClassResponseSuccess = (addBedClassResponse200) & {
+  headers: Headers;
+};
+export type addBedClassResponseError = (addBedClassResponse400 | addBedClassResponse401 | addBedClassResponse403 | addBedClassResponse422 | addBedClassResponse500) & {
+  headers: Headers;
+};
+
+export type addBedClassResponse = (addBedClassResponseSuccess | addBedClassResponseError)
+
+export const getAddBedClassUrl = () => {
+
+
+
+
+  return `/api/bed-classes`
+}
+
+/**
+ * @summary Add a bed class priced by a Room charge (SETTINGS_MANAGE)
+ */
+export const addBedClass = async (bedClassInput: BedClassInput, options?: Parameters<typeof apiFetch>[1]): Promise<addBedClassResponse> => {
+
+  return apiFetch<addBedClassResponse>(getAddBedClassUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', bedClassInput, options?.headers)
+  }
+);}
+
+
+
+export type updateBedClassResponse200 = {
+  data: BedClass
+  status: 200
+}
+
+export type updateBedClassResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type updateBedClassResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type updateBedClassResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type updateBedClassResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type updateBedClassResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type updateBedClassResponseSuccess = (updateBedClassResponse200) & {
+  headers: Headers;
+};
+export type updateBedClassResponseError = (updateBedClassResponse400 | updateBedClassResponse401 | updateBedClassResponse403 | updateBedClassResponse422 | updateBedClassResponse500) & {
+  headers: Headers;
+};
+
+export type updateBedClassResponse = (updateBedClassResponseSuccess | updateBedClassResponseError)
+
+export const getUpdateBedClassUrl = (id: string,) => {
+
+
+
+
+  return `/api/bed-classes/${id}`
+}
+
+/**
+ * @summary Rename, re-price or switch off a bed class (SETTINGS_MANAGE)
+ */
+export const updateBedClass = async (id: string,
+    bedClassInput: BedClassInput, options?: Parameters<typeof apiFetch>[1]): Promise<updateBedClassResponse> => {
+
+  return apiFetch<updateBedClassResponse>(getUpdateBedClassUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', bedClassInput, options?.headers)
+  }
+);}
+
+
+
+export type changeBedResponse200 = {
+  data: Bed
+  status: 200
+}
+
+export type changeBedResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type changeBedResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type changeBedResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type changeBedResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type changeBedResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type changeBedResponseSuccess = (changeBedResponse200) & {
+  headers: Headers;
+};
+export type changeBedResponseError = (changeBedResponse400 | changeBedResponse401 | changeBedResponse403 | changeBedResponse422 | changeBedResponse500) & {
+  headers: Headers;
+};
+
+export type changeBedResponse = (changeBedResponseSuccess | changeBedResponseError)
+
+export const getChangeBedUrl = (id: string,) => {
+
+
+
+
+  return `/api/beds/${id}`
+}
+
+/**
+ * @summary Change a bed's class or switch it off (SETTINGS_MANAGE)
+ */
+export const changeBed = async (id: string,
+    bedChange: BedChange, options?: Parameters<typeof apiFetch>[1]): Promise<changeBedResponse> => {
+
+  return apiFetch<changeBedResponse>(getChangeBedUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', bedChange, options?.headers)
+  }
+);}
+
+
+
+export type setBedStatusResponse200 = {
+  data: Bed
+  status: 200
+}
+
+export type setBedStatusResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type setBedStatusResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type setBedStatusResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type setBedStatusResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type setBedStatusResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type setBedStatusResponseSuccess = (setBedStatusResponse200) & {
+  headers: Headers;
+};
+export type setBedStatusResponseError = (setBedStatusResponse400 | setBedStatusResponse401 | setBedStatusResponse403 | setBedStatusResponse422 | setBedStatusResponse500) & {
+  headers: Headers;
+};
+
+export type setBedStatusResponse = (setBedStatusResponseSuccess | setBedStatusResponseError)
+
+export const getSetBedStatusUrl = (id: string,) => {
+
+
+
+
+  return `/api/beds/${id}/status`
+}
+
+/**
+ * @summary Mark a cleaned bed free, or block or unblock a bed (BED_MANAGE)
+ */
+export const setBedStatus = async (id: string,
+    bedStatusChange: BedStatusChange, options?: Parameters<typeof apiFetch>[1]): Promise<setBedStatusResponse> => {
+
+  return apiFetch<setBedStatusResponse>(getSetBedStatusUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', bedStatusChange, options?.headers)
   }
 );}
 
@@ -22664,6 +23226,191 @@ export const removeFromWaitlist = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('POST', removeWaitlistEntry, options?.headers)
+  }
+);}
+
+
+
+export type addWardResponse200 = {
+  data: Ward
+  status: 200
+}
+
+export type addWardResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addWardResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addWardResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addWardResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addWardResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addWardResponseSuccess = (addWardResponse200) & {
+  headers: Headers;
+};
+export type addWardResponseError = (addWardResponse400 | addWardResponse401 | addWardResponse403 | addWardResponse422 | addWardResponse500) & {
+  headers: Headers;
+};
+
+export type addWardResponse = (addWardResponseSuccess | addWardResponseError)
+
+export const getAddWardUrl = () => {
+
+
+
+
+  return `/api/wards`
+}
+
+/**
+ * @summary Add a ward at the working branch (SETTINGS_MANAGE)
+ */
+export const addWard = async (wardInput: WardInput, options?: Parameters<typeof apiFetch>[1]): Promise<addWardResponse> => {
+
+  return apiFetch<addWardResponse>(getAddWardUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', wardInput, options?.headers)
+  }
+);}
+
+
+
+export type updateWardResponse200 = {
+  data: Ward
+  status: 200
+}
+
+export type updateWardResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type updateWardResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type updateWardResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type updateWardResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type updateWardResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type updateWardResponseSuccess = (updateWardResponse200) & {
+  headers: Headers;
+};
+export type updateWardResponseError = (updateWardResponse400 | updateWardResponse401 | updateWardResponse403 | updateWardResponse422 | updateWardResponse500) & {
+  headers: Headers;
+};
+
+export type updateWardResponse = (updateWardResponseSuccess | updateWardResponseError)
+
+export const getUpdateWardUrl = (id: string,) => {
+
+
+
+
+  return `/api/wards/${id}`
+}
+
+/**
+ * @summary Rename or switch off a ward (SETTINGS_MANAGE)
+ */
+export const updateWard = async (id: string,
+    wardInput: WardInput, options?: Parameters<typeof apiFetch>[1]): Promise<updateWardResponse> => {
+
+  return apiFetch<updateWardResponse>(getUpdateWardUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', wardInput, options?.headers)
+  }
+);}
+
+
+
+export type addBedsResponse200 = {
+  data: Ward
+  status: 200
+}
+
+export type addBedsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addBedsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addBedsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addBedsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addBedsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addBedsResponseSuccess = (addBedsResponse200) & {
+  headers: Headers;
+};
+export type addBedsResponseError = (addBedsResponse400 | addBedsResponse401 | addBedsResponse403 | addBedsResponse422 | addBedsResponse500) & {
+  headers: Headers;
+};
+
+export type addBedsResponse = (addBedsResponseSuccess | addBedsResponseError)
+
+export const getAddBedsUrl = (id: string,) => {
+
+
+
+
+  return `/api/wards/${id}/beds`
+}
+
+/**
+ * @summary Add beds to a ward (SETTINGS_MANAGE)
+ */
+export const addBeds = async (id: string,
+    newBeds: NewBeds, options?: Parameters<typeof apiFetch>[1]): Promise<addBedsResponse> => {
+
+  return apiFetch<addBedsResponse>(getAddBedsUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newBeds, options?.headers)
   }
 );}
 

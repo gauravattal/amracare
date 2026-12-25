@@ -617,3 +617,20 @@ app -c "BEGIN; SET LOCAL app.selfreg_code = '$H4'; UPDATE selfreg_link SET revok
 got="$(own -At -c "SELECT count(*) FROM information_schema.columns WHERE table_name = 'encounter' AND column_name = 'care_context_id' AND is_nullable = 'NO' AND column_default LIKE 'gen_random_uuid%'" | grep -E '^[0-9]+$')"
 [ "$got" = "1" ] || fail "visits do not get a care-context id by themselves"
 echo "ok  self-registration: QR links found only by their own code, tenant-isolated, ABHA formats checked, every visit a care-context id, no DELETE (DEV-024)"
+
+# DEV-050 wards and beds: tenant-isolated; a bed's state carries what it needs (a reason when blocked, a start when
+# occupied); a switched-off bed cannot hold a patient; no DELETE
+CI="$(app -At -c "BEGIN; $A; INSERT INTO charge_item (id, tenant_id, code, name, kind, price_paise, tax_category, created_at, created_by)
+  VALUES (gen_random_uuid(), '$TA', 'RLS-ROOM', 'RLS room', 'ROOM', 150000, 'EXEMPT', now(), 'u') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+BC="$(app -At -c "BEGIN; $A; INSERT INTO bed_class (id, tenant_id, name, charge_item_id, created_at, created_by) VALUES (gen_random_uuid(), '$TA', 'RLS class', '$CI', now(), 'u') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+WD="$(app -At -c "BEGIN; $A; INSERT INTO ward (id, tenant_id, facility_id, name, kind, created_at, created_by) VALUES (gen_random_uuid(), '$TA', '$FA', 'RLS ward', 'GENERAL', now(), 'u') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+app -q -c "BEGIN; $A; INSERT INTO bed (id, tenant_id, ward_id, bed_class_id, code, status_changed_at, status_changed_by, created_at, created_by)
+  VALUES (gen_random_uuid(), '$TA', '$WD', '$BC', 'R1', now(), 'u', now(), 'u'); COMMIT;" >/dev/null
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM bed_class) + (SELECT count(*) FROM ward) + (SELECT count(*) FROM bed); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw wards, beds or bed classes"
+for sql in "UPDATE bed SET status = 'BLOCKED'" "UPDATE bed SET status = 'OCCUPIED'" "UPDATE bed SET expected_discharge_on = current_date" \
+           "UPDATE bed SET active = false, status = 'CLEANING'" "UPDATE bed SET code = 'R2'" "UPDATE bed SET ward_id = ward_id" "UPDATE ward SET facility_id = facility_id" \
+           "DELETE FROM bed" "DELETE FROM ward" "DELETE FROM bed_class"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+echo "ok  wards and beds: tenant-isolated, bed states carry their reason or start, codes and wards fixed, no DELETE (DEV-050)"

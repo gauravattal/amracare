@@ -315,3 +315,17 @@ details.panel > summary { cursor: pointer; font-weight: 600; color: var(--navy);
   body.printing-poster .poster { position: absolute; inset: 0 auto auto 0; width: 100%; max-width: none; border: 0; }
   body.printing-poster .poster-qr { max-width: 70vw; }
 }
+
+/* DEV-050 the bed board: one tile per bed, coloured by state (text says the state too) */
+.panel.wide { max-width: 72rem; }
+.bed-counts { list-style: none; padding: 0; margin: 0; }
+.bed-counts button { border: 1px solid transparent; cursor: pointer; min-height: var(--tap); font: inherit; font-weight: 600; }
+.bed-counts button[aria-pressed="true"] { border-color: var(--ink); }
+.bed-grid { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
+.bed { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.7rem 0.8rem; border-radius: var(--radius); border: 1px solid var(--line); border-left-width: 6px; background: var(--card); }
+.bed .bed-state { font-weight: 700; }
+.bed-free { border-left-color: #15803d; } .flag.bed-free { background: #e5f3ea; color: #14532d; }
+.bed-occupied { border-left-color: #1d4ed8; } .flag.bed-occupied { background: #e0e8fb; color: #1e3a8a; }
+.bed-discharge_due { border-left-color: #b45309; } .flag.bed-discharge_due { background: #fdf0d5; color: #7a4100; }
+.bed-cleaning { border-left-color: #7c3aed; } .flag.bed-cleaning { background: #efe7fd; color: #4c1d95; }
+.bed-blocked { border-left-color: #6b7280; background: #f3f4f6; } .flag.bed-blocked { background: #e5e7eb; color: #1f2937; }
