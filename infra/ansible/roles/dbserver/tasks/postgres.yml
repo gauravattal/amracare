@@ -177,4 +177,4 @@
     proto: tcp
     port: "5432"
     from_ip: "{{ hostvars[item].wg_address }}"
-  loop: "{{ groups['db'] | difference([inventory_hostname]) }}"
+  loop: "{{ groups['db'] | reject('equalto', inventory_hostname) | list }}"

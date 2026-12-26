@@ -3,7 +3,7 @@
 Address = {{ wg_address }}/24
 ListenPort = {{ wg_port }}
 PrivateKey = {{ wg_private.content | b64decode | trim }}
-{% for peer in groups['servers'] | difference([inventory_hostname]) %}
+{% for peer in groups['servers'] | reject('equalto', inventory_hostname) | list %}
 
 [Peer]
 # {{ peer }}

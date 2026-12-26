@@ -49,4 +49,4 @@
     port: "{{ wg_port }}"
     proto: udp
     from_ip: "{{ hostvars[item].wg_endpoint | default(hostvars[item].ansible_host) }}"
-  loop: "{{ groups['servers'] | difference([inventory_hostname]) }}"
+  loop: "{{ groups['servers'] | reject('equalto', inventory_hostname) | list }}"
