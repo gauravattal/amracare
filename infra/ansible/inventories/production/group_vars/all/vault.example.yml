@@ -7,6 +7,7 @@ vault_db_owner_password: ""                # amracare_owner (Flyway migrations)
 vault_db_app_password: ""                  # amracare_app (the running app; no DELETE, row-level security)
 vault_db_keycloak_password: ""
 vault_db_exporter_password: ""             # read-only monitoring user
+vault_db_replication_password: ""          # DEV-062: db-2 copies db-1 with it (needed once db-2 is in hosts.yml)
 vault_rabbit_password: ""
 vault_internal_secret: ""                  # backend <-> Keycloak OTP extension
 vault_keycloak_backend_secret: ""          # DEV-020/021: the backend manages staff logins with it (at least 24 random characters)

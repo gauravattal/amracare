@@ -1,4 +1,4 @@
-# DEV-016: brings app-1 and db-1 from "fresh Ubuntu 24.04 with an admin user" (bootstrap.yml) to running AmraCare.
+# DEV-016: brings app-1 and db-1 (and db-2, the replica, since DEV-062) from "fresh Ubuntu 24.04 with an admin user" (bootstrap.yml) to running AmraCare.
 # Safe to run again at any time; a second run should change nothing.
 #   ansible-playbook site.yml                          # everything
 #   ansible-playbook site.yml --tags deploy -e image_tag=<git sha>   # only pull and start a new version
@@ -21,8 +21,21 @@
   become: true
   roles: [luks_keyholder]
 
-- name: db-1 database server
+- name: Which database server is the primary (DEV-062; db_host, db-1 unless a failover changed it)
   hosts: db
+  gather_facts: false
+  tasks:
+    - name: Primary or replica
+      ansible.builtin.group_by:
+        key: "{{ 'db_primary' if inventory_hostname == (db_host | default('db-1')) else 'db_replica' }}"
+
+- name: Database primary
+  hosts: db_primary
+  become: true
+  roles: [dbserver]
+
+- name: Database replicas (each copies the primary; none until db-2 is in hosts.yml)
+  hosts: db_replica
   become: true
   roles: [dbserver]
 

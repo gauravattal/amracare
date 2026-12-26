@@ -67,6 +67,7 @@ Last updated: 16 December 2026, after DEV-017 (CI test environment from the prod
 9ar. [In-patient packages and overruns](#9ar-in-patient-packages-and-overruns)
 9as. [Discharge: the summary and the four ways a patient leaves](#9as-discharge-the-summary-and-the-four-ways-a-patient-leaves)
 9at. [The final bill: the payer's share and the patient's](#9at-the-final-bill-the-payers-share-and-the-patients)
+9au. [Reports on the replica](#9au-reports-on-the-replica)
 10. [Staff web app](#10-staff-web-app)
 10a. [Patient mobile app](#10a-patient-mobile-app)
 11. [Local services](#11-local-services)
@@ -602,15 +603,16 @@ Used from other modules: `PatientRegistry.registerAs(user, facility, NewPatient,
 now), `Bills.recordOffline(...)` and `Payments.recordOfflineCash(...)` (the bill and receipt are written final with the
 device's number; `offline-number-mismatch` if it is not the next in the device's series), `NumberSeries.current(...)`.
 
-### 5.21 `reporting` (DEV-044 owner dashboard)
+### 5.21 `reporting` (DEV-044 owner dashboard, DEV-062 reports on the replica)
 
 Reads only its own summary tables; owns no business data and calls no other module's services (apart from
 `tenancy.Facilities` for branch names).
 
 | Class | Kind | Details |
 |---|---|---|
-| `Dashboard` | public `@Service` | `view(user, workingBranch, allBranches, from, to)`: `REPORTS_VIEW` at the working branch; with `allBranches`, every branch of the person's where they have `REPORTS_VIEW`. Default the last 30 days; at most 366 (`dashboard-too-long`), start not after end (`dashboard-dates`). Sums `dash_day` for the period and for the same number of days before it, lists every day (zeros where nothing happened), sums `dash_doctor_day` by doctor and `dash_now` for the branches. A hospital never refreshed is built in full before the first answer. `refreshNow(user, branch)`: recomputes the recent days unless done in the last 30 seconds |
+| `Dashboard` | public `@Service` | `view(user, workingBranch, allBranches, from, to)`: `REPORTS_VIEW` at the working branch; with `allBranches`, every branch of the person's where they have `REPORTS_VIEW`. Default the last 30 days; at most 366 (`dashboard-too-long`), start not after end (`dashboard-dates`). Sums `dash_day` for the period and for the same number of days before it, lists every day (zeros where nothing happened), sums `dash_doctor_day` by doctor and `dash_now` for the branches. A hospital never refreshed is built in full before the first answer. `refreshNow(user, branch)`: recomputes the recent days unless done in the last 30 seconds. DEV-062: the figures are read through `ReportsDatabase` |
 | `DashboardRefresher` | package-private `@Scheduled` | Every `amracare.dashboard.refresh-every` (default `PT5M`): for each hospital in `dash_tenant` (never-refreshed first), in its own transaction and tenant scope, under `pg_try_advisory_xact_lock(hashtext('dashboard:' || tenant))` (another server already at it → skipped): recomputes `dash_day` and `dash_doctor_day` for the last `amracare.dashboard.recheck-days` (default 3) Indian days, or from the hospital's first activity if never refreshed, then `dash_now`, then stamps `dash_tenant.refreshed_at` and `refresh_ms`. Each figure is one grouped query over its source table, upserted with `ON CONFLICT … DO UPDATE` |
+| `ReportsDatabase` | package-private `@Component` | DEV-062 (9au). `read(work)`: one read-only transaction on the replica (`amracare.reports.db-url`) unless it is more than `MAX_LAG` (5 minutes) behind or cannot be reached, then on the primary, resting the replica for `REST` (1 minute); `lastSource()`, `hasReplica()` for tests |
 | `DashboardController` | package-private, tag `dashboard` | `GET /api/dashboard?from&to&allBranches`, `POST /api/dashboard/refresh` |
 | `DashboardDtos` | public | `DashboardView(from, to, branches, refreshedAt, totals, previous, days, doctors, standing)`; `DashFigures(newPatients, tokens, seen, noShow, consultations, bills, billed, pharmacy, discounts, cancelled, netBilled, cash, upi, card, collected, refunds, netCollected)` (money as rupee text); `DashDay(date, figures)`; `DashDoctor(doctorId, name, tokens, seen, noShow)`; `DashStanding(dues, duesBills, advances)`; `DashBranch`; `DashRefreshed(refreshedAt)` |
 
@@ -761,6 +763,7 @@ Choose a profile with `SPRING_PROFILES_ACTIVE=prod` (environment) or `--spring.p
 | Variable | Example | Meaning |
 |---|---|---|
 | `AMRACARE_DB_URL` | `jdbc:postgresql://10.70.0.2:5432/amracare` | db-1 over WireGuard |
+| `AMRACARE_REPORTS_DB_URL` | `jdbc:postgresql://10.70.0.3:5432/amracare` or empty | DEV-062: the replica (db-2) for reports; empty without one (reports read the primary) |
 | `AMRACARE_DB_PASSWORD` | (secret) | Password of `amracare_app` |
 | `AMRACARE_DB_OWNER_PASSWORD` | (secret) | Password of `amracare_owner`, used only by Flyway at startup |
 | `AMRACARE_ISSUER_URI` | `https://login.amracare.in/realms/amracare` | Keycloak realm URL; tokens must carry this `iss` |
@@ -2516,6 +2519,10 @@ DEV-060 (classes in 5.28, 5.18 and 5.10, tables in 7.4, screens in 10.1 point 37
 - **Finalising.** The screen sends back the payer's share it showed; if the approval or the lines moved since, nothing happens (`split-changed`). Then the bill is numbered (gap-free, as every bill), the payer's share is written once (`bill_payer_share`, insert-only; never changed, as the bill: 9y), and the patient's deposits (their balance) are spent on the patient's share under the balance lock. What is left of the deposits stays on the balance, to be refunded from the account (DEV-042).
 - **What the patient owes.** `Allocations.net` takes off the payer's share, so the account, payments, credit notes and refunds see only the patient's part. The payer's part is a receivable for the claim.
 
+## 9au. Reports on the replica
+
+DEV-062 (classes in 5.21, servers in 11a.9). `ReportsDatabase` decides where reports read. With `amracare.reports.db-url` set (production: `AMRACARE_REPORTS_DB_URL`, the replica db-2) it keeps a small read-only pool of its own (5 connections, 3-second connect timeout, not a Spring `DataSource` bean, so Flyway, health and every other read and write see only the primary). Each read is one read-only transaction; it first asks the replica how far behind it is (seconds since the last replayed change, counted only while it has received changes it has not yet applied). More than 5 minutes behind, or not reachable, and the read runs on the primary instead, and the replica is left alone for a minute, so reports stay available and the desk never waits on a dead replica. An error in the query itself is not hidden by a retry on the primary. Without a replica every read is on the primary. Only reads come here: the dashboard's summaries are still refreshed on the primary (DEV-044), and the figures on the replica are those summaries a moment later. Tenant isolation is the same on both (row-level security is in the copied database; `TenantScope` works in a read-only transaction).
+
 ## 10. Staff web app
 
 `web/`, React 19 + TypeScript, built with Vite. Installable (PWA). No router library: four kinds of page and a small `history` hook are enough until real screens arrive.
@@ -2697,6 +2704,7 @@ DEV-016. Two Hostinger KVM VPS in Mumbai with Ubuntu 24.04 (the "lean start" of 
 |---|---|---|---|
 | app-1 | 10.70.0.1 | Traefik (TLS, Let's Encrypt TLS-ALPN), docker-socket-proxy, web (nginx), backend, Keycloak, RabbitMQ, Gotenberg, Prometheus, Alertmanager, Grafana, node-exporter; restic; holds db-1's disk key | 80 (redirects), 443, 22 (key only, fail2ban) |
 | db-1 | 10.70.0.2 | PostgreSQL 18 + pgBackRest (host network, listens on 127.0.0.1 and 10.70.0.2 only), postgres-exporter, node-exporter | 22 only |
+| db-2 (DEV-062, when bought) | 10.70.0.3 | The same as db-1, as a streaming replica of the primary (`db_host`): read-only, copies every change within seconds, answers the reports (`AMRACARE_REPORTS_DB_URL`), promoted by `amracare-promote` if the primary is lost (11a.9) | 22 only |
 
 Routes (Traefik, `compose.yaml.j2` labels): `app.<domain>` → web, except `app.<domain>/api/` → backend; `api.<domain>/api/` → backend (patient app); `login.<domain>` → Keycloak, **only** `/realms/amracare/` and `/resources/` (no admin console, no master realm). Never routed: `/internal/**`, actuator (port 8081), API docs. Every HTTPS answer gets HSTS (1 year), `nosniff`, referrer policy (middleware `secure-headers`); TLS 1.2+ with modern ciphers (`modern`); rate limits `api-rate` (50/s, burst 100) and `login-rate` (10/s, burst 30) per client. `login-rate` covers only `/realms/amracare/` (the login pages and token endpoints); the login theme's `/resources/` files go through a second router, `login-static`, with `static-rate` (100/s, burst 300): one sign-in loads dozens of them, and a clinic's staff signing in together share one IP address, so under `login-rate` they were refused with 429.
 
@@ -2714,9 +2722,9 @@ Docker networks on app-1: `amracare_edge` (Traefik, web, backend, Keycloak; has 
 | role `common` | all | Ubuntu 24.04 check, packages, time zone Asia/Kolkata, chrony, unattended security upgrades (no automatic reboot), admin user, sshd drop-in (no root, keys only, `AllowUsers`), ufw (deny in; SSH limited or `ssh_allowed_from`), fail2ban (sshd, ban 1 h), sysctl network and kernel hardening, journald 180 days / 1 GB, `/etc/amracare`, textfile-metrics folder |
 | role `docker` | all | Docker CE + compose plugin from Docker's repository; `daemon.json`: `local` logs 20 MB × 5, `live-restore`, `userland-proxy: false` (real client addresses), `no-new-privileges`; registry login (`vault_registry_password`) |
 | role `wireguard` | all | Key made on each server, `wg0` with every other server as a peer, ufw opens 51820/udp only to the peers' public addresses |
-| role `luks_keyholder` | app-1 | `/etc/amracare/keys/db-1-data.key` (128 hex characters, made once), user `unlock` whose only SSH permission (`restrict,from="10.70.0.2",command="cat …key"`) is printing that key; ufw lets db-1 reach SSH over wg0 |
-| role `dbserver` | db-1 | `unlock_client.yml`: db-1's own SSH key. `luks.yml`: a LUKS2 container file (`luks_size_gb`, AES-XTS 512, Argon2id) formatted and opened with the key read from app-1 (in memory only), ext4, `amracare-unlock.service` (fetches the key over WireGuard at every boot, retries 10 minutes, then fails closed), Docker made to require it. `postgres.yml`: settings, `pg_hba.conf`, roles and databases (`roles.sql.j2`: `amracare_owner`, `amracare_app`, `keycloak`, `postgres_exporter`; passwords from the vault), ufw opens 5432 / 9100 / 9187 on wg0 to app-1 only. `backups.yml`: stanza, `pgbackrest check`, scripts, timers, first full backup |
-| role `appserver` | app-1 | Realm from `make-realm.py`, per-service env files, Traefik rules, Prometheus and alert rules, Alertmanager, Grafana data source, `compose.yaml`, start and health check, ufw 80/443, restic (`restic.yml`, when off-site storage is set) |
+| role `luks_keyholder` | app-1 | One key per database server, `/etc/amracare/keys/<server>-data.key` (128 hex characters, made once), user `unlock` whose only SSH permission per server (`restrict,from="<its wg address>",command="cat <its key>"`) is printing that server's own key; a server with `/etc/amracare/keys/<server>.fenced` (DEV-062, written by `amracare-use-db`) gets no line, so it stays locked at boot; ufw lets the database servers reach SSH over wg0 |
+| role `dbserver` | db-1, db-2 | `unlock_client.yml`: db-1's own SSH key. `luks.yml`: a LUKS2 container file (`luks_size_gb`, AES-XTS 512, Argon2id) formatted and opened with the key read from app-1 (in memory only), ext4, `amracare-unlock.service` (fetches the key over WireGuard at every boot, retries 10 minutes, then fails closed), Docker made to require it. `postgres.yml`: settings, `pg_hba.conf`, roles and databases (`roles.sql.j2`: `amracare_owner`, `amracare_app`, `keycloak`, `postgres_exporter`; passwords from the vault), ufw opens 5432 / 9100 / 9187 on wg0 to app-1 only. `backups.yml`: stanza, `pgbackrest check`, scripts, timers, first full backup. DEV-062: run in two plays, the primary (`db_host`, grouped `db_primary`) before the replicas (`db_replica`). The same `postgresql.conf` everywhere (`max_replication_slots`, `max_slot_wal_keep_size` = `pg_max_slot_wal_keep_gb`, `hot_standby`, `hot_standby_feedback`); a replica's also has `primary_conninfo` and `primary_slot_name` (`db_2`). `pg_hba.conf`: `replication` for `replicator` from the other database servers. On the primary `roles.sql` adds `replicator` (`vault_db_replication_password`) and a slot per replica (dropping one that was lost). A new replica copies the primary with `pg_basebackup` (asserting the password is in the vault) and gets `standby.signal`; a replica waits until `pg_stat_wal_receiver` says streaming. It stops rather than guess: the primary holding a replica's copy (promote first) or a replica holding a primary's database (an old primary; rebuild it). ufw opens 5432 on wg0 between the database servers. Backups only on the primary (`amracare-db-backup` does nothing on a replica); `amracare-promote` on every database server |
+| role `appserver` | app-1 | Realm from `make-realm.py`, per-service env files, Traefik rules, Prometheus and alert rules, Alertmanager, Grafana data source, `compose.yaml`, start and health check, ufw 80/443, restic (`restic.yml`, when off-site storage is set). DEV-062: `AMRACARE_REPORTS_DB_URL` (the first replica, empty without one) and `amracare-use-db` |
 
 ### 11a.3 Settings and secrets
 
@@ -2751,6 +2759,8 @@ restic on app-1 (daily 02:30, `/usr/local/sbin/amracare-file-backup`): `/etc/amr
 
 Prometheus (30 days) scrapes both node-exporters, postgres-exporter, backend (`backend:8081/actuator/prometheus`), Keycloak (`:9000/metrics`), RabbitMQ (`:15692`) and Traefik (`:8082`). Alert rules (`alerts.yml.j2`): TargetDown, DiskAlmostFull (< 15%), DiskWillFillIn24h, MemoryLow (< 10%), DatabaseBackupTooOld (> 36 h) and DatabaseBackupMissing, WalArchivingFailing, DatabaseConnectionsHigh (> 80%), ApiErrorsHigh (> 5% 5xx), CertificateExpiresSoon (< 14 days), MessagesPilingUp (> 1000 ready), FileBackupTooOld. Alertmanager e-mails `alert_email_to` through `smtp_*` (receiver `none` when SMTP is not set). Grafana has Prometheus as its data source; no dashboards are provisioned yet. Because these run on app-1, an outside uptime check is part of the runbook.
 
+DEV-062: **ReplicaBehind** (critical): a replica more than 5 minutes behind for 10 minutes (`pg_replication_lag_seconds`); a stopped replica shows as **TargetDown**.
+
 ### 11a.8 Fresh-server test
 
 `.github/workflows/infra-test.yml` (on changes to `infra/**`, the Dockerfiles or `application-prod.yaml`; Wednesdays; by hand). It builds the four images into a local registry, then `infra/test/run.sh`:
@@ -2763,11 +2773,17 @@ Prometheus (30 days) scrapes both node-exporters, postgres-exporter, backend (`b
 6. Backups to both repositories, restic snapshot, restore drill from both.
 7. Every Prometheus target up.
 8. `docker restart db-1` (a reboot): disk unlocks with the key from app-1, PostgreSQL healthy, backend healthy again, smoke test again.
-9. `site.yml` again: `changed=0` on both servers.
+9. `site.yml` again: `changed=0` on every server.
+
+DEV-062 adds db-2 (172.30.0.13, its LUKS mapping named `amracare-pgdata-2` because the test servers share the runner's `/dev/mapper`): its own encrypted disk and key; `pg_stat_replication` on db-1 shows `db_2 streaming`; a row written on db-1 is on db-2 within 30 seconds; db-2 refuses writes; the backend logs that reports read from db-2; `amracare-db-backup` on db-2 does nothing; `amracare-promote` refuses while db-1 answers; after the db-1 reboot db-2 streams again. Then the **failover drill**: a row written on db-1, PostgreSQL there killed and the server stopped; `amracare-promote` on db-2, `amracare-use-db db-2` on app-1, Keycloak and the smoke test pass; the time from the loss must be under 30 minutes (written to `failover.txt`), the row must be on db-2, db-2 takes writes and makes its own backup. db-1 started again stays locked (fenced: no key, nothing on 5432). Finally db-1 is rebuilt as the replica (`site.yml -e db_host=db-2`): it streams from db-2, has the rows written after the failover, and the app writes to db-2 and reads reports from db-1.
 
 Logs, journal and container logs are uploaded as `fresh-server-test-logs`. Differences from real servers: the test servers share the runner's kernel, so the clock, hostname and kernel sysctl tasks are skipped there (`test_container: true` in the test inventory), Docker inside them uses the classic overlay2 storage (`docker_classic_storage: true`), and certificates are Traefik's own instead of Let's Encrypt.
 
 ---
+
+### 11a.9 Database replica and failover
+
+DEV-062 (done-when: the failover drill meets the 30-minute target; handbook 9au for the app side, `docs/RUNBOOK-servers.md` section 11 for the steps). PostgreSQL physical streaming replication over WireGuard, asynchronous (the primary never waits for the replica, so a lost replica never slows the desk), through a replication slot so the primary keeps the WAL a briefly-stopped replica needs (at most 16 GB). The primary is `db_host` in `group_vars/all/main.yml`; every other server in the `db` group is a replica. Failover is by hand, in two commands, because only a person can be sure the old primary is really gone: `amracare-promote` on the replica (refuses while the primary answers, unless `--force`; `pg_promote`; stanza on its own repository, `pgbackrest check`, a full backup in the background) and `amracare-use-db <server>` on app-1 (the app and Keycloak pointed at it and restarted, health awaited, every other database server fenced). Then `db_host` is changed and committed. A fenced old primary never unlocks its disk at boot, so it can never come back as a second primary; it is rebuilt as a replica by deleting its encrypted container, lifting the fence and running `site.yml`. Targets: back within 30 minutes, at most 5 minutes of data lost (in practice the seconds of replication lag). The Fresh server test runs the whole drill (11a.8).
 
 ## 12. Testing
 

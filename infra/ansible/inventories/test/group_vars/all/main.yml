@@ -23,6 +23,7 @@ docker_insecure_registries: ["172.30.0.5:5000"]
 docker_classic_storage: true          # nested Docker: see roles/docker/defaults
 
 luks_size_gb: 2
+db_host: db-1                         # DEV-062: the primary; the failover drill makes db-2 the primary
 pg_shared_buffers_mb: 256
 pg_effective_cache_mb: 1024
 pg_max_connections: 100

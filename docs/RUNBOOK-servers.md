@@ -120,7 +120,9 @@ prints how long it took. The live database is not touched.
 
 ## 9. When a server is lost
 
-**db-1 lost** (target: back within 4 hours, at most about a minute of data lost):
+**db-1 lost, with db-2 running** (DEV-062; target: back within 30 minutes, at most 5 minutes of data lost): section 11.
+
+**db-1 lost, without db-2** (target: back within 4 hours, at most about a minute of data lost):
 1. New KVM 4 in Mumbai with Ubuntu 24.04; put its IP in `hosts.yml`.
 2. `ansible-playbook bootstrap.yml -e ansible_user=root --ask-vault-pass --limit db-1`, then
    `ansible-playbook site.yml --ask-vault-pass`. db-1 comes up with a new, empty encrypted database.
@@ -147,6 +149,9 @@ prints how long it took. The live database is not touched.
    key from the password manager to `/etc/amracare/keys/db-1-data.key`.
 3. `ansible-playbook site.yml --ask-vault-pass`, then the smoke test.
 
+With db-2, app-1 also holds db-2's key (`/etc/amracare/keys/db-2-data.key`); save it in the password manager as
+well and put both back on a new app-1.
+
 **Both lost, or the whole Mumbai location down**: new servers (another provider if needed), steps for db-1 then
 app-1, restoring from off-site storage. Without the disk key, db-1's old disk is unreadable, but the off-site backups
 are enough to rebuild everything (they need `vault_pgbackrest_cipher_pass`).
@@ -157,5 +162,58 @@ Every change to these scripts runs the workflow "Fresh server test" on GitHub: t
 stand-in servers go through `bootstrap.yml` and `site.yml`, then it checks from outside (HTTPS, headers, blocked
 admin and internal addresses), the firewall (only 22, 80, 443 open), WireGuard, the encrypted disk (and that its
 key is not on db-1), backups to both places, restore drills from both, monitoring, a db-1 reboot, and that a second
-run changes nothing. It cannot test the parts only real servers have: Let's Encrypt certificates (needs the real
+run changes nothing. Since DEV-062 it adds db-2: its own encrypted disk and key, streaming from db-1, read-only,
+reports reading from it, and the failover drill of section 11 (db-1 killed, db-2 promoted, the app moved, the time
+checked against 30 minutes, the last change before the loss still there, the old db-1 fenced when it returns, then
+rebuilt as the replica of db-2). It cannot test the parts only real servers have: Let's Encrypt certificates (needs the real
 domain), Hostinger's network, and e-mail delivery.
+
+## 11. The database replica (db-2) and failover
+
+DEV-062. db-2 is a live copy of db-1: every change on db-1 reaches db-2 within seconds (PostgreSQL streaming
+replication over WireGuard). Heavy reports (the owner dashboard) read from db-2, so they never slow the desk. If db-1
+is lost, db-2 takes over in minutes instead of a 4-hour restore. Until db-2 is bought, everything works without it.
+
+**Adding db-2** (a third KVM in Mumbai, same size as db-1):
+1. Add the replication password to the vault (once): `ansible-vault edit inventories/production/group_vars/all/vault.yml`
+   and add `vault_db_replication_password: "<40 random characters>"` (make it with `openssl rand -base64 30`).
+2. Un-comment `db-2` in `inventories/production/hosts.yml` and put in its IP.
+3. `ansible-playbook bootstrap.yml -e ansible_user=root --ask-vault-pass --limit db-2`, then
+   `ansible-playbook site.yml --ask-vault-pass`. db-1 restarts PostgreSQL once (a few seconds) for the new replication
+   settings: do it outside OPD hours. db-2 gets its own encrypted disk, copies db-1 (minutes for a small database),
+   then follows it. The app starts reading reports from db-2.
+4. Save db-2's disk key in the password manager: `ssh amracare@<app-1> sudo cat /etc/amracare/keys/db-2-data.key`.
+5. Check: `ssh amracare@<db-1> sudo docker exec -u postgres amracare-postgres psql -c 'SELECT application_name, state FROM pg_stat_replication'`
+   shows `db_2 | streaming`. Grafana and the alert **ReplicaBehind** watch it from then on.
+
+**db-1 lost: fail over to db-2** (target 30 minutes; write down the start time):
+1. Make sure db-1 is really gone or off (hPanel: stop the server). Two primaries would split the data.
+2. `ssh amracare@<db-2> sudo amracare-promote`. It refuses while db-1 still answers; once you are sure db-1 is off,
+   `sudo amracare-promote --force`. It prints when the last change was copied, promotes db-2 and starts its backups.
+3. `ssh amracare@<app-1> sudo amracare-use-db db-2`. It points the app and Keycloak at db-2, restarts them, waits until
+   the app is healthy, and **fences** db-1: app-1 stops giving db-1 its disk key, so if db-1 comes back it stays locked
+   and can never be a second primary.
+4. `../scripts/smoke-test.sh amracare.in`, then open the app and check today's bills are there.
+5. In `inventories/production/group_vars/all/main.yml` set `db_host: db-2` and commit it. (Without this the next
+   `site.yml` stops: it refuses to treat db-1's old database as a replica.)
+
+**Make the old primary a replica** (when db-1 is back, or a new db-1 is bought): its old database is out of date and is
+thrown away; it copies db-2 again.
+1. New server: steps 1–2 of "db-1 lost, without db-2" (section 9), then go to step 4 here. The same server back:
+   `ssh amracare@<db-1> 'sudo systemctl stop amracare-unlock docker docker.socket; sudo rm -f /srv/luks/pgdata.img'`.
+2. `ssh amracare@<app-1> sudo rm /etc/amracare/keys/db-1.fenced` (lifts the fence).
+3. With `db_host: db-2` in `main.yml`: `ansible-playbook site.yml --ask-vault-pass`. db-1 gets a fresh encrypted disk,
+   copies db-2 and follows it; reports read from db-1.
+4. db-2 is now the primary and stays so; there is no need to swap back. If you ever want to, repeat this section with
+   the names swapped, outside hours.
+
+**db-2 lost** (the replica): nothing stops; reports read from db-1 by themselves. Buy a new server and follow
+"Adding db-2" from step 2. db-1 keeps changes for a stopped db-2 up to 16 GB, then lets it go to save its own
+disk; a db-2 that was off that long must copy afresh: on db-2
+`sudo systemctl stop amracare-unlock docker docker.socket; sudo rm -f /srv/luks/pgdata.img`, then `site.yml`.
+
+**Failover drill, every quarter** (QA plan; done-when of DEV-062: "Failover drill meets 30-minute target"): on the
+real servers, outside hours, do "db-1 lost: fail over to db-2" for real with db-1 stopped from hPanel, time it from
+stopping db-1 to the smoke test passing, then "Make the old primary a replica". Write the time and the last-copied
+time in the drill log. The Fresh server test does the same drill on every change to these scripts.
+

@@ -37,6 +37,11 @@ groups:
         for: 15m
         labels: { severity: critical }
         annotations: { summary: "PostgreSQL cannot archive WAL to pgBackRest: point-in-time recovery is at risk" }
+      - alert: ReplicaBehind
+        expr: pg_replication_is_replica == 1 and pg_replication_lag_seconds > 300
+        for: 10m
+        labels: { severity: critical }
+        annotations: { summary: "The database replica {{ '{{' }} $labels.server {{ '}}' }} is more than 5 minutes behind: a failover would lose that much" }
       - alert: DatabaseConnectionsHigh
         expr: sum(pg_stat_activity_count) > 0.8 * max(pg_settings_max_connections)
         for: 10m

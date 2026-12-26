@@ -1,4 +1,4 @@
-# DEV-016 (Ansible role dbserver). PostgreSQL 18 on db-1. Data: /var/lib/postgresql/18/docker on the encrypted disk.
+# DEV-016 (Ansible role dbserver). PostgreSQL 18 on db-1 (and db-2, the replica, since DEV-062). Data: /var/lib/postgresql/18/docker on the encrypted disk.
 listen_addresses = '127.0.0.1,{{ wg_address }}'      # never the public address
 port = 5432
 hba_file = '/etc/postgresql/pg_hba.conf'
@@ -19,7 +19,20 @@ archive_command = 'pgbackrest --stanza=amracare archive-push %p'
 archive_timeout = 60
 max_wal_size = 4GB
 min_wal_size = 512MB
-max_wal_senders = 5                                   # room for db-2 (replica) later
+max_wal_senders = 5
+# DEV-062: streaming replication to db-2. The same file on both servers, so either can be the primary.
+max_replication_slots = 5
+max_slot_wal_keep_size = {{ pg_max_slot_wal_keep_gb }}GB              # a lost replica never fills the disk
+hot_standby = on                                      # a replica answers read-only queries (reports)
+hot_standby_feedback = on                             # reports on the replica are not cancelled by cleanup on the primary
+max_standby_streaming_delay = 60s
+wal_receiver_timeout = 60s
+{% if inventory_hostname != db_host %}
+# This server is a replica of {{ db_host }} (standby.signal in the data folder). After amracare-promote these lines
+# do nothing; the next site.yml with the new db_host removes them.
+primary_conninfo = 'host={{ hostvars[db_host].wg_address }} port=5432 user=replicator passfile=/run/secrets/replication-pgpass application_name={{ inventory_hostname | replace('-', '_') }}'
+primary_slot_name = '{{ inventory_hostname | replace('-', '_') }}'
+{% endif %}
 
 shared_preload_libraries = 'pg_stat_statements'
 track_io_timing = on

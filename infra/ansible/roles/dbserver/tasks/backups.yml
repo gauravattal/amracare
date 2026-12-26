@@ -2,10 +2,12 @@
   ansible.builtin.command: docker exec -u postgres amracare-postgres pgbackrest --stanza=amracare stanza-create
   register: stanza
   changed_when: false
+  when: inventory_hostname == db_host            # DEV-062: a replica is backed up through the primary; after promotion it backs up itself
 
 - name: pgBackRest can archive WAL to every repository
   ansible.builtin.command: docker exec -u postgres amracare-postgres pgbackrest --stanza=amracare check
   changed_when: false
+  when: inventory_hostname == db_host
 
 - name: Backup script (writes a "last success" metric for monitoring)
   ansible.builtin.template:
@@ -71,3 +73,10 @@
     executable: /bin/bash
   register: first_backup
   changed_when: "'backup command end: completed successfully' in first_backup.stdout"
+  when: inventory_hostname == db_host
+
+- name: Failover script (DEV-062; promotes this replica to primary when the primary is lost)
+  ansible.builtin.template:
+    src: amracare-promote.sh.j2
+    dest: /usr/local/sbin/amracare-promote
+    mode: "0750"

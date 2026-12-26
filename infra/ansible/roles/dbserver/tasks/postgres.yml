@@ -55,6 +55,71 @@
     dest: /srv/amracare/db/compose.yaml
     mode: "0640"
 
+# DEV-062: replicas. Every database server keeps the replication password (in a file only PostgreSQL reads), so
+# whichever is the replica can copy from whichever is the primary.
+- name: Replication password file
+  ansible.builtin.copy:
+    dest: /srv/amracare/db/replication-pgpass
+    content: "*:5432:replication:replicator:{{ vault_db_replication_password }}\n"
+    owner: "999"
+    group: "999"
+    mode: "0400"
+  no_log: true
+  when: (groups['db'] | length > 1)
+
+- name: Is there a database on this server yet?
+  ansible.builtin.stat:
+    path: "{{ pg_mount }}/db/18/docker/PG_VERSION"
+  register: pg_data
+
+- name: Is it a replica's copy?
+  ansible.builtin.stat:
+    path: "{{ pg_mount }}/db/18/docker/standby.signal"
+  register: pg_standby
+
+- name: The primary (db_host) must not be a replica (promote it first with amracare-promote)
+  ansible.builtin.fail:
+    msg: >-
+      {{ inventory_hostname }} is db_host but holds a replica's copy. In a failover run amracare-promote on it first
+      (runbook section 11), then site.yml.
+  when: inventory_hostname == db_host and pg_standby.stat.exists
+
+- name: A replica must not hold a primary's database (an old primary is never turned into a replica by itself)
+  ansible.builtin.fail:
+    msg: >-
+      {{ inventory_hostname }} is a replica in this inventory but holds a primary's database (it is the old primary,
+      or was promoted). If db_host is right, rebuild it as a replica: runbook section 11, "Make the old primary a replica".
+  when: inventory_hostname != db_host and pg_data.stat.exists and not pg_standby.stat.exists
+
+- name: First copy of the primary's database (pg_basebackup over WireGuard; only on a new replica)
+  when: inventory_hostname != db_host and not pg_data.stat.exists
+  block:
+    - name: The replication password is in the vault
+      ansible.builtin.assert:
+        that: vault_db_replication_password | default('') | length >= 16
+        fail_msg: Add vault_db_replication_password to vault.yml (runbook section 11) before adding a replica.
+        quiet: true
+
+    - name: Copy the database from {{ db_host }}
+      ansible.builtin.command: >-
+        docker run --rm --network host -u 999:999 -e PGPASSFILE=/run/secrets/replication-pgpass
+        -v /srv/amracare/db/replication-pgpass:/run/secrets/replication-pgpass:ro
+        -v {{ pg_mount }}/db:/var/lib/postgresql
+        {{ image_registry }}/amracare-postgres:{{ image_tag }}
+        pg_basebackup -h {{ hostvars[db_host].wg_address }} -p 5432 -U replicator -w
+        -D /var/lib/postgresql/18/docker -X stream -S {{ inventory_hostname | replace('-', '_') }} -c fast
+      changed_when: true
+
+    - name: Start as a replica
+      ansible.builtin.file:
+        path: "{{ pg_mount }}/db/18/docker/standby.signal"
+        state: touch
+        owner: "999"
+        group: "999"
+        mode: "0600"
+        modification_time: preserve
+        access_time: preserve
+
 - name: Start PostgreSQL and exporters
   community.docker.docker_compose_v2:
     project_src: /srv/amracare/db
@@ -75,6 +140,16 @@
   delay: 5
   changed_when: false
 
+- name: A replica streams from the primary
+  ansible.builtin.command: >-
+    docker exec -u postgres amracare-postgres psql -X -At -d postgres -c "SELECT status FROM pg_stat_wal_receiver"
+  register: wal_receiver
+  until: wal_receiver.stdout == 'streaming'
+  retries: 30
+  delay: 5
+  changed_when: false
+  when: inventory_hostname != db_host
+
 - name: Roles and databases (passwords set every run, so a changed vault value takes effect)
   ansible.builtin.command: docker exec -i -u postgres amracare-postgres psql -X -q -v ON_ERROR_STOP=1 -d postgres
   args:
@@ -82,6 +157,7 @@
   register: roles_sql
   changed_when: "'CREATED' in roles_sql.stderr"
   no_log: true
+  when: inventory_hostname == db_host
 
 - name: Firewall lets app-1 reach PostgreSQL and the exporters over WireGuard only
   community.general.ufw:
@@ -92,3 +168,13 @@
     port: "{{ item[1] }}"
     from_ip: "{{ hostvars[item[0]].wg_address }}"
   loop: "{{ groups['app'] | product(['5432', '9100', '9187']) | list }}"
+
+- name: Firewall lets the other database servers reach PostgreSQL over WireGuard (replication)
+  community.general.ufw:
+    rule: allow
+    interface: wg0
+    direction: in
+    proto: tcp
+    port: "5432"
+    from_ip: "{{ hostvars[item].wg_address }}"
+  loop: "{{ groups['db'] | difference([inventory_hostname]) }}"

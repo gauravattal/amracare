@@ -26,7 +26,7 @@
         wg_public_key: "dGVzdC1wdWJsaWMta2V5LXRlc3QtcHVibGljLWtleS0="
         wg_private: { content: "{{ 'test-private-key' | b64encode }}" }
         keyholder_host_key_pub: "ssh-ed25519 AAAAtest app-1"
-        unlock_public_key: "ssh-ed25519 AAAAtest db-1"
+        unlock_public_key: "ssh-ed25519 AAAAtest {{ inventory_hostname }}"
 
     - name: Output folders
       ansible.builtin.file:
@@ -45,12 +45,13 @@
         - { src: "{{ playbook_dir }}/roles/docker/templates/daemon.json.j2", dest: daemon.json }
         - { src: "{{ playbook_dir }}/roles/wireguard/templates/wg0.conf.j2", dest: wg0.conf }
 
-    - name: Templates for db-1
+    - name: Templates for the database servers
       ansible.builtin.template:
         src: "{{ playbook_dir }}/roles/dbserver/templates/{{ item }}.j2"
         dest: "{{ out }}/{{ item }}"
         mode: "0644"
-      loop: [compose.yaml, postgresql.conf, pg_hba.conf, pgbackrest.conf, roles.sql, amracare-unlock.sh, amracare-db-backup.sh, amracare-restore-drill.sh]
+      loop: [compose.yaml, postgresql.conf, pg_hba.conf, pgbackrest.conf, roles.sql, amracare-unlock.sh, amracare-db-backup.sh, amracare-restore-drill.sh,
+             amracare-promote.sh]
       when: inventory_hostname in groups['db']
 
     - name: Templates for app-1
@@ -59,5 +60,6 @@
         dest: "{{ out }}/{{ item }}"
         mode: "0644"
       loop: [compose.yaml, traefik-dynamic.yml, alertmanager.yml, prometheus/prometheus.yml, prometheus/alerts.yml,
-             env/backend.env, env/keycloak.env, env/rabbitmq.env, env/grafana.env, restic.env, amracare-file-backup.sh]
+             env/backend.env, env/keycloak.env, env/rabbitmq.env, env/grafana.env, restic.env, amracare-file-backup.sh,
+             amracare-use-db.sh]
       when: inventory_hostname in groups['app']

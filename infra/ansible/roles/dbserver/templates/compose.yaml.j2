@@ -1,4 +1,4 @@
-# DEV-016 (Ansible role dbserver): db-1. Host networking, so PostgreSQL sees app-1's real WireGuard address and
+# DEV-016 (Ansible role dbserver): db-1, and db-2 (the replica) since DEV-062. Host networking, so PostgreSQL sees app-1's real WireGuard address and
 # the firewall (ufw) applies. Nothing here listens on the public address.
 name: amracare-db
 services:
@@ -22,6 +22,9 @@ services:
       - /srv/amracare/db/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
       - /srv/amracare/db/pgbackrest.conf:/etc/pgbackrest/pgbackrest.conf:ro
       - /srv/amracare/db/superuser-password:/run/secrets/superuser-password:ro
+{% if (groups['db'] | length > 1) %}
+      - /srv/amracare/db/replication-pgpass:/run/secrets/replication-pgpass:ro   # DEV-062
+{% endif %}
       - {{ pgbackrest_repo_path }}:/var/lib/pgbackrest
       - pgbackrest-spool:/var/spool/pgbackrest
     healthcheck:

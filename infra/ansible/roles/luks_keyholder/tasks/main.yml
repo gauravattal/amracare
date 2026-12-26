@@ -1,4 +1,4 @@
-# DEV-016 (app-1): keeps the key that unlocks db-1's encrypted database disk.
+# DEV-016 (app-1): keeps the keys that unlock the database servers' encrypted disks (db-1; db-2 since DEV-062).
 # Hostinger backups and snapshots are not encrypted, so the key must never sit on db-1's own disk: at every boot
 # db-1 fetches it from here over WireGuard, through an SSH account that can do nothing but print the key.
 - name: Folder for keys
@@ -18,31 +18,54 @@
     create_home: true
     home: /var/lib/amracare-unlock
 
-- name: db-1 disk key (made once; back it up OFF the servers, see the runbook)
+- name: Each database server's disk key (made once; back them up OFF the servers, see the runbook)
   ansible.builtin.shell: |
     set -o pipefail
     umask 077
-    openssl rand -hex 64 > /etc/amracare/keys/db-1-data.key
+    openssl rand -hex 64 > /etc/amracare/keys/{{ item }}-data.key
   args:
     executable: /bin/bash
-    creates: /etc/amracare/keys/db-1-data.key
+    creates: /etc/amracare/keys/{{ item }}-data.key
+  loop: "{{ groups['db'] }}"
 
-- name: Only root and the unlock account can read the key
+- name: Only root and the unlock account can read the keys
   ansible.builtin.file:
-    path: /etc/amracare/keys/db-1-data.key
+    path: /etc/amracare/keys/{{ item }}-data.key
     owner: root
     group: unlock
     mode: "0440"
-
-- name: db-1 may log in as unlock from its WireGuard address only, and only to print the key
-  ansible.posix.authorized_key:
-    user: unlock
-    key: "{{ hostvars[item].unlock_public_key }}"
-    key_options: 'restrict,from="{{ hostvars[item].wg_address }}",command="/usr/bin/cat /etc/amracare/keys/db-1-data.key"'
-    exclusive: true
   loop: "{{ groups['db'] }}"
 
-- name: Firewall lets db-1 reach SSH over WireGuard
+- name: SSH folder of the unlock account
+  ansible.builtin.file:
+    path: /var/lib/amracare-unlock/.ssh
+    state: directory
+    owner: unlock
+    group: unlock
+    mode: "0700"
+
+# DEV-062: after a failover amracare-use-db "fences" the old primary (a file <server>.fenced here): it no longer gets its
+# key at boot, so its disk stays locked and it can never come back as a second primary. Rebuilding it as a replica
+# (runbook section 11) removes the file.
+- name: Fenced database servers
+  ansible.builtin.find:
+    paths: /etc/amracare/keys
+    patterns: "*.fenced"
+  register: fenced
+
+# One line per database server: each may log in from its own WireGuard address only, and only to print its own key.
+- name: Each database server may only fetch its own key
+  ansible.builtin.copy:
+    dest: /var/lib/amracare-unlock/.ssh/authorized_keys
+    owner: unlock
+    group: unlock
+    mode: "0600"
+    content: |
+      {% for h in groups['db'] if (h ~ '.fenced') not in (fenced.files | map(attribute='path') | map('basename') | list) %}
+      restrict,from="{{ hostvars[h].wg_address }}",command="/usr/bin/cat /etc/amracare/keys/{{ h }}-data.key" {{ hostvars[h].unlock_public_key }}
+      {% endfor %}
+
+- name: Firewall lets the database servers reach SSH over WireGuard
   community.general.ufw:
     rule: allow
     interface: wg0

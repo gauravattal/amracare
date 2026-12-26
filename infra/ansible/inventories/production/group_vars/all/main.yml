@@ -23,6 +23,10 @@ image_tag: main
 registry_login_host: ghcr.io
 registry_username: gauravattal
 
+# DEV-062: the database server that is the primary (the one the app writes to). Every other server in the db group
+# is a live copy (replica). Change it only in a failover, after amracare-promote (runbook section 11).
+db_host: db-1
+
 # db-1 encrypted data volume (GB). KVM 4 has a 200 GB disk; leave room for the local backup copy.
 luks_size_gb: 80
 

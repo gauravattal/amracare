@@ -10,8 +10,6 @@ import in.amracare.tenancy.Facilities;
 import in.amracare.tenancy.TenantScope;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -27,20 +25,21 @@ import java.util.*;
  * DEV-044: the owner dashboard (REPORTS_VIEW: owners and admins). Reads only the summary tables kept by
  * DashboardRefresher, never the business tables, so opening it costs the same whatever the hospital's size.
  * The working branch, or every branch where the person has REPORTS_VIEW; up to 366 days, with the period before it
- * for comparison.
+ * for comparison. DEV-062: the figures are read through ReportsDatabase (the replica when there is one).
  */
 @Service
 public class Dashboard {
     static final int MAX_DAYS = 366;
     static final Duration REFRESH_GAP = Duration.ofSeconds(30);
     private final JdbcClient jdbc;
-    private final TransactionTemplate tx;
     private final DashboardRefresher refresher;
     private final Facilities facilities;
     private final Clock clock;
+    private final ReportsDatabase reports;
 
-    Dashboard(JdbcClient jdbc, PlatformTransactionManager txm, DashboardRefresher refresher, Facilities facilities, Clock clock) {
-        this.jdbc = jdbc; this.tx = new TransactionTemplate(txm); this.refresher = refresher; this.facilities = facilities; this.clock = clock;
+    Dashboard(JdbcClient jdbc, DashboardRefresher refresher, Facilities facilities, Clock clock, ReportsDatabase reports) {
+        this.jdbc = jdbc; this.refresher = refresher; this.facilities = facilities; this.clock = clock;
+        this.reports = reports;
     }
 
     /** The branches the dashboard covers: the working one, or all of the person's branches where they may see reports. */
@@ -61,25 +60,25 @@ public class Dashboard {
         if (lastRefresh(user.tenantId()) == null) refresher.refresh(user.tenantId(), true);   // first open: build the history now
 
         var named = facilities.named(user.tenantId(), ids).stream().map(b -> new DashBranch(b.id(), b.name())).toList();
-        return tx.execute(s -> {
-            TenantScope.apply(jdbc, user.tenantId());
+        return reports.read(db -> {   // DEV-062: the replica when there is one
+            TenantScope.apply(db, user.tenantId());
             String arr = array(ids);
-            List<DashDay> days = jdbc.sql("""
+            List<DashDay> days = db.sql("""
                     SELECT day, %s FROM dash_day WHERE facility_id = ANY(CAST(:ids AS uuid[])) AND day BETWEEN :from AND :to GROUP BY day ORDER BY day""".formatted(SUMS))
                 .param("ids", arr).param("from", f).param("to", t)
                 .query((rs, n) -> new DashDay(rs.getObject("day", LocalDate.class), figures(rs))).list();
-            DashFigures totals = period(arr, f, t), previous = period(arr, f.minusDays(len), f.minusDays(1));
-            List<DashDoctor> doctors = jdbc.sql("""
+            DashFigures totals = period(db, arr, f, t), previous = period(db, arr, f.minusDays(len), f.minusDays(1));
+            List<DashDoctor> doctors = db.sql("""
                     SELECT x.doctor_id, d.full_name, sum(x.tokens) AS tokens, sum(x.seen) AS seen, sum(x.no_show) AS no_show
                     FROM dash_doctor_day x JOIN doctor d ON d.id = x.doctor_id
                     WHERE x.facility_id = ANY(CAST(:ids AS uuid[])) AND x.day BETWEEN :from AND :to
                     GROUP BY x.doctor_id, d.full_name HAVING sum(x.tokens) > 0 ORDER BY sum(x.tokens) DESC, d.full_name""")
                 .param("ids", arr).param("from", f).param("to", t)
                 .query((rs, n) -> new DashDoctor(rs.getObject(1, UUID.class), rs.getString(2), rs.getInt(3), rs.getInt(4), rs.getInt(5))).list();
-            DashStanding standing = jdbc.sql("""
+            DashStanding standing = db.sql("""
                     SELECT coalesce(sum(dues_paise), 0), coalesce(sum(dues_bills), 0), coalesce(sum(advances_paise), 0) FROM dash_now WHERE facility_id = ANY(CAST(? AS uuid[]))""")
                 .param(arr).query((rs, n) -> new DashStanding(rupees(rs.getLong(1)), rs.getInt(2), rupees(rs.getLong(3)))).single();
-            return new DashboardView(f, t, named, lastRefresh(user.tenantId()), totals, previous, fill(days, f, t), doctors, standing);
+            return new DashboardView(f, t, named, lastRefresh(db, user.tenantId()), totals, previous, fill(days, f, t), doctors, standing);
         });
     }
 
@@ -91,7 +90,9 @@ public class Dashboard {
         return new DashRefreshed(lastRefresh(user.tenantId()));
     }
 
-    private Instant lastRefresh(UUID tenant) {
+    private Instant lastRefresh(UUID tenant) { return lastRefresh(jdbc, tenant); }
+
+    private static Instant lastRefresh(JdbcClient jdbc, UUID tenant) {
         return jdbc.sql("SELECT refreshed_at FROM dash_tenant WHERE tenant_id = ?").param(tenant)
             .query((rs, n) -> Optional.ofNullable(rs.getTimestamp(1)).map(Timestamp::toInstant)).optional().flatMap(o -> o).orElse(null);
     }
@@ -101,7 +102,7 @@ public class Dashboard {
             sum(bills) AS bills, sum(billed_paise) AS billed, sum(pharmacy_paise) AS pharmacy, sum(discount_paise) AS discount,
             sum(cancelled_paise) AS cancelled, sum(cash_paise) AS cash, sum(upi_paise) AS upi, sum(card_paise) AS card, sum(refunds_paise) AS refunds""";
 
-    private DashFigures period(String ids, LocalDate from, LocalDate to) {
+    private static DashFigures period(JdbcClient jdbc, String ids, LocalDate from, LocalDate to) {
         return jdbc.sql("SELECT " + SUMS + " FROM dash_day WHERE facility_id = ANY(CAST(:ids AS uuid[])) AND day BETWEEN :from AND :to")
             .param("ids", ids).param("from", from).param("to", to).query((rs, n) -> figures(rs)).single();
     }

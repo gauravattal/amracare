@@ -17,6 +17,7 @@ spring:
   security.oauth2.resourceserver.jwt:
     issuer-uri: ${AMRACARE_ISSUER_URI}           # checked against the token's iss (the public login address)
     jwk-set-uri: ${AMRACARE_JWK_SET_URI}         # keys fetched inside the server, e.g. http://keycloak:8080/realms/amracare/protocol/openid-connect/certs
+amracare.reports.db-url: ${AMRACARE_REPORTS_DB_URL:}   # DEV-062: the replica (db-2); empty = reports read the primary
 server.forward-headers-strategy: framework   # behind Traefik
 # DEV-016: health and metrics on their own port, which Traefik never routes; Prometheus scrapes it inside app-1.
 management:

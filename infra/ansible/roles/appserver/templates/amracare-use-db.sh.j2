@@ -1,0 +1,35 @@
+#!/bin/bash
+# DEV-062 (Ansible role appserver). Usage: amracare-use-db <database server>   e.g. amracare-use-db db-2
+# After amracare-promote on that server: points the backend and Keycloak at it, restarts them and waits until the
+# backend is healthy. Reports then read from the primary too (until a new replica is added).
+# Afterwards set db_host to the same server in group_vars/all/main.yml, or the next site.yml points back (runbook 11).
+set -euo pipefail
+declare -A addr=({% for h in groups['db'] %}[{{ h }}]={{ hostvars[h].wg_address }} {% endfor %})
+target=${1:-}
+[ -n "$target" ] && [ -n "${addr[$target]:-}" ] || { echo "usage: amracare-use-db <$(echo "${!addr[@]}" | tr ' ' '|')>" >&2; exit 2; }
+ip=${addr[$target]}
+start=$(date +%s)
+timeout 10 bash -c "exec 3<>/dev/tcp/$ip/5432" 2>/dev/null || { echo "amracare-use-db: $target ($ip) does not answer on 5432" >&2; exit 1; }
+sed -i -E "s#^AMRACARE_DB_URL=.*#AMRACARE_DB_URL=jdbc:postgresql://$ip:5432/amracare#; s#^AMRACARE_REPORTS_DB_URL=.*#AMRACARE_REPORTS_DB_URL=#" /etc/amracare/env/backend.env
+sed -i -E "s#^KC_DB_URL=.*#KC_DB_URL=jdbc:postgresql://$ip:5432/keycloak#" /etc/amracare/env/keycloak.env
+# Fence the others: they no longer get their disk key at boot, so an old primary that comes back stays locked and can
+# never be a second primary. Rebuilding one as a replica (runbook section 11) lifts it.
+for h in "${!addr[@]}"; do
+  [ "$h" = "$target" ] && continue
+  touch "/etc/amracare/keys/$h.fenced"
+  sed -i "\#/etc/amracare/keys/$h-data.key#d" /var/lib/amracare-unlock/.ssh/authorized_keys
+  echo "amracare-use-db: $h fenced (its disk stays locked at boot until it is rebuilt as a replica)"
+done
+cd /srv/amracare/app
+docker compose up -d --no-deps --force-recreate keycloak backend >/dev/null
+for _ in $(seq 1 60); do
+  health=$(docker exec amracare-backend bash -c 'exec 3<>/dev/tcp/127.0.0.1/8081; printf "GET /actuator/health HTTP/1.0\r\n\r\n" >&3; cat <&3' 2>/dev/null || true)
+  if [[ $health == *'"status":"UP"'* ]]; then
+    echo "amracare-use-db: the app uses $target; healthy after $(( $(date +%s) - start )) seconds"
+    echo "amracare-use-db: now set  db_host: $target  in group_vars/all/main.yml (runbook section 11)"
+    exit 0
+  fi
+  sleep 5
+done
+echo "amracare-use-db: the backend did not become healthy; see: docker logs amracare-backend" >&2
+exit 1

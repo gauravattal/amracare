@@ -1,6 +1,6 @@
 # DEV-016: proves that fresh servers reach a working AmraCare from the scripts alone (infra/test/run.sh).
-# Two "fresh VPS" containers stand in for Hostinger servers; the whole playbook runs against them, then
-# smoke, firewall, WireGuard, encrypted-disk, backup, restore, reboot and run-twice checks.
+# Three "fresh VPS" containers (app-1, db-1, db-2) stand in for Hostinger servers; the whole playbook runs against them, then
+# smoke, firewall, WireGuard, encrypted-disk, backup, restore, reboot and run-twice checks, and the DEV-062 failover drill.
 name: Fresh server test
 on:
   push:
@@ -46,7 +46,7 @@ jobs:
         run: |
           mkdir -p infra/test/logs/servers
           k="-i infra/test/.ssh/id_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ControlMaster=auto -o ControlPath=/tmp/amracare-test-%r@%h -o ControlPersist=600"
-          for ip in 172.30.0.11 172.30.0.12; do
+          for ip in 172.30.0.11 172.30.0.12 172.30.0.13; do
             ssh $k amracare@$ip 'sudo journalctl -b --no-pager -n 3000' > infra/test/logs/servers/journal-$ip.txt 2>&1 || true
             ssh $k amracare@$ip 'for c in $(sudo docker ps -aq); do echo "=== $(sudo docker inspect -f {{.Name}} $c)"; sudo docker logs --tail 300 $c 2>&1; done' > infra/test/logs/servers/containers-$ip.txt 2>&1 || true
             ssh $k amracare@$ip 'sudo ufw status verbose; sudo wg show; df -h; free -m' > infra/test/logs/servers/state-$ip.txt 2>&1 || true

@@ -112,6 +112,12 @@
   changed_when: false
   tags: [deploy]
 
+- name: Failover script (DEV-062; points the app at another database server after amracare-promote there)
+  ansible.builtin.template:
+    src: amracare-use-db.sh.j2
+    dest: /usr/local/sbin/amracare-use-db
+    mode: "0750"
+
 - name: Firewall lets the world reach HTTP and HTTPS (Traefik); nothing else
   community.general.ufw:
     rule: allow

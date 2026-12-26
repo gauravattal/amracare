@@ -5,6 +5,11 @@ set -uo pipefail
 type="${1:-diff}"
 repos="1{% if offsite_s3_endpoint %} 2{% endif %}"
 metrics=/var/lib/node_exporter/textfile/amracare_db_backup.prom
+# DEV-062: a replica has nothing of its own to back up (the primary's backups cover it); after promotion it does.
+if [ "$(docker exec -u postgres amracare-postgres psql -X -At -d postgres -c 'SELECT pg_is_in_recovery()')" = t ]; then
+  echo "amracare-db-backup: this server is a replica; the primary makes the backups"
+  exit 0
+fi
 status=0
 tmp=$(mktemp)
 for repo in $repos; do

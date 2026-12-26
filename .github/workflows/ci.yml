@@ -132,7 +132,7 @@ jobs:
             fi
             ansible-playbook -i inventories/$inv/hosts.yml render-check.yml -e render_dir=/tmp/render-$inv $extra
             sudo mkdir -p /etc/amracare/env && sudo cp /tmp/render-$inv/app-1/env/*.env /etc/amracare/env/
-            for h in app-1 db-1; do docker compose -f /tmp/render-$inv/$h/compose.yaml config -q; done
+            for f in /tmp/render-$inv/*/compose.yaml; do docker compose -f $f config -q; done
             docker run --rm -v /tmp/render-$inv/app-1:/r --entrypoint promtool prom/prometheus:v3.17.0 \
               check rules /r/prometheus/alerts.yml
             docker run --rm -v /tmp/render-$inv/app-1:/r --entrypoint amtool prom/alertmanager:v0.35.1 \

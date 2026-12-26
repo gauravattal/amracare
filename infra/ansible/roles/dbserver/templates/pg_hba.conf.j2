@@ -7,5 +7,8 @@ host    postgres  postgres_exporter             127.0.0.1/32       scram-sha-256
 host    amracare  amracare_owner,amracare_app   {{ hostvars[h].wg_address }}/32   scram-sha-256
 host    keycloak  keycloak                      {{ hostvars[h].wg_address }}/32   scram-sha-256
 {% endfor %}
+{% for h in groups['db'] | difference([inventory_hostname]) %}
+host    replication  replicator                 {{ hostvars[h].wg_address }}/32   scram-sha-256
+{% endfor %}
 host    all       all                           0.0.0.0/0          reject
 host    all       all                           ::/0               reject

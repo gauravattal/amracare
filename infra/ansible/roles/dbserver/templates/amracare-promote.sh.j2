@@ -1,0 +1,32 @@
+#!/bin/bash
+# DEV-062 (Ansible role dbserver). Usage: amracare-promote [--force]
+# Run on the replica when the primary ({{ db_host }}) is lost: this server stops copying and becomes the primary.
+# Then on app-1: amracare-use-db {{ inventory_hostname }}. Runbook section 11.
+# Refuses while the old primary still answers (two primaries would split the data), unless --force after you have
+# made sure it is off. After promotion it starts its own backups to both repositories.
+set -euo pipefail
+start=$(date +%s)
+psql() { docker exec -u postgres amracare-postgres psql -X -At -v ON_ERROR_STOP=1 -d postgres "$@"; }
+say() { echo "amracare-promote: $*"; }
+
+[ "$(psql -c 'SELECT pg_is_in_recovery()')" = t ] || { say "this server is already a primary; nothing to do"; exit 0; }
+old={{ hostvars[db_host].wg_address }}
+if [ "${1:-}" != --force ] && docker exec amracare-postgres pg_isready -q -h "$old" -p 5432 -t 5; then
+  say "the primary at $old still answers. Stop it first (or pass --force once you are sure it is off)"
+  exit 2
+fi
+say "last change copied from the primary: $(psql -c "SELECT coalesce(to_char(pg_last_xact_replay_timestamp() AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD HH24:MI:SS'), 'unknown')") IST"
+psql -c 'SELECT pg_promote(true, 300)' >/dev/null
+for _ in $(seq 1 60); do
+  [ "$(psql -c 'SELECT pg_is_in_recovery()')" = f ] && break
+  sleep 2
+done
+[ "$(psql -c 'SELECT pg_is_in_recovery()')" = f ] || { say "promotion did not finish"; exit 1; }
+say "this server is now the primary"
+
+# Backups from here on: the stanza on this server's own repository, then a full backup in the background.
+docker exec -u postgres amracare-postgres pgbackrest --stanza=amracare stanza-create
+docker exec -u postgres amracare-postgres pgbackrest --stanza=amracare check || say "WAL archiving check failed; look at it after the app is back"
+systemd-run --unit="amracare-first-backup-$(date +%s)" --no-block /usr/local/sbin/amracare-db-backup full >/dev/null
+say "full backup started in the background (journalctl -u 'amracare-first-backup-*')"
+say "done in $(( $(date +%s) - start )) seconds. Next, on app-1: sudo amracare-use-db {{ inventory_hostname }}"

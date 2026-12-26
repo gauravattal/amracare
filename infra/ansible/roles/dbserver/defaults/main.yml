@@ -13,3 +13,8 @@ pgbackrest_offsite_days: 35
 keyholder_host: app-1
 offsite_s3_endpoint: ""
 offsite_s3_verify_tls: true
+# DEV-062: db_host is the primary; every other server in the db group is a streaming replica (warm standby) that
+# reports read from and that can be promoted (amracare-promote). Set in group_vars/all; db-1 when not set.
+db_host: db-1
+# WAL kept for a replica that falls behind, at most; beyond it the replica is dropped (re-copy it) rather than the disk filling.
+pg_max_slot_wal_keep_gb: 16

@@ -2,7 +2,7 @@
 # DEV-016 test only. Usage: infra/test/fresh-servers.sh up|down
 #        infra/test/fresh-servers.sh registry   (only the image registry; kept by "up", removed by "down")
 # Starts, on this machine, what a fresh production setup looks like from the outside:
-#   app-1 172.30.0.11 and db-1 172.30.0.12 : "fresh VPS" containers (systemd, SSH, root key login)
+#   app-1 172.30.0.11, db-1 172.30.0.12 and db-2 172.30.0.13 (DEV-062) : "fresh VPS" containers (systemd, SSH, root key login)
 #   registry 172.30.0.5:5000 (also localhost:5005) : where the test images are pushed
 #   s3 172.30.0.6:8443 (HTTPS, self-signed) : SeaweedFS standing in for the off-site S3 storage
 # Needs Docker and the wireguard kernel module (modprobe wireguard). The containers are privileged.
@@ -11,8 +11,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 net=amracare-test
 
 servers_down() {
-  docker rm -f app-1 db-1 amracare-test-s3 >/dev/null 2>&1 || true
-  docker volume rm -f app-1-docker db-1-docker >/dev/null 2>&1 || true
+  docker rm -f app-1 db-1 db-2 amracare-test-s3 >/dev/null 2>&1 || true
+  docker volume rm -f app-1-docker db-1-docker db-2-docker >/dev/null 2>&1 || true
 }
 
 down() {
@@ -48,17 +48,17 @@ JSON
     chrislusf/seaweedfs:4.58 server -dir=/data -s3 -s3.port=8443 -s3.config=/certs/s3.json \
     -s3.cert.file=/certs/tls.crt -s3.key.file=/certs/tls.key >/dev/null
 
-  for h in app-1:11 db-1:12; do
+  for h in app-1:11 db-1:12 db-2:13; do
     name=${h%%:*}; ip=172.30.0.${h##*:}
     extra=()
-    [ "$name" = db-1 ] && extra=(-v /dev:/dev)     # the encrypted disk needs loop and device-mapper devices
+    [ "$name" != app-1 ] && extra=(-v /dev:/dev)     # the encrypted disk needs loop and device-mapper devices
     docker run -d --name "$name" --hostname "$name" --network "$net" --ip "$ip" \
       --privileged --cgroupns=private --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
       --tmpfs /tmp --tmpfs /run --tmpfs /run/lock -v /lib/modules:/lib/modules:ro \
       -v "$name-docker":/var/lib/docker "${extra[@]}" amracare-test-vps >/dev/null
   done
 
-  for ip in 172.30.0.11 172.30.0.12; do
+  for ip in 172.30.0.11 172.30.0.12 172.30.0.13; do
     for _ in $(seq 1 60); do
       ssh -q -i "$here/.ssh/id_ed25519" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=2 \
         "root@$ip" true && break
@@ -70,7 +70,7 @@ JSON
       >/dev/null 2>&1 && break
     sleep 2
   done
-  echo "fresh servers up: app-1 172.30.0.11, db-1 172.30.0.12 (root key: infra/test/.ssh/id_ed25519)"
+  echo "fresh servers up: app-1 172.30.0.11, db-1 172.30.0.12, db-2 172.30.0.13 (root key: infra/test/.ssh/id_ed25519)"
 }
 
 "${1:-up}"
