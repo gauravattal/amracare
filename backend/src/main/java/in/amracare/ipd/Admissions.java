@@ -39,9 +39,10 @@ public class Admissions {
     private final IstClock ist;
     private final Beds beds;
     private final BedCharges bedCharges;
+    private final RunningBills bills;
 
-    Admissions(JdbcClient jdbc, AuditLog audit, NumberSeries numbers, Clock clock, Beds beds, BedCharges bedCharges) {
-        this.jdbc = jdbc; this.audit = audit; this.numbers = numbers; this.clock = clock; this.ist = new IstClock(clock); this.beds = beds; this.bedCharges = bedCharges;
+    Admissions(JdbcClient jdbc, AuditLog audit, NumberSeries numbers, Clock clock, Beds beds, BedCharges bedCharges, RunningBills bills) {
+        this.jdbc = jdbc; this.audit = audit; this.numbers = numbers; this.clock = clock; this.ist = new IstClock(clock); this.beds = beds; this.bedCharges = bedCharges; this.bills = bills;
     }
 
     @Transactional
@@ -74,6 +75,7 @@ public class Admissions {
         occupy(user, bed, at, in.expectedDischargeOn());
         jdbc.sql("INSERT INTO ipd_tenant (tenant_id) VALUES (?) ON CONFLICT DO NOTHING").param(user.tenantId()).update();
         bedCharges.post(user.tenantId(), id, clock.instant(), user.userId(), StaffNames.of(user));   // day 1 at once
+        bills.check(user.tenantId(), id);   // DEV-057: no deposit yet may already be below the level
         audit.record("ipd.admitted", "admission", id, branch, Map.of("number", number, "patient", in.patientId().toString(), "bed", bed.code()));
         return get(user, branch, id);
     }
@@ -101,6 +103,7 @@ public class Admissions {
         startStay(user, admissionId, to, at, note);
         occupy(user, to, at, a.expectedDischargeOn());
         bedCharges.post(user.tenantId(), admissionId, clock.instant(), user.userId(), StaffNames.of(user));   // DEV-056: today at the dearer bed
+        bills.check(user.tenantId(), admissionId);
         jdbc.sql("UPDATE admission SET version = version + 1 WHERE id = ?").param(admissionId).update();
         Map<String, Object> d = new LinkedHashMap<>(Map.of("number", a.number(), "from", from.bedCode(), "to", to.code()));
         if (note != null) d.put("note", note);

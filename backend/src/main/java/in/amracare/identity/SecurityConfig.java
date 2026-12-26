@@ -26,7 +26,7 @@ class SecurityConfig {
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/display/*").permitAll()   // DEV-028: the secret link is the key
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/rx/*").permitAll()        // DEV-032: a patient's prescription link; the code is the key
                 // DEV-047: the patient pages; the link code is the key, a booking is confirmed by a code sent to the mobile
-                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/t/*", "/api/book/*").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/t/*", "/api/book/*", "/api/f/*").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/book/*/start", "/api/book/*/confirm").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/signup/start", "/api/signup/*/finish").permitAll()   // DEV-020: a new clinic; the code to the mobile is the key
                 .requestMatchers("/api/join/*").permitAll()   // DEV-021: a staff invitation link; the code is the key

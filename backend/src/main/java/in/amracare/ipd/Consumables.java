@@ -35,10 +35,11 @@ public class Consumables {
     private final AuditLog audit;
     private final Admissions admissions;
     private final BedsideStock stock;
+    private final RunningBills bills;
     private final Clock clock;
 
-    Consumables(JdbcClient jdbc, AuditLog audit, Admissions admissions, BedsideStock stock, Clock clock) {
-        this.jdbc = jdbc; this.audit = audit; this.admissions = admissions; this.stock = stock; this.clock = clock;
+    Consumables(JdbcClient jdbc, AuditLog audit, Admissions admissions, BedsideStock stock, RunningBills bills, Clock clock) {
+        this.jdbc = jdbc; this.audit = audit; this.admissions = admissions; this.stock = stock; this.bills = bills; this.clock = clock;
     }
 
     @Transactional
@@ -63,6 +64,7 @@ public class Consumables {
         }
         audit.record("ipd.consumable_used", "admission", admissionId, branch, Map.of("item", pick.itemName(), "units", pick.units(),
             "amount", Beds.rupees(total), "group", group.toString()));
+        bills.check(user.tenantId(), admissionId);   // DEV-057
         return charges(a);
     }
 

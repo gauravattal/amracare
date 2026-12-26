@@ -56,22 +56,22 @@ public class BedCharges {
         Timestamp now = Timestamp.from(clock.instant());
         if (version == null) {
             if (in.version() > 1) throw new UserError("setting-changed", "Someone changed this setting. Look again.");
-            jdbc.sql("INSERT INTO ipd_setting (tenant_id, facility_id, bed_day_rule, min_stay_hours, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)")
-                .params(user.tenantId(), branch, in.bedDayRule().name(), in.minStayHours(), now, user.userId()).update();
+            jdbc.sql("INSERT INTO ipd_setting (tenant_id, facility_id, bed_day_rule, min_stay_hours, low_deposit_paise, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?)")
+                .params(user.tenantId(), branch, in.bedDayRule().name(), in.minStayHours(), in.lowDepositPaise(), now, user.userId()).update();
         } else {
             if (in.version() != version) throw new UserError("setting-changed", "Someone changed this setting. Look again.");
-            jdbc.sql("UPDATE ipd_setting SET bed_day_rule = ?, min_stay_hours = ?, version = version + 1, updated_at = ?, updated_by = ? WHERE facility_id = ?")
-                .params(in.bedDayRule().name(), in.minStayHours(), now, user.userId(), branch).update();
+            jdbc.sql("UPDATE ipd_setting SET bed_day_rule = ?, min_stay_hours = ?, low_deposit_paise = coalesce(?, low_deposit_paise), version = version + 1, updated_at = ?, updated_by = ? WHERE facility_id = ?")
+                .params(in.bedDayRule().name(), in.minStayHours(), in.lowDeposit() == null ? null : in.lowDepositPaise(), now, user.userId(), branch).update();
         }
-        audit.record("ipd.bed_rule_set", "facility", branch, branch, Map.of("rule", in.bedDayRule().name(), "minStayHours", in.minStayHours()));
+        audit.record("ipd.bed_rule_set", "facility", branch, branch, Map.of("rule", in.bedDayRule().name(), "minStayHours", in.minStayHours(), "lowDeposit", read(branch).lowDeposit()));
         return read(branch);
     }
 
     /** The branch's rule now: calendar days and 6 hours until it is set. */
     Setting read(UUID branch) {
-        return jdbc.sql("SELECT bed_day_rule, min_stay_hours, version FROM ipd_setting WHERE facility_id = ?").param(branch)
-            .query((rs, n) -> new Setting(Rule.valueOf(rs.getString(1)), rs.getInt(2), rs.getInt(3))).optional()
-            .orElse(new Setting(Rule.CALENDAR_DAY, 6, 1));
+        return jdbc.sql("SELECT bed_day_rule, min_stay_hours, version, low_deposit_paise FROM ipd_setting WHERE facility_id = ?").param(branch)
+            .query((rs, n) -> new Setting(Rule.valueOf(rs.getString(1)), rs.getInt(2), rs.getInt(3), Beds.rupees(rs.getLong(4)))).optional()
+            .orElse(new Setting(Rule.CALENDAR_DAY, 6, 1, "5000.00"));
     }
 
     // ---------------------------------------------------------------- posting

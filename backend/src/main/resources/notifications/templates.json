@@ -422,6 +422,39 @@
         "mr": "{{hospital}}: तुमची नोंदणी झाली. तुमचा रुग्ण नंबर {{number}} आहे. तो रिसेप्शनवर दाखवा.",
         "hi": "{{hospital}}: आपका पंजीकरण हो गया। आपका मरीज़ नंबर {{number}} है। इसे रिसेप्शन पर दिखाएँ।"
       }
+    },
+    {
+      "code": "ipd.family_bill",
+      "category": "service",
+      "whatsappName": "amracare_ipd_family_bill",
+      "whatsappParams": [
+        "hospital",
+        "ip",
+        "link"
+      ],
+      "smsDltTemplateId": "TBD-ipd-family-bill",
+      "text": {
+        "en": "{{hospital}}: the hospital bill for in-patient {{ip}}, kept up to date as charges are added: {{link}}",
+        "mr": "{{hospital}}: दाखल रुग्ण {{ip}} चे रुग्णालय बिल, शुल्क जोडले जातील तसे अद्ययावत: {{link}}",
+        "hi": "{{hospital}}: भर्ती मरीज़ {{ip}} का अस्पताल बिल, शुल्क जुड़ने के साथ अपडेट: {{link}}"
+      }
+    },
+    {
+      "code": "ipd.low_deposit",
+      "category": "service",
+      "whatsappName": "amracare_ipd_low_deposit",
+      "whatsappParams": [
+        "hospital",
+        "ip",
+        "left",
+        "total"
+      ],
+      "smsDltTemplateId": "TBD-ipd-low-deposit",
+      "text": {
+        "en": "{{hospital}}: the deposit for in-patient {{ip}} is running low (₹{{left}} left; charges so far ₹{{total}}). Please pay at the billing desk.",
+        "mr": "{{hospital}}: दाखल रुग्ण {{ip}} ची अनामत कमी होत आहे (₹{{left}} शिल्लक; आतापर्यंत शुल्क ₹{{total}}). कृपया बिलिंग काउंटरवर पैसे भरा.",
+        "hi": "{{hospital}}: भर्ती मरीज़ {{ip}} की जमा राशि कम हो रही है (₹{{left}} बची; अब तक शुल्क ₹{{total}})। कृपया बिलिंग काउंटर पर भुगतान करें।"
+      }
     }
   ]
 }

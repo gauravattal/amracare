@@ -353,3 +353,7 @@ details.panel > summary { cursor: pointer; font-weight: 600; color: var(--navy);
 
 /* DEV-054 bedside consumables: a small quantity box beside each item */
 input.qty { width: 4.5em; }
+
+/* DEV-057 the running bill's figures: label and amount on one line */
+dl.figures { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 1rem; margin: 0; }
+dl.figures dd { margin: 0; text-align: right; }

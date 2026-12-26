@@ -18,7 +18,8 @@ import java.util.UUID;
  * DEV-056: every amracare.ipd.bed-charge-every (15 minutes) posts the bed days begun since the last run for every
  * patient still admitted, in every hospital in ipd_tenant (handbook 9ap). Each admission in its own transaction,
  * inside its hospital's tenant scope; an advisory lock per admission means two servers never post the same stay,
- * and posting twice writes nothing (a day posted stays posted unless its bed changes).
+ * and posting twice writes nothing (a day posted stays posted unless its bed changes). DEV-057: each run also
+ * checks the stay's deposit against the branch's low-deposit level.
  */
 @Component
 class BedChargeJob {
@@ -26,10 +27,11 @@ class BedChargeJob {
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
     private final BedCharges charges;
+    private final RunningBills bills;
     private final Clock clock;
 
-    BedChargeJob(JdbcClient jdbc, PlatformTransactionManager txm, BedCharges charges, Clock clock) {
-        this.jdbc = jdbc; this.tx = new TransactionTemplate(txm); this.charges = charges; this.clock = clock;
+    BedChargeJob(JdbcClient jdbc, PlatformTransactionManager txm, BedCharges charges, RunningBills bills, Clock clock) {
+        this.jdbc = jdbc; this.tx = new TransactionTemplate(txm); this.charges = charges; this.bills = bills; this.clock = clock;
     }
 
     @Scheduled(fixedDelayString = "${amracare.ipd.bed-charge-every:PT15M}", initialDelayString = "${amracare.ipd.bed-charge-every:PT15M}")
@@ -55,7 +57,9 @@ class BedChargeJob {
                     if (!jdbc.sql("SELECT pg_try_advisory_xact_lock(hashtext('bed-charges:' || ?))").param(admission.toString()).query(Boolean.class).single()) return 0;
                     String status = jdbc.sql("SELECT status FROM admission WHERE id = ?").param(admission).query(String.class).single();
                     if (!"ADMITTED".equals(status)) return 0;   // discharged since the list was read
-                    return charges.post(tenant, admission, now, "system:" + BedCharges.JOB, BedCharges.JOB_NAME);
+                    int written = charges.post(tenant, admission, now, "system:" + BedCharges.JOB, BedCharges.JOB_NAME);
+                    bills.check(tenant, admission);   // DEV-057: a drop below the deposit level, or a deposit that brought it back
+                    return written;
                 });
                 lines += n == null ? 0 : n;
             } catch (RuntimeException e) {

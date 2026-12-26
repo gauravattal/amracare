@@ -32,7 +32,7 @@ public class NotificationSettings {
     NotificationSettings(JdbcClient jdbc, AuditLog audit) { this.jdbc = jdbc; this.audit = audit; }
 
     /** For delivery, inside a transaction where the tenant is already set. */
-    Fallback fallback(UUID tenantId) {
+    public Fallback fallback(UUID tenantId) {
         return jdbc.sql("SELECT fallback FROM notification_setting WHERE tenant_id = ?").param(tenantId)
             .query(String.class).optional().map(Fallback::valueOf).orElse(Fallback.NONE);
     }

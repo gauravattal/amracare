@@ -748,3 +748,22 @@ app -q -c "BEGIN; $A; INSERT INTO ipd_setting (tenant_id, facility_id, bed_day_r
 got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT count(*) FROM ipd_setting; COMMIT;" | grep -E '^[0-9]+$')"
 [ "$got" = "0" ] || fail "another hospital saw the bed-day setting"
 echo "ok  bed days: one unit a day with its bed, one live line per day and posting, the rule fixed on the admission, tenant-isolated (DEV-056)"
+
+# DEV-057 the running bill: deposit alerts insert-only (a stay's first is a drop); a family link keeps only its SHA-256,
+# can be stopped but not changed, and a code finds exactly its own row before the hospital is known
+app -q -c "BEGIN; $A; INSERT INTO ipd_deposit_alert (id, tenant_id, admission_id, seq, state, left_paise, level_paise, at) VALUES (gen_random_uuid(), '$TA', '$AD', 1, 'LOW', 50000, 200000, now()); COMMIT;" >/dev/null || fail "could not record a deposit alert"
+FH="$(printf 'rls-family-code' | sha256sum | cut -d' ' -f1)"
+app -q -c "BEGIN; $A; INSERT INTO family_link (id, tenant_id, admission_id, phone, language, code_hash, created_at, created_by, created_name, expires_at) VALUES (gen_random_uuid(), '$TA', '$AD', '+919800000001', 'en', '$FH', now(), 'u', 'U', now() + interval '30 days'); COMMIT;" >/dev/null || fail "could not make a family link"
+for sql in "INSERT INTO ipd_deposit_alert (id, tenant_id, admission_id, seq, state, left_paise, level_paise, at) VALUES (gen_random_uuid(), '$TA', '$AD', 1, 'OK', 0, 0, now())" \
+           "UPDATE ipd_deposit_alert SET state = 'OK'" "DELETE FROM ipd_deposit_alert" \
+           "INSERT INTO family_link (id, tenant_id, admission_id, phone, language, code_hash, created_at, created_by, created_name, expires_at) VALUES (gen_random_uuid(), '$TA', '$AD', '+919800000001', 'en', 'plain-code', now(), 'u', 'U', now())" \
+           "UPDATE family_link SET code_hash = '$FH'" "UPDATE family_link SET expires_at = now() + interval '1 year'" "UPDATE family_link SET revoked_at = now()" "DELETE FROM family_link"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+got="$(app -At -c "BEGIN; SET LOCAL app.link_code = '$FH'; SELECT count(*) FROM family_link; COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "1" ] || fail "a family link code did not find exactly its row (got $got)"
+got="$(app -At -c "BEGIN; SET LOCAL app.link_code = '$(printf x | sha256sum | cut -d' ' -f1)'; SELECT count(*) FROM family_link; COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "a wrong family link code saw a link"
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM ipd_deposit_alert) + (SELECT count(*) FROM family_link); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw deposit alerts or family links"
+echo "ok  running bill: deposit alerts insert-only, family links keep only the SHA-256, stoppable not changeable, a code finds only its row (DEV-057)"

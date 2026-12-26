@@ -350,3 +350,66 @@ test('DEV-055: a bedside scan takes the ward store below par; the indent appears
   expect((balances as { qty: number }[]).reduce((t, b) => t + b.qty, 0)).toBe(30);
   expect(await call(pt, 'GET', '/api/indents')).toHaveLength(0);
 });
+
+test('DEV-057: the family sees the same total as the desk, on a basic phone without JavaScript', async ({ browser, page }) => {
+  test.setTimeout(300_000);
+  const short = `mf${Date.now().toString(36)}`;
+  const base = Date.now();
+  const ownerMobile = `8${String(base + 61).slice(-9)}`;
+  await newClinic(page.request, short, ownerMobile, 'Owner-Pass-2026');
+  await signInAs(page, `${short}.meera`, 'Owner-Pass-2026', `+91${ownerMobile}`);
+  const token = await staffToken(page);
+  const me = await (await page.request.get(`${WEB}/api/me`, { headers: { Authorization: `Bearer ${token}` } })).json();
+  const branchId = (me.facilities as { id: string }[])[0].id;
+  const h = (t: string) => ({ Authorization: `Bearer ${t}`, 'X-Facility-Id': branchId, 'Idempotency-Key': `qa-${Date.now()}-${Math.floor(Math.random() * 1e9)}` });
+  const call = async (t: string, method: 'GET' | 'POST', path: string, data?: unknown) => {
+    const r = method === 'GET' ? await page.request.get(`${WEB}${path}`, { headers: h(t) }) : await page.request.post(`${WEB}${path}`, { headers: h(t), data });
+    expect(r.status(), `${path}: ${await r.text()}`).toBeLessThan(300);
+    return r.json();
+  };
+  const put = await page.request.put(`${WEB}/api/settings/notifications`, { headers: h(token), data: { fallback: 'WHATSAPP_SMS' } });   // the owner pays for messages
+  expect(put.status(), await put.text()).toBeLessThan(300);
+  const room = await call(token, 'POST', '/api/charge-items', { code: 'RM-GEN', name: 'General ward bed', kind: 'ROOM', price: '1200', taxCategory: 'EXEMPT', sacCode: '999311' });
+  const cls = await call(token, 'POST', '/api/bed-classes', { name: 'General', chargeItemId: room.id });
+  const ward = await call(token, 'POST', '/api/wards', { name: 'Male ward', kind: 'GENERAL' });
+  const beds = (await call(token, 'POST', `/api/wards/${ward.id}/beds`, { bedClassId: cls.id, codes: ['M1'] })).beds as { id: string }[];
+  const doctor = await call(token, 'POST', '/api/doctors', { fullName: 'Dr. Asha Kale', specialty: 'General Medicine' });
+
+  const rita = await invite(page, browser, short, { name: 'Rita Patil', mobile: `7${String(base + 67).slice(-9)}`, login: 'rita', roles: ['Reception'] });
+  const rt = await staffToken(rita);
+  const p = await call(rt, 'POST', '/api/patients', { fullName: 'Kamal Bhagat', sex: 'MALE', ageYears: 58, phone: `9${String(base + 71).slice(-9)}`, confirmedNew: true });
+  const a = await call(rt, 'POST', '/api/admissions', { patientId: p.id, bedId: beds[0].id, doctorId: doctor.id, reason: 'Fever' });
+  await call(rt, 'POST', `/api/patients/${p.id}/advances/cash`, { amount: '5000' });
+
+  // the desk: the bill so far, and the family's link sent from here
+  await menu(rita).filter({ hasText: 'In-patients' }).click();
+  await rita.getByRole('button', { name: 'Bill so far for Kamal Bhagat' }).click();
+  const figures = rita.getByRole('definition');
+  await expect(figures).toHaveText(['₹1200.00', '₹0.00', '₹1200.00', '₹5000.00', '₹3800.00']);
+  const familyMobile = `9${String(base + 73).slice(-9)}`;
+  const form = rita.getByRole('form', { name: 'Send the link' });
+  await form.getByLabel('Family member’s mobile').fill(familyMobile);
+  await form.getByLabel('Language').selectOption('en');
+  await form.getByRole('button', { name: 'Send the link' }).click();
+  await expect(rita.getByRole('region', { name: 'The family’s link' }).getByRole('status')).toContainText('Link sent to +91');
+  const link = (await waitForTemplate(page.request, `+91${familyMobile}`, 'amracare_ipd_family_bill')).at(-1)!;
+  expect(link).toContain('/api/f/');
+
+  // the family: a basic phone, JavaScript off; the same figures, initials only
+  const phone = await (await browser.newContext({ ignoreHTTPSErrors: true, javaScriptEnabled: false, viewport: { width: 360, height: 640 } })).newPage();
+  const res = await phone.goto(link);
+  expect(res!.status()).toBe(200);
+  expect((await res!.body()).length).toBeLessThan(16_000);
+  await expect(phone.getByRole('heading', { level: 1 })).not.toBeEmpty();   // the hospital's name
+  const text = await phone.locator('main').innerText();
+  expect(text).toContain('K. B.');
+  expect(text).not.toContain('Kamal');
+  expect(text).toContain('Total so far: ₹1200.00');
+  expect(text).toContain('Deposit paid: ₹5000.00');
+  expect(text).toContain('Deposit left: ₹3800.00');
+  const desk = await call(rt, 'GET', `/api/admissions/${a.id}/running-bill`);
+  expect(text).toContain(`Total so far: ₹${desk.total}`);
+  expect(text).toContain(`Deposit left: ₹${desk.left}`);
+  await phone.getByRole('link', { name: 'मराठी' }).click();
+  await expect(phone.locator('main')).toContainText(`आतापर्यंत एकूण: ₹${desk.total}`);
+});

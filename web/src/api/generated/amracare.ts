@@ -2264,6 +2264,17 @@ export interface ExtraSession {
   start: string;
 }
 
+export interface FamilyLink {
+  active?: boolean;
+  createdAt: string;
+  createdBy: string;
+  expiresAt: string;
+  id: string;
+  language: string;
+  lastSeenAt?: string;
+  phone: string;
+}
+
 export interface Finalise {
   version: number;
 }
@@ -2626,6 +2637,15 @@ export interface IpdCharges {
   total: string;
 }
 
+export interface IpdDeposit {
+  amount: string;
+  method: string;
+  paidAt: string;
+  paymentId: string;
+  receipt: string;
+  takenBy: string;
+}
+
 /**
  * CALENDAR_DAY: every IST date from admission to discharge; TWENTY_FOUR_HOURS: every 24 hours begun; MINIMUM_STAY: whole 24 hours, and the rest when it is at least minStayHours
  */
@@ -2641,6 +2661,11 @@ export const IpdSettingBedDayRule = {
 export interface IpdSetting {
   /** CALENDAR_DAY: every IST date from admission to discharge; TWENTY_FOUR_HOURS: every 24 hours begun; MINIMUM_STAY: whole 24 hours, and the rest when it is at least minStayHours */
   bedDayRule: IpdSettingBedDayRule;
+  /**
+     * DEV-057: a stay is low on deposit when the money held less the charges falls below this (rupees); kept as it is when not given
+     * @pattern \d{1,7}(\.\d{1,2})?
+     */
+  lowDeposit?: string;
   /**
      * @minimum 1
      * @maximum 23
@@ -3066,6 +3091,16 @@ export interface LocationInput {
      */
   name: string;
   version?: number;
+}
+
+export interface LowDeposit {
+  admissionId: string;
+  admissionNumber: string;
+  bedCode?: string;
+  left: string;
+  lowLevel: string;
+  patientName: string;
+  since: string;
 }
 
 export interface MeResponse {
@@ -3513,6 +3548,13 @@ export interface NewExport {
      */
   reason: string;
   withContact: boolean;
+}
+
+export interface NewFamilyLink {
+  /** @pattern en|mr|hi */
+  language: string;
+  /** @minLength 1 */
+  phone: string;
 }
 
 export type NewLabOrderUrgency = typeof NewLabOrderUrgency[keyof typeof NewLabOrderUrgency];
@@ -5065,6 +5107,36 @@ export interface RuleChange {
 export interface RuleEnd {
   /** The first day without this session */
   fromDate: string;
+}
+
+/**
+ * What the stay has cost so far and the deposit money held; the family's page shows the same figures
+ */
+export interface RunningBill {
+  admissionId: string;
+  admissionNumber: string;
+  admittedAt: string;
+  asOf: string;
+  bedCharges: string;
+  bedCode?: string;
+  bedDays?: number;
+  consumables: string;
+  deposits: IpdDeposit[];
+  /** Deposit money held: paid advances not yet spent on a bill */
+  held: string;
+  /** held less total; negative when more is owed than held */
+  left: string;
+  /** A deposit was taken and the money left is below the branch's level */
+  low?: boolean;
+  lowLevel: string;
+  /** No deposit has been taken for this stay yet */
+  noDeposit?: boolean;
+  patientId: string;
+  patientName: string;
+  /** What to pay now to clear the charges so far (0 when the deposit covers them) */
+  toPay: string;
+  total: string;
+  wardName?: string;
 }
 
 /**
@@ -6928,6 +7000,196 @@ export const undoConsumable = async (admissionId: string,
 
 
 
+export type listFamilyLinksResponse200 = {
+  data: FamilyLink[]
+  status: 200
+}
+
+export type listFamilyLinksResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listFamilyLinksResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listFamilyLinksResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listFamilyLinksResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listFamilyLinksResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listFamilyLinksResponseSuccess = (listFamilyLinksResponse200) & {
+  headers: Headers;
+};
+export type listFamilyLinksResponseError = (listFamilyLinksResponse400 | listFamilyLinksResponse401 | listFamilyLinksResponse403 | listFamilyLinksResponse422 | listFamilyLinksResponse500) & {
+  headers: Headers;
+};
+
+export type listFamilyLinksResponse = (listFamilyLinksResponseSuccess | listFamilyLinksResponseError)
+
+export const getListFamilyLinksUrl = (admissionId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/family-links`
+}
+
+/**
+ * @summary The links to the running bill sent to the family (PATIENT_REGISTER, BILL_CREATE or PAYMENT_COLLECT)
+ */
+export const listFamilyLinks = async (admissionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<listFamilyLinksResponse> => {
+
+  return apiFetch<listFamilyLinksResponse>(getListFamilyLinksUrl(admissionId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type sendFamilyLinkResponse200 = {
+  data: FamilyLink
+  status: 200
+}
+
+export type sendFamilyLinkResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type sendFamilyLinkResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type sendFamilyLinkResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type sendFamilyLinkResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type sendFamilyLinkResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type sendFamilyLinkResponseSuccess = (sendFamilyLinkResponse200) & {
+  headers: Headers;
+};
+export type sendFamilyLinkResponseError = (sendFamilyLinkResponse400 | sendFamilyLinkResponse401 | sendFamilyLinkResponse403 | sendFamilyLinkResponse422 | sendFamilyLinkResponse500) & {
+  headers: Headers;
+};
+
+export type sendFamilyLinkResponse = (sendFamilyLinkResponseSuccess | sendFamilyLinkResponseError)
+
+export const getSendFamilyLinkUrl = (admissionId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/family-links`
+}
+
+/**
+ * @summary Send the family a link to the running bill by WhatsApp or SMS; only its SHA-256 is kept
+ */
+export const sendFamilyLink = async (admissionId: string,
+    newFamilyLink: NewFamilyLink, options?: Parameters<typeof apiFetch>[1]): Promise<sendFamilyLinkResponse> => {
+
+  return apiFetch<sendFamilyLinkResponse>(getSendFamilyLinkUrl(admissionId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newFamilyLink, options?.headers)
+  }
+);}
+
+
+
+export type stopFamilyLinkResponse200 = {
+  data: FamilyLink
+  status: 200
+}
+
+export type stopFamilyLinkResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type stopFamilyLinkResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type stopFamilyLinkResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type stopFamilyLinkResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type stopFamilyLinkResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type stopFamilyLinkResponseSuccess = (stopFamilyLinkResponse200) & {
+  headers: Headers;
+};
+export type stopFamilyLinkResponseError = (stopFamilyLinkResponse400 | stopFamilyLinkResponse401 | stopFamilyLinkResponse403 | stopFamilyLinkResponse422 | stopFamilyLinkResponse500) & {
+  headers: Headers;
+};
+
+export type stopFamilyLinkResponse = (stopFamilyLinkResponseSuccess | stopFamilyLinkResponseError)
+
+export const getStopFamilyLinkUrl = (admissionId: string,
+    linkId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/family-links/${linkId}/stop`
+}
+
+/**
+ * @summary Stop a family link: it shows nothing from now on
+ */
+export const stopFamilyLink = async (admissionId: string,
+    linkId: string, options?: Parameters<typeof apiFetch>[1]): Promise<stopFamilyLinkResponse> => {
+
+  return apiFetch<stopFamilyLinkResponse>(getStopFamilyLinkUrl(admissionId,linkId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
 export type getMedicineRoundResponse200 = {
   data: MedicineRound
   status: 200
@@ -7185,6 +7447,69 @@ export const stopWardMedicine = async (admissionId: string,
   {
     ...options,
     ...jsonRequestOptions('POST', stopMedOrder, options?.headers)
+  }
+);}
+
+
+
+export type getRunningBillResponse200 = {
+  data: RunningBill
+  status: 200
+}
+
+export type getRunningBillResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getRunningBillResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getRunningBillResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getRunningBillResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getRunningBillResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getRunningBillResponseSuccess = (getRunningBillResponse200) & {
+  headers: Headers;
+};
+export type getRunningBillResponseError = (getRunningBillResponse400 | getRunningBillResponse401 | getRunningBillResponse403 | getRunningBillResponse422 | getRunningBillResponse500) & {
+  headers: Headers;
+};
+
+export type getRunningBillResponse = (getRunningBillResponseSuccess | getRunningBillResponseError)
+
+export const getGetRunningBillUrl = (admissionId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/running-bill`
+}
+
+/**
+ * @summary What the stay has cost so far against the deposit held (PATIENT_REGISTER, BILL_CREATE, PAYMENT_COLLECT or BED_MANAGE)
+ */
+export const getRunningBill = async (admissionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<getRunningBillResponse> => {
+
+  return apiFetch<getRunningBillResponse>(getGetRunningBillUrl(admissionId),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 
@@ -14542,6 +14867,69 @@ export const saveIpdSetting = async (ipdSetting: IpdSetting, options?: Parameter
   {
     ...options,
     ...jsonRequestOptions('PUT', ipdSetting, options?.headers)
+  }
+);}
+
+
+
+export type listLowDepositsResponse200 = {
+  data: LowDeposit[]
+  status: 200
+}
+
+export type listLowDepositsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listLowDepositsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listLowDepositsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listLowDepositsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listLowDepositsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listLowDepositsResponseSuccess = (listLowDepositsResponse200) & {
+  headers: Headers;
+};
+export type listLowDepositsResponseError = (listLowDepositsResponse400 | listLowDepositsResponse401 | listLowDepositsResponse403 | listLowDepositsResponse422 | listLowDepositsResponse500) & {
+  headers: Headers;
+};
+
+export type listLowDepositsResponse = (listLowDepositsResponseSuccess | listLowDepositsResponseError)
+
+export const getListLowDepositsUrl = () => {
+
+
+
+
+  return `/api/ipd/low-deposits`
+}
+
+/**
+ * @summary Patients at the working branch whose deposit has fallen below the level
+ */
+export const listLowDeposits = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listLowDepositsResponse> => {
+
+  return apiFetch<listLowDepositsResponse>(getListLowDepositsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

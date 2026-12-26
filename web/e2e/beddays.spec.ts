@@ -29,7 +29,15 @@ test('the admin sets how bed days are counted', async ({ page }) => {
   await section.getByLabel('Minimum hours for the last part').fill('4');
   await section.getByRole('button', { name: 'Save the bed-day rule' }).click();
   await expect(section.getByRole('status')).toHaveText('Saved. New admissions are counted this way.');
-  expect(sent).toEqual([{ bedDayRule: 'MINIMUM_STAY', minStayHours: 4, version: 1 }]);
+  expect(sent).toEqual([{ bedDayRule: 'MINIMUM_STAY', minStayHours: 4, version: 1, lowDeposit: '5000' }]);
   await expect(section).toContainText('Patients already admitted keep the rule they came in with.');
+  // DEV-057: the low-deposit level, in rupees
+  await section.getByLabel('Warn when the deposit left falls below (₹)').fill('two thousand');
+  await section.getByRole('button', { name: 'Save the bed-day rule' }).click();
+  await expect(section.getByRole('alert')).toHaveText('Give an amount in rupees, like 5000.');
+  await section.getByLabel('Warn when the deposit left falls below (₹)').fill('2000');
+  await section.getByRole('button', { name: 'Save the bed-day rule' }).click();
+  await expect(section.getByRole('status')).toHaveText('Saved. New admissions are counted this way.');
+  expect(sent[1]).toEqual({ bedDayRule: 'MINIMUM_STAY', minStayHours: 4, version: 2, lowDeposit: '2000' });
   await expectAccessible(page, 'bed days setting');
 });

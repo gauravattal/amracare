@@ -38,7 +38,13 @@ public final class ChargeDtos {
     public enum Rule { CALENDAR_DAY, TWENTY_FOUR_HOURS, MINIMUM_STAY }
 
     @Schema(name = "IpdSetting")
-    public record Setting(@NotNull Rule bedDayRule, @Min(1) @Max(23) int minStayHours, int version) {}
+    public record Setting(@NotNull Rule bedDayRule, @Min(1) @Max(23) int minStayHours, int version,
+                          @Schema(description = "DEV-057: a stay is low on deposit when the money held less the charges falls below this (rupees); kept as it is when not given")
+                          @jakarta.validation.constraints.Pattern(regexp = "\\d{1,7}(\\.\\d{1,2})?") String lowDeposit) {
+        public Setting(Rule bedDayRule, int minStayHours, int version) { this(bedDayRule, minStayHours, version, null); }
+        /** The level in paise (₹5,000 until set). */
+        public long lowDepositPaise() { return lowDeposit == null ? 500_000 : new java.math.BigDecimal(lowDeposit).movePointRight(2).longValueExact(); }
+    }
 
     @Schema(name = "BedsideItem")
     public record BedsideItem(@NotNull UUID itemId, @NotNull String name, @NotNull String baseUnit, long available, @NotNull String unitPrice) {}
