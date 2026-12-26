@@ -2450,6 +2450,278 @@
         "tags" : [ "claims" ]
       }
     },
+    "/api/admissions/{admissionId}/preauth/documents" : {
+      "post" : {
+        "operationId" : "addPreauthDocument",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "admissionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewPreauthDocument"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Preauth"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Add a paper the payer asked for to the stay's checklist (CLAIM_MANAGE)",
+        "tags" : [ "claims" ]
+      }
+    },
+    "/api/admissions/{admissionId}/preauth/documents/{documentId}" : {
+      "post" : {
+        "operationId" : "tickPreauthDocument",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "admissionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "documentId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PreauthDocumentTick"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Preauth"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Mark a paper on the stay's checklist ready, or not ready after all (CLAIM_MANAGE)",
+        "tags" : [ "claims" ]
+      }
+    },
+    "/api/admissions/{admissionId}/preauth/requests" : {
+      "post" : {
+        "operationId" : "sendPreauthRequest",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "admissionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewPreauthRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Preauth"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Send a request to the payer: the first, an enhancement or a reconsideration (CLAIM_MANAGE)",
+        "tags" : [ "claims" ]
+      }
+    },
     "/api/admissions/{admissionId}/running-bill" : {
       "get" : {
         "operationId" : "getRunningBill",
@@ -17018,6 +17290,249 @@
         },
         "summary" : "Change the return window (SETTINGS_MANAGE)",
         "tags" : [ "returns-counts" ]
+      }
+    },
+    "/api/preauth-checklist" : {
+      "get" : {
+        "operationId" : "listPreauthChecklist",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PreauthDocumentItem"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The hospital's pre-authorisation papers (the standard ones until it adds its own)",
+        "tags" : [ "claims" ]
+      },
+      "post" : {
+        "operationId" : "addPreauthChecklistItem",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewPreauthDocumentItem"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PreauthDocumentItem"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Add a paper, for every payer or one (CLAIM_MANAGE)",
+        "tags" : [ "claims" ]
+      }
+    },
+    "/api/preauth-checklist/{itemId}" : {
+      "post" : {
+        "operationId" : "changePreauthChecklistItem",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PreauthDocumentItemChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PreauthDocumentItem"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Turn a paper on or off, or make it required or not (CLAIM_MANAGE)",
+        "tags" : [ "claims" ]
       }
     },
     "/api/privacy/notice" : {
@@ -33394,6 +33909,58 @@
         },
         "required" : [ "approvedRupees", "reference", "status" ]
       },
+      "NewPreauthDocument" : {
+        "type" : "object",
+        "description" : "A paper the payer asked for that is not on the checklist",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 2
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "NewPreauthDocumentItem" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 2
+          },
+          "payerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "required" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "NewPreauthRequest" : {
+        "type" : "object",
+        "description" : "Send a request to the payer: the first, an enhancement or a reconsideration (chosen by the server)",
+        "properties" : {
+          "note" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "reference" : {
+            "type" : "string",
+            "maxLength" : 60,
+            "minLength" : 0
+          },
+          "requestedRupees" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "\\d{1,8}"
+          }
+        },
+        "required" : [ "requestedRupees" ]
+      },
       "NewRule" : {
         "type" : "object",
         "properties" : {
@@ -34852,7 +35419,7 @@
       },
       "Preauth" : {
         "type" : "object",
-        "description" : "The stay's pre-authorisation and the payer's answers, latest last",
+        "description" : "The stay's pre-authorisation: papers, requests to the payer and its answers, latest last",
         "properties" : {
           "admissionId" : {
             "type" : "string",
@@ -34875,18 +35442,44 @@
               "$ref" : "#/components/schemas/PreauthDecision"
             }
           },
+          "documents" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PreauthDocument"
+            }
+          },
           "id" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "missingRequired" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "DEV-071: required papers not yet ready"
           },
           "payer" : {
             "$ref" : "#/components/schemas/Payer"
           },
           "policyNumber" : {
             "type" : "string"
+          },
+          "requested" : {
+            "type" : "string",
+            "description" : "DEV-071: the amount last asked for (the estimate, or an enhancement's new total)"
+          },
+          "requests" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PreauthRequest"
+            }
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "DEV-071: where it stands",
+            "enum" : [ "PREPARING", "WAITING", "APPROVED", "PARTLY_APPROVED", "REJECTED" ]
           }
         },
-        "required" : [ "admissionId", "approved", "createdAt", "createdBy", "decisions", "id", "payer", "policyNumber" ]
+        "required" : [ "admissionId", "approved", "createdAt", "createdBy", "decisions", "documents", "id", "missingRequired", "payer", "policyNumber", "requests", "status" ]
       },
       "PreauthDecision" : {
         "type" : "object",
@@ -34921,6 +35514,125 @@
           }
         },
         "required" : [ "approved", "id", "recordedAt", "recordedBy", "reference", "seq", "status" ]
+      },
+      "PreauthDocument" : {
+        "type" : "object",
+        "description" : "A paper on the stay's checklist",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "received" : {
+            "type" : "boolean"
+          },
+          "receivedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "receivedBy" : {
+            "type" : "string"
+          },
+          "required" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "id", "name" ]
+      },
+      "PreauthDocumentItem" : {
+        "type" : "object",
+        "description" : "A paper the hospital's checklist asks for, for every payer or one",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "payerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "payerName" : {
+            "type" : "string"
+          },
+          "required" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "id", "name" ]
+      },
+      "PreauthDocumentItemChange" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "required" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "PreauthDocumentTick" : {
+        "type" : "object",
+        "properties" : {
+          "note" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "received" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "PreauthRequest" : {
+        "type" : "object",
+        "description" : "What was asked of the payer",
+        "properties" : {
+          "answered" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "INITIAL", "ENHANCEMENT", "RECONSIDERATION" ]
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "reference" : {
+            "type" : "string"
+          },
+          "requested" : {
+            "type" : "string"
+          },
+          "seq" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "submittedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "submittedBy" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "kind", "requested", "seq", "submittedAt", "submittedBy" ]
       },
       "Prescription" : {
         "type" : "object",
@@ -36073,6 +36785,10 @@
           "consumables" : {
             "type" : "string"
           },
+          "cover" : {
+            "$ref" : "#/components/schemas/RunningBillCover",
+            "description" : "DEV-071: the payer's part, when the stay has a pre-authorisation"
+          },
           "deposits" : {
             "type" : "array",
             "items" : {
@@ -36122,6 +36838,44 @@
           }
         },
         "required" : [ "admissionId", "admissionNumber", "admittedAt", "asOf", "bedCharges", "consumables", "deposits", "held", "left", "lowLevel", "patientId", "patientName", "toPay", "total" ]
+      },
+      "RunningBillCover" : {
+        "type" : "object",
+        "description" : "DEV-071 (EC-46): what the payer covers of the bill so far, and the patient's share",
+        "properties" : {
+          "approved" : {
+            "type" : "string",
+            "description" : "The amount approved now (0 until the first approval)"
+          },
+          "covered" : {
+            "type" : "string",
+            "description" : "What the payer covers of the bill so far: the approved amount at most"
+          },
+          "nearLimit" : {
+            "type" : "boolean",
+            "description" : "The bill so far is 90% of the approval or more: ask for an enhancement soon"
+          },
+          "overLimit" : {
+            "type" : "boolean",
+            "description" : "The bill so far is above the approval: ask for an enhancement"
+          },
+          "patientShare" : {
+            "type" : "string",
+            "description" : "The bill so far less what the payer covers; deposits are measured against this"
+          },
+          "payerName" : {
+            "type" : "string"
+          },
+          "requested" : {
+            "type" : "string",
+            "description" : "The amount last asked for"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PREPARING", "WAITING", "APPROVED", "PARTLY_APPROVED", "REJECTED" ]
+          }
+        },
+        "required" : [ "approved", "covered", "patientShare", "payerName", "status" ]
       },
       "RxCheckRequest" : {
         "type" : "object",

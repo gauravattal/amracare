@@ -26,7 +26,17 @@ public final class RunningBillDtos {
                               @Schema(description = "What to pay now to clear the charges so far (0 when the deposit covers them)") @NotNull String toPay,
                               @Schema(description = "A deposit was taken and the money left is below the branch's level") boolean low,
                               @Schema(description = "No deposit has been taken for this stay yet") boolean noDeposit, @NotNull String lowLevel, @NotNull List<Deposit> deposits, @NotNull Instant asOf,
-                              @Schema(description = "DEV-058: the stay's package, if it has one") PackageDtos.Stay stayPackage) {}
+                              @Schema(description = "DEV-058: the stay's package, if it has one") PackageDtos.Stay stayPackage,
+                              @Schema(description = "DEV-071: the payer's part, when the stay has a pre-authorisation") Cover cover) {}
+
+    @Schema(name = "RunningBillCover", description = "DEV-071 (EC-46): what the payer covers of the bill so far, and the patient's share")
+    public record Cover(@NotNull String payerName, @NotNull in.amracare.claims.ClaimDtos.PreauthStatus status,
+                        @Schema(description = "The amount last asked for") String requested,
+                        @Schema(description = "The amount approved now (0 until the first approval)") @NotNull String approved,
+                        @Schema(description = "What the payer covers of the bill so far: the approved amount at most") @NotNull String covered,
+                        @Schema(description = "The bill so far less what the payer covers; deposits are measured against this") @NotNull String patientShare,
+                        @Schema(description = "The bill so far is 90% of the approval or more: ask for an enhancement soon") boolean nearLimit,
+                        @Schema(description = "The bill so far is above the approval: ask for an enhancement") boolean overLimit) {}
 
     @Schema(name = "LowDeposit")
     public record LowDeposit(@NotNull UUID admissionId, @NotNull String admissionNumber, @NotNull String patientName, String bedCode,

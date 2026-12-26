@@ -20,11 +20,12 @@ import java.util.UUID;
 class ClaimController {
     private final Preauths preauths;
     private final Coverages coverages;
+    private final Checklists checklists;
     private final CurrentUserProvider users;
     private final WorkingBranch branch;
 
-    ClaimController(Preauths preauths, Coverages coverages, CurrentUserProvider users, WorkingBranch branch) {
-        this.preauths = preauths; this.coverages = coverages; this.users = users; this.branch = branch;
+    ClaimController(Preauths preauths, Coverages coverages, Checklists checklists, CurrentUserProvider users, WorkingBranch branch) {
+        this.preauths = preauths; this.coverages = coverages; this.checklists = checklists; this.users = users; this.branch = branch;
     }
 
     private CurrentUser user() { return users.current().orElseThrow(() -> new TokenClaims.InvalidToken("no signed-in user")); }
@@ -92,5 +93,42 @@ class ClaimController {
     @Operation(operationId = "endPatientCoverage", summary = "End a cover (lapsed or entered wrongly), with a reason")
     Coverage endCoverage(@PathVariable UUID patientId, @PathVariable UUID coverageId, @Valid @RequestBody EndCoverage in) {
         CurrentUser u = user(); return coverages.end(u, branch.current(u), patientId, coverageId, in);
+    }
+
+    // ---------------------------------------------------------------- DEV-071 workflow and checklist
+
+    @PostMapping(value = "/api/admissions/{admissionId}/preauth/documents/{documentId}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Idempotent
+    @Operation(operationId = "tickPreauthDocument", summary = "Mark a paper on the stay's checklist ready, or not ready after all (CLAIM_MANAGE)")
+    Preauth tick(@PathVariable UUID admissionId, @PathVariable UUID documentId, @Valid @RequestBody DocumentTick in) {
+        CurrentUser u = user(); return preauths.tick(u, branch.current(u), admissionId, documentId, in);
+    }
+
+    @PostMapping(value = "/api/admissions/{admissionId}/preauth/documents", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Idempotent
+    @Operation(operationId = "addPreauthDocument", summary = "Add a paper the payer asked for to the stay's checklist (CLAIM_MANAGE)")
+    Preauth addDocument(@PathVariable UUID admissionId, @Valid @RequestBody NewDocument in) {
+        CurrentUser u = user(); return preauths.addDocument(u, branch.current(u), admissionId, in);
+    }
+
+    @PostMapping(value = "/api/admissions/{admissionId}/preauth/requests", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Idempotent
+    @Operation(operationId = "sendPreauthRequest", summary = "Send a request to the payer: the first, an enhancement or a reconsideration (CLAIM_MANAGE)")
+    Preauth request(@PathVariable UUID admissionId, @Valid @RequestBody NewRequest in) { CurrentUser u = user(); return preauths.request(u, branch.current(u), admissionId, in); }
+
+    @GetMapping("/api/preauth-checklist")
+    @Operation(operationId = "listPreauthChecklist", summary = "The hospital's pre-authorisation papers (the standard ones until it adds its own)")
+    List<DocumentItem> checklist() { CurrentUser u = user(); return checklists.items(u, branch.current(u)); }
+
+    @PostMapping(value = "/api/preauth-checklist", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Idempotent
+    @Operation(operationId = "addPreauthChecklistItem", summary = "Add a paper, for every payer or one (CLAIM_MANAGE)")
+    List<DocumentItem> addItem(@Valid @RequestBody NewDocumentItem in) { CurrentUser u = user(); return checklists.add(u, branch.current(u), in); }
+
+    @PostMapping(value = "/api/preauth-checklist/{itemId}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Idempotent
+    @Operation(operationId = "changePreauthChecklistItem", summary = "Turn a paper on or off, or make it required or not (CLAIM_MANAGE)")
+    List<DocumentItem> changeItem(@PathVariable UUID itemId, @Valid @RequestBody DocumentItemChange in) {
+        CurrentUser u = user(); return checklists.change(u, branch.current(u), itemId, in);
     }
 }

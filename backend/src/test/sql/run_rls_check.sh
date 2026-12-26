@@ -863,3 +863,23 @@ done
 got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM payer_plan) + (SELECT count(*) FROM patient_coverage); COMMIT;" | grep -E '^[0-9]+$')"
 [ "$got" = "0" ] || fail "another hospital saw plans or covers"
 echo "ok  coverage: plans, covers ended never edited, an ended cover unchanged, whose cover named, tenant-isolated (DEV-070)"
+
+# DEV-071 the pre-authorisation checklist and requests: papers ticked, requests insert-only, the first is the initial one
+app -q -c "BEGIN; $A; INSERT INTO preauth_document_item (id, tenant_id, payer_id, name, required, created_at, created_by) VALUES (gen_random_uuid(), '$TA', NULL, 'RLS paper', true, now(), 'u'); COMMIT;" >/dev/null || fail "could not add a checklist paper"
+PDOC="$(app -At -c "BEGIN; $A; INSERT INTO preauth_document (id, tenant_id, preauth_id, ordinal, name, required) VALUES (gen_random_uuid(), '$TA', '$PA', 1, 'RLS paper', true) RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$PDOC" ] || fail "could not copy a paper to a stay"
+app -q -c "BEGIN; $A; UPDATE preauth_document SET received_at = now(), received_by = 'u', received_name = 'U' WHERE id = '$PDOC'; COMMIT;" >/dev/null || fail "could not tick a paper"
+PDOC2="$(app -At -c "BEGIN; $A; INSERT INTO preauth_document (id, tenant_id, preauth_id, ordinal, name, required) VALUES (gen_random_uuid(), '$TA', '$PA', 2, 'RLS second paper', true) RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+RCOL="id, tenant_id, preauth_id, seq, kind, requested_paise, submitted_at, submitted_by, submitted_name"
+app -q -c "BEGIN; $A; INSERT INTO preauth_request ($RCOL) VALUES (gen_random_uuid(), '$TA', '$PA', 1, 'INITIAL', 600000, now(), 'u', 'U'); COMMIT;" >/dev/null || fail "could not send a request"
+for sql in "UPDATE preauth_document SET name = 'X'" "DELETE FROM preauth_document" "UPDATE preauth_document SET received_at = now() WHERE id = '$PDOC2'" \
+           "UPDATE preauth_document_item SET name = 'X'" "DELETE FROM preauth_document_item" \
+           "UPDATE preauth_request SET requested_paise = 100" "DELETE FROM preauth_request" \
+           "INSERT INTO preauth_request ($RCOL) VALUES (gen_random_uuid(), '$TA', '$PA', 2, 'INITIAL', 600000, now(), 'u', 'U')" \
+           "INSERT INTO preauth_request ($RCOL) VALUES (gen_random_uuid(), '$TA', '$PA', 2, 'ENHANCEMENT', 600050, now(), 'u', 'U')" \
+           "UPDATE preauth_decision SET request_id = NULL"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM preauth_document_item) + (SELECT count(*) FROM preauth_document) + (SELECT count(*) FROM preauth_request); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw pre-authorisation papers or requests"
+echo "ok  pre-authorisation workflow: checklist papers ticked, requests insert-only and in whole rupees, the first the initial one, tenant-isolated (DEV-071)"

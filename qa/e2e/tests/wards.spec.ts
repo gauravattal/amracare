@@ -602,11 +602,29 @@ test('DEV-060: after discharge the final bill splits as the pre-authorisation ap
   await start.getByLabel('Payer').selectOption({ label: 'Star Health · Insurer' });
   await start.getByLabel('Policy or card number').fill('SH/2027/0042');
   await start.getByRole('button', { name: 'Start the pre-authorisation' }).click();
+  // DEV-071: the papers on the checklist, then the request with the estimate
+  const pre = bina.getByRole('region', { name: 'Pre-authorisation' });
+  await expect(pre).toContainText('Papers being gathered');
+  for (const paper of ['Pre-authorisation form signed by the treating doctor', 'Policy, scheme or company card', "Patient's photo ID",
+    "Doctor's notes: diagnosis and treatment plan", 'Cost estimate']) {
+    await pre.getByRole('checkbox', { name: paper }).click();
+    await expect(pre.getByRole('checkbox', { name: paper })).toBeChecked();
+  }
+  const send = pre.getByRole('form', { name: 'Send the request to the payer' });
+  await send.getByLabel('Estimate in rupees').fill('1500');
+  await send.getByRole('button', { name: 'Send the request to the payer' }).click();
+  await expect(pre).toContainText('Waiting for the payer');
   const answer = bina.getByRole('form', { name: 'Record the payer\'s answer' });
   await answer.getByLabel('Approved amount in rupees (the new total for an enhancement)').fill('1,000');
   await answer.getByLabel('Payer\'s reference').fill('AL-77');
   await answer.getByRole('button', { name: 'Record the payer\'s answer' }).click();
   await expect(bina.getByRole('list', { name: 'The payer\'s answers' })).toContainText('Approved · ₹1000.00 · AL-77');
+  // EC-46: approved for less than the estimate; the bill so far shows what the payer covers and the patient's share
+  await expect(pre).toContainText('Approved for less than asked');
+  const so = await call(bt, 'GET', `/api/admissions/${adm.id}/running-bill`);
+  expect(so.cover.covered).toBe(Math.min(1000, Number(so.total)).toFixed(2));
+  expect(so.cover.patientShare).toBe((Number(so.total) - Number(so.cover.covered)).toFixed(2));
+  await expect(bina.getByText('Star Health covers so far')).toBeVisible();
 
   // the doctor discharges; the stay waits for its final bill
   const body = { diagnosis: 'Dengue fever', courseInHospital: 'IV fluids; platelets watched', conditionAtDischarge: 'Stable', advice: 'Rest and fluids' };

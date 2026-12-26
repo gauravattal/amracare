@@ -41,6 +41,8 @@ class FamilyPage {
         w("total", "Total so far", "आतापर्यंत एकूण", "अब तक कुल");
         w("held", "Deposit paid", "भरलेली अनामत", "जमा की गई राशि");
         w("left", "Deposit left", "शिल्लक अनामत", "बची हुई जमा राशि");
+        w("covered", "Insurance covers ({payer})", "विमा भरणार ({payer})", "बीमा भरेगा ({payer})");
+        w("share", "The family's share", "कुटुंबाचा हिस्सा", "परिवार का हिस्सा");
         w("topay", "To pay now", "आता भरायचे", "अभी भुगतान करें");
         w("low", "The deposit is running low. Please pay at the billing desk.", "अनामत कमी होत आहे. कृपया बिलिंग काउंटरवर पैसे भरा.", "जमा राशि कम हो रही है। कृपया बिलिंग काउंटर पर भुगतान करें।");
         w("nodeposit", "No deposit has been paid yet. Please pay at the billing desk.", "अजून अनामत भरलेली नाही. कृपया बिलिंग काउंटरवर पैसे भरा.", "अभी कोई जमा राशि नहीं दी गई है। कृपया बिलिंग काउंटर पर भुगतान करें।");
@@ -84,6 +86,10 @@ class FamilyPage {
             }
         }
         row(h, t("total", l), b.total(), true);
+        if (b.cover() != null && !b.cover().covered().equals("0.00")) {   // DEV-071: what the insurer covers so far
+            row(h, t("covered", l).replace("{payer}", b.cover().payerName()), b.cover().covered(), false);
+            row(h, t("share", l), b.cover().patientShare(), true);
+        }
         row(h, t("held", l), b.held(), false);
         if (b.left().startsWith("-")) row(h, t("topay", l), b.toPay(), true);
         else row(h, t("left", l), b.left(), true);

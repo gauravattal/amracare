@@ -16,3 +16,11 @@ describe('final bill rules', () => {
     expect(finalBillProblem(new ApiProblem(403, { code: 'forbidden' }), 'en')).toBe(finalBillProblem(new ApiProblem(403, { code: 'other' }), 'en'));
   });
 });
+
+describe('pre-authorisation refusals (DEV-071)', () => {
+  it('words the workflow refusals', () => {
+    expect(finalBillProblem(new ApiProblem(422, { code: 'documents-missing' }), 'en')).toContain('Tick every required paper');
+    expect(finalBillProblem(new ApiProblem(422, { code: 'enhancement-not-more' }), 'en')).toContain('above the amount approved');
+    expect(finalBillProblem(new ApiProblem(422, { code: 'no-request-waiting' }), 'en')).toContain('Send the request');
+  });
+});

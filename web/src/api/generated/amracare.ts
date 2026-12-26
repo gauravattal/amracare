@@ -4288,6 +4288,48 @@ export interface NewPreauthDecision {
   status: NewPreauthDecisionStatus;
 }
 
+/**
+ * A paper the payer asked for that is not on the checklist
+ */
+export interface NewPreauthDocument {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+}
+
+export interface NewPreauthDocumentItem {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+  payerId?: string;
+  required?: boolean;
+}
+
+/**
+ * Send a request to the payer: the first, an enhancement or a reconsideration (chosen by the server)
+ */
+export interface NewPreauthRequest {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  note?: string;
+  /**
+     * @minLength 0
+     * @maxLength 60
+     */
+  reference?: string;
+  /**
+     * @minLength 1
+     * @pattern \d{1,8}
+     */
+  requestedRupees: string;
+}
+
 export interface NewRule {
   doctorId: string;
   /** Not after start = the session ends after midnight (EC-16) */
@@ -5026,6 +5068,20 @@ export interface PharmacySetting {
   returnWindowDays: number;
 }
 
+/**
+ * DEV-071: where it stands
+ */
+export type PreauthStatus = typeof PreauthStatus[keyof typeof PreauthStatus];
+
+
+export const PreauthStatus = {
+  PREPARING: 'PREPARING',
+  WAITING: 'WAITING',
+  APPROVED: 'APPROVED',
+  PARTLY_APPROVED: 'PARTLY_APPROVED',
+  REJECTED: 'REJECTED',
+} as const;
+
 export type PreauthDecisionStatus = typeof PreauthDecisionStatus[keyof typeof PreauthDecisionStatus];
 
 
@@ -5046,7 +5102,44 @@ export interface PreauthDecision {
 }
 
 /**
- * The stay's pre-authorisation and the payer's answers, latest last
+ * A paper on the stay's checklist
+ */
+export interface PreauthDocument {
+  id: string;
+  name: string;
+  note?: string;
+  received?: boolean;
+  receivedAt?: string;
+  receivedBy?: string;
+  required?: boolean;
+}
+
+export type PreauthRequestKind = typeof PreauthRequestKind[keyof typeof PreauthRequestKind];
+
+
+export const PreauthRequestKind = {
+  INITIAL: 'INITIAL',
+  ENHANCEMENT: 'ENHANCEMENT',
+  RECONSIDERATION: 'RECONSIDERATION',
+} as const;
+
+/**
+ * What was asked of the payer
+ */
+export interface PreauthRequest {
+  answered?: boolean;
+  id: string;
+  kind: PreauthRequestKind;
+  note?: string;
+  reference?: string;
+  requested: string;
+  seq: number;
+  submittedAt: string;
+  submittedBy: string;
+}
+
+/**
+ * The stay's pre-authorisation: papers, requests to the payer and its answers, latest last
  */
 export interface Preauth {
   admissionId: string;
@@ -5055,9 +5148,43 @@ export interface Preauth {
   createdAt: string;
   createdBy: string;
   decisions: PreauthDecision[];
+  documents: PreauthDocument[];
   id: string;
+  /** DEV-071: required papers not yet ready */
+  missingRequired: number;
   payer: Payer;
   policyNumber: string;
+  /** DEV-071: the amount last asked for (the estimate, or an enhancement's new total) */
+  requested?: string;
+  requests: PreauthRequest[];
+  /** DEV-071: where it stands */
+  status: PreauthStatus;
+}
+
+/**
+ * A paper the hospital's checklist asks for, for every payer or one
+ */
+export interface PreauthDocumentItem {
+  active?: boolean;
+  id: string;
+  name: string;
+  payerId?: string;
+  payerName?: string;
+  required?: boolean;
+}
+
+export interface PreauthDocumentItemChange {
+  active?: boolean;
+  required?: boolean;
+}
+
+export interface PreauthDocumentTick {
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  note?: string;
+  received?: boolean;
 }
 
 export type PrescriptionState = typeof PrescriptionState[keyof typeof PrescriptionState];
@@ -5770,6 +5897,37 @@ export interface RuleEnd {
   fromDate: string;
 }
 
+export type RunningBillCoverStatus = typeof RunningBillCoverStatus[keyof typeof RunningBillCoverStatus];
+
+
+export const RunningBillCoverStatus = {
+  PREPARING: 'PREPARING',
+  WAITING: 'WAITING',
+  APPROVED: 'APPROVED',
+  PARTLY_APPROVED: 'PARTLY_APPROVED',
+  REJECTED: 'REJECTED',
+} as const;
+
+/**
+ * DEV-071 (EC-46): what the payer covers of the bill so far, and the patient's share
+ */
+export interface RunningBillCover {
+  /** The amount approved now (0 until the first approval) */
+  approved: string;
+  /** What the payer covers of the bill so far: the approved amount at most */
+  covered: string;
+  /** The bill so far is 90% of the approval or more: ask for an enhancement soon */
+  nearLimit?: boolean;
+  /** The bill so far is above the approval: ask for an enhancement */
+  overLimit?: boolean;
+  /** The bill so far less what the payer covers; deposits are measured against this */
+  patientShare: string;
+  payerName: string;
+  /** The amount last asked for */
+  requested?: string;
+  status: RunningBillCoverStatus;
+}
+
 /**
  * The package on the stay, what it covers so far and what lies outside it
  */
@@ -5800,6 +5958,8 @@ export interface RunningBill {
   bedCode?: string;
   bedDays?: number;
   consumables: string;
+  /** DEV-071: the payer's part, when the stay has a pre-authorisation */
+  cover?: RunningBillCover;
   deposits: IpdDeposit[];
   /** Deposit money held: paid advances not yet spent on a bill */
   held: string;
@@ -9131,6 +9291,194 @@ export const recordPreauthDecision = async (admissionId: string,
   {
     ...options,
     ...jsonRequestOptions('POST', newPreauthDecision, options?.headers)
+  }
+);}
+
+
+
+export type addPreauthDocumentResponse200 = {
+  data: Preauth
+  status: 200
+}
+
+export type addPreauthDocumentResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addPreauthDocumentResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addPreauthDocumentResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addPreauthDocumentResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addPreauthDocumentResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addPreauthDocumentResponseSuccess = (addPreauthDocumentResponse200) & {
+  headers: Headers;
+};
+export type addPreauthDocumentResponseError = (addPreauthDocumentResponse400 | addPreauthDocumentResponse401 | addPreauthDocumentResponse403 | addPreauthDocumentResponse422 | addPreauthDocumentResponse500) & {
+  headers: Headers;
+};
+
+export type addPreauthDocumentResponse = (addPreauthDocumentResponseSuccess | addPreauthDocumentResponseError)
+
+export const getAddPreauthDocumentUrl = (admissionId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/preauth/documents`
+}
+
+/**
+ * @summary Add a paper the payer asked for to the stay's checklist (CLAIM_MANAGE)
+ */
+export const addPreauthDocument = async (admissionId: string,
+    newPreauthDocument: NewPreauthDocument, options?: Parameters<typeof apiFetch>[1]): Promise<addPreauthDocumentResponse> => {
+
+  return apiFetch<addPreauthDocumentResponse>(getAddPreauthDocumentUrl(admissionId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newPreauthDocument, options?.headers)
+  }
+);}
+
+
+
+export type tickPreauthDocumentResponse200 = {
+  data: Preauth
+  status: 200
+}
+
+export type tickPreauthDocumentResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type tickPreauthDocumentResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type tickPreauthDocumentResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type tickPreauthDocumentResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type tickPreauthDocumentResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type tickPreauthDocumentResponseSuccess = (tickPreauthDocumentResponse200) & {
+  headers: Headers;
+};
+export type tickPreauthDocumentResponseError = (tickPreauthDocumentResponse400 | tickPreauthDocumentResponse401 | tickPreauthDocumentResponse403 | tickPreauthDocumentResponse422 | tickPreauthDocumentResponse500) & {
+  headers: Headers;
+};
+
+export type tickPreauthDocumentResponse = (tickPreauthDocumentResponseSuccess | tickPreauthDocumentResponseError)
+
+export const getTickPreauthDocumentUrl = (admissionId: string,
+    documentId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/preauth/documents/${documentId}`
+}
+
+/**
+ * @summary Mark a paper on the stay's checklist ready, or not ready after all (CLAIM_MANAGE)
+ */
+export const tickPreauthDocument = async (admissionId: string,
+    documentId: string,
+    preauthDocumentTick: PreauthDocumentTick, options?: Parameters<typeof apiFetch>[1]): Promise<tickPreauthDocumentResponse> => {
+
+  return apiFetch<tickPreauthDocumentResponse>(getTickPreauthDocumentUrl(admissionId,documentId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', preauthDocumentTick, options?.headers)
+  }
+);}
+
+
+
+export type sendPreauthRequestResponse200 = {
+  data: Preauth
+  status: 200
+}
+
+export type sendPreauthRequestResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type sendPreauthRequestResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type sendPreauthRequestResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type sendPreauthRequestResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type sendPreauthRequestResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type sendPreauthRequestResponseSuccess = (sendPreauthRequestResponse200) & {
+  headers: Headers;
+};
+export type sendPreauthRequestResponseError = (sendPreauthRequestResponse400 | sendPreauthRequestResponse401 | sendPreauthRequestResponse403 | sendPreauthRequestResponse422 | sendPreauthRequestResponse500) & {
+  headers: Headers;
+};
+
+export type sendPreauthRequestResponse = (sendPreauthRequestResponseSuccess | sendPreauthRequestResponseError)
+
+export const getSendPreauthRequestUrl = (admissionId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/preauth/requests`
+}
+
+/**
+ * @summary Send a request to the payer: the first, an enhancement or a reconsideration (CLAIM_MANAGE)
+ */
+export const sendPreauthRequest = async (admissionId: string,
+    newPreauthRequest: NewPreauthRequest, options?: Parameters<typeof apiFetch>[1]): Promise<sendPreauthRequestResponse> => {
+
+  return apiFetch<sendPreauthRequestResponse>(getSendPreauthRequestUrl(admissionId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newPreauthRequest, options?.headers)
   }
 );}
 
@@ -20470,6 +20818,192 @@ export const setPharmacySetting = async (pharmacySetting: PharmacySetting, optio
   {
     ...options,
     ...jsonRequestOptions('PUT', pharmacySetting, options?.headers)
+  }
+);}
+
+
+
+export type listPreauthChecklistResponse200 = {
+  data: PreauthDocumentItem[]
+  status: 200
+}
+
+export type listPreauthChecklistResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listPreauthChecklistResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listPreauthChecklistResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listPreauthChecklistResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listPreauthChecklistResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listPreauthChecklistResponseSuccess = (listPreauthChecklistResponse200) & {
+  headers: Headers;
+};
+export type listPreauthChecklistResponseError = (listPreauthChecklistResponse400 | listPreauthChecklistResponse401 | listPreauthChecklistResponse403 | listPreauthChecklistResponse422 | listPreauthChecklistResponse500) & {
+  headers: Headers;
+};
+
+export type listPreauthChecklistResponse = (listPreauthChecklistResponseSuccess | listPreauthChecklistResponseError)
+
+export const getListPreauthChecklistUrl = () => {
+
+
+
+
+  return `/api/preauth-checklist`
+}
+
+/**
+ * @summary The hospital's pre-authorisation papers (the standard ones until it adds its own)
+ */
+export const listPreauthChecklist = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listPreauthChecklistResponse> => {
+
+  return apiFetch<listPreauthChecklistResponse>(getListPreauthChecklistUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addPreauthChecklistItemResponse200 = {
+  data: PreauthDocumentItem[]
+  status: 200
+}
+
+export type addPreauthChecklistItemResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addPreauthChecklistItemResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addPreauthChecklistItemResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addPreauthChecklistItemResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addPreauthChecklistItemResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addPreauthChecklistItemResponseSuccess = (addPreauthChecklistItemResponse200) & {
+  headers: Headers;
+};
+export type addPreauthChecklistItemResponseError = (addPreauthChecklistItemResponse400 | addPreauthChecklistItemResponse401 | addPreauthChecklistItemResponse403 | addPreauthChecklistItemResponse422 | addPreauthChecklistItemResponse500) & {
+  headers: Headers;
+};
+
+export type addPreauthChecklistItemResponse = (addPreauthChecklistItemResponseSuccess | addPreauthChecklistItemResponseError)
+
+export const getAddPreauthChecklistItemUrl = () => {
+
+
+
+
+  return `/api/preauth-checklist`
+}
+
+/**
+ * @summary Add a paper, for every payer or one (CLAIM_MANAGE)
+ */
+export const addPreauthChecklistItem = async (newPreauthDocumentItem: NewPreauthDocumentItem, options?: Parameters<typeof apiFetch>[1]): Promise<addPreauthChecklistItemResponse> => {
+
+  return apiFetch<addPreauthChecklistItemResponse>(getAddPreauthChecklistItemUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newPreauthDocumentItem, options?.headers)
+  }
+);}
+
+
+
+export type changePreauthChecklistItemResponse200 = {
+  data: PreauthDocumentItem[]
+  status: 200
+}
+
+export type changePreauthChecklistItemResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type changePreauthChecklistItemResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type changePreauthChecklistItemResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type changePreauthChecklistItemResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type changePreauthChecklistItemResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type changePreauthChecklistItemResponseSuccess = (changePreauthChecklistItemResponse200) & {
+  headers: Headers;
+};
+export type changePreauthChecklistItemResponseError = (changePreauthChecklistItemResponse400 | changePreauthChecklistItemResponse401 | changePreauthChecklistItemResponse403 | changePreauthChecklistItemResponse422 | changePreauthChecklistItemResponse500) & {
+  headers: Headers;
+};
+
+export type changePreauthChecklistItemResponse = (changePreauthChecklistItemResponseSuccess | changePreauthChecklistItemResponseError)
+
+export const getChangePreauthChecklistItemUrl = (itemId: string,) => {
+
+
+
+
+  return `/api/preauth-checklist/${itemId}`
+}
+
+/**
+ * @summary Turn a paper on or off, or make it required or not (CLAIM_MANAGE)
+ */
+export const changePreauthChecklistItem = async (itemId: string,
+    preauthDocumentItemChange: PreauthDocumentItemChange, options?: Parameters<typeof apiFetch>[1]): Promise<changePreauthChecklistItemResponse> => {
+
+  return apiFetch<changePreauthChecklistItemResponse>(getChangePreauthChecklistItemUrl(itemId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', preauthDocumentItemChange, options?.headers)
   }
 );}
 

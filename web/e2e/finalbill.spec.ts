@@ -31,7 +31,10 @@ test('the desk makes the final bill and finalises the split the pre-authorisatio
   await page.route('**/api/admissions/a1/preauth', (r) => r.fulfill({ json: { id: 'pa1', admissionId: 'a1', payer: { id: 'py1', name: 'Star Health', kind: 'INSURER', active: true },
     policyNumber: 'P/2027/1', approved: '4000.00', createdAt: '2027-10-01T04:00:00Z', createdBy: 'Bina Bhagat', decisions: [
       { id: 'd1', seq: 1, status: 'APPROVED', approved: '3000.00', reference: 'AL-1', recordedAt: '2027-10-01T06:00:00Z', recordedBy: 'Bina Bhagat' },
-      { id: 'd2', seq: 2, status: 'APPROVED', approved: '4000.00', reference: 'AL-2', note: 'Enhancement', recordedAt: '2027-10-02T06:00:00Z', recordedBy: 'Bina Bhagat' }] } }));
+      { id: 'd2', seq: 2, status: 'APPROVED', approved: '4000.00', reference: 'AL-2', note: 'Enhancement', recordedAt: '2027-10-02T06:00:00Z', recordedBy: 'Bina Bhagat' }],
+    status: 'APPROVED', requested: '4000.00', missingRequired: 0, documents: [{ id: 'doc1', name: 'Cost estimate', required: true, received: true, receivedBy: 'Bina Bhagat' }],
+    requests: [{ id: 'r1', seq: 1, kind: 'INITIAL', requested: '5000.00', submittedAt: '2027-10-01T05:00:00Z', submittedBy: 'Bina Bhagat', answered: true },
+      { id: 'r2', seq: 2, kind: 'ENHANCEMENT', requested: '4000.00', submittedAt: '2027-10-02T05:00:00Z', submittedBy: 'Bina Bhagat', answered: true }] } }));
   await page.route(/\/api\/admissions\/a1\/final-bill(\/.*)?$/, (r) => {
     const path = new URL(r.request().url()).pathname;
     if (r.request().method() === 'POST') {
@@ -53,7 +56,7 @@ test('the desk makes the final bill and finalises the split the pre-authorisatio
   await expect(split).toBeVisible();
   await expect(page.getByLabel('Who pays')).toContainText('Star Health pays');
   await expect(page.getByLabel('Who pays')).toContainText('₹850.00');
-  await expect(page.getByRole('list', { name: 'The payer\'s answers' }).getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByRole('list', { name: 'The payer\'s answers' }).getByRole('listitem')).toHaveCount(4);   // two requests, two answers
   await page.getByRole('checkbox', { name: 'The payer does not pay: Diet' }).click();   // checked once the server answers
   await expect(page.getByRole('checkbox', { name: 'The payer does not pay: Diet' })).toBeChecked();
   await expectAccessible(page, 'final bill');

@@ -10,6 +10,7 @@ import { SelfRegLinks } from './SelfRegLinks';
 import { BedDaySetting } from './BedDaySetting';
 import { PackageSetup } from './PackageSetup';
 import { PayerSetup } from './PayerSetup';
+import { PreauthChecklist } from './PreauthChecklist';
 
 const CHOICES: readonly { value: SettingFallback; label: Key; hint: Key }[] = [
   { value: 'NONE', label: 'fallbackNone', hint: 'fallbackNoneHint' },
@@ -77,6 +78,7 @@ export function Settings({ lang, branchName }: { lang: Lang; branchName: string 
     <BedDaySetting lang={lang} branchName={branchName} />   {/* DEV-056 */}
     <PackageSetup lang={lang} />   {/* DEV-058 */}
     <PayerSetup lang={lang} />   {/* DEV-060 */}
+    <PreauthChecklist lang={lang} />   {/* DEV-071 */}
     </>
   );
 }

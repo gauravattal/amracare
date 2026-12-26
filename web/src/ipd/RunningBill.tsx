@@ -65,12 +65,18 @@ export function RunningBillScreen({ lang, admission, permissions, onClose }: { l
               : <><dt>{fill(t('rbBedDays', lang), { n: String(bill.bedDays ?? 0) })}</dt><dd>₹{bill.bedCharges}</dd>
                   <dt>{t('rbConsumables', lang)}</dt><dd>₹{bill.consumables}</dd></>}
             <dt><strong>{t('rbTotal', lang)}</strong></dt><dd><strong>₹{bill.total}</strong></dd>
+            {bill.cover && <>{/* DEV-071 (EC-46): the payer's part and the patient's */}
+              <dt>{fill(t('rbCovered', lang), { payer: bill.cover.payerName })}</dt><dd>₹{bill.cover.covered}</dd>
+              <dt>{t('rbApproved', lang)}</dt><dd>₹{bill.cover.approved}{bill.cover.requested ? ` / ${fill(t('rbAsked', lang), { amount: bill.cover.requested })}` : ''}</dd>
+              <dt><strong>{t('rbPatientShare', lang)}</strong></dt><dd><strong>₹{bill.cover.patientShare}</strong></dd></>}
             <dt>{t('rbHeld', lang)}</dt><dd>₹{bill.held}</dd>
             {bill.left.startsWith('-')
               ? <><dt><strong>{t('rbToPay', lang)}</strong></dt><dd><strong>₹{bill.toPay}</strong></dd></>
               : <><dt><strong>{t('rbLeft', lang)}</strong></dt><dd><strong>₹{bill.left}</strong></dd></>}
           </dl>
           <p className="muted small">{fill(t('rbAsOf', lang), { time: istTime(bill.asOf) })}</p>
+          {bill.cover?.overLimit && <p className="notice" role="alert">{fill(t('rbOverLimit', lang), { amount: bill.cover.approved })}</p>}
+          {bill.cover?.nearLimit && <p className="notice" role="status">{fill(t('rbNearLimit', lang), { amount: bill.cover.approved })}</p>}
           <h3 className="plain">{t('rbDeposits', lang)}</h3>
           {bill.deposits.length === 0 ? <p className="muted">{t('rbNoDeposits', lang)}</p> : (
             <ul className="note-versions" aria-label={t('rbDeposits', lang)}>
@@ -81,7 +87,7 @@ export function RunningBillScreen({ lang, admission, permissions, onClose }: { l
         </section>
       )}
       {bill && <StayPackage lang={lang} bill={bill} permissions={permissions} onChange={setBill} />}
-      {bill && <Preauth lang={lang} admissionId={admission.id} patientId={admission.patientId} permissions={permissions} />}
+      {bill && <Preauth lang={lang} admissionId={admission.id} patientId={admission.patientId} permissions={permissions} onChange={load} />}
       {paying && <AccountPanel lang={lang} patientId={admission.patientId} permissions={permissions} onClose={() => { setPaying(false); setTick((n) => n + 1); }} />}
       {desk && <FamilyLinks lang={lang} admission={admission} />}
     </>

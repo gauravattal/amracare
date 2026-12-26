@@ -102,6 +102,13 @@ class FinalBillsIT extends DatabaseIT {
             "advice", "Rest, fluids, review in a week");
         ok(send("POST", "/api/admissions/" + adm + "/discharge/sign", "dev.doctor", Map.of("type", "NORMAL", "body", body, "dischargedAt", at, "version", 0)));
     }
+    /** DEV-071: tick every paper and send the request, so an answer can be recorded. */
+    void ready(String adm, String amount) throws Exception {
+        var pa = ok(send("GET", "/api/admissions/" + adm + "/preauth", "bina.billing", null)).body();
+        for (var d : pa.get("documents"))
+            if (!d.get("received").asBoolean()) ok(send("POST", "/api/admissions/" + adm + "/preauth/documents/" + id(d), "bina.billing", Map.of("received", true)));
+        ok(send("POST", "/api/admissions/" + adm + "/preauth/requests", "bina.billing", Map.of("requestedRupees", amount)));
+    }
     JsonNode fb(String adm) throws Exception { return ok(send("GET", "/api/admissions/" + adm + "/final-bill", "bina.billing", null)).body(); }
     String payer(String name) throws Exception { return id(ok(send("POST", "/api/payers", "bina.billing", Map.of("name", name + " " + run, "kind", "INSURER"))).body()); }
 
@@ -116,7 +123,9 @@ class FinalBillsIT extends DatabaseIT {
         var pa = ok(send("POST", "/api/admissions/" + s.admission() + "/preauth", "bina.billing", Map.of("payerId", star, "policyNumber", "P/2027/" + run))).body();
         assertThat(pa.get("approved").asString()).isEqualTo("0.00");
         assertThat(send("POST", "/api/admissions/" + s.admission() + "/preauth", "bina.billing", Map.of("payerId", star, "policyNumber", "X")).raw()).contains("preauth-exists");
+        ready(s.admission(), "5000");
         ok(send("POST", "/api/admissions/" + s.admission() + "/preauth/decisions", "bina.billing", Map.of("status", "APPROVED", "approvedRupees", "3000", "reference", "AL-1")));
+        ok(send("POST", "/api/admissions/" + s.admission() + "/preauth/requests", "bina.billing", Map.of("requestedRupees", "4000", "note", "Enhancement")));
         pa = ok(send("POST", "/api/admissions/" + s.admission() + "/preauth/decisions", "bina.billing", Map.of("status", "APPROVED", "approvedRupees", "4000", "reference", "AL-2", "note", "Enhancement"))).body();
         assertThat(pa.get("approved").asString()).isEqualTo("4000.00");
         assertThat(pa.get("decisions")).hasSize(2);
@@ -198,6 +207,7 @@ class FinalBillsIT extends DatabaseIT {
         int version = f.get("bill").get("version").asInt();
         assertThat(send("POST", "/api/admissions/" + s.admission() + "/final-bill/finalise", "bina.billing", Map.of("version", version, "payerShare", "0")).raw())
             .contains("preauth-waiting");
+        ready(s.admission(), "2000");
         ok(send("POST", "/api/admissions/" + s.admission() + "/preauth/decisions", "bina.billing", Map.of("status", "REJECTED", "approvedRupees", "0", "reference", "RJ-1",
             "note", "Not covered in the first 30 days")));
         f = fb(s.admission());

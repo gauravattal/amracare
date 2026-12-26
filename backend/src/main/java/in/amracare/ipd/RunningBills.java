@@ -51,9 +51,11 @@ public class RunningBills {
     private final NotificationSettings messageSettings;
     private final Clock clock;
     private final String publicUrl;
+    private final in.amracare.claims.Preauths preauths;
 
     RunningBills(JdbcClient jdbc, AuditLog audit, PatientMoney money, BedCharges bedCharges, Packages packages, Notifications notifications, NotificationSettings messageSettings, Clock clock,
-                 @Value("${amracare.links.public-url:http://localhost:5173}") String publicUrl) {
+                 @Value("${amracare.links.public-url:http://localhost:5173}") String publicUrl, in.amracare.claims.Preauths preauths) {
+        this.preauths = preauths;
         this.jdbc = jdbc; this.audit = audit; this.money = money; this.bedCharges = bedCharges; this.packages = packages; this.notifications = notifications; this.messageSettings = messageSettings; this.clock = clock;
         this.publicUrl = publicUrl.replaceAll("/+$", "");
     }
@@ -85,14 +87,20 @@ public class RunningBills {
         long held = money.balance(h.facility(), h.patientId());
         var pkg = packages.onStay(h.id()).orElse(null);   // DEV-058: with a package, its price and what lies outside it
         long total = pkg == null ? s.total() : Packages.paise(pkg.price()) + Packages.paise(pkg.outside());
-        long left = held - total;
+        // DEV-071 (EC-46): with an approval the payer covers up to it; deposits are measured against the patient's share
+        var pa = preauths.forStay(h.id()).orElse(null);
+        long approved = pa == null ? 0 : preauths.approval(h.id()).map(in.amracare.claims.ClaimDtos.Approval::approvedPaise).orElse(0L);
+        long covered = in.amracare.billing.BillMath.payerShare(total, 0, approved);
+        RunningBillDtos.Cover cover = pa == null ? null : new RunningBillDtos.Cover(pa.payer().name(), pa.status(), pa.requested(), Beds.rupees(approved),
+            Beds.rupees(covered), Beds.rupees(total - covered), approved > 0 && total * 10 >= approved * 9 && total <= approved, approved > 0 && total > approved);
+        long left = held - (total - covered);
         long level = bedCharges.read(h.facility()).lowDepositPaise();
         List<Deposit> deposits = money.advancesSince(h.facility(), h.patientId(), h.admittedAt().minus(Duration.ofDays(1))).stream()
             .map(d -> new Deposit(d.paymentId(), d.receipt(), d.method(), Beds.rupees(d.amountPaise()), d.paidAt(), d.takenBy())).toList();
         boolean noDeposit = deposits.isEmpty() && held <= 0;   // nothing taken yet: shown at the desk, never messaged
         return new RunningBill(h.id(), h.number(), h.patientId(), h.patientName(), h.ward(), h.bed(), h.admittedAt(), s.days(), Beds.rupees(s.bed()),
             Beds.rupees(s.consumables()), Beds.rupees(total), Beds.rupees(held), Beds.rupees(left), Beds.rupees(Math.max(0, -left)),
-            !noDeposit && left < level, noDeposit, Beds.rupees(level), deposits, clock.instant(), pkg);
+            !noDeposit && left < level, noDeposit, Beds.rupees(level), deposits, clock.instant(), pkg, cover);
     }
 
     @Transactional(readOnly = true)

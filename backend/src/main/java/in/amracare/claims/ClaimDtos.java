@@ -36,10 +36,45 @@ public final class ClaimDtos {
     public record Decision(@NotNull UUID id, @NotNull Integer seq, @NotNull DecisionStatus status, @NotNull String approved, @NotNull String reference,
                            String note, @NotNull Instant recordedAt, @NotNull String recordedBy) {}
 
-    @Schema(name = "Preauth", description = "The stay's pre-authorisation and the payer's answers, latest last")
+    @Schema(name = "Preauth", description = "The stay's pre-authorisation: papers, requests to the payer and its answers, latest last")
     public record Preauth(@NotNull UUID id, @NotNull UUID admissionId, @NotNull Payer payer, @NotNull String policyNumber,
                           @Schema(description = "The amount that counts now: the latest decision's, 0 if none or rejected") @NotNull String approved,
-                          @NotNull List<Decision> decisions, @NotNull Instant createdAt, @NotNull String createdBy) {}
+                          @NotNull List<Decision> decisions, @NotNull Instant createdAt, @NotNull String createdBy,
+                          @Schema(description = "DEV-071: where it stands") @NotNull PreauthStatus status,
+                          @Schema(description = "DEV-071: the amount last asked for (the estimate, or an enhancement's new total)") String requested,
+                          @NotNull List<Request> requests, @NotNull List<Document> documents,
+                          @Schema(description = "DEV-071: required papers not yet ready") @NotNull Integer missingRequired) {}
+
+    // ---------------------------------------------------------------- DEV-071 workflow and checklist (handbook 9aw)
+
+    public enum PreauthStatus { PREPARING, WAITING, APPROVED, PARTLY_APPROVED, REJECTED }
+
+    public enum RequestKind { INITIAL, ENHANCEMENT, RECONSIDERATION }
+
+    @Schema(name = "PreauthRequest", description = "What was asked of the payer")
+    public record Request(@NotNull UUID id, @NotNull Integer seq, @NotNull RequestKind kind, @NotNull String requested, String reference, String note,
+                          @NotNull Instant submittedAt, @NotNull String submittedBy, boolean answered) {}
+
+    @Schema(name = "PreauthDocument", description = "A paper on the stay's checklist")
+    public record Document(@NotNull UUID id, @NotNull String name, boolean required, boolean received, Instant receivedAt, String receivedBy, String note) {}
+
+    @Schema(name = "NewPreauthRequest", description = "Send a request to the payer: the first, an enhancement or a reconsideration (chosen by the server)")
+    public record NewRequest(@NotBlank @Pattern(regexp = "\\d{1,8}") String requestedRupees, @Size(max = 60) String reference, @Size(max = 300) String note) {}
+
+    @Schema(name = "PreauthDocumentTick")
+    public record DocumentTick(boolean received, @Size(max = 200) String note) {}
+
+    @Schema(name = "NewPreauthDocument", description = "A paper the payer asked for that is not on the checklist")
+    public record NewDocument(@NotBlank @Size(min = 2, max = 120) String name) {}
+
+    @Schema(name = "PreauthDocumentItem", description = "A paper the hospital's checklist asks for, for every payer or one")
+    public record DocumentItem(@NotNull UUID id, UUID payerId, String payerName, @NotNull String name, boolean required, boolean active) {}
+
+    @Schema(name = "NewPreauthDocumentItem")
+    public record NewDocumentItem(UUID payerId, @NotBlank @Size(min = 2, max = 120) String name, boolean required) {}
+
+    @Schema(name = "PreauthDocumentItemChange")
+    public record DocumentItemChange(boolean active, boolean required) {}
 
     /** What the final bill needs: the latest approval, if the latest decision is one. */
     public record Approval(UUID decisionId, UUID payerId, String payerName, long approvedPaise) {}
