@@ -23,6 +23,7 @@ for _ in $(seq 1 60); do
 done
 [ "$(psql -c 'SELECT pg_is_in_recovery()')" = f ] || { say "promotion did not finish"; exit 1; }
 say "this server is now the primary"
+psql -c 'CHECKPOINT' >/dev/null   # writes the new timeline to pg_control, which a backup checks
 
 # Backups from here on: the stanza on this server's own repository, then a full backup in the background.
 docker exec -u postgres amracare-postgres pgbackrest --stanza=amracare stanza-create
