@@ -35,6 +35,9 @@ class FamilyPage {
         w("bed", "Bed", "बेड", "बेड");
         w("beddays", "Bed charges ({n} days)", "बेड शुल्क ({n} दिवस)", "बेड शुल्क ({n} दिन)");
         w("consumables", "Medical supplies", "वैद्यकीय साहित्य", "चिकित्सा सामग्री");
+        w("package", "Package: {name}", "पॅकेज: {name}", "पैकेज: {name}");
+        w("outside", "Outside the package", "पॅकेजबाहेरील", "पैकेज के बाहर");
+        w("absorbed", "Borne by the hospital", "रुग्णालयाने सोसलेले", "अस्पताल द्वारा वहन");
         w("total", "Total so far", "आतापर्यंत एकूण", "अब तक कुल");
         w("held", "Deposit paid", "भरलेली अनामत", "जमा की गई राशि");
         w("left", "Deposit left", "शिल्लक अनामत", "बची हुई जमा राशि");
@@ -68,8 +71,18 @@ class FamilyPage {
         if (b.low()) h.append("<p class=\"now\">").append(t("low", l)).append("</p>");
         if (b.noDeposit()) h.append("<p class=\"now\">").append(t("nodeposit", l)).append("</p>");
         h.append("<div class=\"card\">");
-        row(h, t("beddays", l).replace("{n}", String.valueOf(b.bedDays())), b.bedCharges(), false);
-        row(h, t("consumables", l), b.consumables(), false);
+        var pkg = b.stayPackage();
+        if (pkg == null) {
+            row(h, t("beddays", l).replace("{n}", String.valueOf(b.bedDays())), b.bedCharges(), false);
+            row(h, t("consumables", l), b.consumables(), false);
+        } else {   // DEV-058: the package price, then each charge outside it
+            row(h, t("package", l).replace("{name}", pkg.name()), pkg.price(), false);
+            if (!pkg.lines().isEmpty()) {
+                h.append("<h2>").append(t("outside", l)).append("</h2>");
+                for (var o : pkg.lines()) row(h, o.description() + (o.absorbed() ? " · " + t("absorbed", l) : ""), o.absorbed() ? "0.00" : o.outside(), false);
+                row(h, t("outside", l), pkg.outside(), false);
+            }
+        }
         row(h, t("total", l), b.total(), true);
         row(h, t("held", l), b.held(), false);
         if (b.left().startsWith("-")) row(h, t("topay", l), b.toPay(), true);

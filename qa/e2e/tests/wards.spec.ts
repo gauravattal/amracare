@@ -413,3 +413,76 @@ test('DEV-057: the family sees the same total as the desk, on a basic phone with
   await phone.getByRole('link', { name: 'मराठी' }).click();
   await expect(phone.locator('main')).toContainText(`आतापर्यंत एकूण: ₹${desk.total}`);
 });
+
+test('DEV-058: a charge outside the package is the patient’s until the owner absorbs it; the family sees the same (EC-41)', async ({ browser, page }) => {
+  test.setTimeout(300_000);
+  const short = `mp${Date.now().toString(36)}`;
+  const base = Date.now();
+  const ownerMobile = `8${String(base + 79).slice(-9)}`;
+  await newClinic(page.request, short, ownerMobile, 'Owner-Pass-2026');
+  await signInAs(page, `${short}.meera`, 'Owner-Pass-2026', `+91${ownerMobile}`);
+  const token = await staffToken(page);
+  const me = await (await page.request.get(`${WEB}/api/me`, { headers: { Authorization: `Bearer ${token}` } })).json();
+  const branchId = (me.facilities as { id: string }[])[0].id;
+  const h = (t: string) => ({ Authorization: `Bearer ${t}`, 'X-Facility-Id': branchId, 'Idempotency-Key': `qa-${Date.now()}-${Math.floor(Math.random() * 1e9)}` });
+  const call = async (t: string, method: 'GET' | 'POST' | 'PUT', path: string, data?: unknown) => {
+    const r = method === 'GET' ? await page.request.get(`${WEB}${path}`, { headers: h(t) })
+      : method === 'PUT' ? await page.request.put(`${WEB}${path}`, { headers: h(t), data }) : await page.request.post(`${WEB}${path}`, { headers: h(t), data });
+    expect(r.status(), `${path}: ${await r.text()}`).toBeLessThan(300);
+    return r.json();
+  };
+  await call(token, 'PUT', '/api/settings/notifications', { fallback: 'WHATSAPP_SMS' });
+  const room = await call(token, 'POST', '/api/charge-items', { code: 'RM-GEN', name: 'General ward bed', kind: 'ROOM', price: '1200', taxCategory: 'EXEMPT', sacCode: '999311' });
+  const cls = await call(token, 'POST', '/api/bed-classes', { name: 'General', chargeItemId: room.id });
+  const ward = await call(token, 'POST', '/api/wards', { name: 'Day-care ward', kind: 'GENERAL' });
+  const beds = (await call(token, 'POST', `/api/wards/${ward.id}/beds`, { bedClassId: cls.id, codes: ['D1'] })).beds as { id: string }[];
+  const doctor = await call(token, 'POST', '/api/doctors', { fullName: 'Dr. Asha Kale', specialty: 'General Surgery' });
+  // a day-care package: no bed day included, so the first bed day is outside it
+  const pkg = await call(token, 'PUT', '/api/ipd-packages', { code: 'DAYCARE', name: 'Day-care cataract', price: '15000', taxCategory: 'EXEMPT', bedDays: 0, bedClassIds: [],
+    consumableAllowance: '0', items: [] });
+
+  const rita = await invite(page, browser, short, { name: 'Rita Patil', mobile: `7${String(base + 83).slice(-9)}`, login: 'rita', roles: ['Reception'] });
+  const rt = await staffToken(rita);
+  const p = await call(rt, 'POST', '/api/patients', { fullName: 'Shalini Dhore', sex: 'FEMALE', ageYears: 66, phone: `9${String(base + 89).slice(-9)}`, confirmedNew: true });
+  const a = await call(rt, 'POST', '/api/admissions', { patientId: p.id, bedId: beds[0].id, doctorId: doctor.id, reason: 'Cataract surgery' });
+
+  // the desk puts the package on: the bed day lies outside it, the patient's to pay
+  await menu(rita).filter({ hasText: 'In-patients' }).click();
+  await rita.getByRole('button', { name: 'Bill so far for Shalini Dhore' }).click();
+  const section = rita.getByRole('region', { name: 'Package' });
+  await section.getByLabel('Choose a package').selectOption({ label: 'Day-care cataract · ₹15000.00' });
+  await section.getByRole('button', { name: 'Put it on the stay' }).click();
+  await expect(section.getByRole('status')).toHaveText('Package put on the stay.');
+  const outsideList = section.getByRole('list', { name: 'Charges outside the package' });
+  await expect(outsideList.getByRole('listitem')).toHaveCount(1);
+  await expect(outsideList.getByRole('listitem').first()).toContainText('Bed day 1');
+  await expect(outsideList.getByRole('listitem').first()).toContainText('₹1200.00 · the patient pays');
+  expect((await call(rt, 'GET', `/api/admissions/${a.id}/running-bill`)).total).toBe('16200.00');
+
+  // the family's page says the same
+  const familyMobile = `9${String(base + 97).slice(-9)}`;
+  const form = rita.getByRole('form', { name: 'Send the link' });
+  await form.getByLabel('Family member’s mobile').fill(familyMobile);
+  await form.getByLabel('Language').selectOption('en');
+  await form.getByRole('button', { name: 'Send the link' }).click();
+  const link = (await waitForTemplate(page.request, `+91${familyMobile}`, 'amracare_ipd_family_bill')).at(-1)!;
+  const phone = await (await browser.newContext({ ignoreHTTPSErrors: true, javaScriptEnabled: false, viewport: { width: 360, height: 640 } })).newPage();
+  await phone.goto(link);
+  await expect(phone.locator('main')).toContainText('Total so far: ₹16200.00');
+  await expect(phone.locator('main')).toContainText('Package: Day-care cataract: ₹15000.00');
+
+  // the owner absorbs it: on In-patients, from their own screen
+  await menu(page).filter({ hasText: 'In-patients' }).click();
+  await page.getByRole('button', { name: 'Bill so far for Shalini Dhore' }).click();
+  const owned = page.getByRole('region', { name: 'Package' }).getByRole('list', { name: 'Charges outside the package' });
+  await owned.getByRole('button', { name: /^Absorb Bed day 1/ }).click();
+  const absorb = owned.getByRole('form', { name: /^Absorb Bed day 1/ });
+  await absorb.getByLabel('Why does the hospital bear it?').fill('Day-care stay, no bed charge');
+  await absorb.getByRole('button', { name: 'Approve: the hospital bears it' }).click();
+  await expect(owned.getByRole('listitem').first()).toContainText('borne by the hospital');
+  const after = await call(rt, 'GET', `/api/admissions/${a.id}/running-bill`);
+  expect(after.total).toBe('15000.00');
+  await phone.reload();
+  await expect(phone.locator('main')).toContainText(`Total so far: ₹${after.total}`);
+  expect(pkg.code).toBe('DAYCARE');
+});

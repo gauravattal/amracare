@@ -351,6 +351,102 @@
         "tags" : [ "ipd" ]
       }
     },
+    "/api/admissions/{admissionId}/charges/{chargeId}/absorb" : {
+      "post" : {
+        "operationId" : "absorbIpdCharge",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "admissionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "chargeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AbsorbCharge"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RunningBill"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "EC-41: the hospital bears a charge outside the package (PACKAGE_ABSORB: owners), with a reason",
+        "tags" : [ "ipd" ]
+      }
+    },
     "/api/admissions/{admissionId}/consumables" : {
       "post" : {
         "operationId" : "useConsumable",
@@ -1149,6 +1245,172 @@
           }
         },
         "summary" : "Stop a medicine order, with the reason (PRESCRIPTION_WRITE)",
+        "tags" : [ "ipd" ]
+      }
+    },
+    "/api/admissions/{admissionId}/package" : {
+      "post" : {
+        "operationId" : "applyIpdPackage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "admissionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ApplyPackage"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RunningBill"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Put a package on the stay, replacing any other; returns the running bill (PATIENT_REGISTER or BILL_CREATE)",
+        "tags" : [ "ipd" ]
+      }
+    },
+    "/api/admissions/{admissionId}/package/remove" : {
+      "post" : {
+        "operationId" : "removeIpdPackage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "admissionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RunningBill"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Take the package off the stay; returns the running bill",
         "tags" : [ "ipd" ]
       }
     },
@@ -10459,6 +10721,155 @@
         },
         "summary" : "Give what an indent asks for (or less): the stock moves to the ward store and the indent closes (STOCK_ADJUST)",
         "tags" : [ "indents" ]
+      }
+    },
+    "/api/ipd-packages" : {
+      "get" : {
+        "operationId" : "listIpdPackages",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/IpdPackage"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The branch's in-patient packages",
+        "tags" : [ "ipd" ]
+      },
+      "put" : {
+        "operationId" : "saveIpdPackage",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PackageInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IpdPackage"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Create or change a package; stays that already have it keep its terms (SETTINGS_MANAGE)",
+        "tags" : [ "ipd" ]
       }
     },
     "/api/ipd-settings" : {
@@ -25140,6 +25551,17 @@
   },
   "components" : {
     "schemas" : {
+      "AbsorbCharge" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 3
+          }
+        },
+        "required" : [ "reason" ]
+      },
       "Account" : {
         "type" : "object",
         "properties" : {
@@ -25420,6 +25842,16 @@
           }
         },
         "required" : [ "expired", "expiring", "expiryAlertDays", "lowStock" ]
+      },
+      "ApplyPackage" : {
+        "type" : "object",
+        "properties" : {
+          "packageId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "packageId" ]
       },
       "Appointment" : {
         "type" : "object",
@@ -29046,6 +29478,64 @@
         },
         "required" : [ "amount", "method", "paidAt", "paymentId", "receipt", "takenBy" ]
       },
+      "IpdPackage" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "bedClassIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "bedClassNames" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "bedDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "consumableAllowance" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PackageItem"
+            }
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "price" : {
+            "type" : "string"
+          },
+          "sacCode" : {
+            "type" : "string"
+          },
+          "taxCategory" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "bedClassIds", "bedClassNames", "code", "consumableAllowance", "id", "items", "name", "price", "taxCategory" ]
+      },
       "IpdSetting" : {
         "type" : "object",
         "properties" : {
@@ -31016,6 +31506,35 @@
         },
         "required" : [ "itemId", "packId", "qtyPacks" ]
       },
+      "OutsideLine" : {
+        "type" : "object",
+        "description" : "A charge line, or the part of one, outside the package",
+        "properties" : {
+          "absorbed" : {
+            "type" : "boolean"
+          },
+          "absorbedBy" : {
+            "type" : "string"
+          },
+          "absorbedReason" : {
+            "type" : "string"
+          },
+          "amount" : {
+            "type" : "string"
+          },
+          "chargeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "outside" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "chargeId", "description", "outside" ]
+      },
       "Pack" : {
         "type" : "object",
         "properties" : {
@@ -31077,6 +31596,91 @@
           }
         },
         "required" : [ "active", "name" ]
+      },
+      "PackageInput" : {
+        "type" : "object",
+        "description" : "Create a package (new code) or change it (its code and version)",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "bedClassIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 20,
+            "minItems" : 0
+          },
+          "bedDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 365,
+            "minimum" : 0
+          },
+          "code" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "[A-Z0-9-]{2,20}"
+          },
+          "consumableAllowance" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "\\d{1,8}(\\.\\d{1,2})?"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PackageItem"
+            },
+            "maxItems" : 50,
+            "minItems" : 0
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 2
+          },
+          "price" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "\\d{1,8}(\\.\\d{1,2})?"
+          },
+          "sacCode" : {
+            "type" : "string",
+            "pattern" : "[0-9]{4,8}"
+          },
+          "taxCategory" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "EXEMPT|GST_5|GST_12|GST_18"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "bedClassIds", "code", "consumableAllowance", "items", "name", "price", "taxCategory" ]
+      },
+      "PackageItem" : {
+        "type" : "object",
+        "properties" : {
+          "itemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "itemName" : {
+            "type" : "string"
+          },
+          "units" : {
+            "type" : "integer",
+            "format" : "int64",
+            "maximum" : 100000,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "itemId" ]
       },
       "ParInput" : {
         "type" : "object",
@@ -32896,12 +33500,17 @@
           "patientName" : {
             "type" : "string"
           },
+          "stayPackage" : {
+            "$ref" : "#/components/schemas/StayPackage",
+            "description" : "DEV-058: the stay's package, if it has one"
+          },
           "toPay" : {
             "type" : "string",
             "description" : "What to pay now to clear the charges so far (0 when the deposit covers them)"
           },
           "total" : {
-            "type" : "string"
+            "type" : "string",
+            "description" : "The bill so far: every charge, or with a package its price and what lies outside it (DEV-058)"
           },
           "wardName" : {
             "type" : "string"
@@ -34088,6 +34697,55 @@
           }
         },
         "required" : [ "bedClassName", "bedCode", "bedId", "dailyRate", "id", "startedAt", "wardName" ]
+      },
+      "StayPackage" : {
+        "type" : "object",
+        "description" : "The package on the stay, what it covers so far and what lies outside it",
+        "properties" : {
+          "absorbed" : {
+            "type" : "string"
+          },
+          "appliedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "appliedBy" : {
+            "type" : "string"
+          },
+          "bedDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "consumableAllowance" : {
+            "type" : "string"
+          },
+          "covered" : {
+            "type" : "string"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OutsideLine"
+            }
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "outside" : {
+            "type" : "string"
+          },
+          "packageId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "price" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "absorbed", "appliedAt", "appliedBy", "code", "consumableAllowance", "covered", "lines", "name", "outside", "packageId", "price" ]
       },
       "StockCount" : {
         "type" : "object",

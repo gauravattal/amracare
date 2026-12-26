@@ -6,6 +6,14 @@
  * OpenAPI spec version: v1
  */
 import { apiFetch } from '../client';
+export interface AbsorbCharge {
+  /**
+     * @minLength 3
+     * @maxLength 200
+     */
+  reason: string;
+}
+
 export type BillCreditNoteKind = typeof BillCreditNoteKind[keyof typeof BillCreditNoteKind];
 
 
@@ -303,6 +311,10 @@ export interface Alerts {
   expiring: ExpiryAlert[];
   expiryAlertDays: number;
   lowStock: LowStock[];
+}
+
+export interface ApplyPackage {
+  packageId: string;
 }
 
 /**
@@ -2646,6 +2658,32 @@ export interface IpdDeposit {
   takenBy: string;
 }
 
+export interface PackageItem {
+  itemId: string;
+  itemName?: string;
+  /**
+     * @minimum 1
+     * @maximum 100000
+     */
+  units?: number;
+}
+
+export interface IpdPackage {
+  active?: boolean;
+  bedClassIds: string[];
+  bedClassNames: string[];
+  bedDays?: number;
+  code: string;
+  consumableAllowance: string;
+  id: string;
+  items: PackageItem[];
+  name: string;
+  price: string;
+  sacCode?: string;
+  taxCategory: string;
+  version?: number;
+}
+
 /**
  * CALENDAR_DAY: every IST date from admission to discharge; TWENTY_FOUR_HOURS: every 24 hours begun; MINIMUM_STAY: whole 24 hours, and the rest when it is at least minStayHours
  */
@@ -4002,6 +4040,19 @@ export interface OrderInput {
   supplierId: string;
 }
 
+/**
+ * A charge line, or the part of one, outside the package
+ */
+export interface OutsideLine {
+  absorbed?: boolean;
+  absorbedBy?: string;
+  absorbedReason?: string;
+  amount: string;
+  chargeId: string;
+  description: string;
+  outside: string;
+}
+
 export interface Pack {
   active: boolean;
   barcode?: string;
@@ -4034,6 +4085,56 @@ export interface PackUpdate {
      * @maxLength 40
      */
   name: string;
+}
+
+/**
+ * Create a package (new code) or change it (its code and version)
+ */
+export interface PackageInput {
+  active?: boolean;
+  /**
+     * @minItems 0
+     * @maxItems 20
+     */
+  bedClassIds: string[];
+  /**
+     * @minimum 0
+     * @maximum 365
+     */
+  bedDays?: number;
+  /**
+     * @minLength 1
+     * @pattern [A-Z0-9-]{2,20}
+     */
+  code: string;
+  /**
+     * @minLength 1
+     * @pattern \d{1,8}(\.\d{1,2})?
+     */
+  consumableAllowance: string;
+  /**
+     * @minItems 0
+     * @maxItems 50
+     */
+  items: PackageItem[];
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+  /**
+     * @minLength 1
+     * @pattern \d{1,8}(\.\d{1,2})?
+     */
+  price: string;
+  /** @pattern [0-9]{4,8} */
+  sacCode?: string;
+  /**
+     * @minLength 1
+     * @pattern EXEMPT|GST_5|GST_12|GST_18
+     */
+  taxCategory: string;
+  version?: number;
 }
 
 /**
@@ -5110,6 +5211,24 @@ export interface RuleEnd {
 }
 
 /**
+ * The package on the stay, what it covers so far and what lies outside it
+ */
+export interface StayPackage {
+  absorbed: string;
+  appliedAt: string;
+  appliedBy: string;
+  bedDays?: number;
+  code: string;
+  consumableAllowance: string;
+  covered: string;
+  lines: OutsideLine[];
+  name: string;
+  outside: string;
+  packageId: string;
+  price: string;
+}
+
+/**
  * What the stay has cost so far and the deposit money held; the family's page shows the same figures
  */
 export interface RunningBill {
@@ -5133,8 +5252,11 @@ export interface RunningBill {
   noDeposit?: boolean;
   patientId: string;
   patientName: string;
+  /** DEV-058: the stay's package, if it has one */
+  stayPackage?: StayPackage;
   /** What to pay now to clear the charges so far (0 when the deposit covers them) */
   toPay: string;
+  /** The bill so far: every charge, or with a package its price and what lies outside it (DEV-058) */
   total: string;
   wardName?: string;
 }
@@ -6874,6 +6996,70 @@ export const listIpdCharges = async (admissionId: string, options?: Parameters<t
 
 
 
+export type absorbIpdChargeResponse200 = {
+  data: RunningBill
+  status: 200
+}
+
+export type absorbIpdChargeResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type absorbIpdChargeResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type absorbIpdChargeResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type absorbIpdChargeResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type absorbIpdChargeResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type absorbIpdChargeResponseSuccess = (absorbIpdChargeResponse200) & {
+  headers: Headers;
+};
+export type absorbIpdChargeResponseError = (absorbIpdChargeResponse400 | absorbIpdChargeResponse401 | absorbIpdChargeResponse403 | absorbIpdChargeResponse422 | absorbIpdChargeResponse500) & {
+  headers: Headers;
+};
+
+export type absorbIpdChargeResponse = (absorbIpdChargeResponseSuccess | absorbIpdChargeResponseError)
+
+export const getAbsorbIpdChargeUrl = (admissionId: string,
+    chargeId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/charges/${chargeId}/absorb`
+}
+
+/**
+ * @summary EC-41: the hospital bears a charge outside the package (PACKAGE_ABSORB: owners), with a reason
+ */
+export const absorbIpdCharge = async (admissionId: string,
+    chargeId: string,
+    absorbCharge: AbsorbCharge, options?: Parameters<typeof apiFetch>[1]): Promise<absorbIpdChargeResponse> => {
+
+  return apiFetch<absorbIpdChargeResponse>(getAbsorbIpdChargeUrl(admissionId,chargeId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', absorbCharge, options?.headers)
+  }
+);}
+
+
+
 export type useConsumableResponse200 = {
   data: IpdCharges
   status: 200
@@ -7447,6 +7633,131 @@ export const stopWardMedicine = async (admissionId: string,
   {
     ...options,
     ...jsonRequestOptions('POST', stopMedOrder, options?.headers)
+  }
+);}
+
+
+
+export type applyIpdPackageResponse200 = {
+  data: RunningBill
+  status: 200
+}
+
+export type applyIpdPackageResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type applyIpdPackageResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type applyIpdPackageResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type applyIpdPackageResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type applyIpdPackageResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type applyIpdPackageResponseSuccess = (applyIpdPackageResponse200) & {
+  headers: Headers;
+};
+export type applyIpdPackageResponseError = (applyIpdPackageResponse400 | applyIpdPackageResponse401 | applyIpdPackageResponse403 | applyIpdPackageResponse422 | applyIpdPackageResponse500) & {
+  headers: Headers;
+};
+
+export type applyIpdPackageResponse = (applyIpdPackageResponseSuccess | applyIpdPackageResponseError)
+
+export const getApplyIpdPackageUrl = (admissionId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/package`
+}
+
+/**
+ * @summary Put a package on the stay, replacing any other; returns the running bill (PATIENT_REGISTER or BILL_CREATE)
+ */
+export const applyIpdPackage = async (admissionId: string,
+    applyPackage: ApplyPackage, options?: Parameters<typeof apiFetch>[1]): Promise<applyIpdPackageResponse> => {
+
+  return apiFetch<applyIpdPackageResponse>(getApplyIpdPackageUrl(admissionId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', applyPackage, options?.headers)
+  }
+);}
+
+
+
+export type removeIpdPackageResponse200 = {
+  data: RunningBill
+  status: 200
+}
+
+export type removeIpdPackageResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type removeIpdPackageResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type removeIpdPackageResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type removeIpdPackageResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type removeIpdPackageResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type removeIpdPackageResponseSuccess = (removeIpdPackageResponse200) & {
+  headers: Headers;
+};
+export type removeIpdPackageResponseError = (removeIpdPackageResponse400 | removeIpdPackageResponse401 | removeIpdPackageResponse403 | removeIpdPackageResponse422 | removeIpdPackageResponse500) & {
+  headers: Headers;
+};
+
+export type removeIpdPackageResponse = (removeIpdPackageResponseSuccess | removeIpdPackageResponseError)
+
+export const getRemoveIpdPackageUrl = (admissionId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/package/remove`
+}
+
+/**
+ * @summary Take the package off the stay; returns the running bill
+ */
+export const removeIpdPackage = async (admissionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<removeIpdPackageResponse> => {
+
+  return apiFetch<removeIpdPackageResponse>(getRemoveIpdPackageUrl(admissionId),
+  {
+    ...options,
+    method: 'POST'
+
+
   }
 );}
 
@@ -14743,6 +15054,130 @@ export const issueIndent = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('POST', indentIssue, options?.headers)
+  }
+);}
+
+
+
+export type listIpdPackagesResponse200 = {
+  data: IpdPackage[]
+  status: 200
+}
+
+export type listIpdPackagesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listIpdPackagesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listIpdPackagesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listIpdPackagesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listIpdPackagesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listIpdPackagesResponseSuccess = (listIpdPackagesResponse200) & {
+  headers: Headers;
+};
+export type listIpdPackagesResponseError = (listIpdPackagesResponse400 | listIpdPackagesResponse401 | listIpdPackagesResponse403 | listIpdPackagesResponse422 | listIpdPackagesResponse500) & {
+  headers: Headers;
+};
+
+export type listIpdPackagesResponse = (listIpdPackagesResponseSuccess | listIpdPackagesResponseError)
+
+export const getListIpdPackagesUrl = () => {
+
+
+
+
+  return `/api/ipd-packages`
+}
+
+/**
+ * @summary The branch's in-patient packages
+ */
+export const listIpdPackages = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listIpdPackagesResponse> => {
+
+  return apiFetch<listIpdPackagesResponse>(getListIpdPackagesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type saveIpdPackageResponse200 = {
+  data: IpdPackage
+  status: 200
+}
+
+export type saveIpdPackageResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type saveIpdPackageResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type saveIpdPackageResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type saveIpdPackageResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type saveIpdPackageResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type saveIpdPackageResponseSuccess = (saveIpdPackageResponse200) & {
+  headers: Headers;
+};
+export type saveIpdPackageResponseError = (saveIpdPackageResponse400 | saveIpdPackageResponse401 | saveIpdPackageResponse403 | saveIpdPackageResponse422 | saveIpdPackageResponse500) & {
+  headers: Headers;
+};
+
+export type saveIpdPackageResponse = (saveIpdPackageResponseSuccess | saveIpdPackageResponseError)
+
+export const getSaveIpdPackageUrl = () => {
+
+
+
+
+  return `/api/ipd-packages`
+}
+
+/**
+ * @summary Create or change a package; stays that already have it keep its terms (SETTINGS_MANAGE)
+ */
+export const saveIpdPackage = async (packageInput: PackageInput, options?: Parameters<typeof apiFetch>[1]): Promise<saveIpdPackageResponse> => {
+
+  return apiFetch<saveIpdPackageResponse>(getSaveIpdPackageUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', packageInput, options?.headers)
   }
 );}
 

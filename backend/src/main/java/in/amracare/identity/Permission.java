@@ -37,6 +37,8 @@ public enum Permission {
     SUPPORT_GRANT,
     /** DEV-049: bulk export of patient data (owners only; a reason, a watermark and an alert every time). */
     DATA_EXPORT,
+    /** DEV-058 (EC-41): let the hospital absorb an in-patient charge outside the package (owners only, with a reason). */
+    PACKAGE_ABSORB,
     /** AmraCare's own operations team: queues, dead letters, jobs. Not for hospital staff. */
     OPS_MANAGE
 }

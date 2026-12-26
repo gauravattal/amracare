@@ -11,9 +11,10 @@ import { fill } from '../appointments/appointments';
 import { AccountPanel } from '../billing/AccountPanel';
 import { t, type Lang } from '../i18n';
 import { istTime } from './round';
+import { StayPackage } from './StayPackage';
 
 const DESK = ['PATIENT_REGISTER', 'BILL_CREATE', 'PAYMENT_COLLECT'];
-export const canSeeBill = (p: readonly string[]) => [...DESK, 'BED_MANAGE'].some((x) => p.includes(x));
+export const canSeeBill = (p: readonly string[]) => [...DESK, 'BED_MANAGE', 'PACKAGE_ABSORB'].some((x) => p.includes(x));
 
 function linkProblem(x: unknown, lang: Lang): string {
   if (x instanceof ApiProblem) {
@@ -57,8 +58,11 @@ export function RunningBillScreen({ lang, admission, permissions, onClose }: { l
           {bill.low && <p className="notice" role="alert">{fill(t('rbLow', lang), { level: bill.lowLevel })}</p>}
           {bill.noDeposit && <p className="notice">{t('rbNoDeposit', lang)}</p>}
           <dl className="figures" aria-label={t('rbFigures', lang)}>
-            <dt>{fill(t('rbBedDays', lang), { n: String(bill.bedDays ?? 0) })}</dt><dd>₹{bill.bedCharges}</dd>
-            <dt>{t('rbConsumables', lang)}</dt><dd>₹{bill.consumables}</dd>
+            {bill.stayPackage
+              ? <><dt>{fill(t('pkLine', lang), { name: bill.stayPackage.name })}</dt><dd>₹{bill.stayPackage.price}</dd>
+                  <dt>{t('pkOutside', lang)}</dt><dd>₹{bill.stayPackage.outside}</dd></>
+              : <><dt>{fill(t('rbBedDays', lang), { n: String(bill.bedDays ?? 0) })}</dt><dd>₹{bill.bedCharges}</dd>
+                  <dt>{t('rbConsumables', lang)}</dt><dd>₹{bill.consumables}</dd></>}
             <dt><strong>{t('rbTotal', lang)}</strong></dt><dd><strong>₹{bill.total}</strong></dd>
             <dt>{t('rbHeld', lang)}</dt><dd>₹{bill.held}</dd>
             {bill.left.startsWith('-')
@@ -75,6 +79,7 @@ export function RunningBillScreen({ lang, admission, permissions, onClose }: { l
           {permissions.includes('PAYMENT_COLLECT') && !paying && <div className="actions"><button type="button" className="btn" onClick={() => setPaying(true)}>{t('rbTakeDeposit', lang)}</button></div>}
         </section>
       )}
+      {bill && <StayPackage lang={lang} bill={bill} permissions={permissions} onChange={setBill} />}
       {paying && <AccountPanel lang={lang} patientId={admission.patientId} permissions={permissions} onClose={() => { setPaying(false); setTick((n) => n + 1); }} />}
       {desk && <FamilyLinks lang={lang} admission={admission} />}
     </>

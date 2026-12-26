@@ -767,3 +767,22 @@ got="$(app -At -c "BEGIN; SET LOCAL app.link_code = '$(printf x | sha256sum | cu
 got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM ipd_deposit_alert) + (SELECT count(*) FROM family_link); COMMIT;" | grep -E '^[0-9]+$')"
 [ "$got" = "0" ] || fail "another hospital saw deposit alerts or family links"
 echo "ok  running bill: deposit alerts insert-only, family links keep only the SHA-256, stoppable not changeable, a code finds only its row (DEV-057)"
+
+# DEV-058 packages: a stay keeps a copy of its package's terms, one at a time; an absorption is insert-only, once a line
+PK="$(app -At -c "BEGIN; $A; INSERT INTO ipd_package (id, tenant_id, facility_id, code, name, price_paise, tax_category, bed_days, created_at, created_by, updated_at, updated_by) VALUES (gen_random_uuid(), '$TA', '$FA', 'RLS-PKG', 'RLS package', 2000000, 'EXEMPT', 3, now(), 'u', now(), 'u') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$PK" ] || fail "could not make a package"
+PCOLS="id, tenant_id, admission_id, package_id, code, name, price_paise, tax_category, bed_days, bed_class_ids, consumable_allowance_paise, items, applied_at, applied_by, applied_name"
+app -q -c "BEGIN; $A; INSERT INTO admission_package ($PCOLS) VALUES (gen_random_uuid(), '$TA', '$AD', '$PK', 'RLS-PKG', 'RLS package', 2000000, 'EXEMPT', 3, '{}', 0, '[]', now(), 'u', 'U'); COMMIT;" >/dev/null || fail "could not put a package on a stay"
+BL="$(app -At -c "BEGIN; $A; SELECT id FROM ipd_charge WHERE admission_id = '$AD' LIMIT 1; COMMIT;" | grep -E '^[0-9a-f-]{36}$' | head -1)"
+app -q -c "BEGIN; $A; INSERT INTO ipd_absorption (id, tenant_id, admission_id, charge_id, reason, approved_at, approved_by, approved_name) VALUES (gen_random_uuid(), '$TA', '$AD', '$BL', 'Borne by us', now(), 'o', 'O'); COMMIT;" >/dev/null || fail "could not absorb a charge"
+for sql in "INSERT INTO admission_package ($PCOLS) VALUES (gen_random_uuid(), '$TA', '$AD', '$PK', 'RLS-PKG', 'Second', 1, 'EXEMPT', 1, '{}', 0, '[]', now(), 'u', 'U')" \
+           "UPDATE admission_package SET price_paise = 0" "UPDATE admission_package SET ended_at = now()" "DELETE FROM admission_package" \
+           "INSERT INTO ipd_package (id, tenant_id, facility_id, code, name, price_paise, tax_category, bed_days, created_at, created_by, updated_at, updated_by) VALUES (gen_random_uuid(), '$TA', '$FA', 'RLS-PKG', 'Twice', 1, 'EXEMPT', 1, now(), 'u', now(), 'u')" \
+           "UPDATE ipd_package SET code = 'OTHER'" "DELETE FROM ipd_package" \
+           "INSERT INTO ipd_absorption (id, tenant_id, admission_id, charge_id, reason, approved_at, approved_by, approved_name) VALUES (gen_random_uuid(), '$TA', '$AD', '$BL', 'Twice', now(), 'o', 'O')" \
+           "UPDATE ipd_absorption SET reason = 'changed'" "DELETE FROM ipd_absorption"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM ipd_package) + (SELECT count(*) FROM admission_package) + (SELECT count(*) FROM ipd_absorption); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw packages or absorptions"
+echo "ok  packages: a stay keeps a copy of its terms, one at a time; an absorption is insert-only and once a line; tenant-isolated (DEV-058)"

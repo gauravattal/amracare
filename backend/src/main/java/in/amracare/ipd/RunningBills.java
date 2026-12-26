@@ -33,7 +33,8 @@ import java.util.*;
 /**
  * DEV-057 the in-patient running bill (handbook 9aq). {@link #compute} is the one place the figures come from: the
  * desk, the family's page and the low-deposit check all call it, so they never disagree. The total is the admission's
- * charge lines (bed days and consumables, reversals included); the deposit held is the patient's unspent advance money
+ * charge lines (bed days and consumables, reversals included), or with a package (DEV-058) its price and what lies
+ * outside it; the deposit held is the patient's unspent advance money
  * at the branch (billing's allocation ledger); left is held less total. Below the branch's level the stay is "low":
  * {@link #check} records each drop (and each recovery) once and tells the family.
  */
@@ -45,14 +46,15 @@ public class RunningBills {
     private final AuditLog audit;
     private final PatientMoney money;
     private final BedCharges bedCharges;
+    private final Packages packages;
     private final Notifications notifications;
     private final NotificationSettings messageSettings;
     private final Clock clock;
     private final String publicUrl;
 
-    RunningBills(JdbcClient jdbc, AuditLog audit, PatientMoney money, BedCharges bedCharges, Notifications notifications, NotificationSettings messageSettings, Clock clock,
+    RunningBills(JdbcClient jdbc, AuditLog audit, PatientMoney money, BedCharges bedCharges, Packages packages, Notifications notifications, NotificationSettings messageSettings, Clock clock,
                  @Value("${amracare.links.public-url:http://localhost:5173}") String publicUrl) {
-        this.jdbc = jdbc; this.audit = audit; this.money = money; this.bedCharges = bedCharges; this.notifications = notifications; this.messageSettings = messageSettings; this.clock = clock;
+        this.jdbc = jdbc; this.audit = audit; this.money = money; this.bedCharges = bedCharges; this.packages = packages; this.notifications = notifications; this.messageSettings = messageSettings; this.clock = clock;
         this.publicUrl = publicUrl.replaceAll("/+$", "");
     }
 
@@ -81,14 +83,16 @@ public class RunningBills {
                   FROM ipd_charge c WHERE admission_id = ?""").param(h.id())
             .query((rs, n) -> new Sums(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getInt(4))).single();
         long held = money.balance(h.facility(), h.patientId());
-        long left = held - s.total();
+        var pkg = packages.onStay(h.id()).orElse(null);   // DEV-058: with a package, its price and what lies outside it
+        long total = pkg == null ? s.total() : Packages.paise(pkg.price()) + Packages.paise(pkg.outside());
+        long left = held - total;
         long level = bedCharges.read(h.facility()).lowDepositPaise();
         List<Deposit> deposits = money.advancesSince(h.facility(), h.patientId(), h.admittedAt().minus(Duration.ofDays(1))).stream()
             .map(d -> new Deposit(d.paymentId(), d.receipt(), d.method(), Beds.rupees(d.amountPaise()), d.paidAt(), d.takenBy())).toList();
         boolean noDeposit = deposits.isEmpty() && held <= 0;   // nothing taken yet: shown at the desk, never messaged
         return new RunningBill(h.id(), h.number(), h.patientId(), h.patientName(), h.ward(), h.bed(), h.admittedAt(), s.days(), Beds.rupees(s.bed()),
-            Beds.rupees(s.consumables()), Beds.rupees(s.total()), Beds.rupees(held), Beds.rupees(left), Beds.rupees(Math.max(0, -left)),
-            !noDeposit && left < level, noDeposit, Beds.rupees(level), deposits, clock.instant());
+            Beds.rupees(s.consumables()), Beds.rupees(total), Beds.rupees(held), Beds.rupees(left), Beds.rupees(Math.max(0, -left)),
+            !noDeposit && left < level, noDeposit, Beds.rupees(level), deposits, clock.instant(), pkg);
     }
 
     @Transactional(readOnly = true)
@@ -250,7 +254,7 @@ public class RunningBills {
     /** Reading: anyone at the desk or on the ward; links: the desk. */
     private static void requireDesk(CurrentUser user, UUID branch, boolean links) {
         for (Permission p : links ? List.of(Permission.PATIENT_REGISTER, Permission.BILL_CREATE, Permission.PAYMENT_COLLECT)
-                                  : List.of(Permission.PATIENT_REGISTER, Permission.BILL_CREATE, Permission.PAYMENT_COLLECT, Permission.BED_MANAGE))
+                                  : List.of(Permission.PATIENT_REGISTER, Permission.BILL_CREATE, Permission.PAYMENT_COLLECT, Permission.BED_MANAGE, Permission.PACKAGE_ABSORB))
             if (Access.can(user, p, branch)) return;
         Access.require(user, Permission.BILL_CREATE, branch);
     }

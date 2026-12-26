@@ -22,7 +22,7 @@ function useLocations(): Location[] {
 }
 
 /** Find an item by name; picks one. */
-function ItemPicker({ lang, label, value, onPick }: { lang: Lang; label: string; value: StockItem | null; onPick: (i: StockItem | null) => void }) {
+export function ItemPicker({ lang, label, value, onPick }: { lang: Lang; label: string; value: StockItem | null; onPick: (i: StockItem | null) => void }) {
   const [q, setQ] = useState('');
   const [list, setList] = useState<StockItem[]>([]);
   const id = useId();

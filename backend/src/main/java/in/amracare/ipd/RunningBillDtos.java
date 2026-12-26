@@ -19,12 +19,14 @@ public final class RunningBillDtos {
     @Schema(name = "RunningBill", description = "What the stay has cost so far and the deposit money held; the family's page shows the same figures")
     public record RunningBill(@NotNull UUID admissionId, @NotNull String admissionNumber, @NotNull UUID patientId, @NotNull String patientName,
                               String wardName, String bedCode, @NotNull Instant admittedAt, int bedDays, @NotNull String bedCharges,
-                              @NotNull String consumables, @NotNull String total,
+                              @NotNull String consumables,
+                              @Schema(description = "The bill so far: every charge, or with a package its price and what lies outside it (DEV-058)") @NotNull String total,
                               @Schema(description = "Deposit money held: paid advances not yet spent on a bill") @NotNull String held,
                               @Schema(description = "held less total; negative when more is owed than held") @NotNull String left,
                               @Schema(description = "What to pay now to clear the charges so far (0 when the deposit covers them)") @NotNull String toPay,
                               @Schema(description = "A deposit was taken and the money left is below the branch's level") boolean low,
-                              @Schema(description = "No deposit has been taken for this stay yet") boolean noDeposit, @NotNull String lowLevel, @NotNull List<Deposit> deposits, @NotNull Instant asOf) {}
+                              @Schema(description = "No deposit has been taken for this stay yet") boolean noDeposit, @NotNull String lowLevel, @NotNull List<Deposit> deposits, @NotNull Instant asOf,
+                              @Schema(description = "DEV-058: the stay's package, if it has one") PackageDtos.Stay stayPackage) {}
 
     @Schema(name = "LowDeposit")
     public record LowDeposit(@NotNull UUID admissionId, @NotNull String admissionNumber, @NotNull String patientName, String bedCode,
