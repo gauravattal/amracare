@@ -13,7 +13,7 @@ export const MENU: readonly MenuItem[] = [
   { id: 'triage', path: '/triage', label: 'triage', anyOf: ['VITALS_WRITE'] },   // DEV-029
   { id: 'opd', path: '/opd', label: 'opd', anyOf: ['CONSULT_WRITE', 'PRESCRIPTION_WRITE'] },
   { id: 'schedules', path: '/schedules', label: 'schedules', anyOf: ['SCHEDULE_READ', 'SCHEDULE_MANAGE'] },   // DEV-025
-  { id: 'inpatients', path: '/inpatients', label: 'inpatients', anyOf: ['PATIENT_REGISTER', 'BED_MANAGE', 'DISCHARGE_SIGN', 'PACKAGE_ABSORB'] },   // DEV-051 admissions and transfers; DEV-058 the owner absorbs package overruns
+  { id: 'inpatients', path: '/inpatients', label: 'inpatients', anyOf: ['PATIENT_REGISTER', 'BED_MANAGE', 'DISCHARGE_SIGN', 'PACKAGE_ABSORB', 'BILL_CREATE', 'CLAIM_MANAGE'] },   // DEV-051 admissions and transfers; DEV-058 the owner absorbs package overruns; DEV-060 billing makes final bills and records pre-authorisations
   { id: 'ward', path: '/ward', label: 'ward', anyOf: ['BED_MANAGE', 'SETTINGS_MANAGE'] },   // DEV-050 bed board; admins and owners set up wards and beds
   { id: 'lab', path: '/lab', label: 'lab', anyOf: ['LAB_RESULT_UPLOAD', 'LAB_MANAGE'] },   // DEV-033; doctors order and review on their desk
   { id: 'pharmacy', path: '/pharmacy', label: 'pharmacy', anyOf: ['DISPENSE', 'STOCK_ADJUST', 'DRUG_MANAGE'] },   // DEV-034: admins keep the item master

@@ -22,7 +22,7 @@ export const inr = (rupees: string): string => `₹${rupees}`;
 const CODES: Record<string, Key> = {
   'bill-changed': 'blErrChanged', 'bill-not-draft': 'blErrNotDraft', 'bill-empty': 'blErrEmpty', 'discount-too-big': 'blErrDiscount',
   'already-billed': 'blErrBilled', 'charge-exists': 'blErrChargeExists', 'charge-inactive': 'blErrChargeOff', 'charge-code-fixed': 'blErrCodeFixed',
-  'bill-not-final': 'blErrNotFinal', 'patient-not-found': 'errGeneric',
+  'bill-not-final': 'blErrNotFinal', 'patient-not-found': 'errGeneric', 'ipd-final-bill': 'fbErrUseStay',
 };
 export function billingProblem(e: unknown, lang: Lang): string {
   if (e instanceof ApiProblem) {

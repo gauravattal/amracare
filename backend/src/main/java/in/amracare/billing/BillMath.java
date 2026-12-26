@@ -87,4 +87,15 @@ public final class BillMath {
         }
         return out;
     }
+
+    /**
+     * DEV-060: what the payer pays on a final bill: the payable less the patient-only lines, down to the rupee, and
+     * never more than the approved amount. The patient pays the rest.
+     */
+    public static long payerShare(long payable, long patientOnly, long approved) {
+        if (payable < 0 || patientOnly < 0 || approved < 0) throw new IllegalArgumentException("bad amounts");
+        long eligible = Math.max(0, payable - patientOnly);
+        eligible -= eligible % 100;
+        return Math.min(eligible, approved - approved % 100);
+    }
 }

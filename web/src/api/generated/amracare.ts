@@ -623,6 +623,7 @@ export type BillLineSource = typeof BillLineSource[keyof typeof BillLineSource];
 export const BillLineSource = {
   CHARGE: 'CHARGE',
   DISPENSE: 'DISPENSE',
+  IPD: 'IPD',
 } as const;
 
 export interface BillLine {
@@ -635,12 +636,26 @@ export interface BillLine {
   hsnSac?: string;
   id: string;
   lineNo: number;
+  /** DEV-060: the payer does not pay this line */
+  patientOnly?: boolean;
   qty: number;
   sgst: string;
   source: BillLineSource;
   taxRate: string;
   taxable: string;
   unitPrice: string;
+}
+
+/**
+ * DEV-060: what the payer pays on a final in-patient bill; the patient owes the rest
+ */
+export interface BillPayerShare {
+  amount: string;
+  approved: string;
+  patientOnly: string;
+  patientShare: string;
+  payerId: string;
+  payerName: string;
 }
 
 export interface TaxRow {
@@ -652,6 +667,8 @@ export interface TaxRow {
 }
 
 export interface Bill {
+  /** DEV-060: the stay this is the final bill of */
+  admissionId?: string;
   cancelReason?: string;
   cancelledAt?: string;
   cancelledName?: string;
@@ -667,6 +684,8 @@ export interface Bill {
   patientName: string;
   patientNumber?: string;
   payable: string;
+  /** DEV-060: the payer's share, once finalised with one */
+  payerShare?: BillPayerShare;
   roundOff: string;
   status: BillStatus;
   taxSummary: TaxRow[];
@@ -2521,7 +2540,58 @@ export interface FamilyLink {
   phone: string;
 }
 
+/**
+ * Mark a line as the patient's alone (the payer does not pay it), with the version read
+ */
+export interface FinalBillPatientOnly {
+  patientOnly?: boolean;
+  version: number;
+}
+
+/**
+ * The payer whose latest answer counts, and the amount it approved
+ */
+export interface FinalBillPayer {
+  approved: string;
+  name: string;
+  payerId: string;
+  policyNumber: string;
+  reference: string;
+}
+
+export type FinalBillWaitingBill = typeof FinalBillWaitingBill[keyof typeof FinalBillWaitingBill];
+
+
+export const FinalBillWaitingBill = {
+  NONE: 'NONE',
+  DRAFT: 'DRAFT',
+} as const;
+
+/**
+ * A discharged stay whose final bill is not finalised yet
+ */
+export interface FinalBillWaiting {
+  admissionId: string;
+  admissionNumber: string;
+  bill: FinalBillWaitingBill;
+  dischargedAt: string;
+  patientId: string;
+  patientName: string;
+}
+
 export interface Finalise {
+  version: number;
+}
+
+/**
+ * Finalise with the bill version and the payer's share the screen showed
+ */
+export interface FinaliseFinalBill {
+  /**
+     * @minLength 1
+     * @pattern \d{1,10}(\.\d{1,2})?
+     */
+  payerShare: string;
   version: number;
 }
 
@@ -4039,6 +4109,67 @@ export interface NewPatient {
   unknown?: boolean;
 }
 
+export type NewPayerKind = typeof NewPayerKind[keyof typeof NewPayerKind];
+
+
+export const NewPayerKind = {
+  INSURER: 'INSURER',
+  TPA: 'TPA',
+  SCHEME: 'SCHEME',
+  CORPORATE: 'CORPORATE',
+} as const;
+
+export interface NewPayer {
+  kind: NewPayerKind;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+}
+
+/**
+ * Start the stay's pre-authorisation with a payer
+ */
+export interface NewPreauth {
+  payerId: string;
+  /**
+     * @minLength 0
+     * @maxLength 40
+     */
+  policyNumber: string;
+}
+
+export type NewPreauthDecisionStatus = typeof NewPreauthDecisionStatus[keyof typeof NewPreauthDecisionStatus];
+
+
+export const NewPreauthDecisionStatus = {
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+} as const;
+
+/**
+ * The payer's answer; an enhancement is a later approval with the new total
+ */
+export interface NewPreauthDecision {
+  /**
+     * @minLength 1
+     * @pattern \d{1,8}
+     */
+  approvedRupees: string;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  note?: string;
+  /**
+     * @minLength 0
+     * @maxLength 60
+     */
+  reference: string;
+  status: NewPreauthDecisionStatus;
+}
+
 export interface NewRule {
   doctorId: string;
   /** Not after start = the session ends after midnight (EC-16) */
@@ -4705,6 +4836,27 @@ export interface PatientUpdate {
   version: number;
 }
 
+export type PayerKind = typeof PayerKind[keyof typeof PayerKind];
+
+
+export const PayerKind = {
+  INSURER: 'INSURER',
+  TPA: 'TPA',
+  SCHEME: 'SCHEME',
+  CORPORATE: 'CORPORATE',
+} as const;
+
+export interface Payer {
+  active?: boolean;
+  id: string;
+  kind: PayerKind;
+  name: string;
+}
+
+export interface PayerActive {
+  active?: boolean;
+}
+
 export interface Pending {
   flaggedAt: string;
   flaggedName: string;
@@ -4732,6 +4884,40 @@ export interface PharmacySetting {
      * @maximum 90
      */
   returnWindowDays: number;
+}
+
+export type PreauthDecisionStatus = typeof PreauthDecisionStatus[keyof typeof PreauthDecisionStatus];
+
+
+export const PreauthDecisionStatus = {
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+} as const;
+
+export interface PreauthDecision {
+  approved: string;
+  id: string;
+  note?: string;
+  recordedAt: string;
+  recordedBy: string;
+  reference: string;
+  seq: number;
+  status: PreauthDecisionStatus;
+}
+
+/**
+ * The stay's pre-authorisation and the payer's answers, latest last
+ */
+export interface Preauth {
+  admissionId: string;
+  /** The amount that counts now: the latest decision's, 0 if none or rejected */
+  approved: string;
+  createdAt: string;
+  createdBy: string;
+  decisions: PreauthDecision[];
+  id: string;
+  payer: Payer;
+  policyNumber: string;
 }
 
 export type PrescriptionState = typeof PrescriptionState[keyof typeof PrescriptionState];
@@ -6113,6 +6299,33 @@ export interface StartSignup {
 export interface StarterResult {
   added: number;
   alreadyThere: number;
+}
+
+/**
+ * The stay's final bill (none until it is made) and how it splits between payer and patient
+ */
+export interface StayFinalBill {
+  admissionId: string;
+  admissionNumber: string;
+  /** The bill: a draft until finalised */
+  bill?: Bill;
+  /** The patient's deposits not yet spent */
+  depositHeld: string;
+  /** What goes back to the patient from deposits, by refund */
+  depositLeft: string;
+  discharged?: boolean;
+  /** What the patient still owes after deposits */
+  patientDue: string;
+  patientName: string;
+  patientShare: string;
+  /** The payer's approval, when the latest answer is one */
+  payer?: FinalBillPayer;
+  payerShare: string;
+  /** The pre-authorisation was rejected: the patient pays it all */
+  preauthRejected?: boolean;
+  /** A pre-authorisation is waiting for the payer's answer: the bill cannot be finalised */
+  preauthWaiting?: boolean;
+  total: string;
 }
 
 export type StockCountStatus = typeof StockCountStatus[keyof typeof StockCountStatus];
@@ -7953,6 +8166,258 @@ export const stopFamilyLink = async (admissionId: string,
 
 
 
+export type getStayFinalBillResponse200 = {
+  data: StayFinalBill
+  status: 200
+}
+
+export type getStayFinalBillResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getStayFinalBillResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getStayFinalBillResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getStayFinalBillResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getStayFinalBillResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getStayFinalBillResponseSuccess = (getStayFinalBillResponse200) & {
+  headers: Headers;
+};
+export type getStayFinalBillResponseError = (getStayFinalBillResponse400 | getStayFinalBillResponse401 | getStayFinalBillResponse403 | getStayFinalBillResponse422 | getStayFinalBillResponse500) & {
+  headers: Headers;
+};
+
+export type getStayFinalBillResponse = (getStayFinalBillResponseSuccess | getStayFinalBillResponseError)
+
+export const getGetStayFinalBillUrl = (admissionId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/final-bill`
+}
+
+/**
+ * @summary The stay's final bill and its payer and patient split
+ */
+export const getStayFinalBill = async (admissionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<getStayFinalBillResponse> => {
+
+  return apiFetch<getStayFinalBillResponse>(getGetStayFinalBillUrl(admissionId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type makeStayFinalBillResponse200 = {
+  data: StayFinalBill
+  status: 200
+}
+
+export type makeStayFinalBillResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type makeStayFinalBillResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type makeStayFinalBillResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type makeStayFinalBillResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type makeStayFinalBillResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type makeStayFinalBillResponseSuccess = (makeStayFinalBillResponse200) & {
+  headers: Headers;
+};
+export type makeStayFinalBillResponseError = (makeStayFinalBillResponse400 | makeStayFinalBillResponse401 | makeStayFinalBillResponse403 | makeStayFinalBillResponse422 | makeStayFinalBillResponse500) & {
+  headers: Headers;
+};
+
+export type makeStayFinalBillResponse = (makeStayFinalBillResponseSuccess | makeStayFinalBillResponseError)
+
+export const getMakeStayFinalBillUrl = (admissionId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/final-bill`
+}
+
+/**
+ * @summary Make the draft final bill from the stay's charges after discharge, or refresh its stay lines
+ */
+export const makeStayFinalBill = async (admissionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<makeStayFinalBillResponse> => {
+
+  return apiFetch<makeStayFinalBillResponse>(getMakeStayFinalBillUrl(admissionId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type finaliseStayFinalBillResponse200 = {
+  data: StayFinalBill
+  status: 200
+}
+
+export type finaliseStayFinalBillResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type finaliseStayFinalBillResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type finaliseStayFinalBillResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type finaliseStayFinalBillResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type finaliseStayFinalBillResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type finaliseStayFinalBillResponseSuccess = (finaliseStayFinalBillResponse200) & {
+  headers: Headers;
+};
+export type finaliseStayFinalBillResponseError = (finaliseStayFinalBillResponse400 | finaliseStayFinalBillResponse401 | finaliseStayFinalBillResponse403 | finaliseStayFinalBillResponse422 | finaliseStayFinalBillResponse500) & {
+  headers: Headers;
+};
+
+export type finaliseStayFinalBillResponse = (finaliseStayFinalBillResponseSuccess | finaliseStayFinalBillResponseError)
+
+export const getFinaliseStayFinalBillUrl = (admissionId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/final-bill/finalise`
+}
+
+/**
+ * @summary Finalise: number the bill, write the payer's share, spend the deposits on the patient's share
+ */
+export const finaliseStayFinalBill = async (admissionId: string,
+    finaliseFinalBill: FinaliseFinalBill, options?: Parameters<typeof apiFetch>[1]): Promise<finaliseStayFinalBillResponse> => {
+
+  return apiFetch<finaliseStayFinalBillResponse>(getFinaliseStayFinalBillUrl(admissionId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', finaliseFinalBill, options?.headers)
+  }
+);}
+
+
+
+export type setFinalBillPatientOnlyResponse200 = {
+  data: StayFinalBill
+  status: 200
+}
+
+export type setFinalBillPatientOnlyResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type setFinalBillPatientOnlyResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type setFinalBillPatientOnlyResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type setFinalBillPatientOnlyResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type setFinalBillPatientOnlyResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type setFinalBillPatientOnlyResponseSuccess = (setFinalBillPatientOnlyResponse200) & {
+  headers: Headers;
+};
+export type setFinalBillPatientOnlyResponseError = (setFinalBillPatientOnlyResponse400 | setFinalBillPatientOnlyResponse401 | setFinalBillPatientOnlyResponse403 | setFinalBillPatientOnlyResponse422 | setFinalBillPatientOnlyResponse500) & {
+  headers: Headers;
+};
+
+export type setFinalBillPatientOnlyResponse = (setFinalBillPatientOnlyResponseSuccess | setFinalBillPatientOnlyResponseError)
+
+export const getSetFinalBillPatientOnlyUrl = (admissionId: string,
+    lineId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/final-bill/lines/${lineId}/patient-only`
+}
+
+/**
+ * @summary Mark a draft line as the patient's alone, or clear the mark
+ */
+export const setFinalBillPatientOnly = async (admissionId: string,
+    lineId: string,
+    finalBillPatientOnly: FinalBillPatientOnly, options?: Parameters<typeof apiFetch>[1]): Promise<setFinalBillPatientOnlyResponse> => {
+
+  return apiFetch<setFinalBillPatientOnlyResponse>(getSetFinalBillPatientOnlyUrl(admissionId,lineId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', finalBillPatientOnly, options?.headers)
+  }
+);}
+
+
+
 export type getMedicineRoundResponse200 = {
   data: MedicineRound
   status: 200
@@ -8335,6 +8800,193 @@ export const removeIpdPackage = async (admissionId: string, options?: Parameters
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export type getPreauthResponse200 = {
+  data: Preauth
+  status: 200
+}
+
+export type getPreauthResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getPreauthResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getPreauthResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getPreauthResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getPreauthResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getPreauthResponseSuccess = (getPreauthResponse200) & {
+  headers: Headers;
+};
+export type getPreauthResponseError = (getPreauthResponse400 | getPreauthResponse401 | getPreauthResponse403 | getPreauthResponse422 | getPreauthResponse500) & {
+  headers: Headers;
+};
+
+export type getPreauthResponse = (getPreauthResponseSuccess | getPreauthResponseError)
+
+export const getGetPreauthUrl = (admissionId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/preauth`
+}
+
+/**
+ * @summary The stay's pre-authorisation; 204 if it has none
+ */
+export const getPreauth = async (admissionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<getPreauthResponse> => {
+
+  return apiFetch<getPreauthResponse>(getGetPreauthUrl(admissionId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type startPreauthResponse200 = {
+  data: Preauth
+  status: 200
+}
+
+export type startPreauthResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type startPreauthResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type startPreauthResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type startPreauthResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type startPreauthResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type startPreauthResponseSuccess = (startPreauthResponse200) & {
+  headers: Headers;
+};
+export type startPreauthResponseError = (startPreauthResponse400 | startPreauthResponse401 | startPreauthResponse403 | startPreauthResponse422 | startPreauthResponse500) & {
+  headers: Headers;
+};
+
+export type startPreauthResponse = (startPreauthResponseSuccess | startPreauthResponseError)
+
+export const getStartPreauthUrl = (admissionId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/preauth`
+}
+
+/**
+ * @summary Start the stay's pre-authorisation with a payer (CLAIM_MANAGE)
+ */
+export const startPreauth = async (admissionId: string,
+    newPreauth: NewPreauth, options?: Parameters<typeof apiFetch>[1]): Promise<startPreauthResponse> => {
+
+  return apiFetch<startPreauthResponse>(getStartPreauthUrl(admissionId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newPreauth, options?.headers)
+  }
+);}
+
+
+
+export type recordPreauthDecisionResponse200 = {
+  data: Preauth
+  status: 200
+}
+
+export type recordPreauthDecisionResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type recordPreauthDecisionResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type recordPreauthDecisionResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type recordPreauthDecisionResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type recordPreauthDecisionResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type recordPreauthDecisionResponseSuccess = (recordPreauthDecisionResponse200) & {
+  headers: Headers;
+};
+export type recordPreauthDecisionResponseError = (recordPreauthDecisionResponse400 | recordPreauthDecisionResponse401 | recordPreauthDecisionResponse403 | recordPreauthDecisionResponse422 | recordPreauthDecisionResponse500) & {
+  headers: Headers;
+};
+
+export type recordPreauthDecisionResponse = (recordPreauthDecisionResponseSuccess | recordPreauthDecisionResponseError)
+
+export const getRecordPreauthDecisionUrl = (admissionId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/preauth/decisions`
+}
+
+/**
+ * @summary Record the payer's answer: approval (or enhancement) or rejection (CLAIM_MANAGE)
+ */
+export const recordPreauthDecision = async (admissionId: string,
+    newPreauthDecision: NewPreauthDecision, options?: Parameters<typeof apiFetch>[1]): Promise<recordPreauthDecisionResponse> => {
+
+  return apiFetch<recordPreauthDecisionResponse>(getRecordPreauthDecisionUrl(admissionId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newPreauthDecision, options?.headers)
   }
 );}
 
@@ -14802,6 +15454,69 @@ export const downloadExport = async (id: string, options?: Parameters<typeof api
 
 
 
+export type listFinalBillsWaitingResponse200 = {
+  data: FinalBillWaiting[]
+  status: 200
+}
+
+export type listFinalBillsWaitingResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listFinalBillsWaitingResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listFinalBillsWaitingResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listFinalBillsWaitingResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listFinalBillsWaitingResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listFinalBillsWaitingResponseSuccess = (listFinalBillsWaitingResponse200) & {
+  headers: Headers;
+};
+export type listFinalBillsWaitingResponseError = (listFinalBillsWaitingResponse400 | listFinalBillsWaitingResponse401 | listFinalBillsWaitingResponse403 | listFinalBillsWaitingResponse422 | listFinalBillsWaitingResponse500) & {
+  headers: Headers;
+};
+
+export type listFinalBillsWaitingResponse = (listFinalBillsWaitingResponseSuccess | listFinalBillsWaitingResponseError)
+
+export const getListFinalBillsWaitingUrl = () => {
+
+
+
+
+  return `/api/final-bills/waiting`
+}
+
+/**
+ * @summary Discharged stays whose final bill is not finalised yet (BILL_CREATE)
+ */
+export const listFinalBillsWaiting = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listFinalBillsWaitingResponse> => {
+
+  return apiFetch<listFinalBillsWaitingResponse>(getListFinalBillsWaitingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type listGrnsResponse200 = {
   data: Grn[]
   status: 200
@@ -18665,6 +19380,192 @@ export const settlePatientBills = async (patientId: string, options?: Parameters
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export type listPayersResponse200 = {
+  data: Payer[]
+  status: 200
+}
+
+export type listPayersResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listPayersResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listPayersResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listPayersResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listPayersResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listPayersResponseSuccess = (listPayersResponse200) & {
+  headers: Headers;
+};
+export type listPayersResponseError = (listPayersResponse400 | listPayersResponse401 | listPayersResponse403 | listPayersResponse422 | listPayersResponse500) & {
+  headers: Headers;
+};
+
+export type listPayersResponse = (listPayersResponseSuccess | listPayersResponseError)
+
+export const getListPayersUrl = () => {
+
+
+
+
+  return `/api/payers`
+}
+
+/**
+ * @summary The hospital's payers: insurers, TPAs, schemes and companies
+ */
+export const listPayers = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listPayersResponse> => {
+
+  return apiFetch<listPayersResponse>(getListPayersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addPayerResponse200 = {
+  data: Payer
+  status: 200
+}
+
+export type addPayerResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addPayerResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addPayerResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addPayerResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addPayerResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addPayerResponseSuccess = (addPayerResponse200) & {
+  headers: Headers;
+};
+export type addPayerResponseError = (addPayerResponse400 | addPayerResponse401 | addPayerResponse403 | addPayerResponse422 | addPayerResponse500) & {
+  headers: Headers;
+};
+
+export type addPayerResponse = (addPayerResponseSuccess | addPayerResponseError)
+
+export const getAddPayerUrl = () => {
+
+
+
+
+  return `/api/payers`
+}
+
+/**
+ * @summary Set up a payer (CLAIM_MANAGE)
+ */
+export const addPayer = async (newPayer: NewPayer, options?: Parameters<typeof apiFetch>[1]): Promise<addPayerResponse> => {
+
+  return apiFetch<addPayerResponse>(getAddPayerUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newPayer, options?.headers)
+  }
+);}
+
+
+
+export type setPayerActiveResponse200 = {
+  data: Payer
+  status: 200
+}
+
+export type setPayerActiveResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type setPayerActiveResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type setPayerActiveResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type setPayerActiveResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type setPayerActiveResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type setPayerActiveResponseSuccess = (setPayerActiveResponse200) & {
+  headers: Headers;
+};
+export type setPayerActiveResponseError = (setPayerActiveResponse400 | setPayerActiveResponse401 | setPayerActiveResponse403 | setPayerActiveResponse422 | setPayerActiveResponse500) & {
+  headers: Headers;
+};
+
+export type setPayerActiveResponse = (setPayerActiveResponseSuccess | setPayerActiveResponseError)
+
+export const getSetPayerActiveUrl = (payerId: string,) => {
+
+
+
+
+  return `/api/payers/${payerId}/active`
+}
+
+/**
+ * @summary Turn a payer on or off (CLAIM_MANAGE)
+ */
+export const setPayerActive = async (payerId: string,
+    payerActive: PayerActive, options?: Parameters<typeof apiFetch>[1]): Promise<setPayerActiveResponse> => {
+
+  return apiFetch<setPayerActiveResponse>(getSetPayerActiveUrl(payerId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', payerActive, options?.headers)
   }
 );}
 

@@ -81,6 +81,9 @@
     "description" : "The hospital's medicine list",
     "name" : "drugs"
   }, {
+    "description" : "Payers, pre-authorisation and claims",
+    "name" : "claims"
+  }, {
     "description" : "DPDP: the privacy notice, consent by purpose and data-rights requests",
     "name" : "privacy"
   }, {
@@ -1327,6 +1330,344 @@
         "tags" : [ "ipd" ]
       }
     },
+    "/api/admissions/{admissionId}/final-bill" : {
+      "get" : {
+        "operationId" : "getStayFinalBill",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "admissionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StayFinalBill"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The stay's final bill and its payer and patient split",
+        "tags" : [ "ipd" ]
+      },
+      "post" : {
+        "operationId" : "makeStayFinalBill",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "admissionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StayFinalBill"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Make the draft final bill from the stay's charges after discharge, or refresh its stay lines",
+        "tags" : [ "ipd" ]
+      }
+    },
+    "/api/admissions/{admissionId}/final-bill/finalise" : {
+      "post" : {
+        "operationId" : "finaliseStayFinalBill",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "admissionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinaliseFinalBill"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StayFinalBill"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Finalise: number the bill, write the payer's share, spend the deposits on the patient's share",
+        "tags" : [ "ipd" ]
+      }
+    },
+    "/api/admissions/{admissionId}/final-bill/lines/{lineId}/patient-only" : {
+      "post" : {
+        "operationId" : "setFinalBillPatientOnly",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "admissionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "lineId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinalBillPatientOnly"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StayFinalBill"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Mark a draft line as the patient's alone, or clear the mark",
+        "tags" : [ "ipd" ]
+      }
+    },
     "/api/admissions/{admissionId}/medicines" : {
       "get" : {
         "operationId" : "getMedicineRound",
@@ -1855,6 +2196,258 @@
         },
         "summary" : "Take the package off the stay; returns the running bill",
         "tags" : [ "ipd" ]
+      }
+    },
+    "/api/admissions/{admissionId}/preauth" : {
+      "get" : {
+        "operationId" : "getPreauth",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "admissionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Preauth"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The stay's pre-authorisation; 204 if it has none",
+        "tags" : [ "claims" ]
+      },
+      "post" : {
+        "operationId" : "startPreauth",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "admissionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewPreauth"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Preauth"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Start the stay's pre-authorisation with a payer (CLAIM_MANAGE)",
+        "tags" : [ "claims" ]
+      }
+    },
+    "/api/admissions/{admissionId}/preauth/decisions" : {
+      "post" : {
+        "operationId" : "recordPreauthDecision",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "admissionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewPreauthDecision"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Preauth"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Record the payer's answer: approval (or enhancement) or rejection (CLAIM_MANAGE)",
+        "tags" : [ "claims" ]
       }
     },
     "/api/admissions/{admissionId}/running-bill" : {
@@ -10125,6 +10718,78 @@
         "tags" : [ "exports" ]
       }
     },
+    "/api/final-bills/waiting" : {
+      "get" : {
+        "operationId" : "listFinalBillsWaiting",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FinalBillWaiting"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Discharged stays whose final bill is not finalised yet (BILL_CREATE)",
+        "tags" : [ "ipd" ]
+      }
+    },
     "/api/grns" : {
       "get" : {
         "operationId" : "listGrns",
@@ -15122,6 +15787,243 @@
         },
         "summary" : "EC-39: use the patient's balance on their open bills, oldest first",
         "tags" : [ "accounts" ]
+      }
+    },
+    "/api/payers" : {
+      "get" : {
+        "operationId" : "listPayers",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Payer"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The hospital's payers: insurers, TPAs, schemes and companies",
+        "tags" : [ "claims" ]
+      },
+      "post" : {
+        "operationId" : "addPayer",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewPayer"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Payer"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Set up a payer (CLAIM_MANAGE)",
+        "tags" : [ "claims" ]
+      }
+    },
+    "/api/payers/{payerId}/active" : {
+      "post" : {
+        "operationId" : "setPayerActive",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "payerId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PayerActive"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Payer"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Turn a payer on or off (CLAIM_MANAGE)",
+        "tags" : [ "claims" ]
       }
     },
     "/api/payments/{id}/cancel" : {
@@ -26719,6 +27621,11 @@
       "Bill" : {
         "type" : "object",
         "properties" : {
+          "admissionId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "DEV-060: the stay this is the final bill of"
+          },
           "cancelReason" : {
             "type" : "string"
           },
@@ -26769,6 +27676,10 @@
           },
           "payable" : {
             "type" : "string"
+          },
+          "payerShare" : {
+            "$ref" : "#/components/schemas/BillPayerShare",
+            "description" : "DEV-060: the payer's share, once finalised with one"
           },
           "roundOff" : {
             "type" : "string"
@@ -26885,6 +27796,10 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "patientOnly" : {
+            "type" : "boolean",
+            "description" : "DEV-060: the payer does not pay this line"
+          },
           "qty" : {
             "type" : "integer",
             "format" : "int32"
@@ -26894,7 +27809,7 @@
           },
           "source" : {
             "type" : "string",
-            "enum" : [ "CHARGE", "DISPENSE" ]
+            "enum" : [ "CHARGE", "DISPENSE", "IPD" ]
           },
           "taxRate" : {
             "type" : "string"
@@ -26907,6 +27822,32 @@
           }
         },
         "required" : [ "amount", "cgst", "description", "discount", "id", "lineNo", "qty", "sgst", "source", "taxRate", "taxable", "unitPrice" ]
+      },
+      "BillPayerShare" : {
+        "type" : "object",
+        "description" : "DEV-060: what the payer pays on a final in-patient bill; the patient owes the rest",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "approved" : {
+            "type" : "string"
+          },
+          "patientOnly" : {
+            "type" : "string"
+          },
+          "patientShare" : {
+            "type" : "string"
+          },
+          "payerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "payerName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "approved", "patientOnly", "patientShare", "payerId", "payerName" ]
       },
       "BillingSettings" : {
         "type" : "object",
@@ -29477,6 +30418,72 @@
         },
         "required" : [ "createdAt", "createdBy", "expiresAt", "id", "language", "phone" ]
       },
+      "FinalBillPatientOnly" : {
+        "type" : "object",
+        "description" : "Mark a line as the patient's alone (the payer does not pay it), with the version read",
+        "properties" : {
+          "patientOnly" : {
+            "type" : "boolean"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "version" ]
+      },
+      "FinalBillPayer" : {
+        "type" : "object",
+        "description" : "The payer whose latest answer counts, and the amount it approved",
+        "properties" : {
+          "approved" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "payerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "policyNumber" : {
+            "type" : "string"
+          },
+          "reference" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "approved", "name", "payerId", "policyNumber", "reference" ]
+      },
+      "FinalBillWaiting" : {
+        "type" : "object",
+        "description" : "A discharged stay whose final bill is not finalised yet",
+        "properties" : {
+          "admissionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "admissionNumber" : {
+            "type" : "string"
+          },
+          "bill" : {
+            "type" : "string",
+            "enum" : [ "NONE", "DRAFT" ]
+          },
+          "dischargedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "patientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "patientName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "admissionId", "admissionNumber", "bill", "dischargedAt", "patientId", "patientName" ]
+      },
       "Finalise" : {
         "type" : "object",
         "properties" : {
@@ -29486,6 +30493,22 @@
           }
         },
         "required" : [ "version" ]
+      },
+      "FinaliseFinalBill" : {
+        "type" : "object",
+        "description" : "Finalise with the bill version and the payer's share the screen showed",
+        "properties" : {
+          "payerShare" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "\\d{1,10}(\\.\\d{1,2})?"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "payerShare", "version" ]
       },
       "FinishSignup" : {
         "type" : "object",
@@ -31629,6 +32652,63 @@
         },
         "required" : [ "sex" ]
       },
+      "NewPayer" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "INSURER", "TPA", "SCHEME", "CORPORATE" ]
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 2
+          }
+        },
+        "required" : [ "kind", "name" ]
+      },
+      "NewPreauth" : {
+        "type" : "object",
+        "description" : "Start the stay's pre-authorisation with a payer",
+        "properties" : {
+          "payerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "policyNumber" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "payerId", "policyNumber" ]
+      },
+      "NewPreauthDecision" : {
+        "type" : "object",
+        "description" : "The payer's answer; an enhancement is a later approval with the new total",
+        "properties" : {
+          "approvedRupees" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "\\d{1,8}"
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "reference" : {
+            "type" : "string",
+            "maxLength" : 60,
+            "minLength" : 0
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "APPROVED", "REJECTED" ]
+          }
+        },
+        "required" : [ "approvedRupees", "reference", "status" ]
+      },
       "NewRule" : {
         "type" : "object",
         "properties" : {
@@ -32880,6 +33960,34 @@
         },
         "required" : [ "fullName", "preferredLanguage", "sex", "version" ]
       },
+      "Payer" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "INSURER", "TPA", "SCHEME", "CORPORATE" ]
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "kind", "name" ]
+      },
+      "PayerActive" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "Payment" : {
         "type" : "object",
         "properties" : {
@@ -33009,6 +34117,78 @@
           }
         },
         "required" : [ "returnWindowDays" ]
+      },
+      "Preauth" : {
+        "type" : "object",
+        "description" : "The stay's pre-authorisation and the payer's answers, latest last",
+        "properties" : {
+          "admissionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "approved" : {
+            "type" : "string",
+            "description" : "The amount that counts now: the latest decision's, 0 if none or rejected"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "decisions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PreauthDecision"
+            }
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "payer" : {
+            "$ref" : "#/components/schemas/Payer"
+          },
+          "policyNumber" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "admissionId", "approved", "createdAt", "createdBy", "decisions", "id", "payer", "policyNumber" ]
+      },
+      "PreauthDecision" : {
+        "type" : "object",
+        "properties" : {
+          "approved" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "recordedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "recordedBy" : {
+            "type" : "string"
+          },
+          "reference" : {
+            "type" : "string"
+          },
+          "seq" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "APPROVED", "REJECTED" ]
+          }
+        },
+        "required" : [ "approved", "id", "recordedAt", "recordedBy", "reference", "seq", "status" ]
       },
       "Prescription" : {
         "type" : "object",
@@ -35390,6 +36570,63 @@
           }
         },
         "required" : [ "bedClassName", "bedCode", "bedId", "dailyRate", "id", "startedAt", "wardName" ]
+      },
+      "StayFinalBill" : {
+        "type" : "object",
+        "description" : "The stay's final bill (none until it is made) and how it splits between payer and patient",
+        "properties" : {
+          "admissionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "admissionNumber" : {
+            "type" : "string"
+          },
+          "bill" : {
+            "$ref" : "#/components/schemas/Bill",
+            "description" : "The bill: a draft until finalised"
+          },
+          "depositHeld" : {
+            "type" : "string",
+            "description" : "The patient's deposits not yet spent"
+          },
+          "depositLeft" : {
+            "type" : "string",
+            "description" : "What goes back to the patient from deposits, by refund"
+          },
+          "discharged" : {
+            "type" : "boolean"
+          },
+          "patientDue" : {
+            "type" : "string",
+            "description" : "What the patient still owes after deposits"
+          },
+          "patientName" : {
+            "type" : "string"
+          },
+          "patientShare" : {
+            "type" : "string"
+          },
+          "payer" : {
+            "$ref" : "#/components/schemas/FinalBillPayer",
+            "description" : "The payer's approval, when the latest answer is one"
+          },
+          "payerShare" : {
+            "type" : "string"
+          },
+          "preauthRejected" : {
+            "type" : "boolean",
+            "description" : "The pre-authorisation was rejected: the patient pays it all"
+          },
+          "preauthWaiting" : {
+            "type" : "boolean",
+            "description" : "A pre-authorisation is waiting for the payer's answer: the bill cannot be finalised"
+          },
+          "total" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "admissionId", "admissionNumber", "depositHeld", "depositLeft", "patientDue", "patientName", "patientShare", "payerShare", "total" ]
       },
       "StayPackage" : {
         "type" : "object",

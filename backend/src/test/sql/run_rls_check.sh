@@ -805,3 +805,40 @@ done
 got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT count(*) FROM discharge_summary_version; COMMIT;" | grep -E '^[0-9]+$')"
 [ "$got" = "0" ] || fail "another hospital saw discharge summaries"
 echo "ok  discharge summaries: insert-only versions, one signed with its time and layout, a discharged stay has its type, tenant-isolated (DEV-059)"
+
+# DEV-060 payers, pre-authorisation and the final bill's payer share: answers and shares insert-only, whole rupees, one
+# pre-authorisation and one open final bill per stay, the share never above the approval; tenant-isolated
+PY="$(app -At -c "BEGIN; $A; INSERT INTO payer (id, tenant_id, name, kind, created_at, created_by) VALUES (gen_random_uuid(), '$TA', 'RLS Insurer', 'INSURER', now(), 'u') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$PY" ] || fail "could not add a payer"
+PA="$(app -At -c "BEGIN; $A; INSERT INTO preauth (id, tenant_id, facility_id, admission_id, payer_id, policy_number, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', '$FA', '$AD', '$PY', 'POL-1', now(), 'u', 'U') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$PA" ] || fail "could not start a pre-authorisation"
+DCOL="id, tenant_id, preauth_id, seq, status, approved_paise, reference, recorded_at, recorded_by, recorded_name"
+PD="$(app -At -c "BEGIN; $A; INSERT INTO preauth_decision ($DCOL) VALUES (gen_random_uuid(), '$TA', '$PA', 1, 'APPROVED', 400000, 'AL-1', now(), 'u', 'U') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$PD" ] || fail "could not record an approval"
+FB="$(app -At -c "BEGIN; $A; INSERT INTO bill (id, tenant_id, facility_id, patient_id, status, created_at, created_by, created_name, admission_id) VALUES (gen_random_uuid(), '$TA', '$FA', '$DPT', 'DRAFT', now(), 'u', 'U', '$AD') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$FB" ] || fail "could not start a stay's final bill"
+app -q -c "BEGIN; $A; INSERT INTO bill_line (id, tenant_id, bill_id, line_no, source, description, qty, unit_price_paise, amount_paise, tax_rate, taxable_paise, cgst_paise, sgst_paise) VALUES (gen_random_uuid(), '$TA', '$FB', 1, 'IPD', 'Bed charges', 3, 150000, 450000, 0, 450000, 0, 0); COMMIT;" >/dev/null || fail "could not add a stay line"
+SCOL="bill_id, tenant_id, payer_id, payer_name, preauth_decision_id, approved_paise, patient_only_paise, amount_paise, created_at, created_by"
+app -q -c "BEGIN; $A; INSERT INTO bill_payer_share ($SCOL) VALUES ('$FB', '$TA', '$PY', 'RLS Insurer', '$PD', 400000, 0, 400000, now(), 'u'); COMMIT;" >/dev/null || fail "could not write the payer's share"
+for sql in "INSERT INTO payer (id, tenant_id, name, kind, created_at, created_by) VALUES (gen_random_uuid(), '$TA', 'rls insurer', 'TPA', now(), 'u')" \
+           "UPDATE payer SET name = 'Other'" "DELETE FROM payer" \
+           "INSERT INTO preauth (id, tenant_id, facility_id, admission_id, payer_id, policy_number, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', '$FA', '$AD', '$PY', 'POL-2', now(), 'u', 'U')" \
+           "UPDATE preauth SET policy_number = 'X'" "DELETE FROM preauth" \
+           "INSERT INTO preauth_decision ($DCOL) VALUES (gen_random_uuid(), '$TA', '$PA', 1, 'APPROVED', 500000, 'AL-2', now(), 'u', 'U')" \
+           "INSERT INTO preauth_decision ($DCOL) VALUES (gen_random_uuid(), '$TA', '$PA', 2, 'APPROVED', 400050, 'AL-2', now(), 'u', 'U')" \
+           "INSERT INTO preauth_decision ($DCOL) VALUES (gen_random_uuid(), '$TA', '$PA', 2, 'REJECTED', 100000, 'RJ', now(), 'u', 'U')" \
+           "UPDATE preauth_decision SET approved_paise = 900000" "DELETE FROM preauth_decision" \
+           "INSERT INTO bill (id, tenant_id, facility_id, patient_id, status, created_at, created_by, created_name, admission_id) VALUES (gen_random_uuid(), '$TA', '$FA', '$DPT', 'DRAFT', now(), 'u', 'U', '$AD')" \
+           "UPDATE bill SET admission_id = NULL WHERE id = '$FB'" \
+           "INSERT INTO bill_line (id, tenant_id, bill_id, line_no, source, description, qty, unit_price_paise, amount_paise, tax_rate, taxable_paise, cgst_paise, sgst_paise) VALUES (gen_random_uuid(), '$TA', '$FB', 2, 'OTHER', 'X', 1, 1, 1, 0, 1, 0, 0)" \
+           "INSERT INTO bill_payer_share ($SCOL) VALUES ('$FB', '$TA', '$PY', 'RLS Insurer', '$PD', 400000, 0, 400000, now(), 'u')" \
+           "UPDATE bill_payer_share SET amount_paise = 0" "DELETE FROM bill_payer_share"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+FB2="$(app -At -c "BEGIN; $A; INSERT INTO bill (id, tenant_id, facility_id, patient_id, status, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', '$FA', '$DPT', 'DRAFT', now(), 'u', 'U') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+for amt in 500000 300050; do
+  app -c "BEGIN; $A; INSERT INTO bill_payer_share ($SCOL) VALUES ('$FB2', '$TA', '$PY', 'X', '$PD', 400000, 0, $amt, now(), 'u'); COMMIT;" >/dev/null 2>&1 && fail "a payer's share of $amt paise (above the approval or not whole rupees) was written"
+done
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM payer) + (SELECT count(*) FROM preauth) + (SELECT count(*) FROM preauth_decision) + (SELECT count(*) FROM bill_payer_share); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw payers, pre-authorisations or payer shares"
+echo "ok  final bill: payers, one pre-authorisation per stay with insert-only answers in whole rupees, one open final bill per stay, the payer's share once and never above the approval, tenant-isolated (DEV-060)"

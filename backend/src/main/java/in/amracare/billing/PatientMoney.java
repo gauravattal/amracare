@@ -37,4 +37,7 @@ public class PatientMoney {
                  ORDER BY paid_at, id""").params(branch, patient, java.sql.Timestamp.from(since))
             .query((rs, n) -> new Advance(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getLong(4), rs.getTimestamp(5).toInstant(), rs.getString(6))).list();
     }
+
+    /** DEV-060: what the patient still owes on a final bill (after credit notes, the payer's share and what is paid). */
+    public long dueOnBill(UUID bill, long payablePaise) { return Math.max(0, allocations.net(bill, payablePaise) - allocations.onBill(bill)); }
 }

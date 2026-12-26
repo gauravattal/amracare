@@ -11,6 +11,7 @@ import { fill } from '../appointments/appointments';
 import { AccountPanel } from '../billing/AccountPanel';
 import { t, type Lang } from '../i18n';
 import { istTime } from './round';
+import { Preauth } from './Preauth';
 import { StayPackage } from './StayPackage';
 
 const DESK = ['PATIENT_REGISTER', 'BILL_CREATE', 'PAYMENT_COLLECT'];
@@ -80,6 +81,7 @@ export function RunningBillScreen({ lang, admission, permissions, onClose }: { l
         </section>
       )}
       {bill && <StayPackage lang={lang} bill={bill} permissions={permissions} onChange={setBill} />}
+      {bill && <Preauth lang={lang} admissionId={admission.id} permissions={permissions} />}
       {paying && <AccountPanel lang={lang} patientId={admission.patientId} permissions={permissions} onClose={() => { setPaying(false); setTick((n) => n + 1); }} />}
       {desk && <FamilyLinks lang={lang} admission={admission} />}
     </>

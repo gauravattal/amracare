@@ -15,7 +15,7 @@ import { billingProblem, inr, lineTotal, TAX_CATEGORIES } from './billing';
 import { PaymentsPanel } from './PaymentsPanel';
 import { AccountPanel, Approvals, BillingSettingsForm } from './AccountPanel';
 
-async function printHtml(url: string) {
+export async function printHtml(url: string) {
   const blob = await apiBlob(url);
   const href = URL.createObjectURL(new Blob([blob], { type: 'text/html' }));
   const w = window.open(href, '_blank');
@@ -136,7 +136,7 @@ function BillEditor({ lang, bill, permissions, onChange, onClose }: { lang: Lang
   );
 }
 
-function AddCharge({ lang, bill, canDiscount, run }: { lang: Lang; bill: Bill; canDiscount: boolean; run: (f: () => Promise<{ data: unknown }>) => Promise<void> }) {
+export function AddCharge({ lang, bill, canDiscount, run }: { lang: Lang; bill: Bill; canDiscount: boolean; run: (f: () => Promise<{ data: unknown }>) => Promise<void> }) {
   const [items, setItems] = useState<ChargeItem[]>([]);
   const [f, setF] = useState({ id: '', qty: '1', discount: '' });
   const id = useId();

@@ -45,10 +45,11 @@ class Allocations {
         return jdbc.sql("SELECT coalesce(sum(amount_paise), 0) FROM payment_allocation WHERE bill_id = ?").param(bill).query(Long.class).single();
     }
 
-    /** Payable less approved credit notes. */
+    /** What the patient owes on the bill: payable less approved credit notes and less the payer's share (DEV-060). */
     long net(UUID bill, long payable) {
-        return payable - jdbc.sql("SELECT coalesce(sum(amount_paise), 0) FROM bill_credit_note WHERE bill_id = ? AND status = 'APPROVED'")
-            .param(bill).query(Long.class).single();
+        return payable - jdbc.sql("SELECT coalesce((SELECT sum(amount_paise) FROM bill_credit_note WHERE bill_id = ? AND status = 'APPROVED'), 0)"
+                + " + coalesce((SELECT amount_paise FROM bill_payer_share WHERE bill_id = ?), 0)")
+            .params(bill, bill).query(Long.class).single();
     }
 
     long unallocated(UUID payment) {

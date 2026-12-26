@@ -553,3 +553,82 @@ test('DEV-059: a doctor discharges against medical advice on screen; a death pri
   const again = await page.request.post(`${WEB}/api/admissions`, { headers: h(rt), data: { patientId: p2.id, bedId: beds[1].id, doctorId: doctor.id, reason: 'Review visit' } });
   expect(await again.text()).toContain('patient-deceased');
 });
+
+test('DEV-060: after discharge the final bill splits as the pre-authorisation approved; the deposit pays the patient\'s share', async ({ browser, page }) => {
+  test.setTimeout(360_000);
+  const short = `fb${Date.now().toString(36)}`;
+  const base = Date.now();
+  const ownerMobile = `8${String(base + 131).slice(-9)}`;
+  await newClinic(page.request, short, ownerMobile, 'Owner-Pass-2026');
+  await signInAs(page, `${short}.meera`, 'Owner-Pass-2026', `+91${ownerMobile}`);
+  const token = await staffToken(page);
+  const me = await (await page.request.get(`${WEB}/api/me`, { headers: { Authorization: `Bearer ${token}` } })).json();
+  const branchId = (me.facilities as { id: string }[])[0].id;
+  const h = (t: string) => ({ Authorization: `Bearer ${t}`, 'X-Facility-Id': branchId, 'Idempotency-Key': `qa-${Date.now()}-${Math.floor(Math.random() * 1e9)}` });
+  const call = async (t: string, method: 'GET' | 'POST' | 'PUT', path: string, data?: unknown) => {
+    const r = method === 'GET' ? await page.request.get(`${WEB}${path}`, { headers: h(t) })
+      : method === 'PUT' ? await page.request.put(`${WEB}${path}`, { headers: h(t), data }) : await page.request.post(`${WEB}${path}`, { headers: h(t), data });
+    expect(r.status(), `${path}: ${await r.text()}`).toBeLessThan(300);
+    return r.status() === 204 ? null : r.json();
+  };
+  const v = (await call(token, 'GET', '/api/ipd-settings')).version;
+  await call(token, 'PUT', '/api/ipd-settings', { bedDayRule: 'CALENDAR_DAY', minStayHours: 6, version: v });
+  const room = await call(token, 'POST', '/api/charge-items', { code: 'RM-GEN', name: 'General ward bed', kind: 'ROOM', price: '1200', taxCategory: 'EXEMPT', sacCode: '999311' });
+  const cls = await call(token, 'POST', '/api/bed-classes', { name: 'General', chargeItemId: room.id });
+  const ward = await call(token, 'POST', '/api/wards', { name: 'Medical ward', kind: 'GENERAL' });
+  const beds = (await call(token, 'POST', `/api/wards/${ward.id}/beds`, { bedClassId: cls.id, codes: ['F1'] })).beds as { id: string }[];
+  const doctor = await call(token, 'POST', '/api/doctors', { fullName: 'Dr. Deepak Joshi', specialty: 'General Medicine' });
+
+  // the owner sets up the insurer in Settings
+  await menu(page).filter({ hasText: 'Settings' }).click();
+  const payers = page.getByRole('form', { name: 'Add the payer' });
+  await payers.getByLabel('Payer name').fill('Star Health');
+  await payers.getByLabel('Kind').selectOption('INSURER');
+  await payers.getByRole('button', { name: 'Add the payer' }).click();
+  await expect(page.getByRole('list', { name: 'Payers' })).toContainText('Star Health · Insurer');
+
+  const deepak = await invite(page, browser, short, { name: 'Dr. Deepak Joshi', mobile: `7${String(base + 137).slice(-9)}`, login: 'deepak', roles: ['Doctor'], doctor: 'Dr. Deepak Joshi' });
+  const bina = await invite(page, browser, short, { name: 'Bina Bhagat', mobile: `7${String(base + 139).slice(-9)}`, login: 'bina', roles: ['Billing'] });
+  const rita = await invite(page, browser, short, { name: 'Rita Patil', mobile: `7${String(base + 149).slice(-9)}`, login: 'rita', roles: ['Reception'] });
+  const rt = await staffToken(rita), dt = await staffToken(deepak), bt = await staffToken(bina);
+  const p = await call(rt, 'POST', '/api/patients', { fullName: 'Lata Raut', sex: 'FEMALE', ageYears: 52, phone: `9${String(base + 151).slice(-9)}`, confirmedNew: true });
+  const adm = await call(rt, 'POST', '/api/admissions', { patientId: p.id, bedId: beds[0].id, doctorId: doctor.id, reason: 'Dengue fever' });
+  await call(bt, 'POST', `/api/patients/${p.id}/advances/cash`, { amount: '500' });
+
+  // billing records the pre-authorisation on the stay's bill so far: ₹1,000 approved
+  await menu(bina).filter({ hasText: 'In-patients' }).click();
+  await bina.getByRole('button', { name: 'Bill so far for Lata Raut' }).click();
+  const start = bina.getByRole('form', { name: 'Start the pre-authorisation' });
+  await start.getByLabel('Payer').selectOption({ label: 'Star Health · Insurer' });
+  await start.getByLabel('Policy or card number').fill('SH/2027/0042');
+  await start.getByRole('button', { name: 'Start the pre-authorisation' }).click();
+  const answer = bina.getByRole('form', { name: 'Record the payer\'s answer' });
+  await answer.getByLabel('Approved amount in rupees (the new total for an enhancement)').fill('1,000');
+  await answer.getByLabel('Payer\'s reference').fill('AL-77');
+  await answer.getByRole('button', { name: 'Record the payer\'s answer' }).click();
+  await expect(bina.getByRole('list', { name: 'The payer\'s answers' })).toContainText('Approved · ₹1000.00 · AL-77');
+
+  // the doctor discharges; the stay waits for its final bill
+  const body = { diagnosis: 'Dengue fever', courseInHospital: 'IV fluids; platelets watched', conditionAtDischarge: 'Stable', advice: 'Rest and fluids' };
+  await call(dt, 'POST', `/api/admissions/${adm.id}/discharge/sign`, { type: 'NORMAL', body, dischargedAt: new Date(Date.now() + 60_000).toISOString().slice(0, 17) + '00Z', version: 0 });
+  await bina.reload();
+  await bina.getByRole('button', { name: 'Final bill: Lata Raut' }).click();
+  await bina.getByRole('button', { name: 'Make the final bill' }).click();
+  await expect(bina.getByRole('rowheader', { name: 'Bed charges · General (per day)' })).toBeVisible();
+  const split = bina.getByLabel('Who pays');
+  await expect(split).toContainText('Star Health pays');
+  const fb = await call(bt, 'GET', `/api/admissions/${adm.id}/final-bill`);
+  const total = Number(fb.total);
+  expect(total).toBeGreaterThanOrEqual(1200);
+  expect(fb.payerShare).toBe('1000.00');                                  // the approved amount, not the bill
+  expect(fb.patientShare).toBe((total - 1000).toFixed(2));
+  await expect(split).toContainText(`₹${(total - 1000).toFixed(2)}`);
+  await bina.getByRole('button', { name: 'Finalise the final bill' }).click();
+  await expect(bina.getByRole('status').filter({ hasText: 'finalised' })).toBeVisible();
+  const done = await call(bt, 'GET', `/api/admissions/${adm.id}/final-bill`);
+  expect(done.bill.status).toBe('FINAL');
+  expect(done.bill.payerShare.amount).toBe('1000.00');
+  expect(done.patientDue).toBe(Math.max(0, total - 1000 - 500).toFixed(2));   // the ₹500 deposit went to the patient's share
+  const print = await page.request.get(`${WEB}/api/bills/${done.bill.id}/print`, { headers: h(bt) });
+  expect(await print.text()).toContain('Star Health pays ₹1000.00');
+});

@@ -9,6 +9,7 @@ import { BookingLinks } from './BookingLinks';
 import { SelfRegLinks } from './SelfRegLinks';
 import { BedDaySetting } from './BedDaySetting';
 import { PackageSetup } from './PackageSetup';
+import { PayerSetup } from './PayerSetup';
 
 const CHOICES: readonly { value: SettingFallback; label: Key; hint: Key }[] = [
   { value: 'NONE', label: 'fallbackNone', hint: 'fallbackNoneHint' },
@@ -75,6 +76,7 @@ export function Settings({ lang, branchName }: { lang: Lang; branchName: string 
     <SelfRegLinks lang={lang} branchName={branchName} />   {/* DEV-024 */}
     <BedDaySetting lang={lang} branchName={branchName} />   {/* DEV-056 */}
     <PackageSetup lang={lang} />   {/* DEV-058 */}
+    <PayerSetup lang={lang} />   {/* DEV-060 */}
     </>
   );
 }

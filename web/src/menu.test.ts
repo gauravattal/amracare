@@ -5,6 +5,8 @@ const ids = (perms: string[]) => menuFor(perms).map((m) => m.id);
 
 describe('menu', () => {
   it('In-patients for the desk, nurses and doctors (DEV-051)', () => expect(ids(['BED_MANAGE'])).toEqual(['inpatients', 'ward']));
+  it('In-patients for billing, for final bills and pre-authorisations (DEV-060)', () =>
+    expect(ids(['PATIENT_READ', 'BILL_CREATE', 'PAYMENT_COLLECT', 'BILL_DISCOUNT', 'CLAIM_MANAGE'])).toEqual(['inpatients', 'billing', 'claims']));
   it('shows nothing without permissions', () => expect(ids([])).toEqual([]));
   it('reception sees reception, the OPD queue and billing (same permissions as the server gives the role)', () =>
     expect(ids(['PATIENT_REGISTER', 'PATIENT_READ', 'QUEUE_MANAGE', 'PAYMENT_COLLECT'])).toEqual(['reception', 'queue', 'inpatients', 'billing']));

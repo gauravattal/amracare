@@ -37,18 +37,25 @@ public final class BillingDtos {
     public enum Status { DRAFT, FINAL, CANCELLED }
 
     @Schema(name = "BillLineSource")
-    public enum Source { CHARGE, DISPENSE }
+    public enum Source { CHARGE, DISPENSE, IPD }
 
     public record BillLine(@NotNull UUID id, @NotNull Integer lineNo, @NotNull Source source, UUID chargeItemId, UUID dispensationLineId,
                            @NotNull String description, String hsnSac, @NotNull Integer qty, @NotNull String unitPrice, @NotNull String discount,
-                           @NotNull String amount, @NotNull String taxRate, @NotNull String taxable, @NotNull String cgst, @NotNull String sgst) {}
+                           @NotNull String amount, @NotNull String taxRate, @NotNull String taxable, @NotNull String cgst, @NotNull String sgst,
+                           @Schema(description = "DEV-060: the payer does not pay this line") boolean patientOnly) {}
+
+    @Schema(name = "BillPayerShare", description = "DEV-060: what the payer pays on a final in-patient bill; the patient owes the rest")
+    public record PayerShare(@NotNull UUID payerId, @NotNull String payerName, @NotNull String approved, @NotNull String patientOnly,
+                             @NotNull String amount, @NotNull String patientShare) {}
 
     public record TaxRow(@NotNull String rate, @NotNull String taxable, @NotNull String cgst, @NotNull String sgst, @NotNull String amount) {}
 
     public record Bill(@NotNull UUID id, @NotNull UUID patientId, @NotNull String patientName, String patientNumber, @NotNull Status status,
                        @Schema(description = "Given when finalised") String number, @NotNull List<BillLine> lines, @NotNull List<TaxRow> taxSummary,
                        @NotNull String total, @NotNull String roundOff, @NotNull String payable, @NotNull Instant createdAt, @NotNull String createdName,
-                       Instant finalisedAt, String finalisedName, Instant cancelledAt, String cancelledName, String cancelReason, @NotNull Integer version) {}
+                       Instant finalisedAt, String finalisedName, Instant cancelledAt, String cancelledName, String cancelReason, @NotNull Integer version,
+                       @Schema(description = "DEV-060: the stay this is the final bill of") UUID admissionId,
+                       @Schema(description = "DEV-060: the payer's share, once finalised with one") PayerShare payerShare) {}
 
     public record NewBill(@NotNull UUID patientId) {}
 
