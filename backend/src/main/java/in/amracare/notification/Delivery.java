@@ -73,6 +73,11 @@ class Delivery {
         if (!m.status().equals("queued")) return;                 // already handled (retry after success)
         Category cat = m.template().category();
         if (cat == Category.OTP) { send(tenantId, m, PAID, null); return; }
+        if (m.patientId() != null && jdbc.sql("SELECT deceased_at IS NOT NULL FROM patient WHERE id = ?").param(m.patientId())
+                .query(Boolean.class).optional().orElse(false)) {   // DEV-059 (EC-34): queued before the death, not sent after it
+            update(m.id(), "skipped_deceased", null, null, null, null);
+            return;
+        }
         if (cat == Category.MARKETING && optOuts.optedOutAnywhere(m.phone())) {
             update(m.id(), "skipped_opt_out", null, null, null, null);
             return;

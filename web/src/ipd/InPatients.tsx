@@ -12,6 +12,7 @@ import { PatientSearch } from '../reception/Reception';
 import { todayIst } from '../schedules/schedules';
 import { PatientChart } from './Chart';
 import { canSeeBill, LowDeposits, RunningBillScreen } from './RunningBill';
+import { DischargeScreen } from './Discharge';
 import { admissionProblem, dayOfStay, freeBeds, istDateTime, type BedOption } from './admissions';
 
 type Msg = { ok: boolean; text: string } | null;
@@ -25,6 +26,7 @@ export function InPatients({ lang, permissions }: { lang: Lang; permissions: rea
   const [msg, setMsg] = useState<Msg>(null);
   const [chart, setChart] = useState<Admission | null>(null);
   const [bill, setBill] = useState<Admission | null>(null);
+  const [leaving, setLeaving] = useState<Admission | null>(null);
   const [stamp, setStamp] = useState(0);
   const id = useId();
   const load = useCallback(() => {
@@ -36,6 +38,7 @@ export function InPatients({ lang, permissions }: { lang: Lang; permissions: rea
   useEffect(() => { listDoctors().then((r) => setDoctors((r.data as Doctor[]).filter((d) => d.active))).catch(() => setDoctors([])); }, []);
   const beds = freeBeds(board, t('wbDay', lang));
   const done = (text: string) => { setMsg({ ok: true, text }); load(); };
+  if (leaving) return <DischargeScreen lang={lang} admission={leaving} onClose={() => { setLeaving(null); load(); }} />;   // DEV-059
   if (bill) return <RunningBillScreen lang={lang} admission={bill} permissions={permissions} onClose={() => { setBill(null); load(); }} />;   // DEV-057
   if (chart) return <PatientChart lang={lang} admission={chart} permissions={permissions} onClose={() => { setChart(null); load(); }} />;   // DEV-053
 
@@ -51,6 +54,7 @@ export function InPatients({ lang, permissions }: { lang: Lang; permissions: rea
           <ul className="note-versions" aria-labelledby={`${id}-h`}>
             {list.map((a) => <AdmissionRow key={a.id} lang={lang} a={a} beds={beds} doctors={doctors} canMove={canAdmit} canChange={canChange} onChart={permissions.includes('PATIENT_READ_CLINICAL') ? () => setChart(a) : undefined}
               onBill={canSeeBill(permissions) ? () => setBill(a) : undefined}
+              onDischarge={permissions.includes('DISCHARGE_SIGN') ? () => setLeaving(a) : undefined}
               onDone={done} onError={(x) => setMsg({ ok: false, text: admissionProblem(x, lang) })} />)}
           </ul>
         )}
@@ -109,8 +113,8 @@ function AdmitPanel({ lang, beds, doctors, onAdmitted }: { lang: Lang; beds: Bed
   );
 }
 
-function AdmissionRow({ lang, a, beds, doctors, canMove, canChange, onChart, onBill, onDone, onError }: {
-  lang: Lang; a: Admission; beds: BedOption[]; doctors: Doctor[]; canMove: boolean; canChange: boolean; onChart?: () => void; onBill?: () => void; onDone: (text: string) => void; onError: (x: unknown) => void;
+function AdmissionRow({ lang, a, beds, doctors, canMove, canChange, onChart, onBill, onDischarge, onDone, onError }: {
+  lang: Lang; a: Admission; beds: BedOption[]; doctors: Doctor[]; canMove: boolean; canChange: boolean; onChart?: () => void; onBill?: () => void; onDischarge?: () => void; onDone: (text: string) => void; onError: (x: unknown) => void;
 }) {
   const [mode, setMode] = useState<'' | 'move' | 'change'>('');
   const [to, setTo] = useState({ bed: '', note: '' });
@@ -140,6 +144,7 @@ function AdmissionRow({ lang, a, beds, doctors, canMove, canChange, onChart, onB
       <div className="actions">
         {onChart && <button type="button" className="btn" onClick={onChart}>{fill(t('mrOpenChart', lang), { name: a.patientName })}</button>}
         {onBill && <button type="button" className="btn ghost" onClick={onBill}>{fill(t('rbOpen', lang), { name: a.patientName })}</button>}
+        {onDischarge && <button type="button" className="btn ghost" onClick={onDischarge}>{fill(t('dcOpenScreen', lang), { name: a.patientName })}</button>}
         {canMove && <button type="button" className="btn ghost" aria-expanded={mode === 'move'} onClick={() => setMode(mode === 'move' ? '' : 'move')}>{fill(t('ipMove', lang), { name: a.patientName })}</button>}
         {canChange && <button type="button" className="btn ghost" aria-expanded={mode === 'change'} onClick={() => setMode(mode === 'change' ? '' : 'change')}>{fill(t('ipChange', lang), { name: a.patientName })}</button>}
       </div>

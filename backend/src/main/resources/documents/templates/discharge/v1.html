@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<!-- Discharge documents, version 1 (A4 portrait, DEV-059): one file prints each kind as its own document (the
+     discharge summary, the declaration of discharge against medical advice, the absconding report, the death summary
+     and the cause-of-death details). Data: DischargeSheet. Never edit after go-live: copy to v2.html and bump
+     DocumentTemplate.DISCHARGE. -->
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${lang}">
+<head>
+<meta charset="utf-8">
+<title th:text="${t['title.' + d.kind.name()]} + ' ' + ${d.stay.admissionNumber}">Discharge summary</title>
+<style>
+  @font-face { font-family: "Noto Sans"; font-weight: 400; src: url("noto-sans-latin-400-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Noto Sans"; font-weight: 700; src: url("noto-sans-latin-700-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Noto Sans Devanagari"; font-weight: 400; src: url("noto-sans-devanagari-devanagari-400-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Noto Sans Devanagari"; font-weight: 700; src: url("noto-sans-devanagari-devanagari-700-normal.woff2") format("woff2"); }
+  @page { size: A4 portrait; margin: 14mm 14mm 18mm 14mm; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font-family: "Noto Sans", "Noto Sans Devanagari", sans-serif; font-size: 10pt; line-height: 1.45; color: #1f2b4d; }
+  .head { display: flex; justify-content: space-between; gap: 8mm; border-bottom: 1.6pt solid #1f2b4d; padding-bottom: 3mm; }
+  .hosp b { display: block; font-size: 15pt; line-height: 1.2; }
+  .hosp span { display: block; color: #4a5470; font-size: 9pt; }
+  .ref { text-align: right; font-size: 9pt; color: #4a5470; }
+  .ref b { color: #1f2b4d; }
+  h1 { font-size: 14pt; margin: 4mm 0 2mm; }
+  .type { display: inline-block; border: 1pt solid #8a5a00; color: #6b4600; background: #fff6e0; border-radius: 1.5mm; padding: .6mm 2.5mm; font-size: 9pt; font-weight: 700; }
+  .type.death { border-color: #333; color: #222; background: #eee; }
+  .pt { display: grid; grid-template-columns: 2fr 1fr 1fr 1.4fr; gap: 1.5mm 4mm; background: #f4f4f2; border-radius: 1.5mm; padding: 2.5mm 3.5mm; margin-top: 2mm; }
+  .stay { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 1.5mm 4mm; padding: 2mm 3.5mm; border-bottom: .6pt solid #c9ccd6; }
+  .k { display: block; font-size: 8pt; color: #5b6279; }
+  .v { display: block; font-weight: 700; }
+  section { margin-top: 3.5mm; break-inside: avoid; }
+  section h2 { font-size: 10.5pt; margin: 0 0 1mm; border-bottom: .6pt solid #e1e3ea; padding-bottom: .6mm; }
+  section p { margin: 0; white-space: pre-line; }
+  .statement { border: 1pt solid #1f2b4d; border-radius: 1.5mm; padding: 3mm 4mm; margin-top: 3.5mm; white-space: pre-line; }
+  .cause { width: 100%; border-collapse: collapse; margin-top: 2mm; }
+  .cause th, .cause td { border: .6pt solid #c9ccd6; padding: 2mm; text-align: left; vertical-align: top; }
+  .cause th { width: 42%; font-weight: 400; color: #4a5470; font-size: 9pt; }
+  .note { margin-top: 3mm; font-size: 8.6pt; color: #4a5470; }
+  .signs { display: flex; justify-content: space-between; gap: 8mm; margin-top: 16mm; }
+  .sign { flex: 1; border-top: .8pt solid #1f2b4d; padding-top: 1.5mm; font-size: 9pt; }
+  .sign b { display: block; }
+  .foot { margin-top: 6mm; font-size: 8pt; color: #5b6279; border-top: .6pt solid #e1e3ea; padding-top: 1.5mm; }
+</style>
+</head>
+<body>
+<div class="head">
+  <div class="hosp"><b th:text="${d.hospital.name}">Hospital</b><span th:text="${d.hospital.branch} + ', ' + ${d.hospital.city}">Branch, City</span></div>
+  <div class="ref"><div><span th:text="${t['ip']}">IP no.</span> <b th:text="${d.stay.admissionNumber}">IP/2627/000001</b></div>
+    <div><span th:text="${t['mrn']}">Patient no.</span> <b th:text="${d.patient.mrn}">MRN</b></div></div>
+</div>
+
+<h1 th:text="${t['title.' + d.kind.name()]}">Discharge summary</h1>
+<span th:class="${d.type == 'DEATH'} ? 'type death' : 'type'" th:text="${t['type.' + d.type]}" th:unless="${d.type == 'NORMAL'}">Against medical advice</span>
+
+<div class="pt">
+  <div><span class="k" th:text="${t['patient']}">Patient</span><span class="v" th:text="${d.patient.name}">Name</span></div>
+  <div><span class="k" th:text="${t['age']}">Age</span><span class="v" th:text="${d.patient.age}">52 yrs</span></div>
+  <div><span class="k" th:text="${t['sex']}">Sex</span><span class="v" th:text="${t['sex.' + d.patient.sex]}">Female</span></div>
+  <div><span class="k" th:text="${t['doctor']}">Doctor</span><span class="v" th:text="${d.stay.doctor}">Dr</span></div>
+</div>
+<div class="stay">
+  <div><span class="k" th:text="${t['admitted']}">Admitted</span><span class="v" th:text="${#temporals.format(d.stay.admittedAt, 'dd MMM yyyy, hh:mm a')}">date</span></div>
+  <div><span class="k" th:text="${t['when.' + d.type]}">Discharged</span><span class="v" th:text="${#temporals.format(d.stay.dischargedAt, 'dd MMM yyyy, hh:mm a')}">date</span></div>
+  <div><span class="k" th:text="${t['bed']}">Bed</span><span class="v" th:text="${d.stay.ward} + ' · ' + ${d.stay.bed}">Ward · bed</span></div>
+  <div><span class="k" th:text="${t['days']}">Days</span><span class="v" th:text="${d.stay.days}">3</span></div>
+</div>
+
+<th:block th:switch="${d.kind.name()}">
+
+  <!-- discharge summary (normal, or against medical advice) and death summary: the clinical record of the stay -->
+  <th:block th:case="'SUMMARY'">
+    <section th:each="f : ${ {'diagnosis','presentingComplaints','courseInHospital','procedures','investigations','conditionAtDischarge','medicines','advice','followUp','damaReason'} }"
+             th:if="${d.body[f] != null and !#strings.isEmpty(d.body[f])}">
+      <h2 th:text="${t['f.' + f]}">Field</h2><p th:text="${d.body[f]}">text</p>
+    </section>
+  </th:block>
+
+  <th:block th:case="'DEATH_SUMMARY'">
+    <section th:each="f : ${ {'diagnosis','presentingComplaints','courseInHospital','procedures','investigations','pronouncedBy','bodyHandedTo'} }"
+             th:if="${d.body[f] != null and !#strings.isEmpty(d.body[f])}">
+      <h2 th:text="${t['f.' + f]}">Field</h2><p th:text="${d.body[f]}">text</p>
+    </section>
+    <section th:if="${d.body['mlc'] == 'true'}"><h2 th:text="${t['f.mlc']}">Medico-legal case</h2><p th:text="${t['yes']}">Yes</p></section>
+  </th:block>
+
+  <!-- the patient's or relative's declaration of leaving against medical advice -->
+  <th:block th:case="'DAMA_DECLARATION'">
+    <div class="statement" th:text="${t['dama.statement']}">I am leaving against the advice of the doctors…</div>
+    <section><h2 th:text="${t['f.risksExplained']}">Risks explained</h2><p th:text="${d.body['risksExplained']}">text</p></section>
+    <section><h2 th:text="${t['f.damaReason']}">Reason</h2><p th:text="${d.body['damaReason']}">text</p></section>
+    <div class="signs">
+      <div class="sign"><b th:text="${d.body['takenBy']} + ' (' + ${d.body['takenByRelation']} + ')'">Name (relation)</b><span th:text="${t['sign.patient']}">Patient or relative</span></div>
+      <div class="sign"><b th:text="${d.body['witness']}">Witness</b><span th:text="${t['sign.witness']}">Witness</span></div>
+      <div class="sign"><b th:text="${d.signer.name}">Doctor</b><span th:text="${t['sign.doctor']}">Doctor</span></div>
+    </div>
+  </th:block>
+
+  <!-- the report of a patient who left without being discharged -->
+  <th:block th:case="'ABSCONDING_REPORT'">
+    <section th:each="f : ${ {'lastSeenAt','noticedBy','searchDone','informed','conditionAtDischarge','diagnosis'} }"
+             th:if="${d.body[f] != null and !#strings.isEmpty(d.body[f])}">
+      <h2 th:text="${t['f.' + f]}">Field</h2><p th:text="${d.body[f]}">text</p>
+    </section>
+    <p class="note" th:text="${t['absconding.note']}">Report to the police where the law requires it.</p>
+  </th:block>
+
+  <!-- the cause-of-death details, for the doctor's medical certificate of cause of death (Form 4) -->
+  <th:block th:case="'CAUSE_OF_DEATH'">
+    <table class="cause">
+      <tr><th th:text="${t['f.causeImmediate']}">I (a) Immediate cause</th><td th:text="${d.body['causeImmediate']}">cause</td></tr>
+      <tr><th th:text="${t['f.causeAntecedent']}">I (b) Antecedent cause</th><td th:text="${d.body['causeAntecedent']}">cause</td></tr>
+      <tr><th th:text="${t['f.causeUnderlying']}">I (c) Underlying cause</th><td th:text="${d.body['causeUnderlying']}">cause</td></tr>
+      <tr><th th:text="${t['f.otherConditions']}">II Other significant conditions</th><td th:text="${d.body['otherConditions']}">conditions</td></tr>
+      <tr><th th:text="${t['f.mannerOfDeath']}">Manner of death</th><td th:text="${d.body['mannerOfDeath'] == null ? '' : t['manner.' + d.body['mannerOfDeath']]}">Natural</td></tr>
+      <tr><th th:text="${t['f.pronouncedBy']}">Pronounced by</th><td th:text="${d.body['pronouncedBy']}">Dr</td></tr>
+    </table>
+    <p class="note" th:text="${t['cause.note']}">Copy these into Form 4…</p>
+  </th:block>
+</th:block>
+
+<div class="signs" th:unless="${d.kind.name() == 'DAMA_DECLARATION'}">
+  <div class="sign"><b th:text="${d.signer.name}">Doctor</b>
+    <span th:text="${d.signer.qualification}" th:if="${d.signer.qualification != null}">MBBS</span>
+    <span th:if="${d.signer.registrationNo != null}" th:text="${t['regNo']} + ' ' + ${d.signer.registrationNo}">Reg. no.</span></div>
+  <div class="sign" th:if="${d.kind.name() == 'SUMMARY' or d.kind.name() == 'DEATH_SUMMARY'}"><b>&nbsp;</b><span th:text="${t['sign.received']}">Received by</span></div>
+</div>
+<div class="foot" th:text="${t['signed']} + ' ' + ${#temporals.format(d.signedAt, 'dd MMM yyyy, hh:mm a')} + ' · ' + ${t['version']} + ' ' + ${d.version}">Signed</div>
+</body>
+</html>

@@ -1705,6 +1705,240 @@ export interface DisableStaff {
   reason: string;
 }
 
+export type DischargeBodyMannerOfDeath = typeof DischargeBodyMannerOfDeath[keyof typeof DischargeBodyMannerOfDeath];
+
+
+export const DischargeBodyMannerOfDeath = {
+  NATURAL: 'NATURAL',
+  ACCIDENT: 'ACCIDENT',
+  SUICIDE: 'SUICIDE',
+  HOMICIDE: 'HOMICIDE',
+  PENDING: 'PENDING',
+} as const;
+
+export interface DischargeBody {
+  /**
+     * @minLength 0
+     * @maxLength 4000
+     */
+  advice?: string;
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  bodyHandedTo?: string;
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  causeAntecedent?: string;
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  causeImmediate?: string;
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  causeUnderlying?: string;
+  /**
+     * @minLength 0
+     * @maxLength 4000
+     */
+  conditionAtDischarge?: string;
+  /**
+     * @minLength 0
+     * @maxLength 4000
+     */
+  courseInHospital?: string;
+  /**
+     * @minLength 0
+     * @maxLength 4000
+     */
+  damaReason?: string;
+  /**
+     * @minLength 0
+     * @maxLength 4000
+     */
+  diagnosis?: string;
+  /**
+     * @minLength 0
+     * @maxLength 4000
+     */
+  followUp?: string;
+  /**
+     * @minLength 0
+     * @maxLength 4000
+     */
+  informed?: string;
+  /**
+     * @minLength 0
+     * @maxLength 4000
+     */
+  investigations?: string;
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  lastSeenAt?: string;
+  mannerOfDeath?: DischargeBodyMannerOfDeath;
+  /**
+     * @minLength 0
+     * @maxLength 4000
+     */
+  medicines?: string;
+  mlc?: boolean;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  noticedBy?: string;
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  otherConditions?: string;
+  /**
+     * @minLength 0
+     * @maxLength 4000
+     */
+  presentingComplaints?: string;
+  /**
+     * @minLength 0
+     * @maxLength 4000
+     */
+  procedures?: string;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  pronouncedBy?: string;
+  /**
+     * @minLength 0
+     * @maxLength 4000
+     */
+  risksExplained?: string;
+  /**
+     * @minLength 0
+     * @maxLength 4000
+     */
+  searchDone?: string;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  takenBy?: string;
+  /**
+     * @minLength 0
+     * @maxLength 60
+     */
+  takenByRelation?: string;
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  witness?: string;
+}
+
+export type DischargeDocumentKind = typeof DischargeDocumentKind[keyof typeof DischargeDocumentKind];
+
+
+export const DischargeDocumentKind = {
+  SUMMARY: 'SUMMARY',
+  DAMA_DECLARATION: 'DAMA_DECLARATION',
+  ABSCONDING_REPORT: 'ABSCONDING_REPORT',
+  DEATH_SUMMARY: 'DEATH_SUMMARY',
+  CAUSE_OF_DEATH: 'CAUSE_OF_DEATH',
+} as const;
+
+export interface DischargeDocument {
+  kind: DischargeDocumentKind;
+  title: string;
+}
+
+/**
+ * NORMAL; DAMA: against medical advice; ABSCONDED: left without discharge; DEATH
+ */
+export type DischargeDraftType = typeof DischargeDraftType[keyof typeof DischargeDraftType];
+
+
+export const DischargeDraftType = {
+  NORMAL: 'NORMAL',
+  DAMA: 'DAMA',
+  ABSCONDED: 'ABSCONDED',
+  DEATH: 'DEATH',
+} as const;
+
+/**
+ * Save the summary as written so far (any fields)
+ */
+export interface DischargeDraft {
+  body: DischargeBody;
+  dischargedAt?: string;
+  /** NORMAL; DAMA: against medical advice; ABSCONDED: left without discharge; DEATH */
+  type: DischargeDraftType;
+  /** @minimum 0 */
+  version?: number;
+}
+
+/**
+ * NORMAL; DAMA: against medical advice; ABSCONDED: left without discharge; DEATH
+ */
+export type DischargeSignType = typeof DischargeSignType[keyof typeof DischargeSignType];
+
+
+export const DischargeSignType = {
+  NORMAL: 'NORMAL',
+  DAMA: 'DAMA',
+  ABSCONDED: 'ABSCONDED',
+  DEATH: 'DEATH',
+} as const;
+
+/**
+ * Sign the summary and discharge: version is the latest one read (0 when none)
+ */
+export interface DischargeSign {
+  body: DischargeBody;
+  dischargedAt: string;
+  /** NORMAL; DAMA: against medical advice; ABSCONDED: left without discharge; DEATH */
+  type: DischargeSignType;
+  /** @minimum 0 */
+  version?: number;
+}
+
+/**
+ * NORMAL; DAMA: against medical advice; ABSCONDED: left without discharge; DEATH
+ */
+export type DischargeSummaryType = typeof DischargeSummaryType[keyof typeof DischargeSummaryType];
+
+
+export const DischargeSummaryType = {
+  NORMAL: 'NORMAL',
+  DAMA: 'DAMA',
+  ABSCONDED: 'ABSCONDED',
+  DEATH: 'DEATH',
+} as const;
+
+export interface DischargeSummary {
+  admissionId: string;
+  admissionNumber: string;
+  admittedAt: string;
+  body?: DischargeBody;
+  /** For a death: the patient is recorded deceased */
+  deceased?: boolean;
+  dischargedAt?: string;
+  documents: DischargeDocument[];
+  patientName: string;
+  signed?: boolean;
+  /** NORMAL; DAMA: against medical advice; ABSCONDED: left without discharge; DEATH */
+  type?: DischargeSummaryType;
+  /** The latest version; 0 when nothing is written yet */
+  version?: number;
+  writtenAt?: string;
+  writtenBy?: string;
+}
+
 export interface DispensedLine {
   batchId: string;
   batchNo: string;
@@ -6536,6 +6770,14 @@ export type ListAdmissionsParams = {
   patientId?: string;
 };
 
+export type GetDischargeDocumentHtmlParams = {
+  lang?: string;
+};
+
+export type GetDischargeDocumentPdfParams = {
+  lang?: string;
+};
+
 export type GetMedicineRoundParams = {
   day?: string;
 };
@@ -7181,6 +7423,341 @@ export const undoConsumable = async (admissionId: string,
   {
     ...options,
     ...jsonRequestOptions('POST', consumableUndo, options?.headers)
+  }
+);}
+
+
+
+export type getDischargeResponse200 = {
+  data: DischargeSummary
+  status: 200
+}
+
+export type getDischargeResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getDischargeResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getDischargeResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getDischargeResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getDischargeResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getDischargeResponseSuccess = (getDischargeResponse200) & {
+  headers: Headers;
+};
+export type getDischargeResponseError = (getDischargeResponse400 | getDischargeResponse401 | getDischargeResponse403 | getDischargeResponse422 | getDischargeResponse500) & {
+  headers: Headers;
+};
+
+export type getDischargeResponse = (getDischargeResponseSuccess | getDischargeResponseError)
+
+export const getGetDischargeUrl = (admissionId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/discharge`
+}
+
+/**
+ * @summary The discharge summary as written so far, or signed, and its documents (DISCHARGE_SIGN or PATIENT_READ_CLINICAL)
+ */
+export const getDischarge = async (admissionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<getDischargeResponse> => {
+
+  return apiFetch<getDischargeResponse>(getGetDischargeUrl(admissionId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getDischargeDocumentHtmlResponse200 = {
+  data: string
+  status: 200
+}
+
+export type getDischargeDocumentHtmlResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getDischargeDocumentHtmlResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getDischargeDocumentHtmlResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getDischargeDocumentHtmlResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getDischargeDocumentHtmlResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getDischargeDocumentHtmlResponseSuccess = (getDischargeDocumentHtmlResponse200) & {
+  headers: Headers;
+};
+export type getDischargeDocumentHtmlResponseError = (getDischargeDocumentHtmlResponse400 | getDischargeDocumentHtmlResponse401 | getDischargeDocumentHtmlResponse403 | getDischargeDocumentHtmlResponse422 | getDischargeDocumentHtmlResponse500) & {
+  headers: Headers;
+};
+
+export type getDischargeDocumentHtmlResponse = (getDischargeDocumentHtmlResponseSuccess | getDischargeDocumentHtmlResponseError)
+
+export const getGetDischargeDocumentHtmlUrl = (admissionId: string,
+    kind: 'SUMMARY' | 'DAMA_DECLARATION' | 'ABSCONDING_REPORT' | 'DEATH_SUMMARY' | 'CAUSE_OF_DEATH',
+    params?: GetDischargeDocumentHtmlParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admissions/${admissionId}/discharge/documents/${kind}.html?${stringifiedParams}` : `/api/admissions/${admissionId}/discharge/documents/${kind}.html`
+}
+
+/**
+ * @summary A document of the signed discharge as HTML, for the screen
+ */
+export const getDischargeDocumentHtml = async (admissionId: string,
+    kind: 'SUMMARY' | 'DAMA_DECLARATION' | 'ABSCONDING_REPORT' | 'DEATH_SUMMARY' | 'CAUSE_OF_DEATH',
+    params?: GetDischargeDocumentHtmlParams, options?: Parameters<typeof apiFetch>[1]): Promise<getDischargeDocumentHtmlResponse> => {
+
+  return apiFetch<getDischargeDocumentHtmlResponse>(getGetDischargeDocumentHtmlUrl(admissionId,kind,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getDischargeDocumentPdfResponse200 = {
+  data: Blob
+  status: 200
+}
+
+export type getDischargeDocumentPdfResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getDischargeDocumentPdfResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getDischargeDocumentPdfResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getDischargeDocumentPdfResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getDischargeDocumentPdfResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getDischargeDocumentPdfResponseSuccess = (getDischargeDocumentPdfResponse200) & {
+  headers: Headers;
+};
+export type getDischargeDocumentPdfResponseError = (getDischargeDocumentPdfResponse400 | getDischargeDocumentPdfResponse401 | getDischargeDocumentPdfResponse403 | getDischargeDocumentPdfResponse422 | getDischargeDocumentPdfResponse500) & {
+  headers: Headers;
+};
+
+export type getDischargeDocumentPdfResponse = (getDischargeDocumentPdfResponseSuccess | getDischargeDocumentPdfResponseError)
+
+export const getGetDischargeDocumentPdfUrl = (admissionId: string,
+    kind: 'SUMMARY' | 'DAMA_DECLARATION' | 'ABSCONDING_REPORT' | 'DEATH_SUMMARY' | 'CAUSE_OF_DEATH',
+    params?: GetDischargeDocumentPdfParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admissions/${admissionId}/discharge/documents/${kind}.pdf?${stringifiedParams}` : `/api/admissions/${admissionId}/discharge/documents/${kind}.pdf`
+}
+
+/**
+ * @summary A document of the signed discharge as PDF, in en, mr or hi
+ */
+export const getDischargeDocumentPdf = async (admissionId: string,
+    kind: 'SUMMARY' | 'DAMA_DECLARATION' | 'ABSCONDING_REPORT' | 'DEATH_SUMMARY' | 'CAUSE_OF_DEATH',
+    params?: GetDischargeDocumentPdfParams, options?: Parameters<typeof apiFetch>[1]): Promise<getDischargeDocumentPdfResponse> => {
+
+  return apiFetch<getDischargeDocumentPdfResponse>(getGetDischargeDocumentPdfUrl(admissionId,kind,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type saveDischargeDraftResponse200 = {
+  data: DischargeSummary
+  status: 200
+}
+
+export type saveDischargeDraftResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type saveDischargeDraftResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type saveDischargeDraftResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type saveDischargeDraftResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type saveDischargeDraftResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type saveDischargeDraftResponseSuccess = (saveDischargeDraftResponse200) & {
+  headers: Headers;
+};
+export type saveDischargeDraftResponseError = (saveDischargeDraftResponse400 | saveDischargeDraftResponse401 | saveDischargeDraftResponse403 | saveDischargeDraftResponse422 | saveDischargeDraftResponse500) & {
+  headers: Headers;
+};
+
+export type saveDischargeDraftResponse = (saveDischargeDraftResponseSuccess | saveDischargeDraftResponseError)
+
+export const getSaveDischargeDraftUrl = (admissionId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/discharge/draft`
+}
+
+/**
+ * @summary Save the discharge summary as a new draft version (DISCHARGE_SIGN)
+ */
+export const saveDischargeDraft = async (admissionId: string,
+    dischargeDraft: DischargeDraft, options?: Parameters<typeof apiFetch>[1]): Promise<saveDischargeDraftResponse> => {
+
+  return apiFetch<saveDischargeDraftResponse>(getSaveDischargeDraftUrl(admissionId),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', dischargeDraft, options?.headers)
+  }
+);}
+
+
+
+export type signDischargeResponse200 = {
+  data: DischargeSummary
+  status: 200
+}
+
+export type signDischargeResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type signDischargeResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type signDischargeResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type signDischargeResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type signDischargeResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type signDischargeResponseSuccess = (signDischargeResponse200) & {
+  headers: Headers;
+};
+export type signDischargeResponseError = (signDischargeResponse400 | signDischargeResponse401 | signDischargeResponse403 | signDischargeResponse422 | signDischargeResponse500) & {
+  headers: Headers;
+};
+
+export type signDischargeResponse = (signDischargeResponseSuccess | signDischargeResponseError)
+
+export const getSignDischargeUrl = (admissionId: string,) => {
+
+
+
+
+  return `/api/admissions/${admissionId}/discharge/sign`
+}
+
+/**
+ * @summary Sign the summary and discharge the patient: normal, against medical advice, absconded or death (DISCHARGE_SIGN)
+ */
+export const signDischarge = async (admissionId: string,
+    dischargeSign: DischargeSign, options?: Parameters<typeof apiFetch>[1]): Promise<signDischargeResponse> => {
+
+  return apiFetch<signDischargeResponse>(getSignDischargeUrl(admissionId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', dischargeSign, options?.headers)
   }
 );}
 

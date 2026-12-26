@@ -19,6 +19,7 @@ class DocumentsTest {
                 assertThat(HtmlRenderer.labels(t, l).keySet()).as(t + " " + l).isEqualTo(en);
                 if (l != Lang.EN) assertThat(HtmlRenderer.labels(t, l).get("title")).containsPattern("[\\u0900-\\u097F]");
             }
+            if (t != DocumentTemplate.PRESCRIPTION) continue;   // the rest are the prescription's own labels
             for (var timing : PrescriptionData.Timing.values()) assertThat(en).contains("timing." + timing);
             for (String k : List.of("freq.OD", "freq.WEEKLY", "unit.ML", "form.SYRUP", "timing.ANY", "issue.DOSE_ABOVE_MAX")) assertThat(en).contains(k);
         }

@@ -73,7 +73,8 @@ public class Notifications {
             if (existing.isPresent()) return existing.get();
         }
 
-        String status = isThrottled(r.tenantId(), t, phone) ? "skipped_throttled" : "queued";
+        String status = deceased(r.patientId(), t) ? "skipped_deceased"     // DEV-059 (EC-34): nothing more for a patient who died
+            : isThrottled(r.tenantId(), t, phone) ? "skipped_throttled" : "queued";
         UUID id = Ids.newId();
         int inserted = jdbc.sql("""
                 INSERT INTO notification_message
@@ -88,11 +89,17 @@ public class Notifications {
         return new QueuedNotification(id, status);
     }
 
-    /** Current status of a message: queued, sent, delivered, read, failed, skipped_opt_out, skipped_throttled or skipped_no_app. */
+    /** Current status of a message: queued, sent, delivered, read, failed, skipped_opt_out, skipped_throttled, skipped_no_app or skipped_deceased. */
     @Transactional
     public Optional<String> status(UUID tenantId, UUID messageId) {
         TenantScope.apply(jdbc, tenantId);
         return jdbc.sql("SELECT status FROM notification_message WHERE id = ?").param(messageId).query(String.class).optional();
+    }
+
+    /** DEV-059: a message for a patient recorded as deceased is never sent (sign-in codes are not for a patient and still go). */
+    boolean deceased(UUID patientId, Template t) {
+        if (patientId == null || t.category() == Category.OTP) return false;
+        return jdbc.sql("SELECT deceased_at IS NOT NULL FROM patient WHERE id = ?").param(patientId).query(Boolean.class).optional().orElse(false);
     }
 
     private Optional<QueuedNotification> byDedupKey(NotificationRequest r) {

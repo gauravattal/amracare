@@ -486,3 +486,70 @@ test('DEV-058: a charge outside the package is the patient’s until the owner a
   await expect(phone.locator('main')).toContainText(`Total so far: ₹${after.total}`);
   expect(pkg.code).toBe('DAYCARE');
 });
+
+test('DEV-059: a doctor discharges against medical advice on screen; a death prints its own documents as real PDFs (EC-34)', async ({ browser, page }) => {
+  test.setTimeout(360_000);
+  const short = `md${Date.now().toString(36)}`;
+  const base = Date.now();
+  const ownerMobile = `8${String(base + 101).slice(-9)}`;
+  await newClinic(page.request, short, ownerMobile, 'Owner-Pass-2026');
+  await signInAs(page, `${short}.meera`, 'Owner-Pass-2026', `+91${ownerMobile}`);
+  const token = await staffToken(page);
+  const me = await (await page.request.get(`${WEB}/api/me`, { headers: { Authorization: `Bearer ${token}` } })).json();
+  const branchId = (me.facilities as { id: string }[])[0].id;
+  const h = (t: string) => ({ Authorization: `Bearer ${t}`, 'X-Facility-Id': branchId, 'Idempotency-Key': `qa-${Date.now()}-${Math.floor(Math.random() * 1e9)}` });
+  const call = async (t: string, method: 'GET' | 'POST', path: string, data?: unknown) => {
+    const r = method === 'GET' ? await page.request.get(`${WEB}${path}`, { headers: h(t) }) : await page.request.post(`${WEB}${path}`, { headers: h(t), data });
+    expect(r.status(), `${path}: ${await r.text()}`).toBeLessThan(300);
+    return r.json();
+  };
+  const room = await call(token, 'POST', '/api/charge-items', { code: 'RM-GEN', name: 'General ward bed', kind: 'ROOM', price: '1200', taxCategory: 'EXEMPT', sacCode: '999311' });
+  const cls = await call(token, 'POST', '/api/bed-classes', { name: 'General', chargeItemId: room.id });
+  const ward = await call(token, 'POST', '/api/wards', { name: 'Medical ward', kind: 'GENERAL' });
+  const beds = (await call(token, 'POST', `/api/wards/${ward.id}/beds`, { bedClassId: cls.id, codes: ['M1', 'M2'] })).beds as { id: string; code: string }[];
+  const doctor = await call(token, 'POST', '/api/doctors', { fullName: 'Dr. Deepak Joshi', specialty: 'General Medicine' });
+
+  const deepak = await invite(page, browser, short, { name: 'Dr. Deepak Joshi', mobile: `7${String(base + 103).slice(-9)}`, login: 'deepak', roles: ['Doctor'], doctor: 'Dr. Deepak Joshi' });
+  const rita = await invite(page, browser, short, { name: 'Rita Patil', mobile: `7${String(base + 107).slice(-9)}`, login: 'rita', roles: ['Reception'] });
+  const rt = await staffToken(rita), dt = await staffToken(deepak);
+  const p1 = await call(rt, 'POST', '/api/patients', { fullName: 'Ganesh Ingle', sex: 'MALE', ageYears: 64, phone: `9${String(base + 109).slice(-9)}`, confirmedNew: true });
+  const p2 = await call(rt, 'POST', '/api/patients', { fullName: 'Vasant Kolhe', sex: 'MALE', ageYears: 70, phone: `9${String(base + 113).slice(-9)}`, confirmedNew: true });
+  const a1 = await call(rt, 'POST', '/api/admissions', { patientId: p1.id, bedId: beds[0].id, doctorId: doctor.id, reason: 'Pneumonia' });
+  const a2 = await call(rt, 'POST', '/api/admissions', { patientId: p2.id, bedId: beds[1].id, doctorId: doctor.id, reason: 'Chest pain' });
+
+  // against medical advice, on the doctor's screen
+  await menu(deepak).filter({ hasText: 'In-patients' }).click();
+  await deepak.getByRole('button', { name: 'Discharge Ganesh Ingle' }).click();
+  const form = deepak.getByRole('form', { name: 'Discharge summary' });
+  await form.getByRole('radio', { name: 'Against medical advice' }).check();
+  await form.getByLabel('Diagnosis (needed)').fill('Community-acquired pneumonia');
+  await form.getByLabel('Condition when leaving (needed)').fill('Breathless at rest');
+  await form.getByLabel('Reason for leaving against advice (needed)').fill('Family wants treatment in their village');
+  await form.getByLabel('Risks explained (needed)').fill('Low oxygen may worsen; risk to life');
+  await form.getByLabel('Taken by (name) (needed)').fill('Suresh Ingle');
+  await form.getByLabel('Their relation to the patient (needed)').fill('Son');
+  await form.getByRole('button', { name: 'Sign and discharge' }).click();
+  await form.getByRole('group', { name: 'Confirm the discharge' }).getByRole('button', { name: 'Yes, sign and discharge' }).click();
+  await expect(deepak.getByRole('status')).toHaveText('Signed. The patient is discharged and the bed goes for cleaning.');
+  await expect(deepak.getByRole('list', { name: 'Documents to print' }).getByRole('listitem')).toHaveCount(2);
+  const dama = await page.request.get(`${WEB}/api/admissions/${a1.id}/discharge/documents/DAMA_DECLARATION.pdf?lang=mr`, { headers: h(dt) });
+  expect(dama.status()).toBe(200);
+  expect((await dama.body()).subarray(0, 4).toString()).toBe('%PDF');
+  const board = await call(rt, 'GET', '/api/bed-board');
+  expect(JSON.stringify(board)).toContain('"cleaning":1');
+
+  // a death: its own documents, the patient deceased and never admitted again
+  const at = new Date().toISOString();   // the admission was a moment ago
+  const died = await call(dt, 'POST', `/api/admissions/${a2.id}/discharge/sign`, { type: 'DEATH', dischargedAt: at, version: 0, body: {
+    diagnosis: 'Acute myocardial infarction', causeImmediate: 'Ventricular fibrillation', causeAntecedent: 'Acute myocardial infarction',
+    causeUnderlying: 'Coronary artery disease', mannerOfDeath: 'NATURAL', pronouncedBy: 'Dr. Deepak Joshi', bodyHandedTo: 'Meena Kolhe (wife)' } });
+  expect(died.deceased).toBe(true);
+  expect((died.documents as { kind: string }[]).map((d) => d.kind)).toEqual(['DEATH_SUMMARY', 'CAUSE_OF_DEATH']);
+  for (const kind of ['DEATH_SUMMARY', 'CAUSE_OF_DEATH']) {
+    const pdf = await page.request.get(`${WEB}/api/admissions/${a2.id}/discharge/documents/${kind}.pdf?lang=hi`, { headers: h(dt) });
+    expect(pdf.status(), kind).toBe(200);
+    expect((await pdf.body()).length).toBeGreaterThan(5_000);
+  }
+  const again = await page.request.post(`${WEB}/api/admissions`, { headers: h(rt), data: { patientId: p2.id, bedId: beds[1].id, doctorId: doctor.id, reason: 'Review visit' } });
+  expect(await again.text()).toContain('patient-deceased');
+});

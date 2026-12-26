@@ -631,6 +631,449 @@
         "tags" : [ "ipd" ]
       }
     },
+    "/api/admissions/{admissionId}/discharge" : {
+      "get" : {
+        "operationId" : "getDischarge",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "admissionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DischargeSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The discharge summary as written so far, or signed, and its documents (DISCHARGE_SIGN or PATIENT_READ_CLINICAL)",
+        "tags" : [ "ipd" ]
+      }
+    },
+    "/api/admissions/{admissionId}/discharge/documents/{kind}.html" : {
+      "get" : {
+        "operationId" : "getDischargeDocumentHtml",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "admissionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "kind",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "SUMMARY", "DAMA_DECLARATION", "ABSCONDING_REPORT", "DEATH_SUMMARY", "CAUSE_OF_DEATH" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "lang",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "en"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/html" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "A document of the signed discharge as HTML, for the screen",
+        "tags" : [ "ipd" ]
+      }
+    },
+    "/api/admissions/{admissionId}/discharge/documents/{kind}.pdf" : {
+      "get" : {
+        "operationId" : "getDischargeDocumentPdf",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "admissionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "kind",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "SUMMARY", "DAMA_DECLARATION", "ABSCONDING_REPORT", "DEATH_SUMMARY", "CAUSE_OF_DEATH" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "lang",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "en"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/pdf" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "A document of the signed discharge as PDF, in en, mr or hi",
+        "tags" : [ "ipd" ]
+      }
+    },
+    "/api/admissions/{admissionId}/discharge/draft" : {
+      "put" : {
+        "operationId" : "saveDischargeDraft",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "admissionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DischargeDraft"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DischargeSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Save the discharge summary as a new draft version (DISCHARGE_SIGN)",
+        "tags" : [ "ipd" ]
+      }
+    },
+    "/api/admissions/{admissionId}/discharge/sign" : {
+      "post" : {
+        "operationId" : "signDischarge",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "admissionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DischargeSign"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DischargeSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Sign the summary and discharge the patient: normal, against medical advice, absconded or death (DISCHARGE_SIGN)",
+        "tags" : [ "ipd" ]
+      }
+    },
     "/api/admissions/{admissionId}/family-links" : {
       "get" : {
         "operationId" : "listFamilyLinks",
@@ -27967,6 +28410,256 @@
           }
         },
         "required" : [ "reason" ]
+      },
+      "DischargeBody" : {
+        "type" : "object",
+        "properties" : {
+          "advice" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "bodyHandedTo" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "causeAntecedent" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "causeImmediate" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "causeUnderlying" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "conditionAtDischarge" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "courseInHospital" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "damaReason" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "diagnosis" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "followUp" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "informed" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "investigations" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "lastSeenAt" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "mannerOfDeath" : {
+            "type" : "string",
+            "enum" : [ "NATURAL", "ACCIDENT", "SUICIDE", "HOMICIDE", "PENDING" ]
+          },
+          "medicines" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "mlc" : {
+            "type" : "boolean"
+          },
+          "noticedBy" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "otherConditions" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "presentingComplaints" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "procedures" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "pronouncedBy" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "risksExplained" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "searchDone" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "takenBy" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "takenByRelation" : {
+            "type" : "string",
+            "maxLength" : 60,
+            "minLength" : 0
+          },
+          "witness" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          }
+        }
+      },
+      "DischargeDocument" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "SUMMARY", "DAMA_DECLARATION", "ABSCONDING_REPORT", "DEATH_SUMMARY", "CAUSE_OF_DEATH" ]
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "kind", "title" ]
+      },
+      "DischargeDraft" : {
+        "type" : "object",
+        "description" : "Save the summary as written so far (any fields)",
+        "properties" : {
+          "body" : {
+            "$ref" : "#/components/schemas/DischargeBody"
+          },
+          "dischargedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "type" : {
+            "type" : "string",
+            "description" : "NORMAL; DAMA: against medical advice; ABSCONDED: left without discharge; DEATH",
+            "enum" : [ "NORMAL", "DAMA", "ABSCONDED", "DEATH" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "body", "type" ]
+      },
+      "DischargeSign" : {
+        "type" : "object",
+        "description" : "Sign the summary and discharge: version is the latest one read (0 when none)",
+        "properties" : {
+          "body" : {
+            "$ref" : "#/components/schemas/DischargeBody"
+          },
+          "dischargedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "type" : {
+            "type" : "string",
+            "description" : "NORMAL; DAMA: against medical advice; ABSCONDED: left without discharge; DEATH",
+            "enum" : [ "NORMAL", "DAMA", "ABSCONDED", "DEATH" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "body", "dischargedAt", "type" ]
+      },
+      "DischargeSummary" : {
+        "type" : "object",
+        "properties" : {
+          "admissionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "admissionNumber" : {
+            "type" : "string"
+          },
+          "admittedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "body" : {
+            "$ref" : "#/components/schemas/DischargeBody"
+          },
+          "deceased" : {
+            "type" : "boolean",
+            "description" : "For a death: the patient is recorded deceased"
+          },
+          "dischargedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "documents" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DischargeDocument"
+            }
+          },
+          "patientName" : {
+            "type" : "string"
+          },
+          "signed" : {
+            "type" : "boolean"
+          },
+          "type" : {
+            "type" : "string",
+            "description" : "NORMAL; DAMA: against medical advice; ABSCONDED: left without discharge; DEATH",
+            "enum" : [ "NORMAL", "DAMA", "ABSCONDED", "DEATH" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "The latest version; 0 when nothing is written yet"
+          },
+          "writtenAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "writtenBy" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "admissionId", "admissionNumber", "admittedAt", "documents", "patientName" ]
       },
       "Dispensation" : {
         "type" : "object",

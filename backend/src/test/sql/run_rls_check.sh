@@ -786,3 +786,22 @@ done
 got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM ipd_package) + (SELECT count(*) FROM admission_package) + (SELECT count(*) FROM ipd_absorption); COMMIT;" | grep -E '^[0-9]+$')"
 [ "$got" = "0" ] || fail "another hospital saw packages or absorptions"
 echo "ok  packages: a stay keeps a copy of its terms, one at a time; an absorption is insert-only and once a line; tenant-isolated (DEV-058)"
+
+# DEV-059 discharge summaries: versions insert-only, one signed per stay and only with its time and layout; a death is
+# recorded on the patient; tenant-isolated
+DPT="$(app -At -c "BEGIN; $A; SELECT patient_id FROM admission WHERE id = '$AD'; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+DCOLS="id, tenant_id, facility_id, admission_id, patient_id, seq, discharge_type, body, discharged_at, signed, template_version, written_at, written_by, written_name"
+app -q -c "BEGIN; $A; INSERT INTO discharge_summary_version ($DCOLS) VALUES (gen_random_uuid(), '$TA', '$FA', '$AD', '$DPT', 1, 'DAMA', '{}', NULL, false, NULL, now(), 'd', 'D'); COMMIT;" >/dev/null || fail "could not save a discharge draft"
+app -q -c "BEGIN; $A; INSERT INTO discharge_summary_version ($DCOLS) VALUES (gen_random_uuid(), '$TA', '$FA', '$AD', '$DPT', 2, 'DAMA', '{}', now(), true, 1, now(), 'd', 'D'); COMMIT;" >/dev/null || fail "could not sign a discharge summary"
+for sql in "INSERT INTO discharge_summary_version ($DCOLS) VALUES (gen_random_uuid(), '$TA', '$FA', '$AD', '$DPT', 3, 'NORMAL', '{}', now(), true, 1, now(), 'd', 'D')" \
+           "INSERT INTO discharge_summary_version ($DCOLS) VALUES (gen_random_uuid(), '$TA', '$FA', '$AD', '$DPT', 4, 'DEATH', '{}', NULL, true, 1, now(), 'd', 'D')" \
+           "INSERT INTO discharge_summary_version ($DCOLS) VALUES (gen_random_uuid(), '$TA', '$FA', '$AD', '$DPT', 1, 'NORMAL', '{}', NULL, false, NULL, now(), 'd', 'D')" \
+           "INSERT INTO discharge_summary_version ($DCOLS) VALUES (gen_random_uuid(), '$TA', '$FA', '$AD', '$DPT', 5, 'TRANSFER', '{}', NULL, false, NULL, now(), 'd', 'D')" \
+           "UPDATE discharge_summary_version SET body = '{\"diagnosis\": \"changed\"}'" "DELETE FROM discharge_summary_version" \
+           "UPDATE admission SET status = 'DISCHARGED', discharged_at = now() WHERE id = '$AD'" \
+           "UPDATE patient SET deceased_admission_id = '$AD' WHERE id = '$DPT'"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT count(*) FROM discharge_summary_version; COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw discharge summaries"
+echo "ok  discharge summaries: insert-only versions, one signed with its time and layout, a discharged stay has its type, tenant-isolated (DEV-059)"

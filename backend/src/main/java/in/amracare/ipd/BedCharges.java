@@ -128,6 +128,18 @@ public class BedCharges {
                     Timestamp.from(d.start()), seq, at.chargeItemId(), at.bedClassId()).update();
             written++;
         }
+        // DEV-059: days posted beyond the stay's end (a discharge or death recorded later) are reversed
+        for (var e : posted.entrySet()) {
+            if (e.getKey() <= days.size()) continue;
+            if (group == null) group = Ids.newId();
+            jdbc.sql("""
+                INSERT INTO ipd_charge (id, tenant_id, facility_id, admission_id, kind, description, qty_units, amount_paise, gst_rate, hsn_sac, group_id,
+                                        reverses, reason, charged_at, charged_by, charged_name, bed_day, bed_day_start, bed_seq, charge_item_id, bed_class_id)
+                SELECT ?, tenant_id, facility_id, admission_id, kind, description, -1, -amount_paise, gst_rate, hsn_sac, ?, id, ?, ?, ?, ?, bed_day, bed_day_start, bed_seq,
+                       charge_item_id, bed_class_id FROM ipd_charge WHERE id = ?""")
+                .params(Ids.newId(), group, "After the stay ended: day " + e.getKey(), now, by, byName, e.getValue().id()).update();
+            written++; reposted++;
+        }
         if (written > 0)
             audit.recordSystem(tenant, JOB, "ipd.bed_days_posted", "admission", admissionId, Map.of("days", days.size(), "lines", written, "reposted", reposted,
                 "rule", a[1].toString(), "until", until.toString()));

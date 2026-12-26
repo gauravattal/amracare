@@ -56,6 +56,8 @@ public class Admissions {
         var open = jdbc.sql("SELECT a.number, b.code FROM admission a JOIN bed_assignment s ON s.admission_id = a.id AND s.ended_at IS NULL JOIN bed b ON b.id = s.bed_id WHERE a.patient_id = ? AND a.status = 'ADMITTED'")
             .param(in.patientId()).query((rs, n) -> rs.getString(1) + " (bed " + rs.getString(2) + ")").optional();
         if (open.isPresent()) throw new UserError("patient-already-admitted", p[0] + " is already admitted, " + open.get() + ". Transfer them to another bed instead.");
+        if (jdbc.sql("SELECT deceased_at IS NOT NULL FROM patient WHERE id = ?").param(in.patientId()).query(Boolean.class).single())
+            throw new UserError("patient-deceased", p[0] + " is recorded as deceased.");   // DEV-059
         doctor(in.doctorId());
         checkExpected(in.expectedDischargeOn());
         LockedBed bed = lockFreeBed(branch, in.bedId());
@@ -176,6 +178,24 @@ public class Admissions {
             default -> throw new UserError("bed-blocked", "Bed " + bed.code() + " is blocked.");
         }
         return bed;
+    }
+
+    /**
+     * DEV-059: closes the stay at {@code at}: the bed stay ended, the bed sent to cleaning, bed days posted up to then
+     * (days after it reversed), the admission discharged with its type. The caller holds the admission's row lock.
+     */
+    void closeStay(CurrentUser user, UUID branch, UUID admissionId, Instant at, DischargeDtos.Type type) {
+        Admission a = load(branch, admissionId);
+        if (a.status() != AdmissionStatus.ADMITTED) throw new UserError("admission-closed", "This patient has been discharged.");
+        Stay current = a.currentStay();
+        if (current != null) {
+            if (at.isBefore(current.startedAt())) throw new UserError("discharge-before-stay", "The discharge time is before the patient moved to bed " + current.bedCode() + ".");
+            endStay(user, current.id(), at, AssignmentEnd.DISCHARGE);
+            beds.sendToCleaning(user, branch, current.bedId(), BedDtos.HousekeepingReason.DISCHARGE);
+        }
+        jdbc.sql("UPDATE admission SET status = 'DISCHARGED', discharged_at = ?, discharge_type = ?, version = version + 1 WHERE id = ?")
+            .params(Timestamp.from(at), type.name(), admissionId).update();
+        bedCharges.post(user.tenantId(), admissionId, at, user.userId(), StaffNames.of(user));
     }
 
     private void startStay(CurrentUser user, UUID admissionId, LockedBed bed, Instant at, String note) {
