@@ -89,6 +89,15 @@
   no_log: true
   changed_when: true
 
+# DEV-062: a rebuilt server (an old primary made a replica) may still have its old database container, which would
+# start an empty database on the new disk before the replica copy. A new disk never has a database worth keeping.
+- name: A new disk - remove any old database container
+  ansible.builtin.command: docker rm -f amracare-postgres
+  when: is_luks.rc == 1          # the disk was just made
+  register: old_pg
+  changed_when: "'amracare-postgres' in old_pg.stdout"
+  failed_when: false
+
 - name: Is it open?
   ansible.builtin.stat:
     path: /dev/mapper/{{ luks_name }}
@@ -111,7 +120,7 @@
 - name: Unlock service on (mounts the disk now and at every boot)
   ansible.builtin.systemd_service:
     name: amracare-unlock
-    state: started
+    state: "{{ 'restarted' if not luks_open.stat.exists else 'started' }}"   # just opened: mount it now
     enabled: true
     daemon_reload: true
 

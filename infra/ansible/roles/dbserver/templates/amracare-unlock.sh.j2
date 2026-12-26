@@ -7,6 +7,10 @@ NAME={{ luks_name }}
 MOUNT={{ pg_mount }}
 KEYHOST={{ hostvars[keyholder_host].wg_address }}
 
+if [ ! -e "$IMAGE" ]; then   # DEV-062: a new or rebuilt server before site.yml makes its disk; nothing holds a database yet
+  echo "amracare-unlock: no encrypted disk yet; nothing to unlock"
+  exit 0
+fi
 if [ ! -e "/dev/mapper/$NAME" ]; then
   for attempt in $(seq 1 60); do        # app-1 may still be booting: keep trying for about 10 minutes
     if key=$(ssh -i /etc/amracare/unlock/id_ed25519 -o BatchMode=yes -o ConnectTimeout=5 \

@@ -45,11 +45,11 @@ jobs:
         if: failure()
         run: |
           mkdir -p infra/test/logs/servers
-          k="-i infra/test/.ssh/id_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ControlMaster=auto -o ControlPath=/tmp/amracare-test-%r@%h -o ControlPersist=600"
+          k="-i infra/test/.ssh/id_ed25519 -o ConnectTimeout=10 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ControlMaster=auto -o ControlPath=/tmp/amracare-test-%r@%h -o ControlPersist=600"
           for ip in 172.30.0.11 172.30.0.12 172.30.0.13; do
-            ssh $k amracare@$ip 'sudo journalctl -b --no-pager -n 3000' > infra/test/logs/servers/journal-$ip.txt 2>&1 || true
-            ssh $k amracare@$ip 'for c in $(sudo docker ps -aq); do echo "=== $(sudo docker inspect -f {{.Name}} $c)"; sudo docker logs --tail 300 $c 2>&1; done' > infra/test/logs/servers/containers-$ip.txt 2>&1 || true
-            ssh $k amracare@$ip 'sudo ufw status verbose; sudo wg show; df -h; free -m' > infra/test/logs/servers/state-$ip.txt 2>&1 || true
+            timeout 120 ssh $k amracare@$ip 'sudo journalctl -b --no-pager -n 3000' > infra/test/logs/servers/journal-$ip.txt 2>&1 || true
+            timeout 120 ssh $k amracare@$ip 'for c in $(sudo docker ps -aq); do echo "=== $(sudo docker inspect -f {{.Name}} $c)"; sudo docker logs --tail 300 $c 2>&1; done' > infra/test/logs/servers/containers-$ip.txt 2>&1 || true
+            timeout 120 ssh $k amracare@$ip 'sudo ufw status verbose; sudo wg show; df -h; free -m' > infra/test/logs/servers/state-$ip.txt 2>&1 || true
           done
           docker logs amracare-test-s3 > infra/test/logs/servers/s3.txt 2>&1 || true
       - uses: actions/upload-artifact@v4
