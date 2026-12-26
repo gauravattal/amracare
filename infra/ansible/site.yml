@@ -28,6 +28,7 @@
     - name: Primary or replica
       ansible.builtin.group_by:
         key: "{{ 'db_primary' if inventory_hostname == (db_host | default('db-1')) else 'db_replica' }}"
+      changed_when: false        # grouping changes nothing on the servers
 
 - name: Database primary
   hosts: db_primary
