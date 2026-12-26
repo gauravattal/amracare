@@ -1,6 +1,7 @@
 // DEV-022 Reception desk: find a patient (mobile, number, or name in either script), register a new one with a live
 // duplicate warning (EC-02), unknown emergency patients (EC-04), newborns (EC-06), edit/identify, and merge for admins.
 // Every rule is checked again on the server; patients.ts holds the form rules.
+import { CoveragePanel } from '../claims/Coverage';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   addPatientLink, endPatientLink, findPossibleDuplicates, getPatient, listPatientLinks, mergePatient, recordGuardianConsent,
@@ -474,6 +475,7 @@ function PatientView({ lang, id, notice, headingRef, back, canRegister, canMerge
       )}
       {merged && <p><button type="button" className="btn" onClick={() => onOpen(p.mergedIntoId!)}>{t('openSurvivor', lang)}</button></p>}
       {!merged && <FamilyPanel lang={lang} p={p} canChange={canRegister} onOpen={onOpen} onChanged={(n) => onOpen(p.id, n)} />}
+      {!merged && <CoveragePanel key={`cv-${p.id}`} lang={lang} patientId={p.id} canChange={canRegister} />}   {/* DEV-070 */}
       {!merged && <PrivacyPanel key={p.id} lang={lang} patientId={p.id} preferred={p.preferredLanguage} canChange={canRegister} />}   {/* DEV-045 */}
       {canMerge && <MergePanel lang={lang} p={p} onChanged={(n) => onOpen(p.id, n)} />}
     </>

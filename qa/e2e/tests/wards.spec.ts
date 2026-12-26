@@ -632,3 +632,68 @@ test('DEV-060: after discharge the final bill splits as the pre-authorisation ap
   const print = await page.request.get(`${WEB}/api/bills/${done.bill.id}/print`, { headers: h(bt) });
   expect(await print.text()).toContain('Star Health pays ₹1000.00');
 });
+
+test('DEV-070: the desk keeps the patient\'s insurance on the record and sees it when admitting', async ({ browser, page }) => {
+  test.setTimeout(300_000);
+  const short = `cv${Date.now().toString(36)}`;
+  const base = Date.now();
+  const ownerMobile = `8${String(base + 171).slice(-9)}`;
+  await newClinic(page.request, short, ownerMobile, 'Owner-Pass-2026');
+  await signInAs(page, `${short}.meera`, 'Owner-Pass-2026', `+91${ownerMobile}`);
+  const token = await staffToken(page);
+  const me = await (await page.request.get(`${WEB}/api/me`, { headers: { Authorization: `Bearer ${token}` } })).json();
+  const branchId = (me.facilities as { id: string }[])[0].id;
+  const call = async (t: string, path: string, data: unknown) => {
+    const r = await page.request.post(`${WEB}${path}`, { headers: { Authorization: `Bearer ${t}`, 'X-Facility-Id': branchId,
+      'Idempotency-Key': `qa-${Date.now()}-${Math.floor(Math.random() * 1e9)}` }, data });
+    expect(r.status(), `${path}: ${await r.text()}`).toBeLessThan(300);
+    return r.json();
+  };
+  const room = await call(token, '/api/charge-items', { code: 'RM-GEN', name: 'General ward bed', kind: 'ROOM', price: '1000', taxCategory: 'EXEMPT' });
+  const cls = await call(token, '/api/bed-classes', { name: 'General', chargeItemId: room.id });
+  const ward = await call(token, '/api/wards', { name: 'Medical ward', kind: 'GENERAL' });
+  await call(token, `/api/wards/${ward.id}/beds`, { bedClassId: cls.id, codes: ['G1'] });
+  await call(token, '/api/doctors', { fullName: 'Dr. Deepak Joshi', specialty: 'General Medicine' });
+
+  // the owner sets up the insurer and its plan in Settings
+  await menu(page).filter({ hasText: 'Settings' }).click();
+  const payers = page.getByRole('form', { name: 'Add the payer' });
+  await payers.getByLabel('Payer name').fill('Star Health');
+  await payers.getByRole('button', { name: 'Add the payer' }).click();
+  await page.getByRole('button', { name: 'Plans of Star Health' }).click();
+  const plan = page.getByRole('form', { name: 'Add a plan to Star Health' });
+  await plan.getByLabel('Plan name').fill('Family Health Optima');
+  await plan.getByLabel('Room rent it pays a day, rupees (if limited)').fill('3000');
+  await plan.getByRole('button', { name: 'Add a plan to Star Health' }).click();
+  await expect(page.getByRole('list', { name: 'Plans of Star Health' })).toContainText('Family Health Optima · Room rent up to ₹3000.00 a day');
+
+  const rita = await invite(page, browser, short, { name: 'Rita Patil', mobile: `7${String(base + 173).slice(-9)}`, login: 'rita', roles: ['Reception'] });
+  const phone = `9${String(base + 179).slice(-9)}`;
+  await call(await staffToken(rita), '/api/patients', { fullName: 'Vinod Kale', sex: 'MALE', ageYears: 46, phone, confirmedNew: true });
+
+  // at registration: the desk adds his card, a cover held by his wife
+  await menu(rita).filter({ hasText: 'Reception' }).click();
+  await rita.getByRole('searchbox', { name: 'Find a patient' }).fill(phone);
+  await rita.getByRole('button', { name: 'Open Vinod Kale' }).click();
+  const panel = rita.getByRole('region', { name: 'Insurance and schemes' });
+  await expect(panel).toContainText('No insurance or scheme on file: the patient pays.');
+  await panel.getByRole('button', { name: 'Add insurance or a scheme' }).click();
+  const form = panel.getByRole('form', { name: 'Add insurance or a scheme' });
+  await form.getByLabel('Payer').selectOption({ label: 'Star Health · Insurer' });
+  await form.getByLabel('Plan').selectOption({ label: 'Family Health Optima' });
+  await form.getByLabel('Member, policy or card number').fill('SH/FHO/77120');
+  await form.getByLabel('Whose cover').selectOption({ label: "The spouse's" });
+  await form.getByLabel('Name of the card holder').fill('Sunita Kale');
+  await form.getByLabel('Sum insured in rupees (if known)').fill('5,00,000');
+  await form.getByRole('button', { name: 'Save the cover' }).click();
+  await expect(panel.getByRole('status')).toHaveText('The cover is added.');
+  const line = 'Star Health · Family Health Optima · Member no. SH/FHO/77120 · Cover of Sunita Kale (spouse) · sum insured ₹500000.00 · Room rent up to ₹3000.00 a day';
+  await expect(panel.getByRole('listitem')).toContainText([line]);
+
+  // at admission: the same cover is shown
+  await menu(rita).filter({ hasText: 'In-patients' }).click();
+  const admit = rita.getByRole('region', { name: 'Admit a patient' });
+  await admit.getByLabel('Find a patient').fill(phone);
+  await admit.getByRole('button', { name: 'Admit Vinod Kale' }).click();
+  await expect(admit.getByRole('region', { name: 'Insurance and schemes' })).toContainText(line);
+});

@@ -842,3 +842,24 @@ done
 got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM payer) + (SELECT count(*) FROM preauth) + (SELECT count(*) FROM preauth_decision) + (SELECT count(*) FROM bill_payer_share); COMMIT;" | grep -E '^[0-9]+$')"
 [ "$got" = "0" ] || fail "another hospital saw payers, pre-authorisations or payer shares"
 echo "ok  final bill: payers, one pre-authorisation per stay with insert-only answers in whole rupees, one open final bill per stay, the payer's share once and never above the approval, tenant-isolated (DEV-060)"
+
+# DEV-070 plans and coverage: covers are ended, never edited, and an ended one stays as it is; tenant-isolated
+PL="$(app -At -c "BEGIN; $A; INSERT INTO payer_plan (id, tenant_id, payer_id, name, room_rent_limit_paise, copay_percent, created_at, created_by) VALUES (gen_random_uuid(), '$TA', '$PY', 'RLS Plan', 300000, 10, now(), 'u') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$PL" ] || fail "could not add a plan"
+CCOL="id, tenant_id, patient_id, payer_id, plan_id, member_number, relation, holder_name, created_at, created_by, created_name"
+CV="$(app -At -c "BEGIN; $A; INSERT INTO patient_coverage ($CCOL) VALUES (gen_random_uuid(), '$TA', '$DPT', '$PY', '$PL', 'RLS-1', 'SELF', NULL, now(), 'u', 'U') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$CV" ] || fail "could not add a cover"
+CV2="$(app -At -c "BEGIN; $A; INSERT INTO patient_coverage ($CCOL) VALUES (gen_random_uuid(), '$TA', '$DPT', '$PY', NULL, 'RLS-4', 'PARENT', 'Ravi Son', now(), 'u', 'U') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$CV2" ] || fail "could not add a cover held by someone else"
+app -q -c "BEGIN; $A; UPDATE payer_plan SET active = false WHERE id = '$PL'; COMMIT;" >/dev/null || fail "could not turn a plan off"
+app -q -c "BEGIN; $A; UPDATE patient_coverage SET ended_at = now(), ended_by = 'u', ended_name = 'U', ended_reason = 'Lapsed' WHERE id = '$CV'; COMMIT;" >/dev/null || fail "could not end a cover"
+for sql in "UPDATE patient_coverage SET ended_reason = 'Changed' WHERE id = '$CV'" \
+           "UPDATE patient_coverage SET member_number = 'X'" "DELETE FROM patient_coverage" "UPDATE payer_plan SET name = 'X'" "DELETE FROM payer_plan" \
+           "INSERT INTO patient_coverage ($CCOL) VALUES (gen_random_uuid(), '$TA', '$DPT', '$PY', NULL, 'RLS-2', 'SELF', 'Someone', now(), 'u', 'U')" \
+           "INSERT INTO patient_coverage ($CCOL) VALUES (gen_random_uuid(), '$TA', '$DPT', '$PY', NULL, 'RLS-3', 'SPOUSE', NULL, now(), 'u', 'U')" \
+           "UPDATE patient_coverage SET ended_at = now() WHERE id = '$CV2'"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM payer_plan) + (SELECT count(*) FROM patient_coverage); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw plans or covers"
+echo "ok  coverage: plans, covers ended never edited, an ended cover unchanged, whose cover named, tenant-isolated (DEV-070)"

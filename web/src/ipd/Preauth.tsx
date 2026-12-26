@@ -3,19 +3,21 @@
 // the latest counts for the final bill. CLAIM_MANAGE records; BILL_CREATE sees.
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import {
-  getPreauth, listPayers, recordPreauthDecision, startPreauth, type Payer, type Preauth as PreauthT,
+  type Coverage, getPreauth, listPatientCoverage, listPayers, recordPreauthDecision, startPreauth, type Payer, type Preauth as PreauthT,
 } from '../api/generated/amracare';
 import { fill } from '../appointments/appointments';
 import { t, type Key, type Lang } from '../i18n';
+import { coverLine } from '../claims/coverage';
 import { approvedRupees, finalBillProblem } from './finalBill';
 import { istTime } from './round';
 
-export function Preauth({ lang, admissionId, permissions, locked, onChange }: {
-  lang: Lang; admissionId: string; permissions: readonly string[]; locked?: boolean; onChange?: () => void;
+export function Preauth({ lang, admissionId, patientId, permissions, locked, onChange }: {
+  lang: Lang; admissionId: string; patientId?: string; permissions: readonly string[]; locked?: boolean; onChange?: () => void;
 }) {
   const [pa, setPa] = useState<PreauthT | null | undefined>(undefined);
   const [payers, setPayers] = useState<Payer[]>([]);
-  const [start, setStart] = useState({ payer: '', policy: '' });
+  const [start, setStart] = useState({ cover: '', payer: '', policy: '' });
+  const [covers, setCovers] = useState<Coverage[]>([]);   // DEV-070: the patient's current covers
   const [d, setD] = useState({ status: 'APPROVED' as 'APPROVED' | 'REJECTED', amount: '', reference: '', note: '' });
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const id = useId();
@@ -24,13 +26,24 @@ export function Preauth({ lang, admissionId, permissions, locked, onChange }: {
     getPreauth(admissionId).then((r) => setPa(r.status === 200 ? (r.data as PreauthT) : null)).catch(() => setPa(null));
   }, [admissionId]);
   useEffect(load, [load]);
+  useEffect(() => {
+    if (!can || !patientId) return;
+    listPatientCoverage(patientId).then((r) => {
+      const now = (r.data as Coverage[]).filter((c) => c.state === 'CURRENT');
+      setCovers(now);
+      if (now.length > 0) setStart((s) => ({ ...s, cover: s.cover || now[0].id }));
+    }).catch(() => setCovers([]));
+  }, [can, patientId]);
   useEffect(() => { if (can) listPayers().then((r) => setPayers((r.data as Payer[]).filter((p) => p.active))).catch(() => setPayers([])); }, [can]);
   if (pa === undefined || (pa === null && !can)) return null;
 
   const begin = async (e: FormEvent) => {
     e.preventDefault();
-    if (!start.payer || !start.policy.trim()) { setMsg({ ok: false, text: t('paErrStart', lang) }); return; }
-    try { setPa((await startPreauth(admissionId, { payerId: start.payer, policyNumber: start.policy.trim() })).data as PreauthT); setMsg({ ok: true, text: t('paStarted', lang) }); onChange?.(); }
+    const fromCover = start.cover !== '' && start.cover !== 'other';
+    if (!fromCover && (!start.payer || !start.policy.trim())) { setMsg({ ok: false, text: t('paErrStart', lang) }); return; }
+    try {
+      const body = fromCover ? { coverageId: start.cover } : { payerId: start.payer, policyNumber: start.policy.trim() };
+      setPa((await startPreauth(admissionId, body)).data as PreauthT); setMsg({ ok: true, text: t('paStarted', lang) }); onChange?.(); }
     catch (x) { setMsg({ ok: false, text: finalBillProblem(x, lang) }); }
   };
   const decide = async (e: FormEvent) => {
@@ -50,16 +63,21 @@ export function Preauth({ lang, admissionId, permissions, locked, onChange }: {
       <h2 id={`${id}-h`}>{t('paTitle', lang)}</h2>
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'success' : 'notice'}>{msg.text}</p>}
       {pa === null ? (
-        payers.length === 0 ? <p className="muted">{t('paNoPayers', lang)}</p> : (
+        payers.length === 0 && covers.length === 0 ? <p className="muted">{t('paNoPayers', lang)}</p> : (
           <form className="stack lab-form" noValidate onSubmit={(e) => void begin(e)} aria-label={t('paStart', lang)}>
-            <div className="rx-grid">
+            {covers.length > 0 && <div className="field"><label htmlFor={`${id}-c`}>{t('paFromCover', lang)}</label>
+              <select id={`${id}-c`} value={start.cover} onChange={(e) => setStart({ ...start, cover: e.target.value })}>
+                {covers.map((c) => <option key={c.id} value={c.id}>{coverLine(c, lang)}</option>)}
+                <option value="other">{t('paOtherPayer', lang)}</option>
+              </select></div>}
+            {(covers.length === 0 || start.cover === 'other') && <div className="rx-grid">
               <div className="field"><label htmlFor={`${id}-p`}>{t('paPayer', lang)}</label>
                 <select id={`${id}-p`} value={start.payer} onChange={(e) => setStart({ ...start, payer: e.target.value })}>
                   <option value="">{t('blChoose', lang)}</option>
                   {payers.map((p) => <option key={p.id} value={p.id}>{p.name} · {t(`paKind${p.kind}` as Key, lang)}</option>)}
                 </select></div>
               <div className="field"><label htmlFor={`${id}-n`}>{t('paPolicy', lang)}</label><input id={`${id}-n`} maxLength={40} value={start.policy} onChange={(e) => setStart({ ...start, policy: e.target.value })} /></div>
-            </div>
+            </div>}
             <div className="actions"><button type="submit" className="btn">{t('paStart', lang)}</button></div>
           </form>
         )

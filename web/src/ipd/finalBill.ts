@@ -7,7 +7,7 @@ const CODES: Record<string, Key> = {
   'not-discharged': 'fbErrNotDischarged', 'preauth-waiting': 'fbErrWaiting', 'split-changed': 'fbErrSplit', 'bill-changed': 'blErrChanged',
   'bill-not-draft': 'blErrNotDraft', 'no-final-bill': 'fbErrNoBill', 'bill-final': 'fbErrFinal', 'preauth-exists': 'paErrExists',
   'no-preauth': 'paErrNone', 'payer-off': 'paErrPayerOff', 'payer-exists': 'paErrPayerExists', 'rejected-amount': 'paErrRejected', 'bad-amount': 'paErrAmount',
-  'line-not-found': 'blErrChanged',
+  'line-not-found': 'blErrChanged', 'coverage-not-usable': 'cvErrNotUsable', 'preauth-needs-payer': 'paErrStart',
 };
 export function finalBillProblem(x: unknown, lang: Lang): string {
   if (x instanceof ApiProblem) {

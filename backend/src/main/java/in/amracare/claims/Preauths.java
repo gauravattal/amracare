@@ -31,14 +31,18 @@ public class Preauths {
     private final JdbcClient jdbc;
     private final AuditLog audit;
     private final Clock clock;
+    private final Coverages coverages;
 
-    Preauths(JdbcClient jdbc, AuditLog audit, Clock clock) { this.jdbc = jdbc; this.audit = audit; this.clock = clock; }
+    Preauths(JdbcClient jdbc, AuditLog audit, Clock clock, Coverages coverages) {
+        this.jdbc = jdbc; this.audit = audit; this.clock = clock; this.coverages = coverages;
+    }
 
     // ---------------------------------------------------------------- payers
 
     @Transactional(readOnly = true)
     public List<Payer> payers(CurrentUser user, UUID branch) {
-        if (!Access.can(user, Permission.CLAIM_MANAGE, branch)) Access.require(user, Permission.BILL_CREATE, branch);
+        if (!Access.can(user, Permission.CLAIM_MANAGE, branch) && !Access.can(user, Permission.PATIENT_REGISTER, branch))   // DEV-070: the desk adds coverage
+            Access.require(user, Permission.BILL_CREATE, branch);
         TenantScope.apply(jdbc, user.tenantId());
         return jdbc.sql("SELECT id, name, kind, active FROM payer ORDER BY lower(name)").query((rs, n) -> payer(rs)).list();
     }
@@ -89,17 +93,26 @@ public class Preauths {
         Access.require(user, Permission.CLAIM_MANAGE, branch);
         TenantScope.apply(jdbc, user.tenantId());
         stay(admissionId, branch, true);
-        Boolean active = jdbc.sql("SELECT active FROM payer WHERE id = ?").param(in.payerId()).query(Boolean.class).optional()
+        UUID payerId = in.payerId(), coverageId = null;
+        String policy = in.policyNumber() == null ? "" : in.policyNumber().strip();
+        if (in.coverageId() != null) {   // DEV-070: from the patient's cover
+            UUID patient = jdbc.sql("SELECT patient_id FROM admission WHERE id = ?").param(admissionId).query(UUID.class).single();
+            var c = coverages.usable(patient, in.coverageId());
+            payerId = c.payerId(); policy = c.memberNumber(); coverageId = c.id();
+        } else if (payerId == null || policy.isEmpty()) {
+            throw new UserError("preauth-needs-payer", "Choose the patient's cover, or the payer and the policy number.");
+        }
+        Boolean active = jdbc.sql("SELECT active FROM payer WHERE id = ?").param(payerId).query(Boolean.class).optional()
             .orElseThrow(() -> new UserError("payer-not-found", "That payer was not found."));
         if (!active) throw new UserError("payer-off", "That payer is turned off.");
         if (read(admissionId).isPresent()) throw new UserError("preauth-exists", "This stay already has a pre-authorisation.");
         UUID id = Ids.newId();
         jdbc.sql("""
-                INSERT INTO preauth (id, tenant_id, facility_id, admission_id, payer_id, policy_number, created_at, created_by, created_name)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""")
-            .params(id, user.tenantId(), branch, admissionId, in.payerId(), in.policyNumber().strip(), Timestamp.from(clock.instant()), user.userId(),
-                StaffNames.of(user)).update();
-        audit.record("claims.preauth_started", "admission", admissionId, branch, Map.of("payer", in.payerId().toString()));
+                INSERT INTO preauth (id, tenant_id, facility_id, admission_id, payer_id, policy_number, created_at, created_by, created_name, coverage_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")
+            .params(id, user.tenantId(), branch, admissionId, payerId, policy, Timestamp.from(clock.instant()), user.userId(),
+                StaffNames.of(user), coverageId).update();
+        audit.record("claims.preauth_started", "admission", admissionId, branch, Map.of("payer", payerId.toString()));
         return read(admissionId).orElseThrow();
     }
 

@@ -1442,6 +1442,65 @@ export interface CountVersion {
   version: number;
 }
 
+export type CoveragePayerKind = typeof CoveragePayerKind[keyof typeof CoveragePayerKind];
+
+
+export const CoveragePayerKind = {
+  INSURER: 'INSURER',
+  TPA: 'TPA',
+  SCHEME: 'SCHEME',
+  CORPORATE: 'CORPORATE',
+} as const;
+
+export type CoverageRelation = typeof CoverageRelation[keyof typeof CoverageRelation];
+
+
+export const CoverageRelation = {
+  SELF: 'SELF',
+  SPOUSE: 'SPOUSE',
+  CHILD: 'CHILD',
+  PARENT: 'PARENT',
+  OTHER: 'OTHER',
+} as const;
+
+/**
+ * Against today in India: usable now, not yet, expired, or ended
+ */
+export type CoverageState = typeof CoverageState[keyof typeof CoverageState];
+
+
+export const CoverageState = {
+  CURRENT: 'CURRENT',
+  NOT_YET: 'NOT_YET',
+  EXPIRED: 'EXPIRED',
+  ENDED: 'ENDED',
+} as const;
+
+export interface Coverage {
+  copayPercent?: number;
+  createdAt: string;
+  createdBy: string;
+  endedAt?: string;
+  endedBy?: string;
+  endedReason?: string;
+  holderName?: string;
+  id: string;
+  memberNumber: string;
+  patientId: string;
+  payerId: string;
+  payerKind: CoveragePayerKind;
+  payerName: string;
+  planId?: string;
+  planName?: string;
+  relation: CoverageRelation;
+  roomRentLimit?: string;
+  /** Against today in India: usable now, not yet, expired, or ended */
+  state: CoverageState;
+  sumInsured?: string;
+  validFrom?: string;
+  validTo?: string;
+}
+
 export interface ReturnedLine {
   batchNo: string;
   credit: string;
@@ -2470,6 +2529,14 @@ export interface EncounterSummary {
   signedByName?: string;
   startedBy: string;
   state: EncounterSummaryState;
+}
+
+export interface EndCoverage {
+  /**
+     * @minLength 3
+     * @maxLength 200
+     */
+  reason: string;
 }
 
 export interface EndLink {
@@ -3748,6 +3815,40 @@ export interface NewCode {
   name: string;
 }
 
+export type NewCoverageRelation = typeof NewCoverageRelation[keyof typeof NewCoverageRelation];
+
+
+export const NewCoverageRelation = {
+  SELF: 'SELF',
+  SPOUSE: 'SPOUSE',
+  CHILD: 'CHILD',
+  PARENT: 'PARENT',
+  OTHER: 'OTHER',
+} as const;
+
+/**
+ * A patient's insurance, scheme or company cover
+ */
+export interface NewCoverage {
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  holderName?: string;
+  /**
+     * @minLength 0
+     * @maxLength 40
+     */
+  memberNumber: string;
+  payerId: string;
+  planId?: string;
+  relation: NewCoverageRelation;
+  /** @pattern \d{1,9} */
+  sumInsuredRupees?: string;
+  validFrom?: string;
+  validTo?: string;
+}
+
 export type NewDataRequestKind = typeof NewDataRequestKind[keyof typeof NewDataRequestKind];
 
 
@@ -4128,16 +4229,33 @@ export interface NewPayer {
   name: string;
 }
 
+export interface NewPayerPlan {
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  copayPercent?: number;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+  /** @pattern \d{1,7} */
+  roomRentLimitRupees?: string;
+}
+
 /**
- * Start the stay's pre-authorisation with a payer
+ * Start the stay's pre-authorisation: from the patient's coverage (DEV-070), or with a payer and policy number
  */
 export interface NewPreauth {
-  payerId: string;
+  /** DEV-070: the patient's coverage to use; then payer and policy come from it */
+  coverageId?: string;
+  payerId?: string;
   /**
      * @minLength 0
      * @maxLength 40
      */
-  policyNumber: string;
+  policyNumber?: string;
 }
 
 export type NewPreauthDecisionStatus = typeof NewPreauthDecisionStatus[keyof typeof NewPreauthDecisionStatus];
@@ -4855,6 +4973,28 @@ export interface Payer {
 
 export interface PayerActive {
   active?: boolean;
+}
+
+export interface PayerPlan {
+  active?: boolean;
+  /** Share of each bill the patient pays, percent */
+  copayPercent?: number;
+  id: string;
+  name: string;
+  payerId: string;
+  /** Room rent the plan pays per day, rupees */
+  roomRentLimit?: string;
+}
+
+export interface PayerPlanChange {
+  active?: boolean;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  copayPercent?: number;
+  /** @pattern \d{1,7} */
+  roomRentLimitRupees?: string;
 }
 
 export interface Pending {
@@ -7136,6 +7276,10 @@ export type ListPatientLinksParams = {
 
 export type ListPatientVitalsParams = {
   limit?: number;
+};
+
+export type ListPatientCoverageParams = {
+  all?: boolean;
 };
 
 export type ListDataRequestsParams = {
@@ -18886,6 +19030,204 @@ export const advanceUpi = async (patientId: string,
 
 
 
+export type listPatientCoverageResponse200 = {
+  data: Coverage[]
+  status: 200
+}
+
+export type listPatientCoverageResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listPatientCoverageResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listPatientCoverageResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listPatientCoverageResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listPatientCoverageResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listPatientCoverageResponseSuccess = (listPatientCoverageResponse200) & {
+  headers: Headers;
+};
+export type listPatientCoverageResponseError = (listPatientCoverageResponse400 | listPatientCoverageResponse401 | listPatientCoverageResponse403 | listPatientCoverageResponse422 | listPatientCoverageResponse500) & {
+  headers: Headers;
+};
+
+export type listPatientCoverageResponse = (listPatientCoverageResponseSuccess | listPatientCoverageResponseError)
+
+export const getListPatientCoverageUrl = (patientId: string,
+    params?: ListPatientCoverageParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/patients/${patientId}/coverage?${stringifiedParams}` : `/api/patients/${patientId}/coverage`
+}
+
+/**
+ * @summary The patient's insurance, scheme and company cover (ended ones with all=true)
+ */
+export const listPatientCoverage = async (patientId: string,
+    params?: ListPatientCoverageParams, options?: Parameters<typeof apiFetch>[1]): Promise<listPatientCoverageResponse> => {
+
+  return apiFetch<listPatientCoverageResponse>(getListPatientCoverageUrl(patientId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addPatientCoverageResponse200 = {
+  data: Coverage
+  status: 200
+}
+
+export type addPatientCoverageResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addPatientCoverageResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addPatientCoverageResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addPatientCoverageResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addPatientCoverageResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addPatientCoverageResponseSuccess = (addPatientCoverageResponse200) & {
+  headers: Headers;
+};
+export type addPatientCoverageResponseError = (addPatientCoverageResponse400 | addPatientCoverageResponse401 | addPatientCoverageResponse403 | addPatientCoverageResponse422 | addPatientCoverageResponse500) & {
+  headers: Headers;
+};
+
+export type addPatientCoverageResponse = (addPatientCoverageResponseSuccess | addPatientCoverageResponseError)
+
+export const getAddPatientCoverageUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/patients/${patientId}/coverage`
+}
+
+/**
+ * @summary Add a cover to the patient's record (PATIENT_REGISTER or CLAIM_MANAGE)
+ */
+export const addPatientCoverage = async (patientId: string,
+    newCoverage: NewCoverage, options?: Parameters<typeof apiFetch>[1]): Promise<addPatientCoverageResponse> => {
+
+  return apiFetch<addPatientCoverageResponse>(getAddPatientCoverageUrl(patientId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newCoverage, options?.headers)
+  }
+);}
+
+
+
+export type endPatientCoverageResponse200 = {
+  data: Coverage
+  status: 200
+}
+
+export type endPatientCoverageResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type endPatientCoverageResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type endPatientCoverageResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type endPatientCoverageResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type endPatientCoverageResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type endPatientCoverageResponseSuccess = (endPatientCoverageResponse200) & {
+  headers: Headers;
+};
+export type endPatientCoverageResponseError = (endPatientCoverageResponse400 | endPatientCoverageResponse401 | endPatientCoverageResponse403 | endPatientCoverageResponse422 | endPatientCoverageResponse500) & {
+  headers: Headers;
+};
+
+export type endPatientCoverageResponse = (endPatientCoverageResponseSuccess | endPatientCoverageResponseError)
+
+export const getEndPatientCoverageUrl = (patientId: string,
+    coverageId: string,) => {
+
+
+
+
+  return `/api/patients/${patientId}/coverage/${coverageId}/end`
+}
+
+/**
+ * @summary End a cover (lapsed or entered wrongly), with a reason
+ */
+export const endPatientCoverage = async (patientId: string,
+    coverageId: string,
+    endCoverage: EndCoverage, options?: Parameters<typeof apiFetch>[1]): Promise<endPatientCoverageResponse> => {
+
+  return apiFetch<endPatientCoverageResponse>(getEndPatientCoverageUrl(patientId,coverageId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', endCoverage, options?.headers)
+  }
+);}
+
+
+
 export type listPatientCreditNotesResponse200 = {
   data: CreditNoteBalance[]
   status: 200
@@ -19385,6 +19727,68 @@ export const settlePatientBills = async (patientId: string, options?: Parameters
 
 
 
+export type changePayerPlanResponse200 = {
+  data: PayerPlan
+  status: 200
+}
+
+export type changePayerPlanResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type changePayerPlanResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type changePayerPlanResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type changePayerPlanResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type changePayerPlanResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type changePayerPlanResponseSuccess = (changePayerPlanResponse200) & {
+  headers: Headers;
+};
+export type changePayerPlanResponseError = (changePayerPlanResponse400 | changePayerPlanResponse401 | changePayerPlanResponse403 | changePayerPlanResponse422 | changePayerPlanResponse500) & {
+  headers: Headers;
+};
+
+export type changePayerPlanResponse = (changePayerPlanResponseSuccess | changePayerPlanResponseError)
+
+export const getChangePayerPlanUrl = (planId: string,) => {
+
+
+
+
+  return `/api/payer-plans/${planId}`
+}
+
+/**
+ * @summary Turn a plan on or off, or change its limits (CLAIM_MANAGE)
+ */
+export const changePayerPlan = async (planId: string,
+    payerPlanChange: PayerPlanChange, options?: Parameters<typeof apiFetch>[1]): Promise<changePayerPlanResponse> => {
+
+  return apiFetch<changePayerPlanResponse>(getChangePayerPlanUrl(planId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', payerPlanChange, options?.headers)
+  }
+);}
+
+
+
 export type listPayersResponse200 = {
   data: Payer[]
   status: 200
@@ -19566,6 +19970,131 @@ export const setPayerActive = async (payerId: string,
   {
     ...options,
     ...jsonRequestOptions('POST', payerActive, options?.headers)
+  }
+);}
+
+
+
+export type listPayerPlansResponse200 = {
+  data: PayerPlan[]
+  status: 200
+}
+
+export type listPayerPlansResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listPayerPlansResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listPayerPlansResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listPayerPlansResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listPayerPlansResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listPayerPlansResponseSuccess = (listPayerPlansResponse200) & {
+  headers: Headers;
+};
+export type listPayerPlansResponseError = (listPayerPlansResponse400 | listPayerPlansResponse401 | listPayerPlansResponse403 | listPayerPlansResponse422 | listPayerPlansResponse500) & {
+  headers: Headers;
+};
+
+export type listPayerPlansResponse = (listPayerPlansResponseSuccess | listPayerPlansResponseError)
+
+export const getListPayerPlansUrl = (payerId: string,) => {
+
+
+
+
+  return `/api/payers/${payerId}/plans`
+}
+
+/**
+ * @summary A payer's plans
+ */
+export const listPayerPlans = async (payerId: string, options?: Parameters<typeof apiFetch>[1]): Promise<listPayerPlansResponse> => {
+
+  return apiFetch<listPayerPlansResponse>(getListPayerPlansUrl(payerId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addPayerPlanResponse200 = {
+  data: PayerPlan
+  status: 200
+}
+
+export type addPayerPlanResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addPayerPlanResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addPayerPlanResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addPayerPlanResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addPayerPlanResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addPayerPlanResponseSuccess = (addPayerPlanResponse200) & {
+  headers: Headers;
+};
+export type addPayerPlanResponseError = (addPayerPlanResponse400 | addPayerPlanResponse401 | addPayerPlanResponse403 | addPayerPlanResponse422 | addPayerPlanResponse500) & {
+  headers: Headers;
+};
+
+export type addPayerPlanResponse = (addPayerPlanResponseSuccess | addPayerPlanResponseError)
+
+export const getAddPayerPlanUrl = (payerId: string,) => {
+
+
+
+
+  return `/api/payers/${payerId}/plans`
+}
+
+/**
+ * @summary Add a plan to a payer (CLAIM_MANAGE)
+ */
+export const addPayerPlan = async (payerId: string,
+    newPayerPlan: NewPayerPlan, options?: Parameters<typeof apiFetch>[1]): Promise<addPayerPlanResponse> => {
+
+  return apiFetch<addPayerPlanResponse>(getAddPayerPlanUrl(payerId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newPayerPlan, options?.headers)
   }
 );}
 

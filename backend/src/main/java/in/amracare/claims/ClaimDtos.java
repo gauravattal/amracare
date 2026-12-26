@@ -24,8 +24,9 @@ public final class ClaimDtos {
     @Schema(name = "PayerActive")
     public record PayerActive(boolean active) {}
 
-    @Schema(name = "NewPreauth", description = "Start the stay's pre-authorisation with a payer")
-    public record NewPreauth(@NotNull UUID payerId, @NotBlank @Size(max = 40) String policyNumber) {}
+    @Schema(name = "NewPreauth", description = "Start the stay's pre-authorisation: from the patient's coverage (DEV-070), or with a payer and policy number")
+    public record NewPreauth(UUID payerId, @Size(max = 40) String policyNumber,
+                             @Schema(description = "DEV-070: the patient's coverage to use; then payer and policy come from it") UUID coverageId) {}
 
     @Schema(name = "NewPreauthDecision", description = "The payer's answer; an enhancement is a later approval with the new total")
     public record NewDecision(@NotNull DecisionStatus status, @NotBlank @Pattern(regexp = "\\d{1,8}") String approvedRupees,
@@ -42,4 +43,38 @@ public final class ClaimDtos {
 
     /** What the final bill needs: the latest approval, if the latest decision is one. */
     public record Approval(UUID decisionId, UUID payerId, String payerName, long approvedPaise) {}
+
+    // ---------------------------------------------------------------- DEV-070 plans and coverage (handbook 9av)
+
+    @Schema(name = "PayerPlan")
+    public record Plan(@NotNull UUID id, @NotNull UUID payerId, @NotNull String name,
+                       @Schema(description = "Room rent the plan pays per day, rupees") String roomRentLimit,
+                       @Schema(description = "Share of each bill the patient pays, percent") Integer copayPercent, boolean active) {}
+
+    @Schema(name = "NewPayerPlan")
+    public record NewPlan(@NotBlank @Size(min = 2, max = 120) String name, @Pattern(regexp = "\\d{1,7}") String roomRentLimitRupees,
+                          @Min(0) @Max(100) Integer copayPercent) {}
+
+    @Schema(name = "PayerPlanChange")
+    public record PlanChange(boolean active, @Pattern(regexp = "\\d{1,7}") String roomRentLimitRupees, @Min(0) @Max(100) Integer copayPercent) {}
+
+    public enum Relation { SELF, SPOUSE, CHILD, PARENT, OTHER }
+
+    public enum CoverageState { CURRENT, NOT_YET, EXPIRED, ENDED }
+
+    @Schema(name = "NewCoverage", description = "A patient's insurance, scheme or company cover")
+    public record NewCoverage(@NotNull UUID payerId, UUID planId, @NotBlank @Size(max = 40) String memberNumber, @NotNull Relation relation,
+                              @Size(max = 120) String holderName, java.time.LocalDate validFrom, java.time.LocalDate validTo,
+                              @Pattern(regexp = "\\d{1,9}") String sumInsuredRupees) {}
+
+    @Schema(name = "EndCoverage")
+    public record EndCoverage(@NotBlank @Size(min = 3, max = 200) String reason) {}
+
+    @Schema(name = "Coverage")
+    public record Coverage(@NotNull UUID id, @NotNull UUID patientId, @NotNull UUID payerId, @NotNull String payerName, @NotNull PayerKind payerKind,
+                           UUID planId, String planName, String roomRentLimit, Integer copayPercent,
+                           @NotNull String memberNumber, @NotNull Relation relation, String holderName,
+                           java.time.LocalDate validFrom, java.time.LocalDate validTo, String sumInsured,
+                           @Schema(description = "Against today in India: usable now, not yet, expired, or ended") @NotNull CoverageState state,
+                           @NotNull Instant createdAt, @NotNull String createdBy, Instant endedAt, String endedBy, String endedReason) {}
 }

@@ -81,7 +81,7 @@ export function RunningBillScreen({ lang, admission, permissions, onClose }: { l
         </section>
       )}
       {bill && <StayPackage lang={lang} bill={bill} permissions={permissions} onChange={setBill} />}
-      {bill && <Preauth lang={lang} admissionId={admission.id} permissions={permissions} />}
+      {bill && <Preauth lang={lang} admissionId={admission.id} patientId={admission.patientId} permissions={permissions} />}
       {paying && <AccountPanel lang={lang} patientId={admission.patientId} permissions={permissions} onClose={() => { setPaying(false); setTick((n) => n + 1); }} />}
       {desk && <FamilyLinks lang={lang} admission={admission} />}
     </>

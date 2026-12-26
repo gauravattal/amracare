@@ -12,6 +12,7 @@ import { PatientSearch } from '../reception/Reception';
 import { todayIst } from '../schedules/schedules';
 import { PatientChart } from './Chart';
 import { canSeeBill, LowDeposits, RunningBillScreen } from './RunningBill';
+import { CoverageSummary } from '../claims/Coverage';
 import { DischargeScreen } from './Discharge';
 import { FinalBillScreen, FinalBillsWaiting } from './FinalBill';
 import { admissionProblem, dayOfStay, freeBeds, istDateTime, type BedOption } from './admissions';
@@ -28,7 +29,7 @@ export function InPatients({ lang, permissions }: { lang: Lang; permissions: rea
   const [chart, setChart] = useState<Admission | null>(null);
   const [bill, setBill] = useState<Admission | null>(null);
   const [leaving, setLeaving] = useState<Admission | null>(null);
-  const [finalBill, setFinalBill] = useState<{ id: string; name: string } | null>(null);
+  const [finalBill, setFinalBill] = useState<{ id: string; name: string; patientId: string } | null>(null);
   const [stamp, setStamp] = useState(0);
   const id = useId();
   const load = useCallback(() => {
@@ -40,7 +41,7 @@ export function InPatients({ lang, permissions }: { lang: Lang; permissions: rea
   useEffect(() => { listDoctors().then((r) => setDoctors((r.data as Doctor[]).filter((d) => d.active))).catch(() => setDoctors([])); }, []);
   const beds = freeBeds(board, t('wbDay', lang));
   const done = (text: string) => { setMsg({ ok: true, text }); load(); };
-  if (finalBill) return <FinalBillScreen lang={lang} admissionId={finalBill.id} patientName={finalBill.name} permissions={permissions} onClose={() => { setFinalBill(null); load(); }} />;   // DEV-060
+  if (finalBill) return <FinalBillScreen lang={lang} admissionId={finalBill.id} patientId={finalBill.patientId} patientName={finalBill.name} permissions={permissions} onClose={() => { setFinalBill(null); load(); }} />;   // DEV-060
   if (leaving) return <DischargeScreen lang={lang} admission={leaving} onClose={() => { setLeaving(null); load(); }} />;   // DEV-059
   if (bill) return <RunningBillScreen lang={lang} admission={bill} permissions={permissions} onClose={() => { setBill(null); load(); }} />;   // DEV-057
   if (chart) return <PatientChart lang={lang} admission={chart} permissions={permissions} onClose={() => { setChart(null); load(); }} />;   // DEV-053
@@ -50,7 +51,7 @@ export function InPatients({ lang, permissions }: { lang: Lang; permissions: rea
       <h1>{t('inpatients', lang)}</h1>
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'success' : 'notice'}>{msg.text}</p>}
       {canSeeBill(permissions) && <LowDeposits lang={lang} stamp={stamp} />}
-      {permissions.includes('BILL_CREATE') && <FinalBillsWaiting key={stamp} lang={lang} onOpen={(w) => setFinalBill({ id: w.admissionId, name: w.patientName })} />}
+      {permissions.includes('BILL_CREATE') && <FinalBillsWaiting key={stamp} lang={lang} onOpen={(w) => setFinalBill({ id: w.admissionId, name: w.patientName, patientId: w.patientId })} />}
       {canAdmit && <AdmitPanel lang={lang} beds={beds} doctors={doctors} onAdmitted={(a) => done(fill(t('ipAdmitted', lang), { name: a.patientName, number: a.number, bed: a.currentStay?.bedCode ?? '' }))} />}
       <section className="panel stack wide" aria-labelledby={`${id}-h`}>
         <h2 id={`${id}-h`}>{fill(t('ipNow', lang), { n: list?.length ?? 0 })}</h2>
@@ -101,6 +102,7 @@ function AdmitPanel({ lang, beds, doctors, onAdmitted }: { lang: Lang; beds: Bed
       ) : (
         <form className="stack lab-form" noValidate onSubmit={(e) => void save(e)} aria-label={fill(t('ipAdmitThis', lang), { name: patient.fullName })}>
           <p><strong>{patient.fullName}</strong> · {patient.number} <button type="button" className="btn ghost" onClick={() => setPatient(null)}>{t('ipOtherPatient', lang)}</button></p>
+          <CoverageSummary lang={lang} patientId={patient.id} />   {/* DEV-070 */}
           <div className="rx-grid">
             <div className="field"><label htmlFor={`${id}-b`}>{t('wbBed', lang)}</label><BedSelect lang={lang} id={`${id}-b`} beds={beds} value={f.bed} onChange={(v) => setF({ ...f, bed: v })} /></div>
             <div className="field"><label htmlFor={`${id}-d`}>{t('ipDoctor', lang)}</label>

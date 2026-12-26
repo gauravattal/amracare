@@ -42,12 +42,16 @@ test('reception admits a patient to a free bed; a bed just taken by another desk
     if (first) { first = false; return r.fulfill({ status: 422, json: { code: 'bed-taken', status: 422, detail: 'Bed B1 was just given to another patient. Choose another bed.' } }); }
     return r.fulfill({ status: 201, json: { ...admitted, id: 'a-new', number: 'IP/2627/000007', patientName: 'Prakash Gulhane', currentStay: { ...admitted.currentStay, bedCode: 'B2' } } });
   });
+  await page.route(/\/api\/patients\/[^/]+\/coverage$/, (r) => r.fulfill({ json: [{ id: 'c1', patientId: 'p-1', payerId: 'py2', payerName: 'MJPJAY',
+    payerKind: 'SCHEME', planName: 'General', memberNumber: 'MJ-4410', relation: 'SELF', state: 'CURRENT', createdAt: '2027-03-01T04:30:00Z', createdBy: 'Rita Patil' }] }));
   await page.goto('/inpatients');
   await page.getByRole('button', { name: 'Sign in' }).click();
   const panel = page.getByRole('region', { name: 'Admit a patient' });
   await panel.getByLabel('Find a patient').fill('Prakash');
   await panel.getByRole('button', { name: 'Admit Prakash Gulhane' }).click();
   const form = panel.getByRole('form', { name: 'Admit Prakash Gulhane' });
+  // DEV-070: the patient's cover is shown when admitting
+  await expect(form.getByRole('region', { name: 'Insurance and schemes' })).toContainText('MJPJAY · General · Member no. MJ-4410 Valid');
   await form.getByRole('button', { name: 'Admit' }).click();
   await expect(form.getByRole('alert')).toHaveText('Choose the bed and the doctor, and write the reason for admission.');
   await expect(form.getByLabel('Bed').locator('option')).toHaveText(['Choose…', 'B1 · General · ₹1500.00/day', 'B2 · General · ₹1500.00/day', 'I1 · ICU · ₹6000.00/day']);   // free beds only

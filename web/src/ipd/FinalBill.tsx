@@ -35,8 +35,8 @@ export function FinalBillsWaiting({ lang, onOpen }: { lang: Lang; onOpen: (w: Fi
   );
 }
 
-export function FinalBillScreen({ lang, admissionId, patientName, permissions, onClose }: {
-  lang: Lang; admissionId: string; patientName: string; permissions: readonly string[]; onClose: () => void;
+export function FinalBillScreen({ lang, admissionId, patientId, patientName, permissions, onClose }: {
+  lang: Lang; admissionId: string; patientId?: string; patientName: string; permissions: readonly string[]; onClose: () => void;
 }) {
   const [fb, setFb] = useState<StayFinalBill | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -103,7 +103,7 @@ export function FinalBillScreen({ lang, admissionId, patientName, permissions, o
         </section>
       )}
       {draft && bill && <section className="panel stack"><AddCharge lang={lang} bill={bill as Bill} canDiscount={permissions.includes('BILL_DISCOUNT')} run={runBill} /></section>}
-      {fb && <Preauth lang={lang} admissionId={admissionId} permissions={permissions} locked={final} onChange={load} />}
+      {fb && <Preauth lang={lang} admissionId={admissionId} patientId={patientId} permissions={permissions} locked={final} onChange={load} />}
     </>
   );
 }
