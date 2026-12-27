@@ -1,6 +1,7 @@
 // DEV-033 Lab & investigations (LAB_RESULT_UPLOAD: reception, nurses; LAB_MANAGE: admin, owner), handbook 9p.
 // Tests waiting for results at the branch (urgent first) with an upload form each (report file, PDF or photo, up to
 // 10 MB; summary; abnormal; the report's date; for a resulted test a correction reason). Admins also keep the test list.
+import { AnalysersPanel, UnmatchedResults } from './Analysers';
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import {
   addLabTest, addStarterLabTests, listPendingLabWork, searchLabTests, updateLabTest, uploadLabResult,
@@ -16,8 +17,10 @@ export function LabDesk({ lang, permissions }: { lang: Lang; permissions: readon
   const canUpload = permissions.includes('LAB_RESULT_UPLOAD') || permissions.includes('LAB_ORDER');
   return (
     <>
+      {canUpload && <UnmatchedResults lang={lang} />}
       {canUpload && <Pending lang={lang} />}
       {permissions.includes('LAB_MANAGE') && <TestList lang={lang} />}
+      {permissions.includes('LAB_MANAGE') && <AnalysersPanel lang={lang} />}
     </>
   );
 }
@@ -39,7 +42,7 @@ function Pending({ lang }: { lang: Lang }) {
           {rows.map((w) => (
             <li key={w.itemId} className="stack">
               <div className="row-between">
-                <span><strong>{w.patientName}</strong> · {w.patientNumber} · <strong>{w.testName}</strong>
+                <span><strong>{w.patientName}</strong> · {w.patientNumber} · <strong>{w.testName}</strong> · {t('anSampleId', lang)} <strong className="mono">{w.sampleId}</strong>
                   {w.urgency === 'URGENT' && <span className="pill warn">{t('labUrgent', lang)}</span>}
                   <span className="muted small"> · {fill(t('labOrdered', lang), { when: whenText(w.orderedAt, lang), name: w.orderedByName })}{w.note ? ` · ${w.note}` : ''}</span></span>
                 <button type="button" className="btn" aria-expanded={open === w.itemId} onClick={() => { setOpen(open === w.itemId ? null : w.itemId); setDone(null); }}>

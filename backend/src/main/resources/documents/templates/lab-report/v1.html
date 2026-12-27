@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<!-- Lab report from an analyser, version 1 (A4 portrait, DEV-096). Data: LabReportSheet. Never edit after go-live:
+     copy to v2.html and bump DocumentTemplate.LAB_REPORT. -->
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${lang}">
+<head>
+<meta charset="utf-8">
+<title th:text="${t['title']} + ' ' + ${d.sampleId}">Lab report</title>
+<style>
+  @font-face { font-family: "Noto Sans"; font-weight: 400; src: url("noto-sans-latin-400-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Noto Sans"; font-weight: 700; src: url("noto-sans-latin-700-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Noto Sans Devanagari"; font-weight: 400; src: url("noto-sans-devanagari-devanagari-400-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Noto Sans Devanagari"; font-weight: 700; src: url("noto-sans-devanagari-devanagari-700-normal.woff2") format("woff2"); }
+  @page { size: A4 portrait; margin: 14mm 14mm 18mm 14mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Noto Sans", "Noto Sans Devanagari", sans-serif; font-size: 10pt; line-height: 1.45; color: #1f2b4d; }
+  .head { display: flex; justify-content: space-between; gap: 8mm; border-bottom: 1.6pt solid #1f2b4d; padding-bottom: 3mm; }
+  .hosp b { display: block; font-size: 15pt; line-height: 1.2; }
+  .hosp span, .ref { color: #4a5470; font-size: 9pt; }
+  .ref { text-align: right; }
+  .ref b { color: #1f2b4d; }
+  h1 { font-size: 14pt; margin: 4mm 0 2mm; }
+  .pt { display: grid; grid-template-columns: 2fr 1fr 1fr 1.4fr; gap: 1.5mm 4mm; background: #f4f4f2; border-radius: 1.5mm; padding: 2.5mm 3.5mm; }
+  .k { display: block; font-size: 8pt; color: #5b6279; }
+  .v { display: block; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; margin-top: 4mm; }
+  th, td { border-bottom: .6pt solid #c9ccd6; padding: 1.8mm 2mm; text-align: left; }
+  th { font-size: 8.5pt; color: #4a5470; font-weight: 400; }
+  td.num { text-align: right; font-weight: 700; }
+  tr.out td { background: #fff6e0; }
+  .flag { font-weight: 700; color: #8a2a00; }
+  .note { margin-top: 5mm; font-size: 8.6pt; color: #4a5470; }
+  .foot { margin-top: 6mm; font-size: 8pt; color: #5b6279; border-top: .6pt solid #e1e3ea; padding-top: 1.5mm; }
+</style>
+</head>
+<body>
+<div class="head">
+  <div class="hosp"><b th:text="${d.hospital.name}">Hospital</b><span th:text="${d.hospital.branch} + ', ' + ${d.hospital.city}">Branch, City</span></div>
+  <div class="ref"><div><span th:text="${t['sample']}">Sample id</span> <b th:text="${d.sampleId}">A1B2C3D4E5</b></div>
+    <div><span th:text="${t['received']}">Received</span> <b th:text="${d.receivedAt}">27 Dec 2026, 10:15</b></div></div>
+</div>
+<h1 th:text="${d.test}">Complete blood count</h1>
+<div class="pt">
+  <div><span class="k" th:text="${t['patient']}">Patient</span><span class="v" th:text="${d.patient.name}">Name</span></div>
+  <div><span class="k" th:text="${t['mrn']}">Patient no.</span><span class="v" th:text="${d.patient.mrn}">MRN</span></div>
+  <div><span class="k" th:text="${t['age']}">Age / sex</span><span class="v" th:text="${d.patient.age} + ' / ' + ${d.patient.sex}">52 / F</span></div>
+  <div><span class="k" th:text="${t['analyser']}">Analyser</span><span class="v" th:text="${d.analyser}">Analyser</span></div>
+</div>
+<table>
+  <thead><tr><th th:text="${t['test']}">Test</th><th th:text="${t['value']}">Result</th><th th:text="${t['units']}">Units</th>
+    <th th:text="${t['range']}">Reference range</th><th th:text="${t['flag']}">Flag</th></tr></thead>
+  <tbody>
+    <tr th:each="r : ${d.rows}" th:class="${r.flag == null or r.flag.isEmpty()} ? '' : 'out'">
+      <td th:text="${r.name}">WBC</td><td class="num" th:text="${r.value}">7.1</td><td th:text="${r.units}">10*3/uL</td>
+      <td th:text="${r.range}">4.0-10.0</td><td class="flag" th:text="${r.flag == 'H'} ? ${t['high']} : (${r.flag == 'L'} ? ${t['low']} : (${r.flag == null or r.flag.isEmpty()} ? '' : ${t['abnormal']}))"></td>
+    </tr>
+  </tbody>
+</table>
+<p class="note" th:text="${t['note']}">Values as sent by the analyser. A doctor reviews them before they are shared.</p>
+<div class="foot" th:text="${t['foot']}">Made by AmraCare from the analyser's message.</div>
+</body>
+</html>

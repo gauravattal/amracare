@@ -37,7 +37,7 @@ class OpenApiConfig {
     GroupedOpenApi staffApi() {
         return GroupedOpenApi.builder().group("staff")
             .pathsToMatch("/api/**")
-            .pathsToExclude("/api/webhooks/**", "/api/ops/**", "/api/test/**", "/api/patient/**")
+            .pathsToExclude("/api/webhooks/**", "/api/ops/**", "/api/test/**", "/api/patient/**", "/api/lab-bridge/**")
             .addOpenApiCustomizer(api -> { if (api.getComponents() != null) api.getComponents().addSchemas("ProblemDetail", problemSchema()); })
             .build();
     }

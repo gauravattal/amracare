@@ -9,7 +9,8 @@ package in.amracare.documents;
  */
 public enum DocumentTemplate {
     PRESCRIPTION("prescription", 2, Paper.A5),   // v1: PrescriptionData (DEV-012); v2: RxSheet (DEV-032)
-    DISCHARGE("discharge", 1, Paper.A4);         // DEV-059: v1: DischargeSheet, one file for every discharge document kind
+    DISCHARGE("discharge", 1, Paper.A4),         // DEV-059: v1: DischargeSheet, one file for every discharge document kind
+    LAB_REPORT("lab-report", 1, Paper.A4);       // DEV-096: v1: LabReportSheet, a result sent by a lab analyser
 
     public final String templateName;
     public final int currentVersion;

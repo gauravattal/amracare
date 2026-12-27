@@ -16,6 +16,9 @@ jobs:
         with: { distribution: temurin, java-version: "25" }
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew build --console=plain        # compile, unit tests, module-boundary test
+      - name: Lab bridge tests (DEV-096)
+        working-directory: tools/lab-bridge
+        run: python3 -m unittest -v test_bridge.py
       - name: API description is committed and current
         working-directory: .
         run: |

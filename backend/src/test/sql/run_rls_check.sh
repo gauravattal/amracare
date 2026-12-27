@@ -1097,3 +1097,17 @@ done
 got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM teleconsult) + (SELECT count(*) FROM teleconsult_end); COMMIT;" | grep -E '^[0-9]+$')"
 [ "$got" = "0" ] || fail "another hospital saw teleconsultations"
 echo "ok  teleconsultations: start and record insert-only, explicit consent unless the patient started it; tenant-isolated (DEV-095)"
+
+# DEV-096 lab analysers: keys only as SHA-256; messages and specimens kept as received; tenant-isolated
+AN="$(app -At -c "BEGIN; $A; INSERT INTO lab_analyser (id, tenant_id, facility_id, name, model, protocol, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', '$FA', 'Haem', 'Mindray BC-5150', 'HL7', now(), 'a', 'A') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$AN" ] || fail "could not add an analyser"
+app -c "INSERT INTO lab_analyser_key (key_hash, tenant_id, analyser_id) VALUES ('an_plain_key', '$TA', '$AN');" >/dev/null 2>&1 && fail "a key stored in the clear"
+app -q -c "INSERT INTO lab_analyser_key (key_hash, tenant_id, analyser_id) VALUES ('$(printf an_key | sha256sum | cut -c1-64)', '$TA', '$AN');" >/dev/null || fail "could not store a key's hash"
+MSG="$(app -At -c "BEGIN; $A; INSERT INTO lab_analyser_message (id, tenant_id, analyser_id, received_at, raw) VALUES (gen_random_uuid(), '$TA', '$AN', now(), 'MSH|x') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+for sql in "UPDATE lab_analyser_message SET raw = 'y'" "DELETE FROM lab_analyser_message" "UPDATE lab_analyser SET protocol = 'ASTM'" "DELETE FROM lab_analyser_key" "UPDATE lab_analyser_key SET key_hash = key_hash" \
+           "INSERT INTO lab_analyser (id, tenant_id, facility_id, name, model, protocol, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', '$FA', 'X', 'Model', 'SERIAL', now(), 'a', 'A')"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM lab_analyser) + (SELECT count(*) FROM lab_analyser_message); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw lab analysers"
+echo "ok  lab analysers: keys only as SHA-256, messages kept as received; tenant-isolated (DEV-096)"

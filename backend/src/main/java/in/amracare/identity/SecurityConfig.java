@@ -23,6 +23,7 @@ class SecurityConfig {
                 .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/prometheus").permitAll()   // prod: only on port 8081, never routed by Traefik
                 // Provider webhooks (WhatsApp, SMS) carry no user token; each controller checks the provider's signature or secret.
                 .requestMatchers("/api/webhooks/**").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/lab-bridge/messages").permitAll()   // DEV-096: the analyser's key is checked by Analysers
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/display/*").permitAll()   // DEV-028: the secret link is the key
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/rx/*").permitAll()        // DEV-032: a patient's prescription link; the code is the key
                 // DEV-047: the patient pages; the link code is the key, a booking is confirmed by a code sent to the mobile

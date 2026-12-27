@@ -55,5 +55,6 @@ public final class LabDtos {
     public record LabWork(@NotNull UUID itemId, @NotNull UUID orderId, @NotNull UUID encounterId, @NotNull UUID patientId,
                           @NotNull String patientName, @NotNull String patientNumber, @NotNull String testName, @NotNull Category category,
                           @NotNull Urgency urgency, String note, @NotNull Instant orderedAt, @NotNull String orderedByName,
-                          UUID resultId, Boolean abnormal, String summary, Instant uploadedAt) {}
+                          UUID resultId, Boolean abnormal, String summary, Instant uploadedAt,
+                          @Schema(description = "DEV-096: the sample id to write on the tube and enter at the analyser") @NotNull String sampleId) {}
 }

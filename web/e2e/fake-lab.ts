@@ -14,13 +14,13 @@ export async function fakeLab(page: Page): Promise<FakeLab> {
   ];
   const orders: Record<string, Record<string, unknown>[]> = {};
   const pending = [
-    { itemId: 'i-1', orderId: 'o-1', encounterId: 'e-x', patientId: 'p-7', patientName: 'Kiran Thakare', patientNumber: 'SSH1/2627/000071', testName: 'X-ray chest PA view',
+    { itemId: 'i-1', sampleId: 'A1B2C3D4E5', orderId: 'o-1', encounterId: 'e-x', patientId: 'p-7', patientName: 'Kiran Thakare', patientNumber: 'SSH1/2627/000071', testName: 'X-ray chest PA view',
       category: 'IMAGING', urgency: 'ROUTINE', orderedAt: '2026-12-18T04:00:00Z', orderedByName: 'Dr. Anjali Deshmukh' },
-    { itemId: 'i-2', orderId: 'o-2', encounterId: 'e-y', patientId: 'p-8', patientName: 'Meena Raut', patientNumber: 'SSH1/2627/000072', testName: 'Dengue NS1 antigen',
+    { itemId: 'i-2', sampleId: 'B2C3D4E5F6', orderId: 'o-2', encounterId: 'e-y', patientId: 'p-8', patientName: 'Meena Raut', patientNumber: 'SSH1/2627/000072', testName: 'Dengue NS1 antigen',
       category: 'BLOOD', urgency: 'URGENT', note: 'Fever 4 days', orderedAt: '2026-12-18T05:00:00Z', orderedByName: 'Dr. Anjali Deshmukh' },
   ];
   let toReview = [
-    { itemId: 'i-9', orderId: 'o-9', encounterId: 'e-z', patientId: 'p-9', patientName: 'Sunil Wankhade', patientNumber: 'SSH1/2627/000019', testName: 'Complete blood count (CBC)',
+    { itemId: 'i-9', sampleId: 'C3D4E5F6A7', orderId: 'o-9', encounterId: 'e-z', patientId: 'p-9', patientName: 'Sunil Wankhade', patientNumber: 'SSH1/2627/000019', testName: 'Complete blood count (CBC)',
       category: 'BLOOD', urgency: 'ROUTINE', orderedAt: '2026-12-17T05:00:00Z', orderedByName: 'Dr. Anjali Deshmukh', resultId: 'r-9', abnormal: true,
       summary: 'Platelets 85,000', uploadedAt: '2026-12-18T03:00:00Z' },
   ];

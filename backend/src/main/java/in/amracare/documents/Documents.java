@@ -29,6 +29,11 @@ public class Documents {
         return render(DocumentTemplate.PRESCRIPTION, 1, lang, data);
     }
 
+    /** DEV-096: a result sent by a lab analyser, in the patient's language (English when the hospital prints in English). */
+    public RenderedDocument labReport(LabReportSheet data, Lang lang) {
+        return render(DocumentTemplate.LAB_REPORT, 1, lang, data);
+    }
+
     /** Re-prints with a given template version, e.g. the one recorded when the document was first made. */
     public RenderedDocument render(DocumentTemplate template, int version, Lang lang, Object data) {
         if (version < 1 || version > template.currentVersion) throw new IllegalArgumentException("no version " + version + " of " + template);

@@ -315,6 +315,46 @@ export interface Alerts {
   lowStock: LowStock[];
 }
 
+/**
+ * HL7 v2 (ORU^R01 over MLLP) or ASTM E1381/E1394
+ */
+export type AnalyserProtocol = typeof AnalyserProtocol[keyof typeof AnalyserProtocol];
+
+
+export const AnalyserProtocol = {
+  HL7: 'HL7',
+  ASTM: 'ASTM',
+} as const;
+
+export interface Analyser {
+  active: boolean;
+  createdAt: string;
+  createdName: string;
+  id: string;
+  lastMessageAt?: string;
+  model: string;
+  name: string;
+  /** HL7 v2 (ORU^R01 over MLLP) or ASTM E1381/E1394 */
+  protocol: AnalyserProtocol;
+}
+
+/**
+ * Shown once: put it in the lab bridge's settings; AmraCare keeps only its fingerprint
+ */
+export interface AnalyserKey {
+  analyser: Analyser;
+  key: string;
+}
+
+export interface AnalyserResultValue {
+  code: string;
+  flag: string;
+  name: string;
+  range?: string;
+  units?: string;
+  value: string;
+}
+
 export interface ApplyPackage {
   packageId: string;
 }
@@ -377,6 +417,14 @@ export interface Appointment {
   /** DEV-027: the queue token given at check-in, if any */
   tokenNumber?: number;
   version: number;
+}
+
+/**
+ * The sample id of the test the specimen belongs to
+ */
+export interface AttachSpecimen {
+  /** @pattern [0-9A-Fa-f]{10} */
+  sampleId: string;
 }
 
 export type AttendanceDayStatus = typeof AttendanceDayStatus[keyof typeof AttendanceDayStatus];
@@ -3893,6 +3941,8 @@ export interface LabWork {
   patientName: string;
   patientNumber: string;
   resultId?: string;
+  /** DEV-096: the sample id to write on the tube and enter at the analyser */
+  sampleId: string;
   summary?: string;
   testName: string;
   uploadedAt?: string;
@@ -4378,6 +4428,32 @@ export interface NewAdmission {
      * @maxLength 500
      */
   reason: string;
+}
+
+/**
+ * HL7 v2 (ORU^R01 over MLLP) or ASTM E1381/E1394
+ */
+export type NewAnalyserProtocol = typeof NewAnalyserProtocol[keyof typeof NewAnalyserProtocol];
+
+
+export const NewAnalyserProtocol = {
+  HL7: 'HL7',
+  ASTM: 'ASTM',
+} as const;
+
+export interface NewAnalyser {
+  /**
+     * @minLength 2
+     * @maxLength 60
+     */
+  model: string;
+  /**
+     * @minLength 2
+     * @maxLength 60
+     */
+  name: string;
+  /** HL7 v2 (ORU^R01 over MLLP) or ASTM E1381/E1394 */
+  protocol: NewAnalyserProtocol;
 }
 
 /**
@@ -8823,6 +8899,17 @@ export interface Undo {
      * @maxLength 300
      */
   reason: string;
+}
+
+/**
+ * A specimen an analyser sent whose sample id matched no open test at the branch
+ */
+export interface UnmatchedSpecimen {
+  analyser: string;
+  id: string;
+  receivedAt: string;
+  sampleId: string;
+  values: AnalyserResultValue[];
 }
 
 export interface UnmergeRequest {
@@ -21043,6 +21130,381 @@ return formUrlEncoded;
   }
   return apiFetch<chooseResponse>(getChooseUrl(code),
   requestInit
+);}
+
+
+
+export type listAnalysersResponse200 = {
+  data: Analyser[]
+  status: 200
+}
+
+export type listAnalysersResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listAnalysersResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listAnalysersResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listAnalysersResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listAnalysersResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listAnalysersResponseSuccess = (listAnalysersResponse200) & {
+  headers: Headers;
+};
+export type listAnalysersResponseError = (listAnalysersResponse400 | listAnalysersResponse401 | listAnalysersResponse403 | listAnalysersResponse422 | listAnalysersResponse500) & {
+  headers: Headers;
+};
+
+export type listAnalysersResponse = (listAnalysersResponseSuccess | listAnalysersResponseError)
+
+export const getListAnalysersUrl = () => {
+
+
+
+
+  return `/api/lab-analysers`
+}
+
+/**
+ * @summary The working branch's analysers
+ */
+export const listAnalysers = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listAnalysersResponse> => {
+
+  return apiFetch<listAnalysersResponse>(getListAnalysersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addAnalyserResponse200 = {
+  data: AnalyserKey
+  status: 200
+}
+
+export type addAnalyserResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addAnalyserResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addAnalyserResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addAnalyserResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addAnalyserResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addAnalyserResponseSuccess = (addAnalyserResponse200) & {
+  headers: Headers;
+};
+export type addAnalyserResponseError = (addAnalyserResponse400 | addAnalyserResponse401 | addAnalyserResponse403 | addAnalyserResponse422 | addAnalyserResponse500) & {
+  headers: Headers;
+};
+
+export type addAnalyserResponse = (addAnalyserResponseSuccess | addAnalyserResponseError)
+
+export const getAddAnalyserUrl = () => {
+
+
+
+
+  return `/api/lab-analysers`
+}
+
+/**
+ * @summary Add an analyser; its key for the lab bridge is shown once
+ */
+export const addAnalyser = async (newAnalyser: NewAnalyser, options?: Parameters<typeof apiFetch>[1]): Promise<addAnalyserResponse> => {
+
+  return apiFetch<addAnalyserResponse>(getAddAnalyserUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newAnalyser, options?.headers)
+  }
+);}
+
+
+
+export type listUnmatchedSpecimensResponse200 = {
+  data: UnmatchedSpecimen[]
+  status: 200
+}
+
+export type listUnmatchedSpecimensResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listUnmatchedSpecimensResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listUnmatchedSpecimensResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listUnmatchedSpecimensResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listUnmatchedSpecimensResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listUnmatchedSpecimensResponseSuccess = (listUnmatchedSpecimensResponse200) & {
+  headers: Headers;
+};
+export type listUnmatchedSpecimensResponseError = (listUnmatchedSpecimensResponse400 | listUnmatchedSpecimensResponse401 | listUnmatchedSpecimensResponse403 | listUnmatchedSpecimensResponse422 | listUnmatchedSpecimensResponse500) & {
+  headers: Headers;
+};
+
+export type listUnmatchedSpecimensResponse = (listUnmatchedSpecimensResponseSuccess | listUnmatchedSpecimensResponseError)
+
+export const getListUnmatchedSpecimensUrl = () => {
+
+
+
+
+  return `/api/lab-analysers/unmatched`
+}
+
+/**
+ * @summary Results from analysers whose sample id matched no open test (last 30 days)
+ */
+export const listUnmatchedSpecimens = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listUnmatchedSpecimensResponse> => {
+
+  return apiFetch<listUnmatchedSpecimensResponse>(getListUnmatchedSpecimensUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type attachSpecimenResponse200 = {
+  data: UnmatchedSpecimen
+  status: 200
+}
+
+export type attachSpecimenResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type attachSpecimenResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type attachSpecimenResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type attachSpecimenResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type attachSpecimenResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type attachSpecimenResponseSuccess = (attachSpecimenResponse200) & {
+  headers: Headers;
+};
+export type attachSpecimenResponseError = (attachSpecimenResponse400 | attachSpecimenResponse401 | attachSpecimenResponse403 | attachSpecimenResponse422 | attachSpecimenResponse500) & {
+  headers: Headers;
+};
+
+export type attachSpecimenResponse = (attachSpecimenResponseSuccess | attachSpecimenResponseError)
+
+export const getAttachSpecimenUrl = (id: string,) => {
+
+
+
+
+  return `/api/lab-analysers/unmatched/${id}/attach`
+}
+
+/**
+ * @summary Attach a result that did not match to the test with this sample id
+ */
+export const attachSpecimen = async (id: string,
+    attachSpecimenBody: AttachSpecimen, options?: Parameters<typeof apiFetch>[1]): Promise<attachSpecimenResponse> => {
+
+  return apiFetch<attachSpecimenResponse>(getAttachSpecimenUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', attachSpecimenBody, options?.headers)
+  }
+);}
+
+
+
+export type switchAnalyserOffResponse200 = {
+  data: Analyser
+  status: 200
+}
+
+export type switchAnalyserOffResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type switchAnalyserOffResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type switchAnalyserOffResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type switchAnalyserOffResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type switchAnalyserOffResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type switchAnalyserOffResponseSuccess = (switchAnalyserOffResponse200) & {
+  headers: Headers;
+};
+export type switchAnalyserOffResponseError = (switchAnalyserOffResponse400 | switchAnalyserOffResponse401 | switchAnalyserOffResponse403 | switchAnalyserOffResponse422 | switchAnalyserOffResponse500) & {
+  headers: Headers;
+};
+
+export type switchAnalyserOffResponse = (switchAnalyserOffResponseSuccess | switchAnalyserOffResponseError)
+
+export const getSwitchAnalyserOffUrl = (id: string,) => {
+
+
+
+
+  return `/api/lab-analysers/${id}/off`
+}
+
+/**
+ * @summary Stop accepting its messages
+ */
+export const switchAnalyserOff = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<switchAnalyserOffResponse> => {
+
+  return apiFetch<switchAnalyserOffResponse>(getSwitchAnalyserOffUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type switchAnalyserOnResponse200 = {
+  data: Analyser
+  status: 200
+}
+
+export type switchAnalyserOnResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type switchAnalyserOnResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type switchAnalyserOnResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type switchAnalyserOnResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type switchAnalyserOnResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type switchAnalyserOnResponseSuccess = (switchAnalyserOnResponse200) & {
+  headers: Headers;
+};
+export type switchAnalyserOnResponseError = (switchAnalyserOnResponse400 | switchAnalyserOnResponse401 | switchAnalyserOnResponse403 | switchAnalyserOnResponse422 | switchAnalyserOnResponse500) & {
+  headers: Headers;
+};
+
+export type switchAnalyserOnResponse = (switchAnalyserOnResponseSuccess | switchAnalyserOnResponseError)
+
+export const getSwitchAnalyserOnUrl = (id: string,) => {
+
+
+
+
+  return `/api/lab-analysers/${id}/on`
+}
+
+/**
+ * @summary Accept its messages again
+ */
+export const switchAnalyserOn = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<switchAnalyserOnResponse> => {
+
+  return apiFetch<switchAnalyserOnResponse>(getSwitchAnalyserOnUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
 );}
 
 

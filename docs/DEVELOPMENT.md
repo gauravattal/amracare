@@ -84,6 +84,7 @@ Last updated: 16 December 2026, after DEV-017 (CI test environment from the prod
 9bi. [Home BP and sugar](#9bi-home-bp-and-sugar)
 9bj. [Who opened my record](#9bj-who-opened-my-record)
 9bk. [Teleconsultation](#9bk-teleconsultation)
+9bl. [Lab analysers](#9bl-lab-analysers)
 10. [Staff web app](#10-staff-web-app)
 10a. [Patient mobile app](#10a-patient-mobile-app)
 11. [Local services](#11-local-services)
@@ -913,6 +914,7 @@ Flyway runs on startup as `amracare_owner`. Files are `V<n>__<name>.sql` in `bac
 | 61 | `V61__refills.sql` | DEV-091: `refill_request` (insert-only: the prescription and version, the number that asked, a note), `refill_event` (insert-only steps: APPROVED, DECLINED with its reason, READY, COLLECTED, CANCELLED) |
 | 62 | `V62__home_readings.sql` | DEV-092: `home_reading` (insert-only BP or sugar from the patient app, numbers checked), `home_reading_removed` (a reading taken off) |
 | 63 | `V63__teleconsultations.sql` | DEV-095: `teleconsult` (insert-only start: doctor, registration, mode, who started it, first consult, identity check, consent), `teleconsult_end` (insert-only record of the call) |
+| 64 | `V64__lab_analysers.sql` | DEV-096: `lab_analyser`, `lab_analyser_key` (no RLS: SHA-256 of the key to its hospital and analyser), `lab_analyser_message` (insert-only, as received), `lab_analyser_specimen` (insert-only, matched or not), `lab_analyser_attach` (a specimen attached by hand) |
 | 56 | `V56__attendance.sql` | DEV-078: `attendance_setting`, `attendance_day`, `attendance_punch` (kept; only the selfie is erased), `attendance_tenant` (no RLS) |
 | 55 | `V55__roster.sql` | DEV-077: `shift_template`, `roster_entry` (only cancelled), `shift_swap` |
 | 54 | `V54__payout_statements.sql` | DEV-076: `payout_doctor` (engagement, PAN), `payout_setting` (TDS rates, threshold), `payout_statement` (insert-only) |
@@ -2792,6 +2794,16 @@ DEV-095 (module `telecon`), by the Telemedicine Practice Guidelines 2020 (Board 
 - **At the end:** complaint, what was seen or told, advice (required), outcome (advice given, must be seen in person, sent to emergency, call did not go through), follow-up. Once only.
 - **Kept** insert-only, like other medical records (the guidelines ask for the record of the call and the patient's details to be kept); audit `teleconsult.started`, `teleconsult.ended`; reading one is an access-log entry (`teleconsultation`, 9bj).
 - **Not yet:** prescribing within a teleconsultation. The guidelines limit which medicines can go by video (List A), by audio or chat for follow-ups (List B), and forbid List C (Schedule X and NDPS) entirely; until those lists are on the formulary, the doctor prescribes at an in-person visit or writes advice only. The call itself runs on the doctor's own phone or video app; AmraCare keeps the record.
+
+## 9bl. Lab analysers
+
+DEV-096 (module `analyser`, bridge in `tools/lab-bridge`). Done-when: **one analyser model sends results end to end**. `AnalyserIT` does it for the **Mindray BC-5150** (haematology, HL7 v2.3.1 ORU^R01): a test is ordered, the admin adds the analyser, the real bridge is started (Python) and the analyser's message is sent to it over MLLP; the bridge posts it, AmraCare answers the ACK (`MSA|AA|<control id>`), the test is RESULTED with the values as its summary, flagged abnormal, with a PDF, and waits for the doctor's review; the same message again makes no second result; a sample id that matches nothing waits on the lab desk and is attached by hand; an unknown key and a switched-off analyser are refused. `AnalyserMessagesTest` reads the Mindray message and an **Erba XL-640** ASTM message (biochemistry); `tools/lab-bridge/test_bridge.py` checks MLLP, ASTM frames with checksums (a bad frame is NAKed and resent) and the spool when AmraCare cannot be reached (CI runs it). **Before go-live**, connect the hospital's own analyser once and compare a run against its printout.
+
+- **Set-up (Lab & investigations, LAB_MANAGE):** **Add an analyser** (name, make and model, HL7 or ASTM). Its key is shown once; AmraCare keeps only the SHA-256 (`lab_analyser_key`, the one table read before the hospital is known). **Switch off** stops its messages at once. The lab PC runs `bridge.py` with that key (tools/lab-bridge/README.md); the analyser's LIS settings point at the lab PC.
+- **Sample ids:** each waiting test shows its **Sample id** on the lab desk (the last 10 hex digits of its id, in capitals): write it on the tube and enter it at the analyser. A sample id matches only an open (not cancelled) test at the analyser's branch, and only if exactly one.
+- **A message** (`POST /api/lab-bridge/messages`, text, header `X-Analyser-Key`, outside the staff API): kept as received (`lab_analyser_message`), then each specimen: HL7 OBR-3 (or OBR-2) as the sample id and its NM/ST OBX as values (code, value, units, range, flag; LOINC codes shown by the analyser's short name); ASTM O-3 (or O-4) and its R records. A match becomes the test's result through `LabOrders.recordFromAnalyser`: a PDF from template `lab-report/v1` (values, units, ranges, flags, the analyser, "a doctor reviews them before they are shared"), summary like `WBC 7.12 10*3/uL; HGB 10.2 g/dL (L)`, abnormal when any value is flagged H, L or A, uploaded by `analyser:<id>`; a later message for the same test is a correction ("Sent again by the analyser"), and the same message again is saved once (upload id from the control id and sample id). The doctor reviews it like any result, and the patient sees it only after that (9bg).
+- **Not matched:** **Results from analysers to attach (N)** on the lab desk (30 days): the sample id sent, the analyser, the values; **Attach** to the test with the right sample id (audit `lab.analyser_attached`).
+- **The answer** to the bridge: HL7, an ACK (AA, or AE with the reason) the bridge passes back to the analyser over MLLP; ASTM, `OK` (the bridge has already ACKed each frame). If AmraCare cannot be reached, the bridge keeps the message in its spool folder, sends it again every minute, and (HL7) answers AE so the analyser keeps its copy.
 
 ## 10. Staff web app
 

@@ -139,6 +139,48 @@ public class LabOrders {
         return item(itemId);
     }
 
+    /** DEV-096: a test's sample id: the last 10 hex digits of its id, in capitals (random, so unique in practice; checked on use). */
+    public static String sampleId(UUID itemId) {
+        String hex = itemId.toString().replace("-", "");
+        return hex.substring(hex.length() - 10).toUpperCase(Locale.ROOT);
+    }
+
+    /** DEV-096: the open test with this sample id at the branch, if exactly one. The tenant is applied by the caller. */
+    public Optional<UUID> itemBySample(UUID branch, String sample) {
+        if (sample == null || !sample.strip().matches("[0-9A-Fa-f]{10}")) return Optional.empty();
+        var ids = jdbc.sql("""
+                SELECT i.id FROM lab_order_item i JOIN lab_order o ON o.id = i.order_id
+                 WHERE o.facility_id = ? AND right(replace(i.id::text, '-', ''), 10) = lower(?) AND i.status <> 'CANCELLED'""")
+            .params(branch, sample.strip()).query(UUID.class).list();
+        return ids.size() == 1 ? Optional.of(ids.getFirst()) : Optional.empty();
+    }
+
+    /**
+     * DEV-096: a result sent by a lab analyser, as a PDF made from its values. The tenant is applied by the caller, in its
+     * transaction. A repeated upload id returns the first result; a second result for the test is a correction with the
+     * reason given. Empty when the test is at another branch or cancelled.
+     */
+    public Optional<UUID> recordFromAnalyser(UUID tenant, UUID branch, UUID itemId, String uploadId, byte[] pdf, String summary, boolean abnormal,
+                                             String by, String byName) {
+        var it = itemRow(itemId);
+        if (!it.facilityId().equals(branch) || it.status() == ItemStatus.CANCELLED) return Optional.empty();
+        Optional<UUID> again = jdbc.sql("SELECT id FROM lab_result WHERE order_item_id = ? AND upload_id = ?").params(itemId, uploadId).query(UUID.class).optional();
+        if (again.isPresent()) return again;
+        UUID current = latestResult(itemId).orElse(null);
+        UUID id = Ids.newId();
+        jdbc.sql("""
+            INSERT INTO lab_result (id, tenant_id, order_item_id, patient_id, upload_id, content_type, file, file_name, sha256, summary, abnormal,
+                                    reported_on, supersedes, correction_reason, uploaded_at, uploaded_by, uploaded_by_name)
+            VALUES (?, ?, ?, ?, ?, 'application/pdf', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")
+            .params(id, tenant, itemId, it.patientId(), uploadId, pdf, "analyser-" + sampleId(itemId) + ".pdf", sha256(pdf), summary, abnormal,
+                LocalDate.ofInstant(clock.instant(), in.amracare.shared.IstClock.IST), current, current == null ? null : "Sent again by the analyser",
+                Timestamp.from(clock.instant()), by, byName).update();
+        if (it.status() == ItemStatus.ORDERED) jdbc.sql("UPDATE lab_order_item SET status = 'RESULTED' WHERE id = ?").param(itemId).update();
+        audit.recordSystem(tenant, "lab-analyser", current == null ? "lab.result_uploaded" : "lab.result_corrected", "lab_result", id,
+            Map.of("item", itemId.toString(), "type", "application/pdf", "abnormal", abnormal, "analyser", byName));
+        return Optional.of(id);
+    }
+
     public record ResultFile(byte[] file, String contentType, String fileName) {}
 
     @Transactional
@@ -282,7 +324,7 @@ public class LabOrders {
             var p = seen.computeIfAbsent(w.patient(), id -> patients.clinicalFacts(tenantId, id).orElse(null));
             if (p == null) continue;
             out.add(new LabWork(w.item(), w.order(), w.enc(), w.patient(), p.fullName(), p.number(), w.test(), w.cat(), w.urg(), w.note(), w.at(), w.by(),
-                w.result(), w.abnormal(), w.summary(), w.uploaded()));
+                w.result(), w.abnormal(), w.summary(), w.uploaded(), sampleId(w.item())));
         }
         TenantScope.apply(jdbc, tenantId);
         return out;
