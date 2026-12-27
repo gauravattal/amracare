@@ -455,6 +455,23 @@
         "mr": "{{hospital}}: दाखल रुग्ण {{ip}} ची अनामत कमी होत आहे (₹{{left}} शिल्लक; आतापर्यंत शुल्क ₹{{total}}). कृपया बिलिंग काउंटरवर पैसे भरा.",
         "hi": "{{hospital}}: भर्ती मरीज़ {{ip}} की जमा राशि कम हो रही है (₹{{left}} बची; अब तक शुल्क ₹{{total}})। कृपया बिलिंग काउंटर पर भुगतान करें।"
       }
+    },
+    {
+      "code": "claims.query_due",
+      "category": "required",
+      "whatsappName": "amracare_claims_query_due",
+      "whatsappParams": [
+        "hospital",
+        "payer",
+        "claim",
+        "due"
+      ],
+      "smsDltTemplateId": "TBD-claims-query-due",
+      "text": {
+        "en": "{{hospital}}: a query from {{payer}} on claim {{claim}} must be answered by {{due}}. Answer it in AmraCare, Claims.",
+        "mr": "{{hospital}}: {{payer}} कडून दावा {{claim}} वरील प्रश्नाचे उत्तर {{due}} पर्यंत द्यायचे आहे. AmraCare मध्ये दावे विभागात उत्तर द्या.",
+        "hi": "{{hospital}}: {{payer}} की ओर से दावा {{claim}} पर पूछे गए प्रश्न का उत्तर {{due}} तक देना है। AmraCare में दावे में उत्तर दें।"
+      }
     }
   ]
 }

@@ -883,3 +883,31 @@ done
 got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM preauth_document_item) + (SELECT count(*) FROM preauth_document) + (SELECT count(*) FROM preauth_request); COMMIT;" | grep -E '^[0-9]+$')"
 [ "$got" = "0" ] || fail "another hospital saw pre-authorisation papers or requests"
 echo "ok  pre-authorisation workflow: checklist papers ticked, requests insert-only and in whole rupees, the first the initial one, tenant-isolated (DEV-071)"
+
+# DEV-073 claims: claims, their events, deductions and papers are insert-only; a query has a deadline, a rejection a
+# reason, an answer answers once; what moves to the patient is a billing row, the bill unchanged
+CL="$(app -At -c "BEGIN; $A; INSERT INTO claim (id, tenant_id, facility_id, bill_id, admission_id, patient_id, payer_id, claimed_paise, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', '$FA', '$FB', '$AD', '$DPT', '$PY', 400000, now(), 'u', 'U') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$CL" ] || fail "could not make a claim"
+ECOL="id, tenant_id, claim_id, seq, kind, occurred_on, recorded_at, recorded_by, recorded_name"
+CQ="$(app -At -c "BEGIN; $A; INSERT INTO claim_event ($ECOL, due_on, text) VALUES (gen_random_uuid(), '$TA', '$CL', 1, 'QUERY', current_date, now(), 'u', 'U', current_date + 3, 'Papers?') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$CQ" ] || fail "could not record a query"
+app -q -c "BEGIN; $A; INSERT INTO claim_event ($ECOL, answers, text) VALUES (gen_random_uuid(), '$TA', '$CL', 2, 'QUERY_ANSWERED', current_date, now(), 'u', 'U', '$CQ', 'Sent'); COMMIT;" >/dev/null || fail "could not answer a query"
+CS="$(app -At -c "BEGIN; $A; INSERT INTO claim_event ($ECOL, amount_paise) VALUES (gen_random_uuid(), '$TA', '$CL', 3, 'SETTLED', current_date, now(), 'u', 'U', 300000) RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+app -q -c "BEGIN; $A; INSERT INTO claim_deduction (id, tenant_id, event_id, reason, amount_paise) VALUES (gen_random_uuid(), '$TA', '$CS', 'TDS', 10000); COMMIT;" >/dev/null || fail "could not add a deduction"
+CT="$(app -At -c "BEGIN; $A; INSERT INTO claim_event ($ECOL, amount_paise) VALUES (gen_random_uuid(), '$TA', '$CL', 4, 'TO_PATIENT', current_date, now(), 'u', 'U', 5000) RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+app -q -c "BEGIN; $A; INSERT INTO bill_payer_shortfall (id, tenant_id, bill_id, claim_event_id, amount_paise, created_at, created_by) VALUES (gen_random_uuid(), '$TA', '$FB', '$CT', 5000, now(), 'u'); COMMIT;" >/dev/null || fail "could not move an amount to the patient"
+app -q -c "BEGIN; $A; INSERT INTO claim_document (id, tenant_id, claim_id, upload_id, name, content_type, file, file_name, sha256, uploaded_at, uploaded_by, uploaded_name) VALUES (gen_random_uuid(), '$TA', '$CL', 'up-rls-0001', 'Summary', 'application/pdf', '\x255044462d', 's.pdf', 'x', now(), 'u', 'U'); COMMIT;" >/dev/null || fail "could not keep a claim paper"
+for sql in "UPDATE claim SET claimed_paise = 1" "DELETE FROM claim" "UPDATE claim_event SET amount_paise = 1" "DELETE FROM claim_event" \
+           "UPDATE claim_deduction SET amount_paise = 1" "DELETE FROM claim_deduction" "UPDATE claim_document SET name = 'XX'" "DELETE FROM claim_document" \
+           "UPDATE bill_payer_shortfall SET amount_paise = 1" "DELETE FROM bill_payer_shortfall" "SELECT id FROM claim FOR UPDATE" \
+           "INSERT INTO claim_event ($ECOL) VALUES (gen_random_uuid(), '$TA', '$CL', 5, 'QUERY', current_date, now(), 'u', 'U')" \
+           "INSERT INTO claim_event ($ECOL) VALUES (gen_random_uuid(), '$TA', '$CL', 5, 'REJECTED', current_date, now(), 'u', 'U')" \
+           "INSERT INTO claim_event ($ECOL, answers, text) VALUES (gen_random_uuid(), '$TA', '$CL', 5, 'QUERY_ANSWERED', current_date, now(), 'u', 'U', '$CQ', 'Again')" \
+           "INSERT INTO claim_event ($ECOL, amount_paise) VALUES (gen_random_uuid(), '$TA', '$CL', 3, 'SETTLED', current_date, now(), 'u', 'U', 1)" \
+           "INSERT INTO claim (id, tenant_id, facility_id, bill_id, admission_id, patient_id, payer_id, claimed_paise, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', '$FA', '$FB', '$AD', '$DPT', '$PY', 400000, now(), 'u', 'U')" \
+           "INSERT INTO bill_payer_shortfall (id, tenant_id, bill_id, claim_event_id, amount_paise, created_at, created_by) VALUES (gen_random_uuid(), '$TA', '$FB', '$CT', 5000, now(), 'u')"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM claim) + (SELECT count(*) FROM claim_event) + (SELECT count(*) FROM claim_deduction) + (SELECT count(*) FROM claim_document) + (SELECT count(*) FROM bill_payer_shortfall) + (SELECT count(*) FROM claims_setting); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw claims"
+echo "ok  claims: claims, events, deductions, papers and shortfalls insert-only; a query has a deadline, a rejection a reason, an answer once; tenant-isolated (DEV-073)"

@@ -387,6 +387,18 @@ public class Bills {
         return bill(user.tenantId(), id);
     }
 
+    /**
+     * DEV-073 (9ax): the payer did not pay this much of its share; the patient owes it on the same final bill (the bill
+     * is not changed: {@code Allocations.net} adds it). Called by the claim tracker in its transaction; needs the tenant scope.
+     */
+    public void moveToPatient(UUID tenant, UUID billId, UUID claimEventId, long amountPaise, String by) {
+        long share = jdbc.sql("SELECT coalesce((SELECT amount_paise FROM bill_payer_share WHERE bill_id = ?), 0)").param(billId).query(Long.class).single();
+        long moved = jdbc.sql("SELECT coalesce(sum(amount_paise), 0) FROM bill_payer_shortfall WHERE bill_id = ?").param(billId).query(Long.class).single();
+        if (amountPaise <= 0 || moved + amountPaise > share) throw new UserError("shortfall-too-much", "That is more than the payer's share still open on the bill.");
+        jdbc.sql("INSERT INTO bill_payer_shortfall (id, tenant_id, bill_id, claim_event_id, amount_paise, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)")
+            .params(Ids.newId(), tenant, billId, claimEventId, amountPaise, now(), by).update();
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private record Head(String status, String number, int version, UUID patient) {}

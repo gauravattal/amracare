@@ -1075,6 +1075,394 @@ export interface Checklist {
   steps: SetupStep[];
 }
 
+export type ClaimStatus = typeof ClaimStatus[keyof typeof ClaimStatus];
+
+
+export const ClaimStatus = {
+  TO_SUBMIT: 'TO_SUBMIT',
+  SUBMITTED: 'SUBMITTED',
+  QUERY: 'QUERY',
+  PARTLY_SETTLED: 'PARTLY_SETTLED',
+  REJECTED: 'REJECTED',
+  CLOSED: 'CLOSED',
+} as const;
+
+export interface ClaimDocument {
+  contentType: string;
+  fileName: string;
+  id: string;
+  name: string;
+  size: number;
+  uploadedAt: string;
+  uploadedBy: string;
+}
+
+export type ClaimDeductionReason = typeof ClaimDeductionReason[keyof typeof ClaimDeductionReason];
+
+
+export const ClaimDeductionReason = {
+  TDS: 'TDS',
+  NON_PAYABLE_ITEMS: 'NON_PAYABLE_ITEMS',
+  ROOM_RENT_LIMIT: 'ROOM_RENT_LIMIT',
+  COPAY: 'COPAY',
+  PROPORTIONATE: 'PROPORTIONATE',
+  TARIFF_DIFFERENCE: 'TARIFF_DIFFERENCE',
+  OTHER: 'OTHER',
+} as const;
+
+export interface ClaimDeduction {
+  amount: string;
+  note?: string;
+  reason: ClaimDeductionReason;
+}
+
+export type ClaimEventKind = typeof ClaimEventKind[keyof typeof ClaimEventKind];
+
+
+export const ClaimEventKind = {
+  SUBMITTED: 'SUBMITTED',
+  QUERY: 'QUERY',
+  QUERY_ANSWERED: 'QUERY_ANSWERED',
+  ENHANCED: 'ENHANCED',
+  SETTLED: 'SETTLED',
+  REJECTED: 'REJECTED',
+  APPEALED: 'APPEALED',
+  TO_PATIENT: 'TO_PATIENT',
+  WRITE_OFF_ASKED: 'WRITE_OFF_ASKED',
+  WRITE_OFF_APPROVED: 'WRITE_OFF_APPROVED',
+  WRITE_OFF_REFUSED: 'WRITE_OFF_REFUSED',
+} as const;
+
+export type ClaimEventReason = typeof ClaimEventReason[keyof typeof ClaimEventReason];
+
+
+export const ClaimEventReason = {
+  NOT_COVERED: 'NOT_COVERED',
+  WAITING_PERIOD: 'WAITING_PERIOD',
+  PRE_EXISTING: 'PRE_EXISTING',
+  POLICY_LAPSED: 'POLICY_LAPSED',
+  DOCUMENTS_INCOMPLETE: 'DOCUMENTS_INCOMPLETE',
+  NON_DISCLOSURE: 'NON_DISCLOSURE',
+  LATE_INTIMATION: 'LATE_INTIMATION',
+  OTHER: 'OTHER',
+} as const;
+
+export interface ClaimEvent {
+  amount?: string;
+  answers?: string;
+  claimNumber?: string;
+  /** QUERY: answered; WRITE_OFF_ASKED: decided */
+  closed?: boolean;
+  deductions: ClaimDeduction[];
+  dueOn?: string;
+  id: string;
+  kind: ClaimEventKind;
+  occurredOn: string;
+  reason?: ClaimEventReason;
+  recordedAt: string;
+  recordedBy: string;
+  reference?: string;
+  seq: number;
+  text?: string;
+}
+
+/**
+ * A claim and everything recorded on it, oldest first
+ */
+export interface Claim {
+  admissionId: string;
+  admissionNumber: string;
+  billId: string;
+  billNumber: string;
+  claimNumber?: string;
+  /** What is claimed now: the payer's share, or an enhancement's new total */
+  claimed: string;
+  createdAt: string;
+  createdBy: string;
+  /** What the payer held back, other than TDS */
+  deducted: string;
+  documents: ClaimDocument[];
+  events: ClaimEvent[];
+  id: string;
+  movedToPatient: string;
+  /** Claimed less paid, TDS, moved to the patient and written off */
+  outstanding: string;
+  patientId: string;
+  patientName: string;
+  payerId: string;
+  payerName: string;
+  /** What the payer paid */
+  settled: string;
+  status: ClaimStatus;
+  /** Tax the payer kept (TDS); a credit for the hospital, not a loss */
+  tds: string;
+  /** A write-off waits for approval */
+  writeOffWaiting?: boolean;
+  writtenOff: string;
+}
+
+export interface ClaimAppeal {
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  note: string;
+  sentOn: string;
+}
+
+export type ClaimDeductionLineReason = typeof ClaimDeductionLineReason[keyof typeof ClaimDeductionLineReason];
+
+
+export const ClaimDeductionLineReason = {
+  TDS: 'TDS',
+  NON_PAYABLE_ITEMS: 'NON_PAYABLE_ITEMS',
+  ROOM_RENT_LIMIT: 'ROOM_RENT_LIMIT',
+  COPAY: 'COPAY',
+  PROPORTIONATE: 'PROPORTIONATE',
+  TARIFF_DIFFERENCE: 'TARIFF_DIFFERENCE',
+  OTHER: 'OTHER',
+} as const;
+
+export interface ClaimDeductionLine {
+  /**
+     * @minLength 1
+     * @pattern \d{1,10}(\.\d{1,2})?
+     */
+  amount: string;
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  note?: string;
+  reason: ClaimDeductionLineReason;
+}
+
+/**
+ * Ask the payer for a new, larger total
+ */
+export interface ClaimEnhance {
+  /**
+     * @minLength 1
+     * @pattern \d{1,10}(\.\d{1,2})?
+     */
+  newTotal: string;
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  note?: string;
+  sentOn: string;
+}
+
+/**
+ * EC-47: the payer's query and the date it must be answered by
+ */
+export interface ClaimQuery {
+  dueOn: string;
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  question: string;
+  receivedOn: string;
+}
+
+export interface ClaimQueryAnswer {
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  answer: string;
+  sentOn: string;
+}
+
+/**
+ * EC-47: an open query, soonest deadline first
+ */
+export interface ClaimQueryDue {
+  claimId: string;
+  claimNumber?: string;
+  daysLeft: number;
+  dueOn: string;
+  patientName: string;
+  payerName: string;
+  queryId: string;
+  question: string;
+}
+
+export type ClaimRejectReason = typeof ClaimRejectReason[keyof typeof ClaimRejectReason];
+
+
+export const ClaimRejectReason = {
+  NOT_COVERED: 'NOT_COVERED',
+  WAITING_PERIOD: 'WAITING_PERIOD',
+  PRE_EXISTING: 'PRE_EXISTING',
+  POLICY_LAPSED: 'POLICY_LAPSED',
+  DOCUMENTS_INCOMPLETE: 'DOCUMENTS_INCOMPLETE',
+  NON_DISCLOSURE: 'NON_DISCLOSURE',
+  LATE_INTIMATION: 'LATE_INTIMATION',
+  OTHER: 'OTHER',
+} as const;
+
+/**
+ * EC-49: the payer rejected the claim, with its reason
+ */
+export interface ClaimReject {
+  reason: ClaimRejectReason;
+  /**
+     * @minLength 0
+     * @maxLength 60
+     */
+  reference?: string;
+  rejectedOn: string;
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  text: string;
+}
+
+export type ClaimRejectionRowReason = typeof ClaimRejectionRowReason[keyof typeof ClaimRejectionRowReason];
+
+
+export const ClaimRejectionRowReason = {
+  NOT_COVERED: 'NOT_COVERED',
+  WAITING_PERIOD: 'WAITING_PERIOD',
+  PRE_EXISTING: 'PRE_EXISTING',
+  POLICY_LAPSED: 'POLICY_LAPSED',
+  DOCUMENTS_INCOMPLETE: 'DOCUMENTS_INCOMPLETE',
+  NON_DISCLOSURE: 'NON_DISCLOSURE',
+  LATE_INTIMATION: 'LATE_INTIMATION',
+  OTHER: 'OTHER',
+} as const;
+
+/**
+ * EC-49: rejections by payer and reason
+ */
+export interface ClaimRejectionRow {
+  amount: string;
+  count: number;
+  payerName: string;
+  reason: ClaimRejectionRowReason;
+}
+
+/**
+ * EC-48: money from the payer, with what it held back line by line
+ */
+export interface ClaimSettle {
+  /**
+     * @minItems 0
+     * @maxItems 20
+     */
+  deductions: ClaimDeductionLine[];
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  note?: string;
+  /**
+     * @minLength 1
+     * @pattern \d{1,10}(\.\d{1,2})?
+     */
+  paid: string;
+  paidOn: string;
+  /**
+     * @minLength 0
+     * @maxLength 60
+     */
+  utr?: string;
+}
+
+/**
+ * Move part of what is outstanding to the patient, or ask to write it off
+ */
+export interface ClaimShortfall {
+  /**
+     * @minLength 1
+     * @pattern \d{1,10}(\.\d{1,2})?
+     */
+  amount: string;
+  /**
+     * @minLength 3
+     * @maxLength 1000
+     */
+  note: string;
+}
+
+export interface ClaimSubmit {
+  /**
+     * @minLength 0
+     * @maxLength 60
+     */
+  claimNumber: string;
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  note?: string;
+  submittedOn: string;
+}
+
+export type ClaimSummaryStatus = typeof ClaimSummaryStatus[keyof typeof ClaimSummaryStatus];
+
+
+export const ClaimSummaryStatus = {
+  TO_SUBMIT: 'TO_SUBMIT',
+  SUBMITTED: 'SUBMITTED',
+  QUERY: 'QUERY',
+  PARTLY_SETTLED: 'PARTLY_SETTLED',
+  REJECTED: 'REJECTED',
+  CLOSED: 'CLOSED',
+} as const;
+
+export interface ClaimSummary {
+  billNumber: string;
+  claimNumber?: string;
+  claimed: string;
+  createdAt: string;
+  id: string;
+  outstanding: string;
+  patientName: string;
+  payerName: string;
+  /** The open query's deadline, if one is open */
+  queryDueOn?: string;
+  settled: string;
+  status: ClaimSummaryStatus;
+}
+
+/**
+ * A final bill with a payer's share and no claim yet
+ */
+export interface ClaimToFile {
+  admissionId: string;
+  billId: string;
+  billNumber: string;
+  finalisedAt: string;
+  patientName: string;
+  payerName: string;
+  payerShare: string;
+}
+
+export interface ClaimWriteOffDecision {
+  approve?: boolean;
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  note?: string;
+}
+
+/**
+ * Who is reminded before a query's deadline
+ */
+export interface ClaimsSetting {
+  remindDays: number;
+  reminderLang: string;
+  reminderName?: string;
+  reminderPhone?: string;
+  version: number;
+}
+
 /**
  * Why the bed needs cleaning
  */
@@ -3795,6 +4183,10 @@ export interface NewBranch {
   registrationNumber?: string;
 }
 
+export interface NewClaim {
+  billId: string;
+}
+
 export type NewCodeKind = typeof NewCodeKind[keyof typeof NewCodeKind];
 
 
@@ -6170,6 +6562,27 @@ export interface RxToDispense {
   version: number;
 }
 
+export interface SaveClaimsSetting {
+  /**
+     * @minimum 1
+     * @maximum 15
+     */
+  remindDays: number;
+  /** @pattern en|mr|hi */
+  reminderLang: string;
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
+  reminderName?: string;
+  /**
+     * @minLength 0
+     * @maxLength 20
+     */
+  reminderPhone?: string;
+  version: number;
+}
+
 export interface SaveDepartment {
   active?: boolean;
   /**
@@ -7315,6 +7728,36 @@ export type ListUnbilledMedicinesParams = {
 export type ListChargeItemsParams = {
   q?: string;
   includeInactive?: boolean;
+};
+
+export type ListClaimsParams = {
+  status?: ListClaimsStatus;
+};
+
+export type ListClaimsStatus = typeof ListClaimsStatus[keyof typeof ListClaimsStatus];
+
+
+export const ListClaimsStatus = {
+  TO_SUBMIT: 'TO_SUBMIT',
+  SUBMITTED: 'SUBMITTED',
+  QUERY: 'QUERY',
+  PARTLY_SETTLED: 'PARTLY_SETTLED',
+  REJECTED: 'REJECTED',
+  CLOSED: 'CLOSED',
+} as const;
+
+export type ClaimRejectionReportParams = {
+  from: string;
+  to: string;
+};
+
+export type UploadClaimDocumentParams = {
+  uploadId: string;
+  name: string;
+};
+
+export type UploadClaimDocumentBody = {
+  file: Blob | File;
 };
 
 export type GetDashboardParams = {
@@ -12318,6 +12761,1305 @@ export const updateChargeItem = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('PUT', chargeInput, options?.headers)
+  }
+);}
+
+
+
+export type listClaimsResponse200 = {
+  data: ClaimSummary[]
+  status: 200
+}
+
+export type listClaimsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listClaimsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listClaimsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listClaimsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listClaimsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listClaimsResponseSuccess = (listClaimsResponse200) & {
+  headers: Headers;
+};
+export type listClaimsResponseError = (listClaimsResponse400 | listClaimsResponse401 | listClaimsResponse403 | listClaimsResponse422 | listClaimsResponse500) & {
+  headers: Headers;
+};
+
+export type listClaimsResponse = (listClaimsResponseSuccess | listClaimsResponseError)
+
+export const getListClaimsUrl = (params?: ListClaimsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/claims?${stringifiedParams}` : `/api/claims`
+}
+
+/**
+ * @summary The branch's claims, newest first (status to keep only one kind)
+ */
+export const listClaims = async (params?: ListClaimsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listClaimsResponse> => {
+
+  return apiFetch<listClaimsResponse>(getListClaimsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type makeClaimResponse200 = {
+  data: Claim
+  status: 200
+}
+
+export type makeClaimResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type makeClaimResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type makeClaimResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type makeClaimResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type makeClaimResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type makeClaimResponseSuccess = (makeClaimResponse200) & {
+  headers: Headers;
+};
+export type makeClaimResponseError = (makeClaimResponse400 | makeClaimResponse401 | makeClaimResponse403 | makeClaimResponse422 | makeClaimResponse500) & {
+  headers: Headers;
+};
+
+export type makeClaimResponse = (makeClaimResponseSuccess | makeClaimResponseError)
+
+export const getMakeClaimUrl = () => {
+
+
+
+
+  return `/api/claims`
+}
+
+/**
+ * @summary Make the claim for a final bill's payer's share
+ */
+export const makeClaim = async (newClaim: NewClaim, options?: Parameters<typeof apiFetch>[1]): Promise<makeClaimResponse> => {
+
+  return apiFetch<makeClaimResponse>(getMakeClaimUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newClaim, options?.headers)
+  }
+);}
+
+
+
+export type listClaimQueriesDueResponse200 = {
+  data: ClaimQueryDue[]
+  status: 200
+}
+
+export type listClaimQueriesDueResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listClaimQueriesDueResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listClaimQueriesDueResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listClaimQueriesDueResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listClaimQueriesDueResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listClaimQueriesDueResponseSuccess = (listClaimQueriesDueResponse200) & {
+  headers: Headers;
+};
+export type listClaimQueriesDueResponseError = (listClaimQueriesDueResponse400 | listClaimQueriesDueResponse401 | listClaimQueriesDueResponse403 | listClaimQueriesDueResponse422 | listClaimQueriesDueResponse500) & {
+  headers: Headers;
+};
+
+export type listClaimQueriesDueResponse = (listClaimQueriesDueResponseSuccess | listClaimQueriesDueResponseError)
+
+export const getListClaimQueriesDueUrl = () => {
+
+
+
+
+  return `/api/claims/queries-due`
+}
+
+/**
+ * @summary EC-47: open queries, soonest deadline first
+ */
+export const listClaimQueriesDue = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listClaimQueriesDueResponse> => {
+
+  return apiFetch<listClaimQueriesDueResponse>(getListClaimQueriesDueUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type claimRejectionReportResponse200 = {
+  data: ClaimRejectionRow[]
+  status: 200
+}
+
+export type claimRejectionReportResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type claimRejectionReportResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type claimRejectionReportResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type claimRejectionReportResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type claimRejectionReportResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type claimRejectionReportResponseSuccess = (claimRejectionReportResponse200) & {
+  headers: Headers;
+};
+export type claimRejectionReportResponseError = (claimRejectionReportResponse400 | claimRejectionReportResponse401 | claimRejectionReportResponse403 | claimRejectionReportResponse422 | claimRejectionReportResponse500) & {
+  headers: Headers;
+};
+
+export type claimRejectionReportResponse = (claimRejectionReportResponseSuccess | claimRejectionReportResponseError)
+
+export const getClaimRejectionReportUrl = (params: ClaimRejectionReportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/claims/rejections?${stringifiedParams}` : `/api/claims/rejections`
+}
+
+/**
+ * @summary EC-49: rejections by payer and reason between two dates
+ */
+export const claimRejectionReport = async (params: ClaimRejectionReportParams, options?: Parameters<typeof apiFetch>[1]): Promise<claimRejectionReportResponse> => {
+
+  return apiFetch<claimRejectionReportResponse>(getClaimRejectionReportUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getClaimsSettingResponse200 = {
+  data: ClaimsSetting
+  status: 200
+}
+
+export type getClaimsSettingResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getClaimsSettingResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getClaimsSettingResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getClaimsSettingResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getClaimsSettingResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getClaimsSettingResponseSuccess = (getClaimsSettingResponse200) & {
+  headers: Headers;
+};
+export type getClaimsSettingResponseError = (getClaimsSettingResponse400 | getClaimsSettingResponse401 | getClaimsSettingResponse403 | getClaimsSettingResponse422 | getClaimsSettingResponse500) & {
+  headers: Headers;
+};
+
+export type getClaimsSettingResponse = (getClaimsSettingResponseSuccess | getClaimsSettingResponseError)
+
+export const getGetClaimsSettingUrl = () => {
+
+
+
+
+  return `/api/claims/settings`
+}
+
+/**
+ * @summary Who is reminded before a query's deadline
+ */
+export const getClaimsSetting = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getClaimsSettingResponse> => {
+
+  return apiFetch<getClaimsSettingResponse>(getGetClaimsSettingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type saveClaimsSettingResponse200 = {
+  data: ClaimsSetting
+  status: 200
+}
+
+export type saveClaimsSettingResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type saveClaimsSettingResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type saveClaimsSettingResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type saveClaimsSettingResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type saveClaimsSettingResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type saveClaimsSettingResponseSuccess = (saveClaimsSettingResponse200) & {
+  headers: Headers;
+};
+export type saveClaimsSettingResponseError = (saveClaimsSettingResponse400 | saveClaimsSettingResponse401 | saveClaimsSettingResponse403 | saveClaimsSettingResponse422 | saveClaimsSettingResponse500) & {
+  headers: Headers;
+};
+
+export type saveClaimsSettingResponse = (saveClaimsSettingResponseSuccess | saveClaimsSettingResponseError)
+
+export const getSaveClaimsSettingUrl = () => {
+
+
+
+
+  return `/api/claims/settings`
+}
+
+/**
+ * @summary Set the reminder mobile and how many days before a deadline it is reminded
+ */
+export const saveClaimsSetting = async (saveClaimsSettingBody: SaveClaimsSetting, options?: Parameters<typeof apiFetch>[1]): Promise<saveClaimsSettingResponse> => {
+
+  return apiFetch<saveClaimsSettingResponse>(getSaveClaimsSettingUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', saveClaimsSettingBody, options?.headers)
+  }
+);}
+
+
+
+export type listClaimsToFileResponse200 = {
+  data: ClaimToFile[]
+  status: 200
+}
+
+export type listClaimsToFileResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listClaimsToFileResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listClaimsToFileResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listClaimsToFileResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listClaimsToFileResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listClaimsToFileResponseSuccess = (listClaimsToFileResponse200) & {
+  headers: Headers;
+};
+export type listClaimsToFileResponseError = (listClaimsToFileResponse400 | listClaimsToFileResponse401 | listClaimsToFileResponse403 | listClaimsToFileResponse422 | listClaimsToFileResponse500) & {
+  headers: Headers;
+};
+
+export type listClaimsToFileResponse = (listClaimsToFileResponseSuccess | listClaimsToFileResponseError)
+
+export const getListClaimsToFileUrl = () => {
+
+
+
+
+  return `/api/claims/to-file`
+}
+
+/**
+ * @summary Final bills with a payer's share and no claim yet
+ */
+export const listClaimsToFile = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listClaimsToFileResponse> => {
+
+  return apiFetch<listClaimsToFileResponse>(getListClaimsToFileUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getClaimResponse200 = {
+  data: Claim
+  status: 200
+}
+
+export type getClaimResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getClaimResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getClaimResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getClaimResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getClaimResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getClaimResponseSuccess = (getClaimResponse200) & {
+  headers: Headers;
+};
+export type getClaimResponseError = (getClaimResponse400 | getClaimResponse401 | getClaimResponse403 | getClaimResponse422 | getClaimResponse500) & {
+  headers: Headers;
+};
+
+export type getClaimResponse = (getClaimResponseSuccess | getClaimResponseError)
+
+export const getGetClaimUrl = (id: string,) => {
+
+
+
+
+  return `/api/claims/${id}`
+}
+
+/**
+ * @summary A claim and everything recorded on it
+ */
+export const getClaim = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getClaimResponse> => {
+
+  return apiFetch<getClaimResponse>(getGetClaimUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type appealClaimResponse200 = {
+  data: Claim
+  status: 200
+}
+
+export type appealClaimResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type appealClaimResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type appealClaimResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type appealClaimResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type appealClaimResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type appealClaimResponseSuccess = (appealClaimResponse200) & {
+  headers: Headers;
+};
+export type appealClaimResponseError = (appealClaimResponse400 | appealClaimResponse401 | appealClaimResponse403 | appealClaimResponse422 | appealClaimResponse500) & {
+  headers: Headers;
+};
+
+export type appealClaimResponse = (appealClaimResponseSuccess | appealClaimResponseError)
+
+export const getAppealClaimUrl = (id: string,) => {
+
+
+
+
+  return `/api/claims/${id}/appeal`
+}
+
+/**
+ * @summary Send a rejected claim again
+ */
+export const appealClaim = async (id: string,
+    claimAppeal: ClaimAppeal, options?: Parameters<typeof apiFetch>[1]): Promise<appealClaimResponse> => {
+
+  return apiFetch<appealClaimResponse>(getAppealClaimUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', claimAppeal, options?.headers)
+  }
+);}
+
+
+
+export type uploadClaimDocumentResponse200 = {
+  data: Claim
+  status: 200
+}
+
+export type uploadClaimDocumentResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type uploadClaimDocumentResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type uploadClaimDocumentResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type uploadClaimDocumentResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type uploadClaimDocumentResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type uploadClaimDocumentResponseSuccess = (uploadClaimDocumentResponse200) & {
+  headers: Headers;
+};
+export type uploadClaimDocumentResponseError = (uploadClaimDocumentResponse400 | uploadClaimDocumentResponse401 | uploadClaimDocumentResponse403 | uploadClaimDocumentResponse422 | uploadClaimDocumentResponse500) & {
+  headers: Headers;
+};
+
+export type uploadClaimDocumentResponse = (uploadClaimDocumentResponseSuccess | uploadClaimDocumentResponseError)
+
+export const getUploadClaimDocumentUrl = (id: string,
+    params: UploadClaimDocumentParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/claims/${id}/documents?${stringifiedParams}` : `/api/claims/${id}/documents`
+}
+
+/**
+ * @summary Keep a claim paper (PDF, JPEG or PNG, at most 10 MB); the same uploadId saves once
+ */
+export const uploadClaimDocument = async (id: string,
+    params: UploadClaimDocumentParams,
+    uploadClaimDocumentBody?: UploadClaimDocumentBody, options?: Parameters<typeof apiFetch>[1]): Promise<uploadClaimDocumentResponse> => {
+    const formData = uploadClaimDocumentBody === undefined ? undefined : (() => {
+const formData = new FormData();
+if(uploadClaimDocumentBody?.file !== undefined) {
+ formData.append(`file`, uploadClaimDocumentBody.file);
+ }
+return formData;
+})();
+
+  const requestInit: { body?: unknown } & NonNullable<Parameters<typeof apiFetch>[1]> = {
+    ...options,
+    method: 'POST'
+
+
+  };
+  if (formData === undefined) {
+    delete requestInit.body;
+  } else {
+    requestInit.body = formData;
+  }
+  return apiFetch<uploadClaimDocumentResponse>(getUploadClaimDocumentUrl(id,params),
+  requestInit
+);}
+
+
+
+export type getClaimDocumentResponse200ApplicationPdf = {
+  data: Blob
+  status: 200
+}
+
+export type getClaimDocumentResponse200ImageJpeg = {
+  data: Blob
+  status: 200
+}
+
+export type getClaimDocumentResponse200ImagePng = {
+  data: Blob
+  status: 200
+}
+
+export type getClaimDocumentResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getClaimDocumentResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getClaimDocumentResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getClaimDocumentResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getClaimDocumentResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getClaimDocumentResponseSuccess = (getClaimDocumentResponse200ApplicationPdf | getClaimDocumentResponse200ImageJpeg | getClaimDocumentResponse200ImagePng) & {
+  headers: Headers;
+};
+export type getClaimDocumentResponseError = (getClaimDocumentResponse400 | getClaimDocumentResponse401 | getClaimDocumentResponse403 | getClaimDocumentResponse422 | getClaimDocumentResponse500) & {
+  headers: Headers;
+};
+
+export type getClaimDocumentResponse = (getClaimDocumentResponseSuccess | getClaimDocumentResponseError)
+
+export const getGetClaimDocumentUrl = (id: string,
+    documentId: string,) => {
+
+
+
+
+  return `/api/claims/${id}/documents/${documentId}`
+}
+
+/**
+ * @summary A claim paper (opening it is audited)
+ */
+export const getClaimDocument = async (id: string,
+    documentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<getClaimDocumentResponse> => {
+
+  return apiFetch<getClaimDocumentResponse>(getGetClaimDocumentUrl(id,documentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type enhanceClaimResponse200 = {
+  data: Claim
+  status: 200
+}
+
+export type enhanceClaimResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type enhanceClaimResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type enhanceClaimResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type enhanceClaimResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type enhanceClaimResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type enhanceClaimResponseSuccess = (enhanceClaimResponse200) & {
+  headers: Headers;
+};
+export type enhanceClaimResponseError = (enhanceClaimResponse400 | enhanceClaimResponse401 | enhanceClaimResponse403 | enhanceClaimResponse422 | enhanceClaimResponse500) & {
+  headers: Headers;
+};
+
+export type enhanceClaimResponse = (enhanceClaimResponseSuccess | enhanceClaimResponseError)
+
+export const getEnhanceClaimUrl = (id: string,) => {
+
+
+
+
+  return `/api/claims/${id}/enhance`
+}
+
+/**
+ * @summary Ask the payer for a larger total (before any settlement)
+ */
+export const enhanceClaim = async (id: string,
+    claimEnhance: ClaimEnhance, options?: Parameters<typeof apiFetch>[1]): Promise<enhanceClaimResponse> => {
+
+  return apiFetch<enhanceClaimResponse>(getEnhanceClaimUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', claimEnhance, options?.headers)
+  }
+);}
+
+
+
+export type recordClaimQueryResponse200 = {
+  data: Claim
+  status: 200
+}
+
+export type recordClaimQueryResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type recordClaimQueryResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type recordClaimQueryResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type recordClaimQueryResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type recordClaimQueryResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type recordClaimQueryResponseSuccess = (recordClaimQueryResponse200) & {
+  headers: Headers;
+};
+export type recordClaimQueryResponseError = (recordClaimQueryResponse400 | recordClaimQueryResponse401 | recordClaimQueryResponse403 | recordClaimQueryResponse422 | recordClaimQueryResponse500) & {
+  headers: Headers;
+};
+
+export type recordClaimQueryResponse = (recordClaimQueryResponseSuccess | recordClaimQueryResponseError)
+
+export const getRecordClaimQueryUrl = (id: string,) => {
+
+
+
+
+  return `/api/claims/${id}/queries`
+}
+
+/**
+ * @summary EC-47: the payer's query and its deadline
+ */
+export const recordClaimQuery = async (id: string,
+    claimQuery: ClaimQuery, options?: Parameters<typeof apiFetch>[1]): Promise<recordClaimQueryResponse> => {
+
+  return apiFetch<recordClaimQueryResponse>(getRecordClaimQueryUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', claimQuery, options?.headers)
+  }
+);}
+
+
+
+export type answerClaimQueryResponse200 = {
+  data: Claim
+  status: 200
+}
+
+export type answerClaimQueryResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type answerClaimQueryResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type answerClaimQueryResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type answerClaimQueryResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type answerClaimQueryResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type answerClaimQueryResponseSuccess = (answerClaimQueryResponse200) & {
+  headers: Headers;
+};
+export type answerClaimQueryResponseError = (answerClaimQueryResponse400 | answerClaimQueryResponse401 | answerClaimQueryResponse403 | answerClaimQueryResponse422 | answerClaimQueryResponse500) & {
+  headers: Headers;
+};
+
+export type answerClaimQueryResponse = (answerClaimQueryResponseSuccess | answerClaimQueryResponseError)
+
+export const getAnswerClaimQueryUrl = (id: string,
+    queryId: string,) => {
+
+
+
+
+  return `/api/claims/${id}/queries/${queryId}/answer`
+}
+
+/**
+ * @summary Record the answer sent to the payer's query
+ */
+export const answerClaimQuery = async (id: string,
+    queryId: string,
+    claimQueryAnswer: ClaimQueryAnswer, options?: Parameters<typeof apiFetch>[1]): Promise<answerClaimQueryResponse> => {
+
+  return apiFetch<answerClaimQueryResponse>(getAnswerClaimQueryUrl(id,queryId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', claimQueryAnswer, options?.headers)
+  }
+);}
+
+
+
+export type rejectClaimResponse200 = {
+  data: Claim
+  status: 200
+}
+
+export type rejectClaimResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type rejectClaimResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type rejectClaimResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type rejectClaimResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type rejectClaimResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type rejectClaimResponseSuccess = (rejectClaimResponse200) & {
+  headers: Headers;
+};
+export type rejectClaimResponseError = (rejectClaimResponse400 | rejectClaimResponse401 | rejectClaimResponse403 | rejectClaimResponse422 | rejectClaimResponse500) & {
+  headers: Headers;
+};
+
+export type rejectClaimResponse = (rejectClaimResponseSuccess | rejectClaimResponseError)
+
+export const getRejectClaimUrl = (id: string,) => {
+
+
+
+
+  return `/api/claims/${id}/reject`
+}
+
+/**
+ * @summary EC-49: the payer rejected the claim, with its reason
+ */
+export const rejectClaim = async (id: string,
+    claimReject: ClaimReject, options?: Parameters<typeof apiFetch>[1]): Promise<rejectClaimResponse> => {
+
+  return apiFetch<rejectClaimResponse>(getRejectClaimUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', claimReject, options?.headers)
+  }
+);}
+
+
+
+export type settleClaimResponse200 = {
+  data: Claim
+  status: 200
+}
+
+export type settleClaimResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type settleClaimResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type settleClaimResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type settleClaimResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type settleClaimResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type settleClaimResponseSuccess = (settleClaimResponse200) & {
+  headers: Headers;
+};
+export type settleClaimResponseError = (settleClaimResponse400 | settleClaimResponse401 | settleClaimResponse403 | settleClaimResponse422 | settleClaimResponse500) & {
+  headers: Headers;
+};
+
+export type settleClaimResponse = (settleClaimResponseSuccess | settleClaimResponseError)
+
+export const getSettleClaimUrl = (id: string,) => {
+
+
+
+
+  return `/api/claims/${id}/settlements`
+}
+
+/**
+ * @summary EC-48: money from the payer, with deduction lines and reasons
+ */
+export const settleClaim = async (id: string,
+    claimSettle: ClaimSettle, options?: Parameters<typeof apiFetch>[1]): Promise<settleClaimResponse> => {
+
+  return apiFetch<settleClaimResponse>(getSettleClaimUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', claimSettle, options?.headers)
+  }
+);}
+
+
+
+export type submitClaimResponse200 = {
+  data: Claim
+  status: 200
+}
+
+export type submitClaimResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type submitClaimResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type submitClaimResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type submitClaimResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type submitClaimResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type submitClaimResponseSuccess = (submitClaimResponse200) & {
+  headers: Headers;
+};
+export type submitClaimResponseError = (submitClaimResponse400 | submitClaimResponse401 | submitClaimResponse403 | submitClaimResponse422 | submitClaimResponse500) & {
+  headers: Headers;
+};
+
+export type submitClaimResponse = (submitClaimResponseSuccess | submitClaimResponseError)
+
+export const getSubmitClaimUrl = (id: string,) => {
+
+
+
+
+  return `/api/claims/${id}/submit`
+}
+
+/**
+ * @summary Record that the claim was sent, with the payer's claim number
+ */
+export const submitClaim = async (id: string,
+    claimSubmit: ClaimSubmit, options?: Parameters<typeof apiFetch>[1]): Promise<submitClaimResponse> => {
+
+  return apiFetch<submitClaimResponse>(getSubmitClaimUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', claimSubmit, options?.headers)
+  }
+);}
+
+
+
+export type moveClaimToPatientResponse200 = {
+  data: Claim
+  status: 200
+}
+
+export type moveClaimToPatientResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type moveClaimToPatientResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type moveClaimToPatientResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type moveClaimToPatientResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type moveClaimToPatientResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type moveClaimToPatientResponseSuccess = (moveClaimToPatientResponse200) & {
+  headers: Headers;
+};
+export type moveClaimToPatientResponseError = (moveClaimToPatientResponse400 | moveClaimToPatientResponse401 | moveClaimToPatientResponse403 | moveClaimToPatientResponse422 | moveClaimToPatientResponse500) & {
+  headers: Headers;
+};
+
+export type moveClaimToPatientResponse = (moveClaimToPatientResponseSuccess | moveClaimToPatientResponseError)
+
+export const getMoveClaimToPatientUrl = (id: string,) => {
+
+
+
+
+  return `/api/claims/${id}/to-patient`
+}
+
+/**
+ * @summary What the payer will not pay, moved to the patient's account
+ */
+export const moveClaimToPatient = async (id: string,
+    claimShortfall: ClaimShortfall, options?: Parameters<typeof apiFetch>[1]): Promise<moveClaimToPatientResponse> => {
+
+  return apiFetch<moveClaimToPatientResponse>(getMoveClaimToPatientUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', claimShortfall, options?.headers)
+  }
+);}
+
+
+
+export type askClaimWriteOffResponse200 = {
+  data: Claim
+  status: 200
+}
+
+export type askClaimWriteOffResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type askClaimWriteOffResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type askClaimWriteOffResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type askClaimWriteOffResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type askClaimWriteOffResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type askClaimWriteOffResponseSuccess = (askClaimWriteOffResponse200) & {
+  headers: Headers;
+};
+export type askClaimWriteOffResponseError = (askClaimWriteOffResponse400 | askClaimWriteOffResponse401 | askClaimWriteOffResponse403 | askClaimWriteOffResponse422 | askClaimWriteOffResponse500) & {
+  headers: Headers;
+};
+
+export type askClaimWriteOffResponse = (askClaimWriteOffResponseSuccess | askClaimWriteOffResponseError)
+
+export const getAskClaimWriteOffUrl = (id: string,) => {
+
+
+
+
+  return `/api/claims/${id}/write-off`
+}
+
+/**
+ * @summary Ask to write off what the payer will not pay; another person approves
+ */
+export const askClaimWriteOff = async (id: string,
+    claimShortfall: ClaimShortfall, options?: Parameters<typeof apiFetch>[1]): Promise<askClaimWriteOffResponse> => {
+
+  return apiFetch<askClaimWriteOffResponse>(getAskClaimWriteOffUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', claimShortfall, options?.headers)
+  }
+);}
+
+
+
+export type decideClaimWriteOffResponse200 = {
+  data: Claim
+  status: 200
+}
+
+export type decideClaimWriteOffResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type decideClaimWriteOffResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type decideClaimWriteOffResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type decideClaimWriteOffResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type decideClaimWriteOffResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type decideClaimWriteOffResponseSuccess = (decideClaimWriteOffResponse200) & {
+  headers: Headers;
+};
+export type decideClaimWriteOffResponseError = (decideClaimWriteOffResponse400 | decideClaimWriteOffResponse401 | decideClaimWriteOffResponse403 | decideClaimWriteOffResponse422 | decideClaimWriteOffResponse500) & {
+  headers: Headers;
+};
+
+export type decideClaimWriteOffResponse = (decideClaimWriteOffResponseSuccess | decideClaimWriteOffResponseError)
+
+export const getDecideClaimWriteOffUrl = (id: string,
+    askId: string,) => {
+
+
+
+
+  return `/api/claims/${id}/write-off/${askId}/decide`
+}
+
+/**
+ * @summary Approve or refuse a write-off (CLAIM_WRITE_OFF; not the person who asked)
+ */
+export const decideClaimWriteOff = async (id: string,
+    askId: string,
+    claimWriteOffDecision: ClaimWriteOffDecision, options?: Parameters<typeof apiFetch>[1]): Promise<decideClaimWriteOffResponse> => {
+
+  return apiFetch<decideClaimWriteOffResponse>(getDecideClaimWriteOffUrl(id,askId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', claimWriteOffDecision, options?.headers)
   }
 );}
 

@@ -39,6 +39,8 @@ public enum Permission {
     DATA_EXPORT,
     /** DEV-058 (EC-41): let the hospital absorb an in-patient charge outside the package (owners only, with a reason). */
     PACKAGE_ABSORB,
+    /** DEV-073: approve writing off what a payer did not pay (owners; never the person who asked). */
+    CLAIM_WRITE_OFF,
     /** AmraCare's own operations team: queues, dead letters, jobs. Not for hospital staff. */
     OPS_MANAGE
 }

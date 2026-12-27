@@ -649,6 +649,53 @@ test('DEV-060: after discharge the final bill splits as the pre-authorisation ap
   expect(done.patientDue).toBe(Math.max(0, total - 1000 - 500).toFixed(2));   // the ₹500 deposit went to the patient's share
   const print = await page.request.get(`${WEB}/api/bills/${done.bill.id}/print`, { headers: h(bt) });
   expect(await print.text()).toContain('Star Health pays ₹1000.00');
+
+  // DEV-073: the claim for the payer's ₹1,000 — sent, a query with a deadline (EC-47), a part settlement with TDS and a
+  // deduction (EC-48); what the payer deducted moves to the patient, and the claim closes
+  const ist = (days: number) => new Date(Date.now() + 5.5 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10);
+  await menu(bina).filter({ hasText: 'Insurance claims' }).click();
+  await expect(bina.getByRole('list', { name: 'Final bills to claim' })).toContainText('Lata Raut · Star Health · ₹1000.00');
+  await bina.getByRole('button', { name: 'Make the claim for Lata Raut' }).click();
+  await expect(bina.getByRole('status')).toHaveText('The claim is made. Mark it sent when it goes to the payer.');
+  let form = bina.getByRole('form', { name: 'Mark sent' });
+  await form.getByLabel('Claim number').fill('SH-CL-5521');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(bina.getByRole('status')).toHaveText('The claim is marked sent.');
+  form = bina.getByRole('form', { name: 'Record a query' });
+  await form.getByLabel("The payer's question").fill('Send the platelet count reports');
+  await form.getByLabel('Answer by').fill(ist(2));
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(bina.getByRole('status')).toHaveText('The query is recorded.');
+  await bina.getByRole('button', { name: 'Back to all claims' }).click();
+  await expect(bina.getByRole('list', { name: 'Queries to answer' })).toContainText(`Due in 2 days · ${ist(2)} · Star Health · SH-CL-5521 · Lata Raut — Send the platelet count reports`);
+  await bina.getByRole('list', { name: 'Queries to answer' }).getByRole('button', { name: 'Open the claim of Lata Raut' }).click();
+  form = bina.getByRole('form', { name: 'Answer the query' });
+  await form.getByLabel('Answer sent').fill('Reports sent by email');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(bina.getByRole('status')).toHaveText('The answer is recorded.');
+  await bina.getByRole('button', { name: 'Record money received' }).click();
+  form = bina.getByRole('form', { name: 'Record money received' });
+  await form.getByLabel('Paid (₹)').fill('900');
+  await form.getByRole('button', { name: 'Add a deduction line' }).click();
+  await form.getByLabel('Line 1 amount (₹)').fill('50');
+  await form.getByRole('button', { name: 'Add a deduction line' }).click();
+  await form.getByLabel('Line 2 reason').selectOption({ label: 'Non-payable items' });
+  await form.getByLabel('Line 2 amount (₹)').fill('50');
+  await form.getByLabel('Bank reference (UTR)').fill('UTR5521');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(bina.getByRole('status')).toHaveText('The settlement is recorded.');
+  await expect(bina.getByRole('definition')).toHaveText(['₹1000.00', '₹900.00', '₹50.00', '₹50.00', '₹0.00', '₹0.00', '₹50.00']);
+  const dueBefore = Number((await call(bt, 'GET', `/api/patients/${p.id}/account`)).due);
+  await bina.getByRole('button', { name: 'Move to the patient' }).click();
+  form = bina.getByRole('form', { name: 'Move to the patient' });
+  await form.getByLabel('Amount (₹)').fill('50');
+  await form.getByLabel('Why').fill('Non-payable items; Lata told at the desk');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(bina.getByRole('status')).toHaveText("Moved to the patient's account.");
+  await expect(bina.getByRole('heading', { level: 2 }).filter({ hasText: 'Lata Raut' })).toContainText('Closed');
+  expect(Number((await call(bt, 'GET', `/api/patients/${p.id}/account`)).due) - dueBefore).toBe(50);
+  const claims = await call(bt, 'GET', '/api/claims');
+  expect(claims[0]).toMatchObject({ status: 'CLOSED', claimNumber: 'SH-CL-5521', settled: '900.00', outstanding: '0.00' });
 });
 
 test('DEV-070: the desk keeps the patient\'s insurance on the record and sees it when admitting', async ({ browser, page }) => {
