@@ -4029,6 +4029,24 @@ export interface LocationInput {
   version?: number;
 }
 
+export interface LoginDeletion {
+  doneAt?: string;
+  doneName?: string;
+  id: string;
+  note?: string;
+  phone: string;
+  reason?: string;
+  requestedAt: string;
+}
+
+export interface LoginDeletionDone {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  note?: string;
+}
+
 export interface LowDeposit {
   admissionId: string;
   admissionNumber: string;
@@ -25500,6 +25518,131 @@ export const setPharmacySetting = async (pharmacySetting: PharmacySetting, optio
   {
     ...options,
     ...jsonRequestOptions('PUT', pharmacySetting, options?.headers)
+  }
+);}
+
+
+
+export type listLoginDeletionsResponse200 = {
+  data: LoginDeletion[]
+  status: 200
+}
+
+export type listLoginDeletionsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listLoginDeletionsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listLoginDeletionsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listLoginDeletionsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listLoginDeletionsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listLoginDeletionsResponseSuccess = (listLoginDeletionsResponse200) & {
+  headers: Headers;
+};
+export type listLoginDeletionsResponseError = (listLoginDeletionsResponse400 | listLoginDeletionsResponse401 | listLoginDeletionsResponse403 | listLoginDeletionsResponse422 | listLoginDeletionsResponse500) & {
+  headers: Headers;
+};
+
+export type listLoginDeletionsResponse = (listLoginDeletionsResponseSuccess | listLoginDeletionsResponseError)
+
+export const getListLoginDeletionsUrl = () => {
+
+
+
+
+  return `/api/platform/login-deletions`
+}
+
+/**
+ * @summary Patients' requests to delete their login, open ones first
+ */
+export const listLoginDeletions = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listLoginDeletionsResponse> => {
+
+  return apiFetch<listLoginDeletionsResponse>(getListLoginDeletionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type loginDeletionDoneResponse200 = {
+  data: LoginDeletion
+  status: 200
+}
+
+export type loginDeletionDoneResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type loginDeletionDoneResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type loginDeletionDoneResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type loginDeletionDoneResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type loginDeletionDoneResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type loginDeletionDoneResponseSuccess = (loginDeletionDoneResponse200) & {
+  headers: Headers;
+};
+export type loginDeletionDoneResponseError = (loginDeletionDoneResponse400 | loginDeletionDoneResponse401 | loginDeletionDoneResponse403 | loginDeletionDoneResponse422 | loginDeletionDoneResponse500) & {
+  headers: Headers;
+};
+
+export type loginDeletionDoneResponse = (loginDeletionDoneResponseSuccess | loginDeletionDoneResponseError)
+
+export const getLoginDeletionDoneUrl = (id: string,) => {
+
+
+
+
+  return `/api/platform/login-deletions/${id}/done`
+}
+
+/**
+ * @summary Mark a request done once the login is deleted in Keycloak
+ */
+export const loginDeletionDone = async (id: string,
+    loginDeletionDoneBody: LoginDeletionDone, options?: Parameters<typeof apiFetch>[1]): Promise<loginDeletionDoneResponse> => {
+
+  return apiFetch<loginDeletionDoneResponse>(getLoginDeletionDoneUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', loginDeletionDoneBody, options?.headers)
   }
 );}
 

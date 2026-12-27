@@ -57,6 +57,15 @@ test('patient: mobile number + WhatsApp code → tokens → /api/patient/me; ref
   expect((await (await http.get(`${API}/api/patient/messages`, { headers: bearer })).json()).unread).toBe(0);
   expect((await http.post(`${API}/api/patient/devices/unregister`, { headers: bearer, data: { pushToken } })).status()).toBe(204);
   expect((await http.get(`${WEB}/api/settings/notifications`, { headers: bearer })).status()).toBe(401);   // not for patients
+  // DEV-090: each profile's visits and bills through the real gateway; a record the number may not open is refused
+  for (const p of body.profiles) {
+    const visits = await http.get(`${API}/api/patient/records/${p.id}/visits`, { headers: bearer });
+    expect(visits.status(), await visits.text()).toBe(200);
+    expect(await visits.json()).toEqual(expect.any(Array));
+    const bills = await http.get(`${API}/api/patient/records/${p.id}/bills`, { headers: bearer });
+    expect(bills.status(), await bills.text()).toBe(200);
+  }
+  expect((await http.get(`${API}/api/patient/records/${crypto.randomUUID()}/visits`, { headers: bearer })).status()).toBe(422);
   // A patient token never opens staff endpoints.
   expect((await http.get(`${WEB}/api/me`, { headers: { Authorization: `Bearer ${tokens.access_token}` } })).status()).toBe(401);
 

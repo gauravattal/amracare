@@ -3135,6 +3135,11 @@ const words = {
   tlErrTwice: { en: "Each ledger needs its own name.", mr: "प्रत्येक खात्याला वेगळे नाव हवे.", hi: "हर खाते का अलग नाम चाहिए।" },
   tlErrChanged: { en: "Someone else changed the ledger names. Reload the page.", mr: "दुसऱ्या कोणीतरी नावे बदलली. पान पुन्हा उघडा.", hi: "किसी और ने नाम बदले। पेज दोबारा खोलें।" },
   tlErrForm: { en: "A ledger name is empty or has < > \" or &.", mr: "एखादे नाव रिकामे आहे किंवा त्यात < > \" किंवा & आहे.", hi: "कोई नाम खाली है या उसमें < > \" या & है।" },
+  ldTitle: { en: "Patients asking to delete their login", mr: "लॉगिन हटवण्याची रुग्णांची विनंती", hi: "लॉगिन हटाने के मरीज़ों के अनुरोध" },
+  ldLead: { en: "From the patient app. Delete the Keycloak user of the number in the patient realm, then mark the request done. Hospital records stay.", mr: "रुग्ण ॲपमधून. patient realm मध्ये त्या नंबरचा Keycloak वापरकर्ता हटवा, मग विनंती पूर्ण म्हणून नोंदवा. रुग्णालयाच्या नोंदी राहतात.", hi: "मरीज़ ऐप से। patient realm में उस नंबर का Keycloak उपयोगकर्ता हटाएँ, फिर अनुरोध पूरा दर्ज करें। अस्पताल के रिकॉर्ड रहते हैं।" },
+  ldNone: { en: "No open requests.", mr: "प्रलंबित विनंत्या नाहीत.", hi: "कोई खुला अनुरोध नहीं।" },
+  ldAsked: { en: "asked {at}, delete by {by}", mr: "{at} रोजी विनंती, {by} पर्यंत हटवा", hi: "{at} को अनुरोध, {by} तक हटाएँ" },
+  ldDone: { en: "Login deleted: mark done", mr: "लॉगिन हटवले: पूर्ण नोंदवा", hi: "लॉगिन हटाया: पूरा दर्ज करें" },
 } as const satisfies Record<string, Record<Lang, string>>;
 
 export type Key = keyof typeof words;

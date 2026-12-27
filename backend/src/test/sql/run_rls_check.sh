@@ -1038,3 +1038,13 @@ done
 got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM tally_setting) + (SELECT count(*) FROM tally_export); COMMIT;" | grep -E '^[0-9]+$')"
 [ "$got" = "0" ] || fail "another hospital saw Tally exports"
 echo "ok  Tally: exports logged insert-only, at most three months; tenant-isolated (DEV-082)"
+
+# DEV-090 login deletion requests: kept (no delete), the number and when asked never changed; one open per login
+app -q -c "INSERT INTO patient_login_deletion (id, user_id, phone, requested_at) VALUES (gen_random_uuid(), 'rls-patient', '+919800000099', now());" >/dev/null || fail "could not ask to delete a login"
+for sql in "DELETE FROM patient_login_deletion" "UPDATE patient_login_deletion SET phone = '+919800000098'" "UPDATE patient_login_deletion SET requested_at = now()" \
+           "INSERT INTO patient_login_deletion (id, user_id, phone, requested_at) VALUES (gen_random_uuid(), 'rls-patient', '+919800000099', now())" \
+           "UPDATE patient_login_deletion SET done_at = now()"; do
+  app -c "$sql" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+app -q -c "UPDATE patient_login_deletion SET done_at = now(), done_by = 'ops', done_name = 'Ops' WHERE user_id = 'rls-patient';" >/dev/null || fail "could not mark a deletion done"
+echo "ok  login deletion requests: kept, the number and time never changed, one open per login (DEV-090)"

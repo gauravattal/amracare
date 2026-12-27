@@ -3,7 +3,7 @@
 // your data, a correction, erasure, a nominee, or make a complaint, and see each request's answer (within 90 days).
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
-import { changeMyConsent, getMyPrivacy, newMyDataRequest, type AppPrivacy } from '../api/generated/patient';
+import { askToDeleteMyLogin, changeMyConsent, getMyPrivacy, newMyDataRequest, type AppPrivacy } from '../api/generated/patient';
 import { t, type Key } from '../i18n';
 import { useSession } from '../session';
 import { colors, radius, space, TAP } from '../theme';
@@ -37,8 +37,37 @@ export function PrivacyScreen({ onBack }: { onBack(): void }) {
       {!list && !failed && <Busy label={t('loading', lang)} />}
       {list?.length === 0 && <Body>{t('privacyNone', lang)}</Body>}
       {list?.map((r) => <RecordPrivacy key={r.privacy.patientId} r={r} onChanged={(x) => setList((l) => l?.map((y) => y.privacy.patientId === x.privacy.patientId ? x : y) ?? null)} />)}
+      <DeleteLogin />
       <Button kind="secondary" label={t('back', lang)} onPress={onBack} />
     </Screen>
+  );
+}
+
+/** DEV-090: the app stores' rule: the patient can ask from the app for their AmraCare login to be deleted. */
+function DeleteLogin() {
+  const { lang, signOut } = useSession();
+  const [step, setStep] = useState<'idle' | 'confirm' | 'busy' | 'failed'>('idle');
+  const ask = async () => {
+    setStep('busy');
+    try {
+      const r = await askToDeleteMyLogin({});
+      if (r.status !== 200) throw new Error(String(r.status));
+      await signOut('loginDeletionAsked');
+    } catch { setStep('failed'); }
+  };
+  return (
+    <View style={s.card}>
+      <Text style={s.head} accessibilityRole="header">{t('deleteLogin', lang)}</Text>
+      <Body muted>{t('deleteLoginLead', lang)}</Body>
+      {step === 'failed' && <Notice>{t('deleteLoginFailed', lang)}</Notice>}
+      {step === 'confirm'
+        ? <>
+            <Notice>{t('deleteLoginSure', lang)}</Notice>
+            <Button label={t('deleteLoginYes', lang)} onPress={() => void ask()} />
+            <Button kind="secondary" label={t('cancel', lang)} onPress={() => setStep('idle')} />
+          </>
+        : <Button kind="secondary" disabled={step === 'busy'} label={t('deleteLogin', lang)} onPress={() => setStep('confirm')} />}
+    </View>
   );
 }
 

@@ -11,6 +11,7 @@ import {
 } from '../api/generated/amracare';
 import { fill } from '../appointments/appointments';
 import { t, type Key, type Lang } from '../i18n';
+import { LoginDeletions } from './LoginDeletions';
 
 function problem(x: unknown, lang: Lang): string {
   const byCode: Record<string, Key> = {
@@ -47,6 +48,7 @@ export function SupportConsole({ lang }: { lang: Lang }) {
           </li>
         ))}
       </ul>
+      <LoginDeletions lang={lang} />
     </section>
   );
 }

@@ -76,6 +76,7 @@ test('support enters the code and looks read-only until the access ends', async 
   const session = { grantId: 'g1', hospital: 'Hospital A', reason: 'Bills print twice', scope: 'SYSTEM', endsAt: '2026-12-21T13:00:00Z' };
   let claimed = false, ended = false;
   const claims: unknown[] = [];
+  await page.route('**/api/platform/login-deletions', (r) => r.fulfill({ json: [] }));
   await page.route(/\/api\/support\/console\//, async (r) => {
     const path = new URL(r.request().url()).pathname;
     if (path.endsWith('/claim')) {
@@ -121,4 +122,26 @@ test('support enters the code and looks read-only until the access ends', async 
   await expect(page.getByRole('alert')).toContainText("The hospital's approval has ended.");
   await expect(page.getByRole('table')).toHaveCount(0);
   expect(claims).toHaveLength(2);
+});
+
+test('DEV-090: operations see patients asking to delete their login and mark one done', async ({ page }) => {
+  await fakeKeycloak(page, OPS, 'Olga Ops');
+  let rows = [{ id: 'd1', phone: '+919807212345', reason: 'I changed my number', requestedAt: '2026-12-20T04:30:00Z' }];
+  let marked: unknown = null;
+  await page.route('**/api/support/console/sessions', (r) => r.fulfill({ json: [] }));
+  await page.route('**/api/platform/login-deletions', (r) => r.fulfill({ json: rows }));
+  await page.route('**/api/platform/login-deletions/d1/done', (r) => {
+    marked = r.request().postDataJSON();
+    rows = [{ ...rows[0], doneAt: '2026-12-21T04:30:00Z', doneName: 'Olga Ops' } as never];
+    return r.fulfill({ json: rows[0] });
+  });
+  await page.goto('/ops');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  const list = page.getByRole('list', { name: 'Patients asking to delete their login' });
+  await expect(list).toContainText('+919807212345');
+  await expect(list).toContainText('I changed my number');
+  await expectAccessible(page, 'login deletions');
+  await list.getByRole('button', { name: 'Login deleted: mark done +919807212345' }).click();
+  await expect(page.getByText('No open requests.')).toBeVisible();
+  expect(marked).toEqual({ note: 'Keycloak user deleted' });
 });

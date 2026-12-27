@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { getPatientMessages, type PatientMeResponse, type Profile } from '../api/generated/patient';
 import { t, type Key } from '../i18n';
 import { formatPhone } from '../profiles';
@@ -9,12 +9,15 @@ import { colors, radius, space } from '../theme';
 import { Body, Brand, Button, LanguagePicker, Screen, Title } from '../ui';
 import { MessagesScreen } from './MessagesScreen';
 import { PrivacyScreen } from './PrivacyScreen';
+import { BillsScreen, VisitsScreen } from './RecordScreens';
 
-const SECTIONS: Key[] = ['visits', 'prescriptions', 'bills', 'reports'];
+type Section = 'visits' | 'prescriptions' | 'bills' | 'reports';
+const SECTIONS: Section[] = ['visits', 'prescriptions', 'bills', 'reports'];
+const NOTE: Record<Section, Key> = { visits: 'visitsNote', prescriptions: 'prescriptionsNote', bills: 'billsNote', reports: 'reportsNote' };
 
 export function HomeScreen({ me, profile }: { me: PatientMeResponse; profile: Profile }) {
   const { lang, setLang, signOut, pickAgain } = useSession();
-  const [view, setView] = useState<'home' | 'messages' | 'privacy'>('home');
+  const [view, setView] = useState<'home' | 'messages' | 'privacy' | Section>('home');
   const [unread, setUnread] = useState(0);
   const name = profile.name || t('noName', lang);
 
@@ -30,6 +33,8 @@ export function HomeScreen({ me, profile }: { me: PatientMeResponse; profile: Pr
 
   if (view === 'messages') return <MessagesScreen onBack={() => setView('home')} />;
   if (view === 'privacy') return <PrivacyScreen onBack={() => setView('home')} />;   // DEV-045
+  if (view === 'bills') return <BillsScreen profile={profile} onBack={() => setView('home')} />;   // DEV-090
+  if (view === 'visits' || view === 'prescriptions' || view === 'reports') return <VisitsScreen profile={profile} view={view} onBack={() => setView('home')} />;
   const messagesLabel = unread > 0 ? `${t('messages', lang)} (${unread} ${t('unread', lang)})` : t('messages', lang);
   return (
     <Screen>
@@ -39,10 +44,11 @@ export function HomeScreen({ me, profile }: { me: PatientMeResponse; profile: Pr
       <Button label={messagesLabel} onPress={() => setView('messages')} />
       <View style={s.grid}>
         {SECTIONS.map((k) => (
-          <View key={k} style={s.tile} accessible accessibilityLabel={`${t(k, lang)}, ${t('comingSoon', lang)}`}>
+          <Pressable key={k} style={({ pressed }) => [s.tile, pressed && s.pressed]} accessibilityRole="button"
+            accessibilityLabel={`${t(k, lang)}, ${t(NOTE[k], lang)}`} onPress={() => setView(k)}>
             <Text style={s.tileTitle}>{t(k, lang)}</Text>
-            <Text style={s.tileNote}>{t('comingSoon', lang)}</Text>
-          </View>
+            <Text style={s.tileNote}>{t(NOTE[k], lang)}</Text>
+          </Pressable>
         ))}
       </View>
       {me.profiles.length > 1 && (
@@ -61,4 +67,5 @@ const s = StyleSheet.create({
   tile: { flexBasis: '47%', flexGrow: 1, minHeight: 96, padding: space.m, backgroundColor: colors.card, borderRadius: radius, borderWidth: 1, borderColor: colors.line, borderTopWidth: 4, borderTopColor: colors.orange, gap: space.xs },
   tileTitle: { fontSize: 18, fontWeight: '700', color: colors.navy },
   tileNote: { fontSize: 15, color: colors.muted },
+  pressed: { opacity: 0.7 },
 });

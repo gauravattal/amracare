@@ -6,6 +6,42 @@
  * OpenAPI spec version: v1
  */
 import { apiFetch } from '../client';
+/**
+ * A final or cancelled bill; due is what is left to pay
+ */
+export interface AppBill {
+  credited: string;
+  due: string;
+  finalisedAt: string;
+  id: string;
+  number: string;
+  paid: string;
+  payable: string;
+  status: string;
+  upiWaiting: boolean;
+  where: string;
+}
+
+export interface AppBillLine {
+  amount: string;
+  description: string;
+  qty: number;
+}
+
+export interface AppBillPayment {
+  amount: string;
+  method: string;
+  paidAt?: string;
+  receipt?: string;
+  status: string;
+}
+
+export interface AppBillDetail {
+  bill: AppBill;
+  lines: AppBillLine[];
+  payments: AppBillPayment[];
+}
+
 export type AppConsentAction = typeof AppConsentAction[keyof typeof AppConsentAction];
 
 
@@ -26,6 +62,67 @@ export const AppConsentPurpose = {
 export interface AppConsent {
   action: AppConsentAction;
   purpose: AppConsentPurpose;
+}
+
+/**
+ * WAITING for the result; WITH_DOCTOR: the result is in, the doctor has not seen it yet; READY: seen by the doctor, the report can be opened; CANCELLED
+ */
+export type AppLabTestState = typeof AppLabTestState[keyof typeof AppLabTestState];
+
+
+export const AppLabTestState = {
+  WAITING: 'WAITING',
+  WITH_DOCTOR: 'WITH_DOCTOR',
+  READY: 'READY',
+  CANCELLED: 'CANCELLED',
+} as const;
+
+export interface AppLabTest {
+  abnormal?: boolean;
+  doctorComment?: string;
+  id: string;
+  name: string;
+  reportedOn?: string;
+  resultId?: string;
+  /** WAITING for the result; WITH_DOCTOR: the result is in, the doctor has not seen it yet; READY: seen by the doctor, the report can be opened; CANCELLED */
+  state: AppLabTestState;
+  summary?: string;
+}
+
+export interface AppMedicine {
+  days?: number;
+  dose?: number;
+  doseUnit?: string;
+  form?: string;
+  frequency?: string;
+  instructions?: string;
+  name: string;
+  strength?: string;
+  timing?: string;
+}
+
+/**
+ * What the doctor signed, for the patient: complaint, diagnosis, advice and follow-up
+ */
+export interface AppNote {
+  advice?: string;
+  complaint?: string;
+  diagnosis?: string;
+  followUp?: string;
+  signedAt: string;
+  signedBy: string;
+}
+
+/**
+ * The prescription in force; pdfReady once its PDF is made
+ */
+export interface AppPrescription {
+  doctor: string;
+  id: string;
+  medicines: AppMedicine[];
+  pdfReady: boolean;
+  signedAt: string;
+  version: number;
 }
 
 export type ConsentStatePurpose = typeof ConsentStatePurpose[keyof typeof ConsentStatePurpose];
@@ -176,6 +273,49 @@ export interface AppRequest {
   kind: AppRequestKind;
 }
 
+/**
+ * Open upiLink with a UPI app (GPay, PhonePe, BHIM…); the bill shows paid once the bank confirms
+ */
+export interface AppUpiPayment {
+  amount: string;
+  paymentId: string;
+  qrImage?: string;
+  upiLink?: string;
+}
+
+/**
+ * An OPD visit; diagnosis from the doctor's signed note
+ */
+export interface AppVisit {
+  at: string;
+  branch: string;
+  diagnosis?: string;
+  doctorName?: string;
+  hospital: string;
+  id: string;
+  prescription: boolean;
+  tests: number;
+}
+
+export interface AppVitals {
+  at: string;
+  diastolic?: number;
+  glucoseMgDl?: number;
+  pulse?: number;
+  spo2?: number;
+  systolic?: number;
+  temperatureC?: number;
+  weightKg?: number;
+}
+
+export interface AppVisitDetail {
+  note?: AppNote;
+  prescription?: AppPrescription;
+  tests: AppLabTest[];
+  visit: AppVisit;
+  vitals: AppVitals[];
+}
+
 export interface DeviceRequest {
   /**
      * @minLength 0
@@ -210,6 +350,21 @@ export interface Message {
 export interface Inbox {
   messages: Message[];
   unread?: number;
+}
+
+export interface LoginDeletionAsk {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  reason?: string;
+}
+
+/**
+ * Done within 30 days; hospital records are kept by each hospital as the law requires
+ */
+export interface LoginDeletionAsked {
+  requestedAt: string;
 }
 
 export type ProfileAccess = typeof ProfileAccess[keyof typeof ProfileAccess];
@@ -294,6 +449,67 @@ const jsonRequestOptions = <Method extends string>(method: Method, body: unknown
   headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
   body: JSON.stringify(body),
 });
+
+export type askToDeleteMyLoginResponse200 = {
+  data: LoginDeletionAsked
+  status: 200
+}
+
+export type askToDeleteMyLoginResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type askToDeleteMyLoginResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type askToDeleteMyLoginResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type askToDeleteMyLoginResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type askToDeleteMyLoginResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type askToDeleteMyLoginResponseSuccess = (askToDeleteMyLoginResponse200) & {
+  headers: Headers;
+};
+export type askToDeleteMyLoginResponseError = (askToDeleteMyLoginResponse400 | askToDeleteMyLoginResponse401 | askToDeleteMyLoginResponse403 | askToDeleteMyLoginResponse422 | askToDeleteMyLoginResponse500) & {
+  headers: Headers;
+};
+
+export type askToDeleteMyLoginResponse = (askToDeleteMyLoginResponseSuccess | askToDeleteMyLoginResponseError)
+
+export const getAskToDeleteMyLoginUrl = () => {
+
+
+
+
+  return `/api/patient/account/deletion`
+}
+
+/**
+ * @summary Ask for this number's AmraCare login to be deleted (within 30 days); hospital records are kept by each hospital
+ */
+export const askToDeleteMyLogin = async (loginDeletionAsk?: LoginDeletionAsk, options?: Parameters<typeof apiFetch>[1]): Promise<askToDeleteMyLoginResponse> => {
+
+  return apiFetch<askToDeleteMyLoginResponse>(getAskToDeleteMyLoginUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', loginDeletionAsk, options?.headers)
+  }
+);}
+
+
 
 export type registerPatientDeviceResponse204 = {
   data: void
@@ -858,5 +1074,456 @@ export const newMyDataRequest = async (patientId: string,
   {
     ...options,
     ...jsonRequestOptions('POST', appRequest, options?.headers)
+  }
+);}
+
+
+
+export type myBillsResponse200 = {
+  data: AppBill[]
+  status: 200
+}
+
+export type myBillsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type myBillsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type myBillsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type myBillsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type myBillsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type myBillsResponseSuccess = (myBillsResponse200) & {
+  headers: Headers;
+};
+export type myBillsResponseError = (myBillsResponse400 | myBillsResponse401 | myBillsResponse403 | myBillsResponse422 | myBillsResponse500) & {
+  headers: Headers;
+};
+
+export type myBillsResponse = (myBillsResponseSuccess | myBillsResponseError)
+
+export const getMyBillsUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/patient/records/${patientId}/bills`
+}
+
+/**
+ * @summary Final and cancelled bills on the record, newest first
+ */
+export const myBills = async (patientId: string, options?: Parameters<typeof apiFetch>[1]): Promise<myBillsResponse> => {
+
+  return apiFetch<myBillsResponse>(getMyBillsUrl(patientId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type myBillResponse200 = {
+  data: AppBillDetail
+  status: 200
+}
+
+export type myBillResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type myBillResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type myBillResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type myBillResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type myBillResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type myBillResponseSuccess = (myBillResponse200) & {
+  headers: Headers;
+};
+export type myBillResponseError = (myBillResponse400 | myBillResponse401 | myBillResponse403 | myBillResponse422 | myBillResponse500) & {
+  headers: Headers;
+};
+
+export type myBillResponse = (myBillResponseSuccess | myBillResponseError)
+
+export const getMyBillUrl = (patientId: string,
+    billId: string,) => {
+
+
+
+
+  return `/api/patient/records/${patientId}/bills/${billId}`
+}
+
+/**
+ * @summary A bill with its lines and payments
+ */
+export const myBill = async (patientId: string,
+    billId: string, options?: Parameters<typeof apiFetch>[1]): Promise<myBillResponse> => {
+
+  return apiFetch<myBillResponse>(getMyBillUrl(patientId,billId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type payMyBillByUpiResponse200 = {
+  data: AppUpiPayment
+  status: 200
+}
+
+export type payMyBillByUpiResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type payMyBillByUpiResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type payMyBillByUpiResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type payMyBillByUpiResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type payMyBillByUpiResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type payMyBillByUpiResponseSuccess = (payMyBillByUpiResponse200) & {
+  headers: Headers;
+};
+export type payMyBillByUpiResponseError = (payMyBillByUpiResponse400 | payMyBillByUpiResponse401 | payMyBillByUpiResponse403 | payMyBillByUpiResponse422 | payMyBillByUpiResponse500) & {
+  headers: Headers;
+};
+
+export type payMyBillByUpiResponse = (payMyBillByUpiResponseSuccess | payMyBillByUpiResponseError)
+
+export const getPayMyBillByUpiUrl = (patientId: string,
+    billId: string,) => {
+
+
+
+
+  return `/api/patient/records/${patientId}/bills/${billId}/upi`
+}
+
+/**
+ * @summary Pay what is due on the bill by UPI; refused while another UPI payment waits on it
+ */
+export const payMyBillByUpi = async (patientId: string,
+    billId: string, options?: Parameters<typeof apiFetch>[1]): Promise<payMyBillByUpiResponse> => {
+
+  return apiFetch<payMyBillByUpiResponse>(getPayMyBillByUpiUrl(patientId,billId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type myLabReportResponse200 = {
+  data: string
+  status: 200
+}
+
+export type myLabReportResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type myLabReportResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type myLabReportResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type myLabReportResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type myLabReportResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type myLabReportResponseSuccess = (myLabReportResponse200) & {
+  headers: Headers;
+};
+export type myLabReportResponseError = (myLabReportResponse400 | myLabReportResponse401 | myLabReportResponse403 | myLabReportResponse422 | myLabReportResponse500) & {
+  headers: Headers;
+};
+
+export type myLabReportResponse = (myLabReportResponseSuccess | myLabReportResponseError)
+
+export const getMyLabReportUrl = (patientId: string,
+    resultId: string,) => {
+
+
+
+
+  return `/api/patient/records/${patientId}/lab-results/${resultId}/file`
+}
+
+/**
+ * @summary A lab report the doctor has seen
+ */
+export const myLabReport = async (patientId: string,
+    resultId: string, options?: Parameters<typeof apiFetch>[1]): Promise<myLabReportResponse> => {
+
+  return apiFetch<myLabReportResponse>(getMyLabReportUrl(patientId,resultId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type myPrescriptionPdfResponse200 = {
+  data: Blob
+  status: 200
+}
+
+export type myPrescriptionPdfResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type myPrescriptionPdfResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type myPrescriptionPdfResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type myPrescriptionPdfResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type myPrescriptionPdfResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type myPrescriptionPdfResponseSuccess = (myPrescriptionPdfResponse200) & {
+  headers: Headers;
+};
+export type myPrescriptionPdfResponseError = (myPrescriptionPdfResponse400 | myPrescriptionPdfResponse401 | myPrescriptionPdfResponse403 | myPrescriptionPdfResponse422 | myPrescriptionPdfResponse500) & {
+  headers: Headers;
+};
+
+export type myPrescriptionPdfResponse = (myPrescriptionPdfResponseSuccess | myPrescriptionPdfResponseError)
+
+export const getMyPrescriptionPdfUrl = (patientId: string,
+    prescriptionId: string,) => {
+
+
+
+
+  return `/api/patient/records/${patientId}/prescriptions/${prescriptionId}/pdf`
+}
+
+/**
+ * @summary The prescription in force as a PDF
+ */
+export const myPrescriptionPdf = async (patientId: string,
+    prescriptionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<myPrescriptionPdfResponse> => {
+
+  return apiFetch<myPrescriptionPdfResponse>(getMyPrescriptionPdfUrl(patientId,prescriptionId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type myVisitsResponse200 = {
+  data: AppVisit[]
+  status: 200
+}
+
+export type myVisitsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type myVisitsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type myVisitsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type myVisitsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type myVisitsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type myVisitsResponseSuccess = (myVisitsResponse200) & {
+  headers: Headers;
+};
+export type myVisitsResponseError = (myVisitsResponse400 | myVisitsResponse401 | myVisitsResponse403 | myVisitsResponse422 | myVisitsResponse500) & {
+  headers: Headers;
+};
+
+export type myVisitsResponse = (myVisitsResponseSuccess | myVisitsResponseError)
+
+export const getMyVisitsUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/patient/records/${patientId}/visits`
+}
+
+/**
+ * @summary OPD visits on the record, newest first
+ */
+export const myVisits = async (patientId: string, options?: Parameters<typeof apiFetch>[1]): Promise<myVisitsResponse> => {
+
+  return apiFetch<myVisitsResponse>(getMyVisitsUrl(patientId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type myVisitResponse200 = {
+  data: AppVisitDetail
+  status: 200
+}
+
+export type myVisitResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type myVisitResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type myVisitResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type myVisitResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type myVisitResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type myVisitResponseSuccess = (myVisitResponse200) & {
+  headers: Headers;
+};
+export type myVisitResponseError = (myVisitResponse400 | myVisitResponse401 | myVisitResponse403 | myVisitResponse422 | myVisitResponse500) & {
+  headers: Headers;
+};
+
+export type myVisitResponse = (myVisitResponseSuccess | myVisitResponseError)
+
+export const getMyVisitUrl = (patientId: string,
+    visitId: string,) => {
+
+
+
+
+  return `/api/patient/records/${patientId}/visits/${visitId}`
+}
+
+/**
+ * @summary A visit: the doctor's signed note for the patient, the prescription in force, tests and vitals
+ */
+export const myVisit = async (patientId: string,
+    visitId: string, options?: Parameters<typeof apiFetch>[1]): Promise<myVisitResponse> => {
+
+  return apiFetch<myVisitResponse>(getMyVisitUrl(patientId,visitId),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}

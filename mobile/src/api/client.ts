@@ -4,6 +4,8 @@ import { config } from '../config';
 
 let tokenSource: () => Promise<string | null> = async () => null;
 export function setTokenSource(fn: () => Promise<string | null>): void { tokenSource = fn; }
+/** DEV-090: the current access token, for downloads that cannot go through apiFetch (files.ts). */
+export function accessToken(): Promise<string | null> { return tokenSource(); }
 
 export interface Problem { type?: string; title?: string; status?: number; detail?: string; code?: string; requestId?: string }
 

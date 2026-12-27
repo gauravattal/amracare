@@ -384,6 +384,32 @@ public class Payments {
         long amount = Money.parse(in.amount()).paise();
         if (amount <= 0) throw new UserError("bad-amount", "Enter an amount.");
         UUID patient = billId == null ? patientId : bill(billId, branch, false).patient();
+        var started = upiOrder(user.tenantId(), branch, billId, patient, amount, user.userId(), StaffNames.of(user));
+        audit.record("billing.upi_started", "payment", started.payment().id(), branch, Map.of("bill", billId == null ? "advance" : started.payment().billNumber(), "amount", Bills.rupees(amount)));
+        return started;
+    }
+
+    /**
+     * DEV-090: the patient app pays what is due on a final bill by UPI. The caller (patientapp) has checked that the
+     * verified phone may open the patient's record and applied the tenant; there is no staff user. Same rules as at
+     * the desk: one UPI payment waiting on a bill at a time, never more than is due; the webhook or the status job
+     * marks it paid.
+     */
+    @Transactional
+    public UpiPayment startUpiFromPatientApp(UUID tenant, UUID patient, UUID billId, String actorId, String actorName) {
+        TenantScope.apply(jdbc, tenant);
+        UUID branch = jdbc.sql("SELECT facility_id FROM bill WHERE id = ? AND patient_id = ?").params(billId, patient).query(UUID.class).optional()
+            .orElseThrow(() -> new UserError("bill-not-found", "That bill was not found."));
+        allocations.lockPatient(branch, patient);
+        long due = due(bill(billId, branch, false));
+        if (due <= 0) throw new UserError("more-than-due", "This bill is fully paid.");
+        var started = upiOrder(tenant, branch, billId, patient, due, actorId, actorName);
+        audit.recordSystem(tenant, "patient-app", "billing.upi_started", "payment", started.payment().id(),
+            Map.of("bill", String.valueOf(started.payment().billNumber()), "amount", Bills.rupees(due), "by", actorId));
+        return started;
+    }
+
+    private UpiPayment upiOrder(UUID tenant, UUID branch, UUID billId, UUID patient, long amount, String actorId, String actorName) {
         allocations.lockPatient(branch, patient);
         Bill b = billId == null ? null : collectable(billId, branch, amount);
         if (b == null && pendingAdvance(branch, patient)) throw new UserError("upi-pending", "A UPI advance is waiting for this patient. Check it, or stop it, first.");
@@ -392,12 +418,11 @@ public class Payments {
         jdbc.sql("""
             INSERT INTO payment (id, tenant_id, facility_id, bill_id, patient_id, method, amount_paise, status, gateway, gateway_order_id, created_at, created_by, created_name)
             VALUES (?, ?, ?, ?, ?, 'UPI', ?, 'PENDING', ?, ?, ?, ?, ?)""")
-            .params(id, user.tenantId(), branch, billId, patient, amount, gateway.name(), orderId, now(), user.userId(), StaffNames.of(user)).update();
-        jdbc.sql("INSERT INTO payment_ref (gateway, gateway_order_id, tenant_id, payment_id, created_at) VALUES (?, ?, ?, ?, ?)").params(gateway.name(), orderId, user.tenantId(), id, now()).update();
-        var contact = patients.contact(user.tenantId(), patient).orElse(null);
-        TenantScope.apply(jdbc, user.tenantId());
+            .params(id, tenant, branch, billId, patient, amount, gateway.name(), orderId, now(), actorId, actorName).update();
+        jdbc.sql("INSERT INTO payment_ref (gateway, gateway_order_id, tenant_id, payment_id, created_at) VALUES (?, ?, ?, ?, ?)").params(gateway.name(), orderId, tenant, id, now()).update();
+        var contact = patients.contact(tenant, patient).orElse(null);
+        TenantScope.apply(jdbc, tenant);
         var order = gateway.createUpiOrder(orderId, amount, patient.toString(), contact == null ? null : contact.phone(), contact == null ? null : contact.fullName());
-        audit.record("billing.upi_started", "payment", id, branch, Map.of("bill", b == null ? "advance" : b.number(), "amount", Bills.rupees(amount)));
         return new UpiPayment(payment(id, billId), order.qrImage(), order.upiLink());
     }
 

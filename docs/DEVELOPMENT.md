@@ -79,6 +79,7 @@ Last updated: 16 December 2026, after DEV-017 (CI test environment from the prod
 9bd. [Payroll](#9bd-payroll)
 9be. [Staff licences](#9be-staff-licences)
 9bf. [Tally export](#9bf-tally-export)
+9bg. [Patient app records, bills and payment](#9bg-patient-app-records-bills-and-payment)
 10. [Staff web app](#10-staff-web-app)
 10a. [Patient mobile app](#10a-patient-mobile-app)
 11. [Local services](#11-local-services)
@@ -904,6 +905,7 @@ Flyway runs on startup as `amracare_owner`. Files are `V<n>__<name>.sql` in `bac
 | 57 | `V57__payroll.sql` | DEV-079: `payroll_setting`, `payroll_staff`, `salary_structure` (insert-only), `payroll_run`, `payslip` (insert-only) |
 | 58 | `V58__staff_licences.sql` | DEV-080: `staff_licence` (insert-only; a renewal is a new row), `role_hold` (no RLS: tenant, user, role, held; read on every request), `licence_tenant` (job registry) |
 | 59 | `V59__tally_export.sql` | DEV-082: `tally_setting` (company, ledger names as JSON, version), `tally_export` (insert-only log of periods exported, at most 92 days) |
+| 60 | `V60__patient_login_deletion.sql` | DEV-090: `patient_login_deletion` (platform-wide, no tenant: a patient's request from the app to delete their AmraCare login; one open per login; done by operations) |
 | 56 | `V56__attendance.sql` | DEV-078: `attendance_setting`, `attendance_day`, `attendance_punch` (kept; only the selfie is erased), `attendance_tenant` (no RLS) |
 | 55 | `V55__roster.sql` | DEV-077: `shift_template`, `roster_entry` (only cancelled), `shift_swap` |
 | 54 | `V54__payout_statements.sql` | DEV-076: `payout_doctor` (engagement, PAN), `payout_setting` (TDS rates, threshold), `payout_statement` (insert-only) |
@@ -2731,6 +2733,21 @@ DEV-082. Done-when: **imports cleanly into a test Tally company**. Checked here 
 - Audit `tally.setting_saved`, `tally.exported`, `tally.downloaded`.
 - Not yet: inventory (stock items) in Tally, bill-wise references for debtors, e-invoicing. The accountant reconciles UPI and card collections with the bank.
 
+## 9bg. Patient app records, bills and payment
+
+DEV-090 (app in 10a, store checklist in 10a.3). Done-when: **store-ready build passes the review checklist** (`mobile/src/store.test.ts` checks what the code can show; 10a.3 lists the rest, for the founder). `PatientAppIT`: a patient sees only their own record, what the doctor signed, the prescription PDF, a lab report only after the doctor saw it, their bills, and pays the due by UPI until the webhook marks the bill paid; another number is refused; staff tokens are refused. The real-stack patient test reads each profile's visits and bills through Keycloak and Traefik.
+
+- **Who may see a record:** the verified number's own records and those it holds a consented guardian link for (`PatientRecords.tenantOf`, EC-01, EC-07). Every read applies that record's hospital, so row-level security still holds; `app.patient_phone` is only ever set from the verified token. Another record: `patient-not-found` (422).
+- **What the patient sees (module `patientapp`, `/api/patient/records/{patientId}/…`):**
+  - **Visits:** each OPD visit (hospital, branch, doctor, time) with the diagnosis of the latest signed note. A visit shows the signed note's complaint, diagnosis, advice (plan) and follow-up; **never the history or examination**, which stay with the doctors. Drafts are never shown.
+  - **Prescription:** the version in force, its medicines in plain words, and its PDF (the one already made after signing, in the patient's language when there is one; `pdf-not-ready` until then).
+  - **Tests:** waiting; result in with the doctor (no summary, no file); ready once a doctor has reviewed it (summary, out-of-range flag, the doctor's comment, the report file); cancelled. A corrected result needs a new review.
+  - **Vitals** taken at that visit.
+  - **Bills:** final and cancelled bills (never drafts), lines, payments, and what is due (`billing.PatientAppBills`, the same sums as the desk).
+- **Pay by UPI:** `POST …/bills/{id}/upi` starts a UPI order for exactly what is due (`Payments.startUpiFromPatientApp`, the desk's rules: one UPI payment waiting on a bill at a time, never more than due). The app opens the `upi://` link in the phone's UPI app; the bill shows paid when the gateway's webhook or the status job confirms (9x). Created by `patient:<login>`, audited as `billing.upi_started` from `patient-app`. With the pretend gateway (no Cashfree keys yet, DEV-061) the link does not reach a real bank.
+- **Files** (`prescription.opened_in_app`, `lab.report_opened_in_app` in the hospital's audit log) are sent with `Cache-Control: no-store`; the app saves them in its cache and opens them with the phone's share sheet.
+- **Delete my login (store rule):** Privacy, **Delete my AmraCare login**, asked twice, then the app signs out. `POST /api/patient/account/deletion` writes `patient_login_deletion` (asking again returns the same request). Operations see the list on the Platform operations screen (`/api/platform/login-deletions`, OPS_MANAGE), delete the Keycloak user of that number in the `amracare` realm by hand within 30 days, then **Login deleted: mark done** (audit `patient_login.deleted`). Hospital records stay with each hospital, as the law requires; asking a hospital to erase or correct them is a data-rights request (9ac). The web form for people without the app (`https://amracare.in/delete-login`, required by Google Play) is in 10a.3.
+
 ## 10. Staff web app
 
 `web/`, React 19 + TypeScript, built with Vite. Installable (PWA). No router library: four kinds of page and a small `history` hook are enough until real screens arrive.
@@ -2865,7 +2882,7 @@ Menu (an item shows if the user has **any** of its permissions; chosen so each r
 3. **Tokens:** only the refresh token is stored, in the iOS Keychain / Android Keystore (`expo-secure-store`, `AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`; Android backup excluded). The access token stays in memory and is renewed 30 s before it expires (one renewal even if several calls ask at once). A rotated refresh token replaces the stored one.
 4. **Account:** `GET /api/patient/me`. 401 (or a refused renewal) → signed out with "You were signed out". Other failures → offline screen.
 5. **Profile picker:** the profiles are the records the verified number may open (DEV-022, DEV-023: own records, and children or patients who cannot decide through a guardian link, tagged "You are the guardian"), each shown with its hospital and patient number, or just the account holder when there are none. If the account has one profile, it opens directly; with several, the picker shows (account holder first, then by name) unless a remembered choice (per account, in secure storage) is still in the list. Home has "Switch person" when there are several.
-6. **Home:** greeting, the number written the Indian way (`+91 98000 00002`), a **Messages** button with the number of new ones ("Messages (2 new)", DEV-026A), tiles for Visits, Prescriptions, Bills & receipts, Lab reports (all "Coming soon"), language choice, Sign out.
+6. **Home:** greeting, the number written the Indian way (`+91 98000 00002`), a **Messages** button with the number of new ones ("Messages (2 new)", DEV-026A), tiles for Visits, Prescriptions, Bills & receipts, Lab reports (DEV-090, `src/screens/RecordScreens.tsx`: Visits lists the person's visits, Prescriptions and Lab reports the visits that have them; a visit shows the doctor's signed note for the patient, the medicines with **Open the prescription (PDF)**, tests (waiting, with the doctor, ready with **Open the report**) and the visit's readings; Bills & receipts lists bills with what is due, a bill shows its lines and payments and **Pay by UPI ₹…**, which opens the phone's UPI app, then **Check payment**), Privacy (with **Delete my AmraCare login**, DEV-090), language choice, Sign out.
 7. **Sign out:** the phone is first signed out of notifications (`POST /api/patient/devices/unregister`, while the access token still works; failures ignored), then the stored token is deleted, then revoked at Keycloak (`/revoke`); if Keycloak cannot be reached the phone is still signed out.
 8. **Phone notifications (DEV-026A, `src/push.ts`):** after every successful `/api/patient/me` the app (in the background, never blocking) creates the Android channel `default` ("Hospital messages", high importance), asks for notification permission only while the phone still allows asking, gets the Expo push token (`getExpoPushTokenAsync`, with the EAS `projectId` when one is set in `app.json` `extra.eas.projectId`), sends it with `POST /api/patient/devices` and keeps it in secure storage for sign-out. Any failure (emulator, no permission, offline, no Firebase set-up) is ignored. Messages arriving while the app is open show as a banner (`showWhileOpen()` in `_layout.tsx`); tapping a hospital message (`data.type == "message"`) opens Messages; the app icon badge shows the unread count.
 9. **Messages (`src/screens/MessagesScreen.tsx`):** `GET /api/patient/messages`, newest first, each with the hospital, the time in IST and the text in the patient's language; a message with a link (DEV-032 prescription PDFs) has an **Open the document** button that marks it read and opens the link in the phone's browser (`firstLink`); new ones are marked "New" with an orange edge. Tapping a new one marks it read; "Mark all as read" marks the rest; "Back" returns home. Offline shows a notice and Try again. Messages belong to the number, so every profile on it sees the same list.
@@ -2887,11 +2904,40 @@ Menu (an item shows if the user has **any** of its permissions; chosen so each r
 | `src/i18n.ts` | All words in en / mr / hi; `t`, `LANGS`, `LANG_NAMES`, `deviceLang()`, `isLang` |
 | `src/theme.ts`, `src/ui.tsx` | Same brand as the web (10.3): navy, orange accents, muted text 7.4:1; touch targets ≥ 48 dp (`TAP`). Components: `Screen`, `Brand`, `Title` (role header), `Body`, `Notice` (role alert, live region), `Button` (role button, disabled state), `Busy` (role progressbar), `LanguagePicker` (radio group, each name in its own language) |
 | `src/screens/` | `SignInScreen`, `OfflineScreen`, `ProfilesScreen`, `HomeScreen` (holds the `home`/`messages` view), `MessagesScreen` (DEV-026A; `when(iso, lang)` formats the time in IST) |
+| `src/screens/RecordScreens.tsx`, `src/files.ts` | DEV-090: `VisitsScreen`, `VisitScreen`, `BillsScreen`, `BillScreen`; `openDocument(path, name, type)` downloads with the token into the app's cache and opens the share sheet (`expo-file-system`, `expo-sharing`) |
+| `src/store.test.ts` | DEV-090: the store checks the code can show (10a.3) |
 | `src/push.ts` | DEV-026A: `registerForPush()` → `registered`, `notAllowed` or `unavailable`; `unregisterForPush()`; `showWhileOpen()`; `onNotificationTap(fn)`; `setAppBadge(n)` |
 | `src/api/client.ts` | `apiFetch` for the generated client: fresh token from `auth.accessToken()` (`setTokenSource`), Idempotency-Key on saves, `ApiProblem` |
 | `src/api/generated/patient.ts` | **Generated by Orval from `api/openapi-patient.json`, never edit** (`getPatientMe`, `PatientMeResponse`, `Profile`; DEV-026A `registerPatientDevice`, `unregisterPatientDevice`, `getPatientMessages`, `markPatientMessageRead`, `markAllPatientMessagesRead`, `Message`, `Inbox`) |
 | `app.json` | Name AmraCare, slug `amracare-patient`, ids, scheme, icons (`assets/icon.png`, Android adaptive icon on navy), portrait, light; plugins: router, secure store (Android backup rules), notifications (DEV-026A: icon colour navy, default channel `default`), localization (en, mr, hi as the app's languages in phone settings) |
 | `jest.setup.ts` | In-memory stand-ins for secure storage and the phone language; `expo-device` and `expo-notifications` stand-ins (a phone that allows notifications and gets `ExponentPushToken[test-phone]`) |
+
+### 10a.3 Store review checklist
+
+DEV-090. `mobile/src/store.test.ts` fails if any checkable item slips. Version `1.0.0`, Android `versionCode` 1, iOS `buildNumber` 1: raise both for every upload.
+
+| # | Requirement | How it is met | Checked by |
+|---|---|---|---|
+| 1 | App works without errors on a release build | `pnpm bundle` builds both platforms' bundles; CI runs tests and type checks | CI, `pnpm bundle` |
+| 2 | Icons: 1024 px, iOS without transparency; Android adaptive | `assets/icon.png` RGB 1024², `assets/adaptive-icon.png` 1024² on navy | `store.test.ts` |
+| 3 | Only the permissions it uses | notifications; camera, microphone, location, contacts, storage, overlay and phone state blocked (`android.blockedPermissions`) | `store.test.ts` |
+| 4 | Health data off cloud backups | `android.allowBackup: false`; token in Keychain/Keystore | `store.test.ts` |
+| 5 | Apple privacy manifest | required-reason APIs and collected data (phone number, health, purchase history, device id; no tracking) in `ios.privacyManifests` | `store.test.ts` |
+| 6 | Export compliance | `ITSAppUsesNonExemptEncryption: false` (HTTPS only) | `store.test.ts` |
+| 7 | Account deletion from inside the app (Apple 5.1.1(v), Google Play) | Privacy → Delete my AmraCare login (9bg) | `privacy.test.tsx`, `PatientAppIT` |
+| 8 | Payments | UPI for medical services, which are services used outside the app, so not in-app purchases (Apple 3.1.3(e), Google Play payments policy); no card or bank details in the app | `store.test.ts` |
+| 9 | Languages | English, Marathi, Hindi in the app and in phone settings | `i18n.test.ts`, `store.test.ts` |
+| 10 | Accessibility | every control labelled for screen readers, touch targets ≥ 48 dp, text contrast ≥ 4.5:1 (10a.2 theme) | screen tests |
+| 11 | Medical content | the app shows the hospital's signed records; it does not diagnose or advise on its own | this section |
+
+**For the founder, in the store consoles (not in code):**
+
+1. **Privacy policy page** at `https://amracare.in/privacy` (in `app.json` `extra.privacyPolicyUrl`), and a **login deletion page** at `https://amracare.in/delete-login` (`extra.accountDeletionUrl`) where a person without the app gives their number; operations handle it like the in-app request. Have both texts reviewed by your lawyer.
+2. **Google Play:** Data safety form: phone number, health info, purchase history, app activity (messages read), device id for notifications; collected, encrypted in transit, not shared, not sold, deletion on request. Health apps declaration: "Medical records" and "Appointments". Target audience 18+, with guardians opening children's records. Content rating questionnaire. Internal testing track first.
+3. **App Store Connect:** App Privacy answers the same as the privacy manifest. A **demo login for the reviewer**: a patient number on staging whose code arrives at a test inbox you can read; put the number and how to get the code in the review notes. Category Medical. iPhone only (`supportsTablet: false`), so no iPad screenshots.
+4. **Screenshots:** sign-in, the profile picker, a visit, a prescription, a bill with Pay by UPI, in English and Marathi, from staging with demo data.
+5. **Builds:** `eas build --platform all --profile production` (needs the Expo project, 10a.1) and `eas submit`. Android needs the Play signing key that EAS creates; iOS needs an Apple Developer account.
+6. **Before real payments:** Cashfree production keys in the vault (DEV-061), and Cashfree's UPI intent enabled for the app's package.
 
 Commands (in `mobile/`): `pnpm install`, `pnpm start` (Expo dev server), `pnpm android` / `pnpm ios` (local native build and run; needs Android Studio or Xcode), `pnpm test`, `pnpm typecheck`, `pnpm bundle` (JavaScript bundles for both platforms into `dist/`), `pnpm generate:api`. The app does not run in Expo Go (custom URL scheme for login); use a development build. `.npmrc` has `node-linker=hoisted`, which React Native needs with pnpm. The generated `android/` and `ios/` folders are not committed (`expo prebuild` makes them).
 

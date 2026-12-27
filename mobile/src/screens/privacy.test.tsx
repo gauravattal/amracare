@@ -23,6 +23,7 @@ jest.mock('../api/generated/patient', () => ({
   getMyPrivacy: jest.fn(),
   changeMyConsent: jest.fn(),
   newMyDataRequest: jest.fn(),
+  askToDeleteMyLogin: jest.fn(),
 }));
 const m = api as jest.Mocked<typeof api>;
 
@@ -61,5 +62,18 @@ describe('privacy screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Send to the hospital' }));
     await waitFor(() => expect(m.newMyDataRequest).toHaveBeenCalledWith('p1', { kind: 'ERASURE', details: 'Please erase my data' }));
     expect(await screen.findByText('Erase my data: Waiting for an answer, due by 2027-08-30')).toBeTruthy();
+  });
+
+  it('asks for the AmraCare login to be deleted after a second tap, then signs out (DEV-090)', async () => {
+    m.getMyPrivacy.mockResolvedValue({ status: 200, data: [record('DEFAULT')] } as never);
+    m.askToDeleteMyLogin.mockResolvedValue({ status: 200, data: { requestedAt: '2027-03-09T06:00:00Z' } } as never);
+    await show();
+    await screen.findByText('Sunita Patil · Shree Sai Hospital');
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete my AmraCare login' }));
+    expect(m.askToDeleteMyLogin).not.toHaveBeenCalled();
+    expect(screen.getByText('Are you sure? You will be signed out now.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Yes, delete my login' }));
+    await waitFor(() => expect(session.signOut).toHaveBeenCalledWith('loginDeletionAsked'));
+    expect(m.askToDeleteMyLogin).toHaveBeenCalled();
   });
 });

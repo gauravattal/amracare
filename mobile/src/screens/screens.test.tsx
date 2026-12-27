@@ -102,7 +102,7 @@ describe('home', () => {
     await show(session({ kind: 'ready', me: me(), profile: self }), <HomeScreen me={me()} profile={self} />);
     expect(screen.getByRole('header')).toHaveTextContent('Hello, Sunita Patil');
     expect(screen.getByText('Signed in with +91 98000 00002')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Prescriptions, Coming soon')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Prescriptions, Medicines and the PDF' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: /Switch person/ })).toBeNull(); // only one person
   });
   it('can switch person when the number has several, and sign out', async () => {

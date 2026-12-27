@@ -20,7 +20,8 @@ export interface Session {
   lang: Lang;
   setLang(lang: Lang): void;
   signIn(): Promise<void>;
-  signOut(): Promise<void>;
+  /** notice: shown on the sign-in screen afterwards (DEV-090: after asking to delete the login) */
+  signOut(notice?: Key): Promise<void>;
   chooseProfile(profileId: string): Promise<void>;
   /** Forget the chosen profile so the picker shows again. */
   pickAgain(): void;
@@ -82,10 +83,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (r === 'ok') await loadMe();
       else setState({ kind: 'signedOut', notice: r === 'cancelled' ? 'signInCancelled' : 'signInFailed' });
     },
-    async signOut() {
+    async signOut(notice?: Key) {
       await unregisterForPush();
       await auth.signOut();
-      setState({ kind: 'signedOut' });
+      setState(notice ? { kind: 'signedOut', notice } : { kind: 'signedOut' });
     },
     async chooseProfile(profileId) {
       if (state.kind !== 'ready') return;
