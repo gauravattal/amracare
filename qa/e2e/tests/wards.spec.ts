@@ -685,6 +685,10 @@ test('DEV-060: after discharge the final bill splits as the pre-authorisation ap
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(bina.getByRole('status')).toHaveText('The settlement is recorded.');
   await expect(bina.getByRole('definition')).toHaveText(['₹1000.00', '₹900.00', '₹50.00', '₹50.00', '₹0.00', '₹0.00', '₹50.00']);
+  // DEV-074: the ₹50 still to come is in the receivables, sent today
+  const owed = await call(bt, 'GET', '/api/claims/receivables');
+  expect(owed.total).toMatchObject({ claims: 1, d0to30: '50.00', total: '50.00' });
+  expect(owed.claims[0]).toMatchObject({ claimNumber: 'SH-CL-5521', bucket: 'D0_30', ageDays: 0, outstanding: '50.00' });
   const dueBefore = Number((await call(bt, 'GET', `/api/patients/${p.id}/account`)).due);
   await bina.getByRole('button', { name: 'Move to the patient' }).click();
   form = bina.getByRole('form', { name: 'Move to the patient' });
@@ -696,6 +700,10 @@ test('DEV-060: after discharge the final bill splits as the pre-authorisation ap
   expect(Number((await call(bt, 'GET', `/api/patients/${p.id}/account`)).due) - dueBefore).toBe(50);
   const claims = await call(bt, 'GET', '/api/claims');
   expect(claims[0]).toMatchObject({ status: 'CLOSED', claimNumber: 'SH-CL-5521', settled: '900.00', outstanding: '0.00' });
+  await bina.getByRole('button', { name: 'Back to all claims' }).click();
+  const owedNow = bina.getByRole('region', { name: 'Claim receivables' });
+  await owedNow.getByRole('button', { name: 'Show the report' }).click();
+  await expect(owedNow.getByText('No payer owes anything on that date.')).toBeVisible();
 });
 
 test('DEV-070: the desk keeps the patient\'s insurance on the record and sees it when admitting', async ({ browser, page }) => {

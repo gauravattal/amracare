@@ -105,4 +105,22 @@ public final class ClaimTrackerDtos {
     @Schema(name = "SaveClaimsSetting")
     public record SaveSetting(@Size(max = 100) String reminderName, @Size(max = 20) String reminderPhone, @NotNull @Pattern(regexp = "en|mr|hi") String reminderLang,
                               @NotNull @Min(1) @Max(15) Integer remindDays, @NotNull Integer version) {}
+
+    // ------------------------------------------------------------ DEV-074 receivables
+
+    @Schema(name = "ClaimAgeBucket", description = "Days since the claim was sent: 0-30, 31-60, 61-90, 91-180, over 180; NOT_SENT for claims not yet sent")
+    public enum AgeBucket { NOT_SENT, D0_30, D31_60, D61_90, D91_180, OVER_180 }
+
+    @Schema(name = "ReceivableRow", description = "What one payer still owes on the branch's claims, by age")
+    public record ReceivableRow(UUID payerId, @NotNull String payerName, @NotNull Integer claims, @NotNull String notSent, @NotNull String d0to30,
+                                @NotNull String d31to60, @NotNull String d61to90, @NotNull String d91to180, @NotNull String over180, @NotNull String total) {}
+
+    @Schema(name = "ReceivableClaim", description = "One claim with money still to come, as of the report's date")
+    public record ReceivableClaim(@NotNull UUID claimId, @NotNull String payerName, @NotNull String patientName, @NotNull String billNumber,
+                                  String claimNumber, LocalDate sentOn, Integer ageDays, @NotNull AgeBucket bucket, @NotNull ClaimStatus status,
+                                  @NotNull String outstanding) {}
+
+    @Schema(name = "Receivables", description = "Claim receivables by payer and age as of a date; computed from the claims' events")
+    public record Receivables(@NotNull LocalDate asOf, @NotNull List<ReceivableRow> payers, @NotNull ReceivableRow total,
+                              @NotNull List<ReceivableClaim> claims) {}
 }

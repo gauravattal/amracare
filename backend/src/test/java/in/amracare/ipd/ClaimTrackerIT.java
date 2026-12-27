@@ -263,6 +263,76 @@ class ClaimTrackerIT extends DatabaseIT {
         assertThat(rows).isEqualTo(2);
     }
 
+    /** DEV-074 done-when: the receivables report's totals match what the claims' events say (handbook 9ay). */
+    @Test void receivablesByPayerAndAgeMatchTheClaimEvents() throws Exception {
+        String star = payer("Care Health");
+        String sent = id(ok(send("POST", "/api/claims", "bina.billing", Map.of("billId", finalBill(admit("Ganga Wankhede"), star, "4000", 1)))).body());
+        ok(claim(sent, "/submit", "bina.billing", Map.of("claimNumber", "CH-" + run, "submittedOn", "2027-10-03")));
+        String notSent = id(ok(send("POST", "/api/claims", "bina.billing", Map.of("billId", finalBill(admit("Ramesh Thakre"), star, "4500", 10)))).body());
+        clock.setIst(LocalDateTime.of(2027, 12, 20, 10, 0));
+        ok(claim(sent, "/settlements", "bina.billing", Map.of("paid", "900", "paidOn", "2027-12-20",
+            "deductions", List.of(Map.of("reason", "TDS", "amount", "100"), Map.of("reason", "COPAY", "amount", "200")))));
+
+        assertThat(send("GET", "/api/claims/receivables", "nina.nurse", null).status()).isEqualTo(403);
+        assertThat(send("GET", "/api/claims/receivables?asOf=2027-12-21", "bina.billing", null).raw()).contains("date-in-future");
+        // the day before the money came: all ₹4,000 is 77 days old, the unsent claim its own column
+        var before = ok(send("GET", "/api/claims/receivables?asOf=2027-12-19", "bina.billing", null)).body();
+        var row = payerRow(before, "Care Health " + run);
+        assertThat(row.get("claims").asInt()).isEqualTo(2);
+        assertThat(row.get("notSent").asString()).isEqualTo("4500.00");
+        assertThat(row.get("d61to90").asString()).isEqualTo("4000.00");
+        assertThat(row.get("total").asString()).isEqualTo("8500.00");
+        // today: ₹900 paid and ₹100 TDS taken off; the ₹200 co-pay deduction is still owed until moved or written off
+        var now = ok(send("GET", "/api/claims/receivables", "bina.billing", null)).body();
+        assertThat(now.get("asOf").asString()).isEqualTo("2027-12-20");
+        row = payerRow(now, "Care Health " + run);
+        assertThat(row.get("d61to90").asString()).isEqualTo("3000.00");
+        assertThat(row.get("total").asString()).isEqualTo("7500.00");
+        JsonNode mine = null;
+        for (var c : now.get("claims")) if (c.get("claimId").asString().equals(sent)) mine = c;
+        assertThat(mine.get("ageDays").asInt()).isEqualTo(78);
+        assertThat(mine.get("bucket").asString()).isEqualTo("D61_90");
+        assertThat(mine.get("claimNumber").asString()).isEqualTo("CH-" + run);
+        for (var c : now.get("claims")) if (c.get("claimId").asString().equals(notSent)) assertThat(c.get("bucket").asString()).isEqualTo("NOT_SENT");
+
+        // the whole branch: the report's total and claim count equal the events summed in SQL, independently of ClaimState
+        for (String asOf : List.of("2027-12-19", "2027-12-20")) {
+            var r = ok(send("GET", "/api/claims/receivables?asOf=" + asOf, "bina.billing", null)).body();
+            long[] fromEvents = outstandingFromEvents(java.time.LocalDate.parse(asOf));
+            assertThat(paise(r.get("total").get("total").asString())).as(asOf).isEqualTo(fromEvents[1]);
+            assertThat(r.get("total").get("claims").asLong()).as(asOf).isEqualTo(fromEvents[0]);
+            long rows = 0, listed = 0;
+            for (var p : r.get("payers")) rows += paise(p.get("total").asString());
+            for (var c : r.get("claims")) listed += paise(c.get("outstanding").asString());
+            assertThat(rows).isEqualTo(fromEvents[1]);
+            assertThat(listed).isEqualTo(fromEvents[1]);
+        }
+    }
+
+    static long paise(String rupees) { return new java.math.BigDecimal(rupees).movePointRight(2).longValueExact(); }
+
+    JsonNode payerRow(JsonNode report, String name) {
+        for (var p : report.get("payers")) if (p.get("payerName").asString().equals(name)) return p;
+        throw new AssertionError("no row for " + name);
+    }
+
+    /** [claims with money to come, paise to come] at branch A as of a date, straight from the event tables. */
+    long[] outstandingFromEvents(java.time.LocalDate asOf) {
+        reminders();   // opens the hospital-A connection
+        return msgs.sql("""
+                WITH ev AS (SELECT * FROM claim_event WHERE occurred_on <= ?),
+                     c AS (SELECT c.id,
+                                  coalesce((SELECT amount_paise FROM ev WHERE ev.claim_id = c.id AND kind = 'ENHANCED' ORDER BY seq DESC LIMIT 1), c.claimed_paise)
+                                - coalesce((SELECT sum(amount_paise) FROM ev WHERE ev.claim_id = c.id AND kind IN ('SETTLED', 'TO_PATIENT')), 0)
+                                - coalesce((SELECT sum(d.amount_paise) FROM claim_deduction d JOIN ev ON ev.id = d.event_id WHERE ev.claim_id = c.id AND d.reason = 'TDS'), 0)
+                                - coalesce((SELECT sum(a.amount_paise) FROM ev a JOIN ev ok ON ok.answers = a.id AND ok.kind = 'WRITE_OFF_APPROVED'
+                                             WHERE a.claim_id = c.id AND a.kind = 'WRITE_OFF_ASKED'), 0) AS left_paise
+                             FROM claim c WHERE c.facility_id = ? AND c.created_at < ?)
+                SELECT count(*), coalesce(sum(left_paise), 0) FROM c WHERE left_paise > 0""")
+            .params(asOf, TestData.FACILITY_A, java.sql.Timestamp.from(asOf.plusDays(1).atStartOfDay(java.time.ZoneId.of("Asia/Kolkata")).toInstant()))
+            .query((rs, n) -> new long[] {rs.getLong(1), rs.getLong(2)}).single();
+    }
+
     JsonNode upload(String id, String uploadId, String name, byte[] bytes, String fileName) throws Exception {
         String raw = uploadRaw(id, uploadId, name, bytes, fileName);
         return json.readTree(raw);

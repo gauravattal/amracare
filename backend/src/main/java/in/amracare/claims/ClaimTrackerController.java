@@ -23,10 +23,11 @@ import java.util.UUID;
 @RequestMapping(produces = MediaType.APPLICATION_JSON_VALUE)
 class ClaimTrackerController {
     private final ClaimTracker tracker;
+    private final Receivables receivables;
     private final CurrentUserProvider users;
     private final WorkingBranch branch;
 
-    ClaimTrackerController(ClaimTracker tracker, CurrentUserProvider users, WorkingBranch branch) { this.tracker = tracker; this.users = users; this.branch = branch; }
+    ClaimTrackerController(ClaimTracker tracker, Receivables receivables, CurrentUserProvider users, WorkingBranch branch) { this.tracker = tracker; this.receivables = receivables; this.users = users; this.branch = branch; }
 
     private CurrentUser user() { return users.current().orElseThrow(() -> new TokenClaims.InvalidToken("no signed-in user")); }
 
@@ -47,6 +48,12 @@ class ClaimTrackerController {
     List<RejectionRow> rejections(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                   @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         CurrentUser u = user(); return tracker.rejections(u, branch.current(u), from, to);
+    }
+
+    @GetMapping("/api/claims/receivables")
+    @Operation(operationId = "claimReceivables", summary = "DEV-074: what payers still owe, by payer and age, as of a date (default today); CLAIM_MANAGE or REPORTS_VIEW")
+    ClaimTrackerDtos.Receivables receivables(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOf) {
+        CurrentUser u = user(); return receivables.report(u, branch.current(u), asOf);
     }
 
     @GetMapping("/api/claims/settings")

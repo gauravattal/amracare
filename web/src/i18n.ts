@@ -2714,6 +2714,25 @@ const words = {
   clD_PROPORTIONATE: { en: "Proportionate deduction", mr: "प्रमाणशीर वजावट", hi: "आनुपातिक कटौती" },
   clD_TARIFF_DIFFERENCE: { en: "Tariff difference", mr: "दरातील फरक", hi: "दर में अंतर" },
   clD_OTHER: { en: "Other", mr: "इतर", hi: "अन्य" },
+  // DEV-074 claim receivables
+  clReceivables: { en: "Claim receivables", mr: "दाव्यांची येणी", hi: "दावों की प्राप्य राशि" },
+  clReceivablesLead: { en: "What each payer still owes on this branch's claims, by days since the claim was sent.", mr: "या शाखेच्या दाव्यांवर प्रत्येक विमा कंपनीकडून अजून येणे, दावा पाठवल्यापासूनच्या दिवसांनुसार.", hi: "इस शाखा के दावों पर हर बीमा कंपनी से अभी आने वाली राशि, दावा भेजने के दिनों के अनुसार।" },
+  clAsOf: { en: "As of", mr: "या तारखेपर्यंत", hi: "इस तारीख तक" },
+  clDownloadCsv: { en: "Download CSV", mr: "CSV डाउनलोड करा", hi: "CSV डाउनलोड करें" },
+  clNothingOwed: { en: "No payer owes anything on that date.", mr: "त्या तारखेला कोणत्याही विमा कंपनीकडून काही येणे नाही.", hi: "उस तारीख को किसी बीमा कंपनी से कुछ बाकी नहीं।" },
+  clByPayer: { en: "Owed by payer on {date}", mr: "{date} रोजी विमा कंपनीनुसार येणे", hi: "{date} को बीमा कंपनी के अनुसार बाकी" },
+  clOwedClaims: { en: "Claims with money to come", mr: "अजून रक्कम येणारे दावे", hi: "जिन दावों की राशि अभी आनी है" },
+  clTotal: { en: "Total", mr: "एकूण", hi: "कुल" },
+  clAge: { en: "Age", mr: "वय (दिवस)", hi: "अवधि" },
+  clAgeDays: { en: "Days since sent", mr: "पाठवल्यापासून दिवस", hi: "भेजने के बाद दिन" },
+  clDays: { en: "{n} days", mr: "{n} दिवस", hi: "{n} दिन" },
+  clBill: { en: "Bill", mr: "बिल", hi: "बिल" },
+  clAgeNotSent: { en: "Not sent", mr: "न पाठवलेले", hi: "नहीं भेजा" },
+  clAge0: { en: "0–30 days", mr: "0–30 दिवस", hi: "0–30 दिन" },
+  clAge31: { en: "31–60 days", mr: "31–60 दिवस", hi: "31–60 दिन" },
+  clAge61: { en: "61–90 days", mr: "61–90 दिवस", hi: "61–90 दिन" },
+  clAge91: { en: "91–180 days", mr: "91–180 दिवस", hi: "91–180 दिन" },
+  clAge180: { en: "Over 180 days", mr: "180 दिवसांपेक्षा जास्त", hi: "180 दिन से ज़्यादा" },
 } as const satisfies Record<string, Record<Lang, string>>;
 
 export type Key = keyof typeof words;

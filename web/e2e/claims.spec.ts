@@ -168,3 +168,41 @@ test('the rejection report counts reasons per payer (EC-49)', async ({ page }) =
   await expect(page.getByRole('list', { name: 'What has happened' })).toContainText('Rejected · 2027-10-03 · Papers incomplete — ICU notes missing');
   await expect(page.getByRole('group', { name: 'Record what the payer did' }).getByRole('button')).toHaveText(['Record an appeal', 'Move to the patient', 'Ask to write off']);
 });
+
+test('receivables by payer and age, as of a date, with a CSV download (DEV-074)', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-12-20T06:00:00Z'));
+  await fakeKeycloak(page, BILLING);
+  await fakeClaims(page, base({ status: 'PARTLY_SETTLED', claimNumber: 'CH-1', events: [ev('SUBMITTED', { claimNumber: 'CH-1' })] }));
+  const asked: string[] = [];
+  const row = (over: Json) => ({ claims: 0, notSent: '0.00', d0to30: '0.00', d31to60: '0.00', d61to90: '0.00', d91to180: '0.00', over180: '0.00', total: '0.00', ...over });
+  await page.route(/\/api\/claims\/receivables\?.*/, (r) => {
+    asked.push(new URL(r.request().url()).searchParams.get('asOf') ?? '');
+    return r.fulfill({ json: { asOf: asked.at(-1), payers: [row({ payerId: 'py1', payerName: 'Star Health', claims: 2, notSent: '4500.00', d61to90: '3000.00', total: '7500.00' }),
+      row({ payerId: 'py2', payerName: 'MJPJAY', claims: 1, over180: '12000.00', total: '12000.00' })],
+    total: row({ payerName: 'Total', claims: 3, notSent: '4500.00', d61to90: '3000.00', over180: '12000.00', total: '19500.00' }),
+    claims: [{ claimId: 'c1', payerName: 'Star Health', patientName: 'Mohan Ingle', billNumber: 'FB-27-0019', claimNumber: 'CH-1', sentOn: '2027-10-03', ageDays: 78,
+      bucket: 'D61_90', status: 'PARTLY_SETTLED', outstanding: '3000.00' }] } });
+  });
+  await page.goto('/claims');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  const section = page.getByRole('region', { name: 'Claim receivables' });
+  await expect(section.getByLabel('As of')).toHaveValue('2027-12-20');
+  await section.getByLabel('As of').fill('2027-12-19');
+  await section.getByRole('button', { name: 'Show the report' }).click();
+  expect(asked).toEqual(['2027-12-19']);
+  const table = section.getByRole('table', { name: 'Owed by payer on 2027-12-19' });
+  await expect(table.getByRole('row')).toHaveText([
+    'PayerClaimsNot sent0–30 days31–60 days61–90 days91–180 daysOver 180 daysTotal',
+    'Star Health2₹4500.00₹0.00₹0.00₹3000.00₹0.00₹0.00₹7500.00',
+    'MJPJAY1₹0.00₹0.00₹0.00₹0.00₹0.00₹12000.00₹12000.00',
+    'Total3₹4500.00₹0.00₹0.00₹3000.00₹0.00₹12000.00₹19500.00']);
+  await expect(section.getByRole('table', { name: 'Claims with money to come' }).getByRole('row').nth(1)).toHaveText(
+    'Star HealthMohan IngleCH-12027-10-0361–90 days (78 days)₹3000.00Open the claim of Mohan Ingle');
+  await expectAccessible(page, 'receivables');
+  const [download] = await Promise.all([page.waitForEvent('download'), section.getByRole('button', { name: 'Download CSV' }).click()]);
+  expect(download.suggestedFilename()).toBe('claim-receivables-2027-12-19.csv');
+  const csv = await (await download.createReadStream()).toArray().then((b) => Buffer.concat(b).toString('utf8'));
+  expect(csv).toContain('"Total","3","4500.00","0.00","0.00","3000.00","0.00","12000.00","19500.00"');
+  await section.getByRole('button', { name: 'Open the claim of Mohan Ingle' }).click();
+  await expect(page.getByRole('heading', { level: 2 })).toContainText('Mohan Ingle');
+});

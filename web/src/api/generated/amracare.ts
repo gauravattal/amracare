@@ -5919,6 +5919,76 @@ export interface RecallInput {
   reason: string;
 }
 
+/**
+ * Days since the claim was sent: 0-30, 31-60, 61-90, 91-180, over 180; NOT_SENT for claims not yet sent
+ */
+export type ReceivableClaimBucket = typeof ReceivableClaimBucket[keyof typeof ReceivableClaimBucket];
+
+
+export const ReceivableClaimBucket = {
+  NOT_SENT: 'NOT_SENT',
+  D0_30: 'D0_30',
+  D31_60: 'D31_60',
+  D61_90: 'D61_90',
+  D91_180: 'D91_180',
+  OVER_180: 'OVER_180',
+} as const;
+
+export type ReceivableClaimStatus = typeof ReceivableClaimStatus[keyof typeof ReceivableClaimStatus];
+
+
+export const ReceivableClaimStatus = {
+  TO_SUBMIT: 'TO_SUBMIT',
+  SUBMITTED: 'SUBMITTED',
+  QUERY: 'QUERY',
+  PARTLY_SETTLED: 'PARTLY_SETTLED',
+  REJECTED: 'REJECTED',
+  CLOSED: 'CLOSED',
+} as const;
+
+/**
+ * One claim with money still to come, as of the report's date
+ */
+export interface ReceivableClaim {
+  ageDays?: number;
+  billNumber: string;
+  /** Days since the claim was sent: 0-30, 31-60, 61-90, 91-180, over 180; NOT_SENT for claims not yet sent */
+  bucket: ReceivableClaimBucket;
+  claimId: string;
+  claimNumber?: string;
+  outstanding: string;
+  patientName: string;
+  payerName: string;
+  sentOn?: string;
+  status: ReceivableClaimStatus;
+}
+
+/**
+ * What one payer still owes on the branch's claims, by age
+ */
+export interface ReceivableRow {
+  claims: number;
+  d0to30: string;
+  d31to60: string;
+  d61to90: string;
+  d91to180: string;
+  notSent: string;
+  over180: string;
+  payerId?: string;
+  payerName: string;
+  total: string;
+}
+
+/**
+ * Claim receivables by payer and age as of a date; computed from the claims' events
+ */
+export interface Receivables {
+  asOf: string;
+  claims: ReceivableClaim[];
+  payers: ReceivableRow[];
+  total: ReceivableRow;
+}
+
 export interface ReceiveStock {
   batchId: string;
   locationId: string;
@@ -7745,6 +7815,10 @@ export const ListClaimsStatus = {
   REJECTED: 'REJECTED',
   CLOSED: 'CLOSED',
 } as const;
+
+export type ClaimReceivablesParams = {
+  asOf?: string;
+};
 
 export type ClaimRejectionReportParams = {
   from: string;
@@ -12950,6 +13024,76 @@ export const getListClaimQueriesDueUrl = () => {
 export const listClaimQueriesDue = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listClaimQueriesDueResponse> => {
 
   return apiFetch<listClaimQueriesDueResponse>(getListClaimQueriesDueUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type claimReceivablesResponse200 = {
+  data: Receivables
+  status: 200
+}
+
+export type claimReceivablesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type claimReceivablesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type claimReceivablesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type claimReceivablesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type claimReceivablesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type claimReceivablesResponseSuccess = (claimReceivablesResponse200) & {
+  headers: Headers;
+};
+export type claimReceivablesResponseError = (claimReceivablesResponse400 | claimReceivablesResponse401 | claimReceivablesResponse403 | claimReceivablesResponse422 | claimReceivablesResponse500) & {
+  headers: Headers;
+};
+
+export type claimReceivablesResponse = (claimReceivablesResponseSuccess | claimReceivablesResponseError)
+
+export const getClaimReceivablesUrl = (params?: ClaimReceivablesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/claims/receivables?${stringifiedParams}` : `/api/claims/receivables`
+}
+
+/**
+ * @summary DEV-074: what payers still owe, by payer and age, as of a date (default today); CLAIM_MANAGE or REPORTS_VIEW
+ */
+export const claimReceivables = async (params?: ClaimReceivablesParams, options?: Parameters<typeof apiFetch>[1]): Promise<claimReceivablesResponse> => {
+
+  return apiFetch<claimReceivablesResponse>(getClaimReceivablesUrl(params),
   {
     ...options,
     method: 'GET'

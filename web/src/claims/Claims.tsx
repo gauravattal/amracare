@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { apiBlob } from '../api/client';
 import {
-  answerClaimQuery, appealClaim, askClaimWriteOff, claimRejectionReport, decideClaimWriteOff, enhanceClaim, getClaim, getClaimsSetting,
+  answerClaimQuery, appealClaim, claimReceivables, type Receivables as ReceivablesReport, askClaimWriteOff, claimRejectionReport, decideClaimWriteOff, enhanceClaim, getClaim, getClaimsSetting,
   listClaimQueriesDue, listClaims, listClaimsToFile, makeClaim, moveClaimToPatient, recordClaimQuery, rejectClaim, saveClaimsSetting, settleClaim,
   submitClaim, uploadClaimDocument, type Claim, type ClaimQueryDue, type ClaimRejectionRow, type ClaimsSetting, type ClaimStatus, type ClaimSummary,
   type ClaimToFile, type ClaimRejectReason, type ClaimDeductionLineReason,
@@ -16,7 +16,7 @@ import { newUploadId, sizeText } from '../clinical/lab';
 import { t, type Key, type Lang } from '../i18n';
 import { todayIst } from '../schedules/schedules';
 import {
-  actionsFor, claimProblem, DEDUCTION_REASONS, deductionKey, deductionTotal, dueText, openQuery, REJECT_REASONS, reasonKey, rupees, STATUS_KEY,
+  actionsFor, AGE_COLUMNS, BUCKET_KEY, claimProblem, receivablesCsv, DEDUCTION_REASONS, deductionKey, deductionTotal, dueText, openQuery, REJECT_REASONS, reasonKey, rupees, STATUS_KEY,
   waitingWriteOff, type Action,
 } from './claims';
 
@@ -85,7 +85,7 @@ export function Claims({ lang, permissions }: { lang: Lang; permissions: readonl
                 {STATUSES.map((s) => <option key={s} value={s}>{t(STATUS_KEY[s], lang)}</option>)}
               </select></div>
             {list.length === 0 ? <p className="muted">{t('clNone', lang)}</p> : (
-              <div className="table-wrap"><table className="table">
+              <div className="table-wrap" tabIndex={0}><table className="table">
                 <thead><tr><th>{t('clPatient', lang)}</th><th>{t('clPayer', lang)}</th><th>{t('clNumber', lang)}</th><th>{t('clState', lang)}</th>
                   <th>{t('clClaimed', lang)}</th><th>{t('clSettled', lang)}</th><th>{t('clOutstanding', lang)}</th><th><span className="sr-only">{t('clOpen', lang)}</span></th></tr></thead>
                 <tbody>{list.map((c) => (
@@ -96,6 +96,7 @@ export function Claims({ lang, permissions }: { lang: Lang; permissions: readonl
                 </tbody>
               </table></div>)}
           </section>
+          <ReceivablesSection lang={lang} onOpen={(claimId) => void show(claimId)} />
           <RejectionReport lang={lang} />
           <ReminderSetting lang={lang} />
         </>}
@@ -302,6 +303,56 @@ function Papers({ lang, claim: c, onChange, onError }: { lang: Lang; claim: Clai
   );
 }
 
+/** DEV-074: what payers still owe, by payer and age, as of a date (handbook 9ay). */
+function ReceivablesSection({ lang, onOpen }: { lang: Lang; onOpen: (claimId: string) => void }) {
+  const today = todayIst();
+  const [asOf, setAsOf] = useState(today);
+  const [r, setR] = useState<ReceivablesReport | null>(null);
+  const [err, setErr] = useState('');
+  const id = useId();
+  const show = async (e?: FormEvent) => {
+    e?.preventDefault();
+    try { setR((await claimReceivables({ asOf })).data as ReceivablesReport); setErr(''); }
+    catch (x) { setR(null); setErr(claimProblem(x, lang)); }
+  };
+  const download = () => {
+    if (!r) return;
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + receivablesCsv(r, lang)], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = `claim-receivables-${r.asOf}.csv`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const cells = (x: ReceivablesReport['total']) => <>{AGE_COLUMNS.map(([f]) => <td key={f}>{inr(x[f])}</td>)}<td><strong>{inr(x.total)}</strong></td></>;
+  return (
+    <section className="panel stack" aria-labelledby={`${id}-h`}>
+      <h2 id={`${id}-h`}>{t('clReceivables', lang)}</h2>
+      <p className="muted">{t('clReceivablesLead', lang)}</p>
+      <form className="rx-grid" noValidate onSubmit={(e) => void show(e)} aria-label={t('clReceivables', lang)}>
+        <Field id={`${id}-d`} label={t('clAsOf', lang)}><input id={`${id}-d`} type="date" max={today} value={asOf} onChange={(e) => setAsOf(e.target.value)} /></Field>
+        <div className="actions"><button type="submit" className="btn">{t('clShowReport', lang)}</button>
+          {r && <button type="button" className="btn ghost" onClick={download}>{t('clDownloadCsv', lang)}</button>}</div>
+      </form>
+      {err && <p role="alert" className="notice">{err}</p>}
+      {r && (r.payers.length === 0 ? <p className="muted">{t('clNothingOwed', lang)}</p> : <>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label={fill(t('clByPayer', lang), { date: r.asOf })}><table className="table" aria-label={fill(t('clByPayer', lang), { date: r.asOf })}>
+          <thead><tr><th>{t('clPayer', lang)}</th><th>{t('clCount', lang)}</th>{AGE_COLUMNS.map(([f, k]) => <th key={f}>{t(k, lang)}</th>)}<th>{t('clTotal', lang)}</th></tr></thead>
+          <tbody>{r.payers.map((p) => <tr key={p.payerId ?? p.payerName}><td>{p.payerName}</td><td>{p.claims}</td>{cells(p)}</tr>)}</tbody>
+          <tfoot><tr><th scope="row">{t('clTotal', lang)}</th><td>{r.total.claims}</td>{cells(r.total)}</tr></tfoot>
+        </table></div>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label={t('clOwedClaims', lang)}><table className="table" aria-label={t('clOwedClaims', lang)}>
+          <thead><tr><th>{t('clPayer', lang)}</th><th>{t('clPatient', lang)}</th><th>{t('clNumber', lang)}</th><th>{t('clSentOn', lang)}</th><th>{t('clAge', lang)}</th>
+            <th>{t('clOutstanding', lang)}</th><th><span className="sr-only">{t('clOpen', lang)}</span></th></tr></thead>
+          <tbody>{r.claims.map((c) => (
+            <tr key={c.claimId}><td>{c.payerName}</td><td>{c.patientName}</td><td>{c.claimNumber ?? c.billNumber}</td><td>{c.sentOn ?? '—'}</td>
+              <td>{t(BUCKET_KEY[c.bucket], lang)}{c.ageDays != null ? ` (${fill(t('clDays', lang), { n: String(c.ageDays) })})` : ''}</td><td>{inr(c.outstanding)}</td>
+              <td><button type="button" className="btn ghost" onClick={() => onOpen(c.claimId)}>{fill(t('clOpenClaim', lang), { name: c.patientName })}</button></td></tr>))}
+          </tbody>
+        </table></div>
+      </>)}
+    </section>
+  );
+}
+
 function RejectionReport({ lang }: { lang: Lang }) {
   const today = todayIst();
   const [range, setRange] = useState({ from: `${today.slice(0, 8)}01`, to: today });
@@ -323,7 +374,7 @@ function RejectionReport({ lang }: { lang: Lang }) {
       </form>
       {err && <p role="alert" className="notice">{err}</p>}
       {rows && (rows.length === 0 ? <p className="muted">{t('clNoRejections', lang)}</p> : (
-        <div className="table-wrap"><table className="table" aria-label={t('clRejections', lang)}>
+        <div className="table-wrap" tabIndex={0}><table className="table" aria-label={t('clRejections', lang)}>
           <thead><tr><th>{t('clPayer', lang)}</th><th>{t('clReason', lang)}</th><th>{t('clCount', lang)}</th><th>{t('clClaimed', lang)}</th></tr></thead>
           <tbody>{rows.map((r) => <tr key={`${r.payerName}-${r.reason}`}><td>{r.payerName}</td><td>{t(reasonKey(r.reason), lang)}</td><td>{r.count}</td><td>{inr(r.amount)}</td></tr>)}</tbody>
         </table></div>))}

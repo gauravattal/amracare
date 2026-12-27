@@ -1,7 +1,7 @@
 // DEV-073 the claim tracker's rules for the screen (handbook 9ax). The server decides; these only choose which forms
 // to show for a claim's state, check typed amounts and word the refusals. No React (tested in claims.test.ts).
 import { ApiProblem } from '../api/client';
-import type { Claim, ClaimStatus } from '../api/generated/amracare';
+import type { Claim, ClaimStatus, Receivables } from '../api/generated/amracare';
 import { t, type Key, type Lang } from '../i18n';
 
 export type Action = 'submit' | 'query' | 'answer' | 'enhance' | 'settle' | 'reject' | 'appeal' | 'toPatient' | 'writeOff' | 'decide';
@@ -84,4 +84,29 @@ export function claimProblem(x: unknown, lang: Lang): string {
     if (x.status === 400) return t('clErrInput', lang);
   }
   return t('errGeneric', lang);
+}
+
+// DEV-074 receivables by payer and age
+export const AGE_COLUMNS = [
+  ['notSent', 'clAgeNotSent'], ['d0to30', 'clAge0'], ['d31to60', 'clAge31'], ['d61to90', 'clAge61'], ['d91to180', 'clAge91'], ['over180', 'clAge180'],
+] as const satisfies readonly (readonly [string, Key])[];
+export const BUCKET_KEY: Record<string, Key> = {
+  NOT_SENT: 'clAgeNotSent', D0_30: 'clAge0', D31_60: 'clAge31', D61_90: 'clAge61', D91_180: 'clAge91', OVER_180: 'clAge180',
+};
+
+/** One CSV cell: quoted, and a leading = + - @ made harmless for spreadsheets. */
+function cell(v: string | number): string {
+  let s = String(v);
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+/** The report as CSV: the payer table with its total, then each claim. */
+export function receivablesCsv(r: Receivables, lang: Lang): string {
+  const head = [t('clPayer', lang), t('clCount', lang), ...AGE_COLUMNS.map(([, k]) => t(k, lang)), t('clTotal', lang)];
+  const line = (name: string, x: Receivables['total']) => [name, x.claims, ...AGE_COLUMNS.map(([f]) => x[f]), x.total];
+  const rows: (string | number)[][] = [[`${t('clReceivables', lang)} ${r.asOf}`], head, ...r.payers.map((p) => line(p.payerName, p)), line(t('clTotal', lang), r.total), [],
+    [t('clPayer', lang), t('clPatient', lang), t('clBill', lang), t('clNumber', lang), t('clSentOn', lang), t('clAgeDays', lang), t('clAge', lang), t('clOutstanding', lang)],
+    ...r.claims.map((c) => [c.payerName, c.patientName, c.billNumber, c.claimNumber ?? '', c.sentOn ?? '', c.ageDays ?? '', t(BUCKET_KEY[c.bucket], lang), c.outstanding])];
+  return rows.map((x) => x.map(cell).join(',')).join('\r\n') + '\r\n';
 }

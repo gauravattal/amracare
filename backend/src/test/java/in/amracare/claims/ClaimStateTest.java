@@ -68,4 +68,14 @@ class ClaimStateTest {
         ev.add(e(EventKind.TO_PATIENT, 200000L, null));
         assertThat(ClaimState.of(200000, ev).status()).isEqualTo(ClaimStatus.CLOSED);
     }
+
+    @Test void receivablesAgeFromTheDaySent() {   // DEV-074
+        assertThat(Receivables.bucket(null)).isEqualTo(ClaimTrackerDtos.AgeBucket.NOT_SENT);
+        assertThat(Receivables.bucket(0)).isEqualTo(ClaimTrackerDtos.AgeBucket.D0_30);
+        assertThat(Receivables.bucket(30)).isEqualTo(ClaimTrackerDtos.AgeBucket.D0_30);
+        assertThat(Receivables.bucket(31)).isEqualTo(ClaimTrackerDtos.AgeBucket.D31_60);
+        assertThat(Receivables.bucket(90)).isEqualTo(ClaimTrackerDtos.AgeBucket.D61_90);
+        assertThat(Receivables.bucket(180)).isEqualTo(ClaimTrackerDtos.AgeBucket.D91_180);
+        assertThat(Receivables.bucket(181)).isEqualTo(ClaimTrackerDtos.AgeBucket.OVER_180);
+    }
 }

@@ -6665,6 +6665,84 @@
         "tags" : [ "claims" ]
       }
     },
+    "/api/claims/receivables" : {
+      "get" : {
+        "operationId" : "claimReceivables",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "asOf",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Receivables"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "DEV-074: what payers still owe, by payer and age, as of a date (default today); CLAIM_MANAGE or REPORTS_VIEW",
+        "tags" : [ "claims" ]
+      }
+    },
     "/api/claims/rejections" : {
       "get" : {
         "operationId" : "claimRejectionReport",
@@ -38323,6 +38401,114 @@
           }
         },
         "required" : [ "reason" ]
+      },
+      "ReceivableClaim" : {
+        "type" : "object",
+        "description" : "One claim with money still to come, as of the report's date",
+        "properties" : {
+          "ageDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "billNumber" : {
+            "type" : "string"
+          },
+          "bucket" : {
+            "type" : "string",
+            "description" : "Days since the claim was sent: 0-30, 31-60, 61-90, 91-180, over 180; NOT_SENT for claims not yet sent",
+            "enum" : [ "NOT_SENT", "D0_30", "D31_60", "D61_90", "D91_180", "OVER_180" ]
+          },
+          "claimId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "claimNumber" : {
+            "type" : "string"
+          },
+          "outstanding" : {
+            "type" : "string"
+          },
+          "patientName" : {
+            "type" : "string"
+          },
+          "payerName" : {
+            "type" : "string"
+          },
+          "sentOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "TO_SUBMIT", "SUBMITTED", "QUERY", "PARTLY_SETTLED", "REJECTED", "CLOSED" ]
+          }
+        },
+        "required" : [ "billNumber", "bucket", "claimId", "outstanding", "patientName", "payerName", "status" ]
+      },
+      "ReceivableRow" : {
+        "type" : "object",
+        "description" : "What one payer still owes on the branch's claims, by age",
+        "properties" : {
+          "claims" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "d0to30" : {
+            "type" : "string"
+          },
+          "d31to60" : {
+            "type" : "string"
+          },
+          "d61to90" : {
+            "type" : "string"
+          },
+          "d91to180" : {
+            "type" : "string"
+          },
+          "notSent" : {
+            "type" : "string"
+          },
+          "over180" : {
+            "type" : "string"
+          },
+          "payerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "payerName" : {
+            "type" : "string"
+          },
+          "total" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "claims", "d0to30", "d31to60", "d61to90", "d91to180", "notSent", "over180", "payerName", "total" ]
+      },
+      "Receivables" : {
+        "type" : "object",
+        "description" : "Claim receivables by payer and age as of a date; computed from the claims' events",
+        "properties" : {
+          "asOf" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "claims" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReceivableClaim"
+            }
+          },
+          "payers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReceivableRow"
+            }
+          },
+          "total" : {
+            "$ref" : "#/components/schemas/ReceivableRow"
+          }
+        },
+        "required" : [ "asOf", "claims", "payers", "total" ]
       },
       "ReceiveStock" : {
         "type" : "object",

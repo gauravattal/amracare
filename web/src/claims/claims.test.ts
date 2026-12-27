@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Claim } from '../api/generated/amracare';
-import { actionsFor, deductionTotal, dueText, openQuery, rupees } from './claims';
+import { actionsFor, deductionTotal, dueText, openQuery, receivablesCsv, rupees } from './claims';
 
 const claim = (over: Partial<Claim>): Claim => ({
   admissionId: 'a', admissionNumber: 'IP-1', billId: 'b', billNumber: 'B-1', claimed: '4000.00', createdAt: '', createdBy: 'Bina',
@@ -41,5 +41,19 @@ describe('claim actions (DEV-073)', () => {
     expect(dueText(3, 'en')).toBe('Due in 3 days');
     expect(dueText(0, 'en')).toBe('Due today');
     expect(dueText(-2, 'en')).toBe('2 days late');
+  });
+});
+
+describe('receivables CSV (DEV-074)', () => {
+  const row = { claims: 2, notSent: '4500.00', d0to30: '0.00', d31to60: '0.00', d61to90: '3000.00', d91to180: '0.00', over180: '0.00', total: '7500.00' };
+  it('lists the payers, the total and each claim, with formula-looking names made harmless', () => {
+    const csv = receivablesCsv({ asOf: '2027-12-20', payers: [{ ...row, payerName: '=Care "Health"' }], total: { ...row, payerName: 'Total' },
+      claims: [{ claimId: 'c', payerName: 'Care', patientName: 'Ganga', billNumber: 'B-1', claimNumber: 'CH-1', sentOn: '2027-10-03', ageDays: 78,
+        bucket: 'D61_90', status: 'PARTLY_SETTLED', outstanding: '3000.00' }] }, 'en').split('\r\n');
+    expect(csv[0]).toBe('"Claim receivables 2027-12-20"');
+    expect(csv[1]).toBe('"Payer","Claims","Not sent","0–30 days","31–60 days","61–90 days","91–180 days","Over 180 days","Total"');
+    expect(csv[2]).toBe(`"'=Care ""Health""","2","4500.00","0.00","0.00","3000.00","0.00","0.00","7500.00"`);
+    expect(csv[3]).toMatch(/^"Total","2",/);
+    expect(csv[6]).toBe('"Care","Ganga","B-1","CH-1","2027-10-03","78","61–90 days","3000.00"');
   });
 });
