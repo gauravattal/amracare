@@ -3239,6 +3239,11 @@ const words = {
   tcErrEnded: { en: "This teleconsultation is already ended and saved.", mr: "हे टेलिकन्सल्टेशन आधीच संपून जतन झाले आहे.", hi: "यह टेलीकंसल्टेशन पहले ही समाप्त होकर सहेजा गया है।" },
   tcErrNotYours: { en: "Only the doctor who started it can write its record.", mr: "सुरू करणारे डॉक्टरच नोंद लिहू शकतात.", hi: "केवल शुरू करने वाले डॉक्टर रिकॉर्ड लिख सकते हैं।" },
   tcErrForm: { en: "Fill in the advice given.", mr: "दिलेला सल्ला लिहा.", hi: "दी गई सलाह लिखें।" },
+  cbTitle: { en: "Branches side by side", mr: "शाखांची तुलना", hi: "शाखाओं की तुलना" },
+  cbMeasure: { en: "Compare", mr: "तुलना करा", hi: "तुलना करें" },
+  cbChart: { en: "{measure} by branch", mr: "शाखेनुसार {measure}", hi: "शाखा अनुसार {measure}" },
+  cbBranch: { en: "Branch", mr: "शाखा", hi: "शाखा" },
+  cbAll: { en: "All branches", mr: "सर्व शाखा", hi: "सभी शाखाएँ" },
 } as const satisfies Record<string, Record<Lang, string>>;
 
 export type Key = keyof typeof words;

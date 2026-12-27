@@ -2293,6 +2293,8 @@ a whole year of what all the other tests left in the database, for one branch an
   given back (the patients' balances, 9y).
 - **Who.** `REPORTS_VIEW`: owners and admins. The working branch, or all of the person's branches where they have it.
 
+**DEV-097 branches side by side.** Done-when: **the owner compares branches on one screen** (`DashboardIT`: each branch's period, period before, dues and advances, and the sum, against the reference SQL for a short and a year-long period; only the branches the person has; reception refused; `dashboard.spec.ts`). On the Dashboard, for people with more than one branch: **Branches side by side** for the chosen period, from the same summary tables: each branch's net billed, net collected, new patients and OPD tokens with ▲/▼ on the period before (the full words for screen readers), dues and advances now, and an **All branches** row; above it a bar chart of one chosen measure (**Compare**), branch by branch, with the value on each bar. `GET /api/dashboard/branches?from&to` (REPORTS_VIEW at the working branch; branches where the person has REPORTS_VIEW).
+
 ## 9ac. Privacy: DPDP notice, consent and data-rights requests
 
 DEV-045 (classes in 5.22, tables in 7, screens in 10.1 points 28 and 29). Done-when: **the request workflow demo

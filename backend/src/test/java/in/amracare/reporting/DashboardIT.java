@@ -163,6 +163,12 @@ class DashboardIT extends DatabaseIT {
         compare("two-omkar.owner", true, List.of(TestData.FACILITY_A, TestData.FACILITY_A2), D1, D2);
         compare("omkar.owner", false, List.of(TestData.FACILITY_A), yearFrom, D2);
         compare("two-omkar.owner", true, List.of(TestData.FACILITY_A, TestData.FACILITY_A2), yearFrom, D2);
+        // DEV-097: the owner compares the branches on one screen; each branch's figures against the reference report
+        branches("two-omkar.owner", List.of(TestData.FACILITY_A, TestData.FACILITY_A2), D1, D2);
+        branches("two-omkar.owner", List.of(TestData.FACILITY_A, TestData.FACILITY_A2), yearFrom, D2);
+        var single = ok(send("GET", "/api/dashboard/branches?from=" + D1 + "&to=" + D2, "omkar.owner", null)).body();
+        assertThat(single.get("branches").size()).as("only the branches the person has").isEqualTo(1);
+        assertThat(send("GET", "/api/dashboard/branches", "rita.reception", null).status()).isEqualTo(403);
         // a period with nothing in it still answers, all zeros
         var empty = ok(send("GET", "/api/dashboard?from=2030-01-01&to=2030-01-03", "omkar.owner", null)).body();
         assertThat(empty.get("days").size()).isEqualTo(3);
@@ -200,6 +206,29 @@ class DashboardIT extends DatabaseIT {
         assertThat(d.get("standing").get("dues").asString()).as("dues").isEqualTo(Dashboard.rupees(st[0]));
         assertThat(d.get("standing").get("duesBills").asLong()).as("dues bills").isEqualTo(st[1]);
         assertThat(d.get("standing").get("advances").asString()).as("advances").isEqualTo(Dashboard.rupees(st[2]));
+    }
+
+    /** DEV-097: each branch row (period, period before, dues and advances) and the sum against the reference SQL. */
+    void branches(String who, List<UUID> ids, LocalDate from, LocalDate to) throws Exception {
+        var b = ok(send("GET", "/api/dashboard/branches?from=" + from + "&to=" + to, who, null)).body();
+        assertThat(b.get("branches").size()).isEqualTo(ids.size());
+        long len = java.time.temporal.ChronoUnit.DAYS.between(from, to) + 1;
+        for (var row : b.get("branches")) {
+            UUID id = UUID.fromString(row.get("branch").get("id").asString());
+            assertThat(ids).contains(id);
+            String one = Dashboard.array(List.of(id));
+            assertFigures(row.get("totals"), sum(reference(one, from, to)), "branch " + id);
+            assertFigures(row.get("previous"), sum(reference(one, from.minusDays(len), from.minusDays(1))), "branch " + id + " before");
+            var st = app.sql(sql("dashboard_reference_standing.sql")).param("ids", one).query((rs, n) -> new long[]{rs.getLong(1), rs.getLong(2), rs.getLong(3)}).single();
+            assertThat(row.get("standing").get("dues").asString()).isEqualTo(Dashboard.rupees(st[0]));
+            assertThat(row.get("standing").get("advances").asString()).isEqualTo(Dashboard.rupees(st[2]));
+        }
+        assertFigures(b.get("totals"), sum(reference(Dashboard.array(ids), from, to)), "all branches");
+    }
+    static Map<String, Object> sum(List<Map<String, Object>> rows) {
+        Map<String, Object> out = new HashMap<>();
+        for (var row : rows) row.forEach((k, v) -> { if (v instanceof Number n) out.merge(k, n.longValue(), (a, c) -> (Long) a + (Long) c); });
+        return out;
     }
 
     List<Map<String, Object>> reference(String ids, LocalDate from, LocalDate to) throws Exception {

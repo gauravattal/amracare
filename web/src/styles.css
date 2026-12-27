@@ -372,3 +372,9 @@ dl.figures dd { margin: 0; text-align: right; }
 .ht-chart .hit { fill: transparent; }
 .legend .key.ser-1 { background: #257de0; } .legend .key.ser-2 { background: #f47230; }
 @media (max-width: 600px) { .ht-chart .tick { font-size: 18px; } }
+/* DEV-097 branches side by side: one series, default categorical slot 1, the value written on each bar */
+.cb-chart { width: 100%; height: auto; display: block; }
+.cb-chart .bar { fill: #257de0; }
+.cb-chart .tick { font-size: 12px; fill: var(--muted); }
+.cb-chart .tick.value { fill: var(--ink, #18202f); }
+@media (max-width: 600px) { .cb-chart .tick { font-size: 20px; } }

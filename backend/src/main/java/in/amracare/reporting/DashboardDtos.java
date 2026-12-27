@@ -1,5 +1,6 @@
 package in.amracare.reporting;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 
 import java.time.Instant;
@@ -26,4 +27,10 @@ public final class DashboardDtos {
     public record DashboardView(@NotNull LocalDate from, @NotNull LocalDate to, @NotNull List<DashBranch> branches, Instant refreshedAt, @NotNull DashFigures totals, @NotNull DashFigures previous, @NotNull List<DashDay> days, @NotNull List<DashDoctor> doctors, @NotNull DashStanding standing) {}
 
     public record DashRefreshed(Instant refreshedAt) {}
+
+    @Schema(name = "DashBranchRow", description = "DEV-097: one branch's figures for the period, the period before, and what is owed and held now")
+    public record DashBranchRow(@NotNull DashBranch branch, @NotNull DashFigures totals, @NotNull DashFigures previous, @NotNull DashStanding standing) {}
+
+    @Schema(name = "DashBranches", description = "DEV-097: every branch the person sees reports for, side by side, and their sum")
+    public record DashBranches(@NotNull LocalDate from, @NotNull LocalDate to, Instant refreshedAt, @NotNull List<DashBranchRow> branches, @NotNull DashFigures totals) {}
 }

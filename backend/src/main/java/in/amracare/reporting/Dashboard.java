@@ -82,6 +82,30 @@ public class Dashboard {
         });
     }
 
+    /** DEV-097: all the person's branches side by side for the period (from the same summary tables). */
+    public DashBranches compare(CurrentUser user, UUID workingBranch, LocalDate from, LocalDate to) {
+        List<UUID> ids = branches(user, workingBranch, true);
+        LocalDate t = to == null ? new IstClock(clock).today() : to;
+        LocalDate f = from == null ? t.minusDays(29) : from;
+        if (f.isAfter(t)) throw new UserError("dashboard-dates", "The start date must not be after the end date.");
+        long len = ChronoUnit.DAYS.between(f, t) + 1;
+        if (len > MAX_DAYS) throw new UserError("dashboard-too-long", "Choose at most " + MAX_DAYS + " days.");
+        if (lastRefresh(user.tenantId()) == null) refresher.refresh(user.tenantId(), true);
+        var named = facilities.named(user.tenantId(), ids).stream().map(b -> new DashBranch(b.id(), b.name())).sorted(Comparator.comparing(DashBranch::name)).toList();
+        return reports.read(db -> {
+            TenantScope.apply(db, user.tenantId());
+            List<DashBranchRow> rows = new ArrayList<>();
+            for (var b : named) {
+                String one = array(List.of(b.id()));
+                DashStanding standing = db.sql("""
+                        SELECT coalesce(sum(dues_paise), 0), coalesce(sum(dues_bills), 0), coalesce(sum(advances_paise), 0) FROM dash_now WHERE facility_id = ANY(CAST(? AS uuid[]))""")
+                    .param(one).query((rs, n) -> new DashStanding(rupees(rs.getLong(1)), rs.getInt(2), rupees(rs.getLong(3)))).single();
+                rows.add(new DashBranchRow(b, period(db, one, f, t), period(db, one, f.minusDays(len), f.minusDays(1)), standing));
+            }
+            return new DashBranches(f, t, lastRefresh(db, user.tenantId()), rows, period(db, array(ids), f, t));
+        });
+    }
+
     /** "Refresh now": recomputes the recent days, at most once every 30 seconds per hospital. */
     public DashRefreshed refreshNow(CurrentUser user, UUID workingBranch) {
         Access.require(user, Permission.REPORTS_VIEW, workingBranch);

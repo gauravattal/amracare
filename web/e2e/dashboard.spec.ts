@@ -114,6 +114,36 @@ test('the owner chooses the period and the branches, and refreshes', async ({ pa
   await expectAccessible(page, 'dashboard with dates');
 });
 
+test('DEV-097: the owner compares the branches side by side and charts one measure', async ({ page }) => {
+  let asked: URL | null = null;
+  await page.route('**/api/dashboard/branches?**', async (r) => {
+    asked = new URL(r.request().url());
+    await r.fulfill({ json: { from: asked.searchParams.get('from'), to: asked.searchParams.get('to'), refreshedAt: new Date().toISOString(),
+      branches: [
+        { branch: BRANCH_MAIN, totals: fig({ netBilled: '82770.00', netCollected: '80000.00', newPatients: 30, tokens: 640 }),
+          previous: fig({ netBilled: '75000.00', netCollected: '70000.00', newPatients: 30, tokens: 600 }), standing: { dues: '2000.00', duesBills: 3, advances: '9500.00' } },
+        { branch: BRANCH_RAJAPETH, totals: fig({ netBilled: '30000.00', netCollected: '29000.00', newPatients: 11, tokens: 272 }),
+          previous: fig({ netBilled: '40000.00', netCollected: '0.00', newPatients: 12, tokens: 300 }), standing: { dues: '1000.00', duesBills: 1, advances: '3000.00' } },
+      ],
+      totals: fig({ netBilled: '112770.00', netCollected: '109000.00', newPatients: 41, tokens: 912 }) } });
+  });
+  await owner(page);
+  const panel = page.getByRole('region', { name: 'Branches side by side' });
+  const rows = panel.getByRole('table').getByRole('row');
+  await expect(rows.nth(1)).toContainText(BRANCH_MAIN.name);
+  await expect(rows.nth(1)).toContainText('₹82,770');
+  await expect(rows.nth(1)).toContainText('▲ 10%');
+  await expect(rows.nth(2)).toContainText('▼ 25%');
+  await expect(rows.last()).toContainText('All branches');
+  await expect(rows.last()).toContainText('₹1,12,770');
+  await expect(rows.last()).toContainText('₹12,500');
+  await expect(panel.getByRole('img', { name: 'Net billed by branch' })).toBeVisible();
+  await panel.getByLabel('Compare').selectOption({ label: 'OPD tokens' });
+  await expect(panel.getByRole('img', { name: 'OPD tokens by branch' })).toContainText('640');
+  await expectAccessible(page, 'branches side by side');
+  expect(asked!.searchParams.get('from')).toBe(shift(istToday(), -29));
+});
+
 test('reception has no dashboard', async ({ page }) => {
   await fakeKeycloak(page, RECEPTION);
   await page.goto('/reports');

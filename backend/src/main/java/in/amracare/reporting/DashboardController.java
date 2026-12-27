@@ -32,6 +32,14 @@ class DashboardController {
         return dashboard.view(u, branch.current(u), allBranches, from, to);
     }
 
+    @GetMapping("/api/dashboard/branches")
+    @Operation(operationId = "compareBranches", summary = "DEV-097: every branch the person sees reports for, side by side, for a period and the period before")
+    DashBranches branches(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        CurrentUser u = user();
+        return dashboard.compare(u, branch.current(u), from, to);
+    }
+
     @PostMapping("/api/dashboard/refresh")
     @Operation(operationId = "refreshDashboard", summary = "Recompute the recent days now (otherwise every 5 minutes); at most once every 30 seconds")
     DashRefreshed refresh() { CurrentUser u = user(); return dashboard.refreshNow(u, branch.current(u)); }

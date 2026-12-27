@@ -7,6 +7,7 @@ import { ApiProblem } from '../api/client';
 import { getDashboard, refreshDashboard, type DashboardView, type DashFigures } from '../api/generated/amracare';
 import { fill } from '../appointments/appointments';
 import { t, type Key, type Lang } from '../i18n';
+import { CompareBranches } from './CompareBranches';
 import { change, inr, istToday, minutesAgo, paise, PRESETS, range, shares, shortDate, type Preset } from './dashboard';
 
 const RELOAD_MS = 5 * 60_000;
@@ -83,6 +84,7 @@ export function OwnerDashboard({ lang, branchCount }: { lang: Lang; branchCount:
           <Tile lang={lang} label="dbAdvancesHeld" value={inr(data.standing.advances)} sub={t('dbAdvancesSub', lang)} />
         </ul>
         <Chart lang={lang} data={data} />
+        {branchCount > 1 && <CompareBranches lang={lang} from={from} to={to} />}
         <div className="dash-grid">
           <Money lang={lang} now={data.totals} before={data.previous} />
           <Opd lang={lang} data={data} />

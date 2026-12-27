@@ -2066,6 +2066,33 @@ export interface DashFigures {
   upi: string;
 }
 
+export interface DashStanding {
+  advances: string;
+  dues: string;
+  duesBills: number;
+}
+
+/**
+ * DEV-097: one branch's figures for the period, the period before, and what is owed and held now
+ */
+export interface DashBranchRow {
+  branch: DashBranch;
+  previous: DashFigures;
+  standing: DashStanding;
+  totals: DashFigures;
+}
+
+/**
+ * DEV-097: every branch the person sees reports for, side by side, and their sum
+ */
+export interface DashBranches {
+  branches: DashBranchRow[];
+  from: string;
+  refreshedAt?: string;
+  to: string;
+  totals: DashFigures;
+}
+
 export interface DashDay {
   date: string;
   figures: DashFigures;
@@ -2081,12 +2108,6 @@ export interface DashDoctor {
 
 export interface DashRefreshed {
   refreshedAt?: string;
-}
-
-export interface DashStanding {
-  advances: string;
-  dues: string;
-  duesBills: number;
 }
 
 export interface DashboardView {
@@ -9054,6 +9075,11 @@ export type GetDashboardParams = {
   from?: string;
   to?: string;
   allBranches?: boolean;
+};
+
+export type CompareBranchesParams = {
+  from?: string;
+  to?: string;
 };
 
 export type ListDispensationsParams = {
@@ -16108,6 +16134,76 @@ export const getGetDashboardUrl = (params?: GetDashboardParams,) => {
 export const getDashboard = async (params?: GetDashboardParams, options?: Parameters<typeof apiFetch>[1]): Promise<getDashboardResponse> => {
 
   return apiFetch<getDashboardResponse>(getGetDashboardUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type compareBranchesResponse200 = {
+  data: DashBranches
+  status: 200
+}
+
+export type compareBranchesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type compareBranchesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type compareBranchesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type compareBranchesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type compareBranchesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type compareBranchesResponseSuccess = (compareBranchesResponse200) & {
+  headers: Headers;
+};
+export type compareBranchesResponseError = (compareBranchesResponse400 | compareBranchesResponse401 | compareBranchesResponse403 | compareBranchesResponse422 | compareBranchesResponse500) & {
+  headers: Headers;
+};
+
+export type compareBranchesResponse = (compareBranchesResponseSuccess | compareBranchesResponseError)
+
+export const getCompareBranchesUrl = (params?: CompareBranchesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/dashboard/branches?${stringifiedParams}` : `/api/dashboard/branches`
+}
+
+/**
+ * @summary DEV-097: every branch the person sees reports for, side by side, for a period and the period before
+ */
+export const compareBranches = async (params?: CompareBranchesParams, options?: Parameters<typeof apiFetch>[1]): Promise<compareBranchesResponse> => {
+
+  return apiFetch<compareBranchesResponse>(getCompareBranchesUrl(params),
   {
     ...options,
     method: 'GET'
