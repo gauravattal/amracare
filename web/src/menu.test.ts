@@ -12,6 +12,7 @@ describe('menu', () => {
     expect(ids(['PAYOUT_MANAGE'])).toEqual(['payouts']);
   });
   it('the duty roster for all staff (DEV-077)', () => expect(ids(['ROSTER_VIEW'])).toEqual(['roster', 'attendance']));
+  it('Tally export for those who export (DEV-082)', () => expect(ids(['TALLY_EXPORT'])).toEqual(['tally']));
   it('shows nothing without permissions', () => expect(ids([])).toEqual([]));
   it('reception sees reception, the OPD queue and billing (same permissions as the server gives the role)', () =>
     expect(ids(['PATIENT_REGISTER', 'PATIENT_READ', 'QUEUE_MANAGE', 'PAYMENT_COLLECT'])).toEqual(['reception', 'queue', 'inpatients', 'billing']));

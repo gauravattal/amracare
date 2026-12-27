@@ -24,6 +24,7 @@ export const MENU: readonly MenuItem[] = [
   { id: 'roster', path: '/roster', label: 'roster', anyOf: ['ROSTER_VIEW', 'ROSTER_MANAGE'] },   // DEV-077: duty roster and swaps
   { id: 'attendance', path: '/attendance', label: 'attendance', anyOf: ['ROSTER_VIEW', 'ROSTER_MANAGE'] },   // DEV-078: check in and out from the phone
   { id: 'payroll', path: '/payroll', label: 'payroll', anyOf: ['PAYROLL_VIEW'] },
+  { id: 'tally', path: '/tally', label: 'tally', anyOf: ['TALLY_EXPORT'] },   // DEV-082: bills, payments and purchases for Tally
   { id: 'reports', path: '/reports', label: 'dashboard', anyOf: ['REPORTS_VIEW'] },   // DEV-044: the owner dashboard
   { id: 'privacy', path: '/privacy', label: 'privacy', anyOf: ['PRIVACY_MANAGE'] },   // DEV-045: DPDP requests and notice
   { id: 'audit', path: '/audit', label: 'audit', anyOf: ['AUDIT_VIEW'] },

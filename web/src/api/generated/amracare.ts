@@ -5134,6 +5134,12 @@ export interface NewSupportGrant {
   scope: NewSupportGrantScope;
 }
 
+export interface NewTallyExport {
+  again?: boolean;
+  from: string;
+  to: string;
+}
+
 export interface NewToken {
   /** EC-12: goes to the front of the line, after other emergencies */
   emergency?: boolean;
@@ -8218,6 +8224,103 @@ export interface SyncState {
 }
 
 /**
+ * Vouchers of one type in the period
+ */
+export interface TallyCount {
+  amount: string;
+  type: string;
+  vouchers: number;
+}
+
+/**
+ * An exported period; its two files can be downloaded again and hold the same vouchers
+ */
+export interface TallyExport {
+  createdAt: string;
+  createdName: string;
+  from: string;
+  id: string;
+  ledgers: number;
+  purchases: string;
+  receipts: string;
+  sales: string;
+  to: string;
+  vouchers: number;
+}
+
+/**
+ * The ledger names in the hospital's Tally company. GST ledgers get the rate added ("Output CGST 6%"), so does Purchases
+ */
+export interface TallyLedgers {
+  /** @pattern ^[^<>"&\p{Cntrl}]{1,80}$ */
+  bank: string;
+  /** @pattern ^[^<>"&\p{Cntrl}]{1,80}$ */
+  card: string;
+  /** @pattern ^[^<>"&\p{Cntrl}]{1,80}$ */
+  cash: string;
+  /** @pattern ^[^<>"&\p{Cntrl}]{1,80}$ */
+  consultation: string;
+  /** @pattern ^[^<>"&\p{Cntrl}]{1,80}$ */
+  discounts: string;
+  /** @pattern ^[^<>"&\p{Cntrl}]{1,80}$ */
+  inpatient: string;
+  /** @pattern ^[^<>"&\p{Cntrl}]{1,80}$ */
+  inputCgst: string;
+  /** @pattern ^[^<>"&\p{Cntrl}]{1,80}$ */
+  inputIgst: string;
+  /** @pattern ^[^<>"&\p{Cntrl}]{1,80}$ */
+  inputSgst: string;
+  /** @pattern ^[^<>"&\p{Cntrl}]{1,80}$ */
+  lab: string;
+  /** @pattern ^[^<>"&\p{Cntrl}]{1,80}$ */
+  other: string;
+  /** @pattern ^[^<>"&\p{Cntrl}]{1,80}$ */
+  outputCgst: string;
+  /** @pattern ^[^<>"&\p{Cntrl}]{1,80}$ */
+  outputSgst: string;
+  /** @pattern ^[^<>"&\p{Cntrl}]{1,80}$ */
+  patients: string;
+  /** @pattern ^[^<>"&\p{Cntrl}]{1,80}$ */
+  pharmacy: string;
+  /** @pattern ^[^<>"&\p{Cntrl}]{1,80}$ */
+  pharmacyReturns: string;
+  /** @pattern ^[^<>"&\p{Cntrl}]{1,80}$ */
+  procedure: string;
+  /** @pattern ^[^<>"&\p{Cntrl}]{1,80}$ */
+  purchases: string;
+  /** @pattern ^[^<>"&\p{Cntrl}]{1,80}$ */
+  room: string;
+  /** @pattern ^[^<>"&\p{Cntrl}]{1,80}$ */
+  roundOff: string;
+  /** @pattern ^[^<>"&\p{Cntrl}]{1,80}$ */
+  tdsReceivable: string;
+  /** @pattern ^[^<>"&\p{Cntrl}]{1,80}$ */
+  upi: string;
+}
+
+/**
+ * What an export of the period would hold; problems stop it
+ */
+export interface TallyPreview {
+  counts: TallyCount[];
+  earlier: TallyExport[];
+  from: string;
+  ledgers: number;
+  problems: string[];
+  to: string;
+}
+
+export interface TallySetting {
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  company?: string;
+  ledgers: TallyLedgers;
+  version: number;
+}
+
+/**
  * NONE: this browser is not registered; UNKNOWN: its registration is not this hospital's
  */
 export type ThisDeviceState = typeof ThisDeviceState[keyof typeof ThisDeviceState];
@@ -8827,6 +8930,11 @@ export type ListSuppliersParams = {
 
 export type SupportPatientsParams = {
   q: string;
+};
+
+export type PreviewTallyExportParams = {
+  from: string;
+  to: string;
 };
 
 export type GetTriageParams = {
@@ -33872,6 +33980,389 @@ export const getSyncState = async ( options?: Parameters<typeof apiFetch>[1]): P
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type listTallyExportsResponse200 = {
+  data: TallyExport[]
+  status: 200
+}
+
+export type listTallyExportsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listTallyExportsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listTallyExportsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listTallyExportsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listTallyExportsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listTallyExportsResponseSuccess = (listTallyExportsResponse200) & {
+  headers: Headers;
+};
+export type listTallyExportsResponseError = (listTallyExportsResponse400 | listTallyExportsResponse401 | listTallyExportsResponse403 | listTallyExportsResponse422 | listTallyExportsResponse500) & {
+  headers: Headers;
+};
+
+export type listTallyExportsResponse = (listTallyExportsResponseSuccess | listTallyExportsResponseError)
+
+export const getListTallyExportsUrl = () => {
+
+
+
+
+  return `/api/tally/exports`
+}
+
+/**
+ * @summary Periods exported at the working branch, newest first
+ */
+export const listTallyExports = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listTallyExportsResponse> => {
+
+  return apiFetch<listTallyExportsResponse>(getListTallyExportsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createTallyExportResponse200 = {
+  data: TallyExport
+  status: 200
+}
+
+export type createTallyExportResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type createTallyExportResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type createTallyExportResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type createTallyExportResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type createTallyExportResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type createTallyExportResponseSuccess = (createTallyExportResponse200) & {
+  headers: Headers;
+};
+export type createTallyExportResponseError = (createTallyExportResponse400 | createTallyExportResponse401 | createTallyExportResponse403 | createTallyExportResponse422 | createTallyExportResponse500) & {
+  headers: Headers;
+};
+
+export type createTallyExportResponse = (createTallyExportResponseSuccess | createTallyExportResponseError)
+
+export const getCreateTallyExportUrl = () => {
+
+
+
+
+  return `/api/tally/exports`
+}
+
+/**
+ * @summary Export a period (at most three months); refused if part of it was exported before, unless again
+ */
+export const createTallyExport = async (newTallyExport: NewTallyExport, options?: Parameters<typeof apiFetch>[1]): Promise<createTallyExportResponse> => {
+
+  return apiFetch<createTallyExportResponse>(getCreateTallyExportUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newTallyExport, options?.headers)
+  }
+);}
+
+
+
+export type tallyExportFileResponse200 = {
+  data: string
+  status: 200
+}
+
+export type tallyExportFileResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type tallyExportFileResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type tallyExportFileResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type tallyExportFileResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type tallyExportFileResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type tallyExportFileResponseSuccess = (tallyExportFileResponse200) & {
+  headers: Headers;
+};
+export type tallyExportFileResponseError = (tallyExportFileResponse400 | tallyExportFileResponse401 | tallyExportFileResponse403 | tallyExportFileResponse422 | tallyExportFileResponse500) & {
+  headers: Headers;
+};
+
+export type tallyExportFileResponse = (tallyExportFileResponseSuccess | tallyExportFileResponseError)
+
+export const getTallyExportFileUrl = (id: string,
+    part: string,) => {
+
+
+
+
+  return `/api/tally/exports/${id}/${part}`
+}
+
+/**
+ * @summary The masters (ledgers, import first) or vouchers file of an export, as Tally XML
+ */
+export const tallyExportFile = async (id: string,
+    part: string, options?: Parameters<typeof apiFetch>[1]): Promise<tallyExportFileResponse> => {
+
+  return apiFetch<tallyExportFileResponse>(getTallyExportFileUrl(id,part),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type previewTallyExportResponse200 = {
+  data: TallyPreview
+  status: 200
+}
+
+export type previewTallyExportResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type previewTallyExportResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type previewTallyExportResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type previewTallyExportResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type previewTallyExportResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type previewTallyExportResponseSuccess = (previewTallyExportResponse200) & {
+  headers: Headers;
+};
+export type previewTallyExportResponseError = (previewTallyExportResponse400 | previewTallyExportResponse401 | previewTallyExportResponse403 | previewTallyExportResponse422 | previewTallyExportResponse500) & {
+  headers: Headers;
+};
+
+export type previewTallyExportResponse = (previewTallyExportResponseSuccess | previewTallyExportResponseError)
+
+export const getPreviewTallyExportUrl = (params: PreviewTallyExportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/tally/preview?${stringifiedParams}` : `/api/tally/preview`
+}
+
+/**
+ * @summary What an export of the period at the working branch would hold, and any problems
+ */
+export const previewTallyExport = async (params: PreviewTallyExportParams, options?: Parameters<typeof apiFetch>[1]): Promise<previewTallyExportResponse> => {
+
+  return apiFetch<previewTallyExportResponse>(getPreviewTallyExportUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getTallySettingResponse200 = {
+  data: TallySetting
+  status: 200
+}
+
+export type getTallySettingResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getTallySettingResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getTallySettingResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getTallySettingResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getTallySettingResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getTallySettingResponseSuccess = (getTallySettingResponse200) & {
+  headers: Headers;
+};
+export type getTallySettingResponseError = (getTallySettingResponse400 | getTallySettingResponse401 | getTallySettingResponse403 | getTallySettingResponse422 | getTallySettingResponse500) & {
+  headers: Headers;
+};
+
+export type getTallySettingResponse = (getTallySettingResponseSuccess | getTallySettingResponseError)
+
+export const getGetTallySettingUrl = () => {
+
+
+
+
+  return `/api/tally/settings`
+}
+
+/**
+ * @summary The Tally company and ledger names (defaults until saved)
+ */
+export const getTallySetting = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getTallySettingResponse> => {
+
+  return apiFetch<getTallySettingResponse>(getGetTallySettingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type saveTallySettingResponse200 = {
+  data: TallySetting
+  status: 200
+}
+
+export type saveTallySettingResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type saveTallySettingResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type saveTallySettingResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type saveTallySettingResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type saveTallySettingResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type saveTallySettingResponseSuccess = (saveTallySettingResponse200) & {
+  headers: Headers;
+};
+export type saveTallySettingResponseError = (saveTallySettingResponse400 | saveTallySettingResponse401 | saveTallySettingResponse403 | saveTallySettingResponse422 | saveTallySettingResponse500) & {
+  headers: Headers;
+};
+
+export type saveTallySettingResponse = (saveTallySettingResponseSuccess | saveTallySettingResponseError)
+
+export const getSaveTallySettingUrl = () => {
+
+
+
+
+  return `/api/tally/settings`
+}
+
+/**
+ * @summary Change the Tally company and ledger names
+ */
+export const saveTallySetting = async (tallySetting: TallySetting, options?: Parameters<typeof apiFetch>[1]): Promise<saveTallySettingResponse> => {
+
+  return apiFetch<saveTallySettingResponse>(getSaveTallySettingUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', tallySetting, options?.headers)
   }
 );}
 

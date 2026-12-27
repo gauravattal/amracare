@@ -39,6 +39,7 @@ import { Payouts } from './payout/Payouts';
 import { Roster } from './roster/Roster';
 import { Attendance } from './attendance/Attendance';
 import { Payroll } from './payroll/Payroll';
+import { TallyScreen } from './tally/Tally';
 
 const ME_KEY = 'amracare.me';
 
@@ -382,6 +383,7 @@ function ScreenBody({ screen, lang, items, link, go, roles, permissions, branchI
   if (screen.id === 'reports') return <OwnerDashboard key={branchId ?? ''} lang={lang} branchCount={branches.length} />;   // DEV-044
   if (screen.id === 'inpatients') return <InPatients key={branchId ?? ''} lang={lang} permissions={permissions} />;   // DEV-051
   if (screen.id === 'payroll') return <Payroll key={branchId ?? ''} lang={lang} permissions={permissions} />;   // DEV-079
+  if (screen.id === 'tally') return <TallyScreen key={branchId ?? ''} lang={lang} />;   // DEV-082
   if (screen.id === 'attendance') return <Attendance key={branchId ?? ''} lang={lang} permissions={permissions} />;   // DEV-078
   if (screen.id === 'roster') return <Roster key={branchId ?? ''} lang={lang} permissions={permissions} />;   // DEV-077
   if (screen.id === 'payouts') return <Payouts key={branchId ?? ''} lang={lang} permissions={permissions} />;   // DEV-075

@@ -1025,3 +1025,16 @@ done
 got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT count(*) FROM staff_licence; COMMIT;" | grep -E '^[0-9]+$')"
 [ "$got" = "0" ] || fail "another hospital saw staff licences"
 echo "ok  staff licences: insert-only, holds lifted not deleted, licensed roles only; tenant-isolated (DEV-080)"
+
+# DEV-082 Tally: exports are a log (insert-only); settings change by version; tenant-isolated
+app -q -c "BEGIN; $A; INSERT INTO tally_setting (tenant_id, ledgers, updated_at, updated_by, updated_name) VALUES ('$TA', '{}'::jsonb, now(), 'u', 'U'); COMMIT;" >/dev/null || fail "could not save Tally settings"
+app -q -c "BEGIN; $A; UPDATE tally_setting SET company = 'X', version = version + 1, updated_at = now(), updated_by = 'u', updated_name = 'U'; COMMIT;" >/dev/null || fail "could not change Tally settings"
+TX="$(app -At -c "BEGIN; $A; INSERT INTO tally_export (id, tenant_id, facility_id, from_date, to_date, vouchers, ledgers, sales_paise, receipts_paise, purchases_paise, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', '$FA', DATE '2030-01-01', DATE '2030-01-31', 4, 6, 30000, 30000, 0, now(), 'u', 'U') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$TX" ] || fail "could not log a Tally export"
+for sql in "UPDATE tally_export SET to_date = DATE '2030-02-28'" "DELETE FROM tally_export" "DELETE FROM tally_setting" "UPDATE tally_setting SET tenant_id = tenant_id" \
+           "INSERT INTO tally_export (id, tenant_id, facility_id, from_date, to_date, vouchers, ledgers, sales_paise, receipts_paise, purchases_paise, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', '$FA', DATE '2030-01-01', DATE '2030-12-31', 0, 0, 0, 0, 0, now(), 'u', 'U')"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM tally_setting) + (SELECT count(*) FROM tally_export); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw Tally exports"
+echo "ok  Tally: exports logged insert-only, at most three months; tenant-isolated (DEV-082)"

@@ -848,6 +848,27 @@ test('DEV-075: a doctor earns her payout as her bill is paid, by the rule in for
   const months = page.getByRole('region', { name: "Doctors' payouts by month" });
   await expect(months.getByRole('table', { name: 'Totals by doctor' })).toContainText('Dr. Sneha Kale');
   await expect(months.getByRole('table', { name: 'Payout lines' }).getByRole('row')).toHaveCount(5);
+
+  // DEV-082: the owner exports today for Tally: the bill, the two cash receipts and the cancellation's credit note
+  const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+  await menu(page).filter({ hasText: 'Tally export' }).click();
+  const period = page.getByRole('form', { name: 'Period to export' });
+  await period.getByLabel('From').fill(today);
+  await period.getByLabel('To').fill(today);
+  await period.getByRole('button', { name: 'Check the period' }).click();
+  const vt = page.getByRole('table', { name: 'Vouchers in the period' });
+  await expect(vt.getByRole('row').nth(1)).toHaveText('Sales (bills)1₹300.00');
+  await expect(vt.getByRole('row').nth(2)).toHaveText('Credit notes1₹300.00');
+  await expect(vt.getByRole('row').nth(3)).toHaveText('Receipts2₹300.00');
+  await page.getByRole('button', { name: 'Export for Tally' }).click();
+  await expect(page.getByRole('status')).toHaveText('Exported: 4 vouchers. Download the masters file, then the vouchers file.');
+  const [ex] = await call(token, 'GET', '/api/tally/exports') as { id: string }[];
+  const xml = await (await page.request.get(`${WEB}/api/tally/exports/${ex.id}/vouchers`, { headers: h(token) })).text();
+  expect(xml.match(/<VOUCHER /g)).toHaveLength(4);
+  expect(xml).toContain('<LEDGERNAME>Consultation fees</LEDGERNAME>');
+  expect(xml).not.toContain('Kishor');   // no patient names
+  const masters = await (await page.request.get(`${WEB}/api/tally/exports/${ex.id}/masters`, { headers: h(token) })).text();
+  expect(masters).toContain('<PARENT>Sundry Debtors</PARENT>');
 });
 
 test('DEV-077: a night duty belongs to the day it starts; a swap is asked, accepted and approved, and the duties move', async ({ browser, page }) => {

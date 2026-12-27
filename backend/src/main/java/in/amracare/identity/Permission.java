@@ -43,6 +43,8 @@ public enum Permission {
     CLAIM_WRITE_OFF,
     /** DEV-075: keep the doctors' payout rules and see payout lines (admins and owners). Closing a payout month is PAYROLL_APPROVE. */
     PAYOUT_MANAGE,
+    /** DEV-082: export bills, payments and purchases for Tally (admin, owner, billing). */
+    TALLY_EXPORT,
     /** DEV-077: see the branch's duty roster and one's own duties; ask for and answer shift swaps (all hospital staff). */
     ROSTER_VIEW,
     /** DEV-077: plan the duty roster, keep the shifts and approve swaps (admins and owners). */
