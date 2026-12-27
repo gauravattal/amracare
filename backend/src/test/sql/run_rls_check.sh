@@ -1081,3 +1081,19 @@ done
 got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM home_reading) + (SELECT count(*) FROM home_reading_removed); COMMIT;" | grep -E '^[0-9]+$')"
 [ "$got" = "0" ] || fail "another hospital saw home readings"
 echo "ok  home readings: insert-only, removed by a second row, numbers checked; tenant-isolated (DEV-092)"
+
+# DEV-095 teleconsultations: the start and the record are insert-only; consent is explicit unless the patient started it
+DOCID="$(app -At -c "BEGIN; $A; INSERT INTO doctor (id, tenant_id, full_name, specialty, registration_number) VALUES (gen_random_uuid(), '$TA', 'Dr. Tele', 'Medicine', 'MMC 1') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+PTID="$(app -At -c "BEGIN; $A; SELECT patient_id FROM prescription WHERE id = '00000000-0000-7000-8000-00000000f002'; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+TCC="id, tenant_id, facility_id, patient_id, doctor_id, doctor_name, doctor_registration, mode, initiated_by, first_consult, identity_method, consent, started_at, started_by"
+TC="$(app -At -c "BEGIN; $A; INSERT INTO teleconsult ($TCC) VALUES (gen_random_uuid(), '$TA', '$FA', '$PTID', '$DOCID', 'Dr. Tele', 'MMC 1', 'VIDEO', 'DOCTOR', false, 'KNOWN_PATIENT', 'EXPLICIT', now(), 'd') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$TC" ] || fail "could not start a teleconsultation"
+app -q -c "BEGIN; $A; INSERT INTO teleconsult_end (teleconsult_id, tenant_id, ended_at, advice, outcome, ended_by) VALUES ('$TC', '$TA', now(), 'Rest', 'ADVICE_GIVEN', 'd'); COMMIT;" >/dev/null || fail "could not save a teleconsultation record"
+for sql in "UPDATE teleconsult SET consent = 'IMPLIED'" "DELETE FROM teleconsult_end" "UPDATE teleconsult_end SET advice = 'x'" "DELETE FROM teleconsult" \
+           "INSERT INTO teleconsult ($TCC) VALUES (gen_random_uuid(), '$TA', '$FA', '$PTID', '$DOCID', 'Dr. Tele', 'MMC 1', 'VIDEO', 'DOCTOR', false, 'KNOWN_PATIENT', 'IMPLIED', now(), 'd')" \
+           "INSERT INTO teleconsult_end (teleconsult_id, tenant_id, ended_at, advice, outcome, ended_by) VALUES ('$TC', '$TA', now(), 'Again', 'ADVICE_GIVEN', 'd')"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM teleconsult) + (SELECT count(*) FROM teleconsult_end); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw teleconsultations"
+echo "ok  teleconsultations: start and record insert-only, explicit consent unless the patient started it; tenant-isolated (DEV-095)"

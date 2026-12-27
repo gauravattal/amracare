@@ -5216,6 +5216,67 @@ export interface NewTallyExport {
   to: string;
 }
 
+/**
+ * How the patient was identified: known to the doctor, by name, age and address, by a photo ID, or a caregiver vouches
+ */
+export type NewTeleconsultIdentity = typeof NewTeleconsultIdentity[keyof typeof NewTeleconsultIdentity];
+
+
+export const NewTeleconsultIdentity = {
+  KNOWN_PATIENT: 'KNOWN_PATIENT',
+  NAME_AGE_ADDRESS: 'NAME_AGE_ADDRESS',
+  PHOTO_ID: 'PHOTO_ID',
+  CAREGIVER_VOUCHES: 'CAREGIVER_VOUCHES',
+} as const;
+
+/**
+ * Who started the consultation; when not the patient, consent must be explicit and recorded
+ */
+export type NewTeleconsultInitiatedBy = typeof NewTeleconsultInitiatedBy[keyof typeof NewTeleconsultInitiatedBy];
+
+
+export const NewTeleconsultInitiatedBy = {
+  PATIENT: 'PATIENT',
+  DOCTOR: 'DOCTOR',
+  CAREGIVER: 'CAREGIVER',
+  HEALTH_WORKER: 'HEALTH_WORKER',
+} as const;
+
+export type NewTeleconsultMode = typeof NewTeleconsultMode[keyof typeof NewTeleconsultMode];
+
+
+export const NewTeleconsultMode = {
+  VIDEO: 'VIDEO',
+  AUDIO: 'AUDIO',
+  TEXT: 'TEXT',
+} as const;
+
+export interface NewTeleconsult {
+  /**
+     * @minLength 0
+     * @maxLength 120
+     */
+  caregiverName?: string;
+  consentGiven: boolean;
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  consentNote?: string;
+  firstConsult: boolean;
+  /** How the patient was identified: known to the doctor, by name, age and address, by a photo ID, or a caregiver vouches */
+  identity: NewTeleconsultIdentity;
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  identityNote?: string;
+  /** Who started the consultation; when not the patient, consent must be explicit and recorded */
+  initiatedBy: NewTeleconsultInitiatedBy;
+  mode: NewTeleconsultMode;
+  patientId: string;
+}
+
 export interface NewToken {
   /** EC-12: goes to the front of the line, after other emergencies */
   emergency?: boolean;
@@ -8466,6 +8527,131 @@ export interface TallySetting {
   company?: string;
   ledgers: TallyLedgers;
   version: number;
+}
+
+export type TeleconsultConsent = typeof TeleconsultConsent[keyof typeof TeleconsultConsent];
+
+
+export const TeleconsultConsent = {
+  IMPLIED: 'IMPLIED',
+  EXPLICIT: 'EXPLICIT',
+} as const;
+
+/**
+ * How the patient was identified: known to the doctor, by name, age and address, by a photo ID, or a caregiver vouches
+ */
+export type TeleconsultIdentity = typeof TeleconsultIdentity[keyof typeof TeleconsultIdentity];
+
+
+export const TeleconsultIdentity = {
+  KNOWN_PATIENT: 'KNOWN_PATIENT',
+  NAME_AGE_ADDRESS: 'NAME_AGE_ADDRESS',
+  PHOTO_ID: 'PHOTO_ID',
+  CAREGIVER_VOUCHES: 'CAREGIVER_VOUCHES',
+} as const;
+
+/**
+ * Who started the consultation; when not the patient, consent must be explicit and recorded
+ */
+export type TeleconsultInitiatedBy = typeof TeleconsultInitiatedBy[keyof typeof TeleconsultInitiatedBy];
+
+
+export const TeleconsultInitiatedBy = {
+  PATIENT: 'PATIENT',
+  DOCTOR: 'DOCTOR',
+  CAREGIVER: 'CAREGIVER',
+  HEALTH_WORKER: 'HEALTH_WORKER',
+} as const;
+
+export type TeleconsultMode = typeof TeleconsultMode[keyof typeof TeleconsultMode];
+
+
+export const TeleconsultMode = {
+  VIDEO: 'VIDEO',
+  AUDIO: 'AUDIO',
+  TEXT: 'TEXT',
+} as const;
+
+/**
+ * ADVICE_GIVEN; SEE_IN_PERSON (cannot be handled remotely); EMERGENCY_REFERRED; CALL_FAILED
+ */
+export type TeleconsultOutcome = typeof TeleconsultOutcome[keyof typeof TeleconsultOutcome];
+
+
+export const TeleconsultOutcome = {
+  ADVICE_GIVEN: 'ADVICE_GIVEN',
+  SEE_IN_PERSON: 'SEE_IN_PERSON',
+  EMERGENCY_REFERRED: 'EMERGENCY_REFERRED',
+  CALL_FAILED: 'CALL_FAILED',
+} as const;
+
+/**
+ * A teleconsultation: who, how identified, consent, mode, and the record of the call once ended
+ */
+export interface Teleconsult {
+  advice?: string;
+  caregiverName?: string;
+  complaint?: string;
+  consent: TeleconsultConsent;
+  consentNote?: string;
+  doctorName: string;
+  doctorRegistration: string;
+  endedAt?: string;
+  findings?: string;
+  firstConsult: boolean;
+  followUp?: string;
+  id: string;
+  /** How the patient was identified: known to the doctor, by name, age and address, by a photo ID, or a caregiver vouches */
+  identity: TeleconsultIdentity;
+  identityNote?: string;
+  /** Who started the consultation; when not the patient, consent must be explicit and recorded */
+  initiatedBy: TeleconsultInitiatedBy;
+  minutes?: number;
+  mode: TeleconsultMode;
+  /** ADVICE_GIVEN; SEE_IN_PERSON (cannot be handled remotely); EMERGENCY_REFERRED; CALL_FAILED */
+  outcome?: TeleconsultOutcome;
+  patientId: string;
+  patientName: string;
+  patientNumber?: string;
+  startedAt: string;
+}
+
+/**
+ * ADVICE_GIVEN; SEE_IN_PERSON (cannot be handled remotely); EMERGENCY_REFERRED; CALL_FAILED
+ */
+export type TeleconsultEndOutcome = typeof TeleconsultEndOutcome[keyof typeof TeleconsultEndOutcome];
+
+
+export const TeleconsultEndOutcome = {
+  ADVICE_GIVEN: 'ADVICE_GIVEN',
+  SEE_IN_PERSON: 'SEE_IN_PERSON',
+  EMERGENCY_REFERRED: 'EMERGENCY_REFERRED',
+  CALL_FAILED: 'CALL_FAILED',
+} as const;
+
+export interface TeleconsultEnd {
+  /**
+     * @minLength 2
+     * @maxLength 4000
+     */
+  advice: string;
+  /**
+     * @minLength 0
+     * @maxLength 2000
+     */
+  complaint?: string;
+  /**
+     * @minLength 0
+     * @maxLength 2000
+     */
+  findings?: string;
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  followUp?: string;
+  /** ADVICE_GIVEN; SEE_IN_PERSON (cannot be handled remotely); EMERGENCY_REFERRED; CALL_FAILED */
+  outcome: TeleconsultEndOutcome;
 }
 
 /**
@@ -35049,6 +35235,255 @@ export const saveTallySetting = async (tallySetting: TallySetting, options?: Par
   {
     ...options,
     ...jsonRequestOptions('PUT', tallySetting, options?.headers)
+  }
+);}
+
+
+
+export type listTeleconsultsResponse200 = {
+  data: Teleconsult[]
+  status: 200
+}
+
+export type listTeleconsultsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listTeleconsultsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listTeleconsultsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listTeleconsultsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listTeleconsultsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listTeleconsultsResponseSuccess = (listTeleconsultsResponse200) & {
+  headers: Headers;
+};
+export type listTeleconsultsResponseError = (listTeleconsultsResponse400 | listTeleconsultsResponse401 | listTeleconsultsResponse403 | listTeleconsultsResponse422 | listTeleconsultsResponse500) & {
+  headers: Headers;
+};
+
+export type listTeleconsultsResponse = (listTeleconsultsResponseSuccess | listTeleconsultsResponseError)
+
+export const getListTeleconsultsUrl = () => {
+
+
+
+
+  return `/api/teleconsults`
+}
+
+/**
+ * @summary Teleconsultations at the working branch in the last 30 days, newest first
+ */
+export const listTeleconsults = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listTeleconsultsResponse> => {
+
+  return apiFetch<listTeleconsultsResponse>(getListTeleconsultsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type startTeleconsultResponse200 = {
+  data: Teleconsult
+  status: 200
+}
+
+export type startTeleconsultResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type startTeleconsultResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type startTeleconsultResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type startTeleconsultResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type startTeleconsultResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type startTeleconsultResponseSuccess = (startTeleconsultResponse200) & {
+  headers: Headers;
+};
+export type startTeleconsultResponseError = (startTeleconsultResponse400 | startTeleconsultResponse401 | startTeleconsultResponse403 | startTeleconsultResponse422 | startTeleconsultResponse500) & {
+  headers: Headers;
+};
+
+export type startTeleconsultResponse = (startTeleconsultResponseSuccess | startTeleconsultResponseError)
+
+export const getStartTeleconsultUrl = () => {
+
+
+
+
+  return `/api/teleconsults`
+}
+
+/**
+ * @summary Start: the doctor's registration, how the patient was identified, consent, mode, first consult or follow-up
+ */
+export const startTeleconsult = async (newTeleconsult: NewTeleconsult, options?: Parameters<typeof apiFetch>[1]): Promise<startTeleconsultResponse> => {
+
+  return apiFetch<startTeleconsultResponse>(getStartTeleconsultUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newTeleconsult, options?.headers)
+  }
+);}
+
+
+
+export type getTeleconsultResponse200 = {
+  data: Teleconsult
+  status: 200
+}
+
+export type getTeleconsultResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getTeleconsultResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getTeleconsultResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getTeleconsultResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getTeleconsultResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getTeleconsultResponseSuccess = (getTeleconsultResponse200) & {
+  headers: Headers;
+};
+export type getTeleconsultResponseError = (getTeleconsultResponse400 | getTeleconsultResponse401 | getTeleconsultResponse403 | getTeleconsultResponse422 | getTeleconsultResponse500) & {
+  headers: Headers;
+};
+
+export type getTeleconsultResponse = (getTeleconsultResponseSuccess | getTeleconsultResponseError)
+
+export const getGetTeleconsultUrl = (id: string,) => {
+
+
+
+
+  return `/api/teleconsults/${id}`
+}
+
+/**
+ * @summary One teleconsultation with its record (in the patient's access log)
+ */
+export const getTeleconsult = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getTeleconsultResponse> => {
+
+  return apiFetch<getTeleconsultResponse>(getGetTeleconsultUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type endTeleconsultResponse200 = {
+  data: Teleconsult
+  status: 200
+}
+
+export type endTeleconsultResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type endTeleconsultResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type endTeleconsultResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type endTeleconsultResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type endTeleconsultResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type endTeleconsultResponseSuccess = (endTeleconsultResponse200) & {
+  headers: Headers;
+};
+export type endTeleconsultResponseError = (endTeleconsultResponse400 | endTeleconsultResponse401 | endTeleconsultResponse403 | endTeleconsultResponse422 | endTeleconsultResponse500) & {
+  headers: Headers;
+};
+
+export type endTeleconsultResponse = (endTeleconsultResponseSuccess | endTeleconsultResponseError)
+
+export const getEndTeleconsultUrl = (id: string,) => {
+
+
+
+
+  return `/api/teleconsults/${id}/end`
+}
+
+/**
+ * @summary End it with the record of the call: complaint, findings, advice, outcome
+ */
+export const endTeleconsult = async (id: string,
+    teleconsultEnd: TeleconsultEnd, options?: Parameters<typeof apiFetch>[1]): Promise<endTeleconsultResponse> => {
+
+  return apiFetch<endTeleconsultResponse>(getEndTeleconsultUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', teleconsultEnd, options?.headers)
   }
 );}
 

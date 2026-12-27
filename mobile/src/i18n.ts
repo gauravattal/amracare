@@ -224,6 +224,7 @@ const words = {
   alLabResults: { en: "Your test results", mr: "तुमचे तपासणी निकाल", hi: "आपकी जाँच के नतीजे" },
   alLabReport: { en: "A lab report", mr: "लॅब अहवाल", hi: "लैब रिपोर्ट" },
   alHomeReadings: { en: "Your home BP and sugar", mr: "घरचा रक्तदाब व साखर", hi: "घर का बीपी और शुगर" },
+  alTeleconsult: { en: "A teleconsultation record", mr: "टेलिकन्सल्टेशनची नोंद", hi: "टेलीकंसल्टेशन रिकॉर्ड" },
 } as const satisfies Record<string, Record<Lang, string>>;
 
 export type Key = keyof typeof words;

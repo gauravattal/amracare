@@ -83,6 +83,7 @@ Last updated: 16 December 2026, after DEV-017 (CI test environment from the prod
 9bh. [Refills](#9bh-refills)
 9bi. [Home BP and sugar](#9bi-home-bp-and-sugar)
 9bj. [Who opened my record](#9bj-who-opened-my-record)
+9bk. [Teleconsultation](#9bk-teleconsultation)
 10. [Staff web app](#10-staff-web-app)
 10a. [Patient mobile app](#10a-patient-mobile-app)
 11. [Local services](#11-local-services)
@@ -911,6 +912,7 @@ Flyway runs on startup as `amracare_owner`. Files are `V<n>__<name>.sql` in `bac
 | 60 | `V60__patient_login_deletion.sql` | DEV-090: `patient_login_deletion` (platform-wide, no tenant: a patient's request from the app to delete their AmraCare login; one open per login; done by operations) |
 | 61 | `V61__refills.sql` | DEV-091: `refill_request` (insert-only: the prescription and version, the number that asked, a note), `refill_event` (insert-only steps: APPROVED, DECLINED with its reason, READY, COLLECTED, CANCELLED) |
 | 62 | `V62__home_readings.sql` | DEV-092: `home_reading` (insert-only BP or sugar from the patient app, numbers checked), `home_reading_removed` (a reading taken off) |
+| 63 | `V63__teleconsultations.sql` | DEV-095: `teleconsult` (insert-only start: doctor, registration, mode, who started it, first consult, identity check, consent), `teleconsult_end` (insert-only record of the call) |
 | 56 | `V56__attendance.sql` | DEV-078: `attendance_setting`, `attendance_day`, `attendance_punch` (kept; only the selfie is erased), `attendance_tenant` (no RLS) |
 | 55 | `V55__roster.sql` | DEV-077: `shift_template`, `roster_entry` (only cancelled), `shift_swap` |
 | 54 | `V54__payout_statements.sql` | DEV-076: `payout_doctor` (engagement, PAN), `payout_setting` (TDS rates, threshold), `payout_statement` (insert-only) |
@@ -2778,6 +2780,16 @@ DEV-093. Done-when: **EC-09 passes** ("Access log shown in the patient app with 
 - **What is logged** (in `access_log`, insert-only and tenant-isolated since V2, kept even when the request later fails, `AuditLog.recordRead` or `@ClinicalRead`): opening a patient's details (`details`), a visit and its note (`consultation`), the list of visits (`visits`), a prescription (`prescription`), BP and other readings (`vitals`), test results (`lab-results`), a lab report file (`lab-report`), home BP and sugar (`home-readings`). Each row has the staff login, their roles, the branch and the time. Searching for a patient and the queue lists are not record opens.
 - **What the patient sees:** in the app, **Who opened my record**: the last 12 months for the chosen person, newest first, each as name (from the hospital's staff list; "AmraCare support" for support under an owner's grant; "Former staff member" for a login no longer on the list), role, what was opened, branch and time; several opens of the same part by the same person within an hour are one line with "(N times)". A guardian sees it for the child's record.
 - If something looks wrong, the patient makes a complaint (Privacy, 9ac); the owner sees every view in the hospital's audit log.
+
+## 9bk. Teleconsultation
+
+DEV-095 (module `telecon`), by the Telemedicine Practice Guidelines 2020 (Board of Governors in supersession of the MCI, part of the Indian Medical Council (Professional Conduct, Etiquette and Ethics) Regulations). Done-when: **consent, identity check and record of call saved** (`TeleconsultIT`: only a listed doctor with a registration number; no start without recorded consent when the doctor starts it; what was checked is required unless the patient is known; caregiver named; the record saved once, by that doctor; implied consent when the patient called in; the rows cannot be changed or deleted; opening it is in the patient's access log; `teleconsult.spec.ts` in the browser).
+
+- **Who:** CONSULT_WRITE, and the login must be a doctor on the hospital's list (the doctor's login, or the staff member's linked doctor) with a medical council registration number on the record; name and registration are copied onto every teleconsultation. Menu **Teleconsultation**.
+- **At the start:** the patient (searched), mode (video, phone, chat), who started it (patient, doctor, caregiver, health worker), first consultation or follow-up, how the patient was identified (known to the doctor; name, age and address given; photo ID seen; a caregiver vouches, with the caregiver's name) and what was checked, and consent: implied when the patient started it, otherwise asked, ticked and how it was given (guidelines 3.4, 3.5).
+- **At the end:** complaint, what was seen or told, advice (required), outcome (advice given, must be seen in person, sent to emergency, call did not go through), follow-up. Once only.
+- **Kept** insert-only, like other medical records (the guidelines ask for the record of the call and the patient's details to be kept); audit `teleconsult.started`, `teleconsult.ended`; reading one is an access-log entry (`teleconsultation`, 9bj).
+- **Not yet:** prescribing within a teleconsultation. The guidelines limit which medicines can go by video (List A), by audio or chat for follow-ups (List B), and forbid List C (Schedule X and NDPS) entirely; until those lists are on the formulary, the doctor prescribes at an in-person visit or writes advice only. The call itself runs on the doctor's own phone or video app; AmraCare keeps the record.
 
 ## 10. Staff web app
 

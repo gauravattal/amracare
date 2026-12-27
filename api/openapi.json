@@ -33463,6 +33463,321 @@
         "tags" : [ "tally" ]
       }
     },
+    "/api/teleconsults" : {
+      "get" : {
+        "operationId" : "listTeleconsults",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Teleconsult"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Teleconsultations at the working branch in the last 30 days, newest first",
+        "tags" : [ "teleconsultation" ]
+      },
+      "post" : {
+        "operationId" : "startTeleconsult",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewTeleconsult"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Teleconsult"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Start: the doctor's registration, how the patient was identified, consent, mode, first consult or follow-up",
+        "tags" : [ "teleconsultation" ]
+      }
+    },
+    "/api/teleconsults/{id}" : {
+      "get" : {
+        "operationId" : "getTeleconsult",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Teleconsult"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "One teleconsultation with its record (in the patient's access log)",
+        "tags" : [ "teleconsultation" ]
+      }
+    },
+    "/api/teleconsults/{id}/end" : {
+      "post" : {
+        "operationId" : "endTeleconsult",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TeleconsultEnd"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Teleconsult"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "End it with the record of the call: complaint, findings, advice, outcome",
+        "tags" : [ "teleconsultation" ]
+      }
+    },
     "/api/triage" : {
       "get" : {
         "operationId" : "getTriage",
@@ -41890,6 +42205,51 @@
         },
         "required" : [ "from", "to" ]
       },
+      "NewTeleconsult" : {
+        "type" : "object",
+        "properties" : {
+          "caregiverName" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "consentGiven" : {
+            "type" : "boolean"
+          },
+          "consentNote" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "firstConsult" : {
+            "type" : "boolean"
+          },
+          "identity" : {
+            "type" : "string",
+            "description" : "How the patient was identified: known to the doctor, by name, age and address, by a photo ID, or a caregiver vouches",
+            "enum" : [ "KNOWN_PATIENT", "NAME_AGE_ADDRESS", "PHOTO_ID", "CAREGIVER_VOUCHES" ]
+          },
+          "identityNote" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "initiatedBy" : {
+            "type" : "string",
+            "description" : "Who started the consultation; when not the patient, consent must be explicit and recorded",
+            "enum" : [ "PATIENT", "DOCTOR", "CAREGIVER", "HEALTH_WORKER" ]
+          },
+          "mode" : {
+            "type" : "string",
+            "enum" : [ "VIDEO", "AUDIO", "TEXT" ]
+          },
+          "patientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "consentGiven", "firstConsult", "identity", "initiatedBy", "mode", "patientId" ]
+      },
       "NewToken" : {
         "type" : "object",
         "properties" : {
@@ -47885,6 +48245,123 @@
           }
         },
         "required" : [ "amount", "cgst", "rate", "sgst", "taxable" ]
+      },
+      "Teleconsult" : {
+        "type" : "object",
+        "description" : "A teleconsultation: who, how identified, consent, mode, and the record of the call once ended",
+        "properties" : {
+          "advice" : {
+            "type" : "string"
+          },
+          "caregiverName" : {
+            "type" : "string"
+          },
+          "complaint" : {
+            "type" : "string"
+          },
+          "consent" : {
+            "type" : "string",
+            "enum" : [ "IMPLIED", "EXPLICIT" ]
+          },
+          "consentNote" : {
+            "type" : "string"
+          },
+          "doctorName" : {
+            "type" : "string"
+          },
+          "doctorRegistration" : {
+            "type" : "string"
+          },
+          "endedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "findings" : {
+            "type" : "string"
+          },
+          "firstConsult" : {
+            "type" : "boolean"
+          },
+          "followUp" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "identity" : {
+            "type" : "string",
+            "description" : "How the patient was identified: known to the doctor, by name, age and address, by a photo ID, or a caregiver vouches",
+            "enum" : [ "KNOWN_PATIENT", "NAME_AGE_ADDRESS", "PHOTO_ID", "CAREGIVER_VOUCHES" ]
+          },
+          "identityNote" : {
+            "type" : "string"
+          },
+          "initiatedBy" : {
+            "type" : "string",
+            "description" : "Who started the consultation; when not the patient, consent must be explicit and recorded",
+            "enum" : [ "PATIENT", "DOCTOR", "CAREGIVER", "HEALTH_WORKER" ]
+          },
+          "minutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "mode" : {
+            "type" : "string",
+            "enum" : [ "VIDEO", "AUDIO", "TEXT" ]
+          },
+          "outcome" : {
+            "type" : "string",
+            "description" : "ADVICE_GIVEN; SEE_IN_PERSON (cannot be handled remotely); EMERGENCY_REFERRED; CALL_FAILED",
+            "enum" : [ "ADVICE_GIVEN", "SEE_IN_PERSON", "EMERGENCY_REFERRED", "CALL_FAILED" ]
+          },
+          "patientId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "patientName" : {
+            "type" : "string"
+          },
+          "patientNumber" : {
+            "type" : "string"
+          },
+          "startedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "consent", "doctorName", "doctorRegistration", "firstConsult", "id", "identity", "initiatedBy", "mode", "patientId", "patientName", "startedAt" ]
+      },
+      "TeleconsultEnd" : {
+        "type" : "object",
+        "properties" : {
+          "advice" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 2
+          },
+          "complaint" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "minLength" : 0
+          },
+          "findings" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "minLength" : 0
+          },
+          "followUp" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "outcome" : {
+            "type" : "string",
+            "description" : "ADVICE_GIVEN; SEE_IN_PERSON (cannot be handled remotely); EMERGENCY_REFERRED; CALL_FAILED",
+            "enum" : [ "ADVICE_GIVEN", "SEE_IN_PERSON", "EMERGENCY_REFERRED", "CALL_FAILED" ]
+          }
+        },
+        "required" : [ "advice", "outcome" ]
       },
       "ThisDevice" : {
         "type" : "object",

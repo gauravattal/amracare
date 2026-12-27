@@ -17,7 +17,7 @@ describe('menu', () => {
   it('reception sees reception, the OPD queue and billing (same permissions as the server gives the role)', () =>
     expect(ids(['PATIENT_REGISTER', 'PATIENT_READ', 'QUEUE_MANAGE', 'PAYMENT_COLLECT'])).toEqual(['reception', 'queue', 'inpatients', 'billing']));
   it('a doctor sees the OPD queue and OPD (stock look-ups happen inside OPD)', () =>
-    expect(ids(['PATIENT_READ', 'PATIENT_READ_CLINICAL', 'QUEUE_MANAGE', 'CONSULT_WRITE', 'PRESCRIPTION_WRITE', 'DISCHARGE_SIGN', 'STOCK_READ'])).toEqual(['queue', 'opd', 'inpatients']));
+    expect(ids(['PATIENT_READ', 'PATIENT_READ_CLINICAL', 'QUEUE_MANAGE', 'CONSULT_WRITE', 'PRESCRIPTION_WRITE', 'DISCHARGE_SIGN', 'STOCK_READ'])).toEqual(['queue', 'opd', 'teleconsult', 'inpatients']));
   it('an admin sees Reception to merge duplicate records (DEV-022)', () =>
     expect(ids(['PATIENT_READ', 'PATIENT_MERGE', 'REPORTS_VIEW', 'AUDIT_VIEW', 'STAFF_MANAGE'])).toEqual(['reception', 'reports', 'audit', 'staff']));
   it('Doctor schedules for anyone who reads or manages them (DEV-025)', () => {

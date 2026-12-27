@@ -15,7 +15,7 @@ const ROLE: Record<string, Key> = {
 };
 const WHAT: Record<string, Key> = {
   details: 'alDetails', consultation: 'alConsultation', visits: 'alVisits', prescription: 'alPrescription', vitals: 'alVitals',
-  'lab-results': 'alLabResults', 'lab-report': 'alLabReport', 'home-readings': 'alHomeReadings',
+  'lab-results': 'alLabResults', 'lab-report': 'alLabReport', 'home-readings': 'alHomeReadings', teleconsultation: 'alTeleconsult',
 };
 export function stamp(iso: string, lang: Lang): string {
   try { return new Date(iso).toLocaleString(LOCALE[lang], { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }); }
