@@ -10,6 +10,7 @@ import { DaySessions } from '../queue/DaySessions';
 import { queueProblem, subscribeQueue } from '../queue/queue';
 import { statusText } from './Triage';
 import { LabToReview } from './Lab';
+import { RefillsToDecide } from '../refill/Refills';
 import { PastVisits, UnsignedNotes, VisitNote } from './Notes';
 import { FlagChips, ReadingTable, VitalsEntry } from './VitalsParts';
 import { abnormal, ageSex, isCritical, vitalsProblem } from './vitals';
@@ -23,6 +24,7 @@ export function DoctorDesk({ lang, branchId, permissions }: { lang: Lang; branch
     <>
       {canNote && <UnsignedNotes key={branchId ?? ''} lang={lang} refresh={changes} />}
       {canLab && <LabToReview key={`lab-${branchId ?? ''}`} lang={lang} refresh={changes} />}
+      {canRx && <RefillsToDecide key={`rf-${branchId ?? ''}`} lang={lang} />}
       <DaySessions lang={lang} branchId={branchId} id="desk">
         {(s) => <Desk lang={lang} sessionKey={s.key} canVitals={permissions.includes('VITALS_WRITE')} canQueue={permissions.includes('QUEUE_MANAGE')}
           canNote={canNote} canRx={canRx} canLab={canLab} onNote={() => setChanges((n) => n + 1)} />}

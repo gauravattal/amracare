@@ -169,6 +169,19 @@ const words = {
   deleteLoginFailed: { en: "Could not send the request. Check the internet and try again.", mr: "विनंती पाठवता आली नाही. इंटरनेट तपासून पुन्हा प्रयत्न करा.", hi: "अनुरोध नहीं भेजा जा सका। इंटरनेट जाँचकर फिर कोशिश करें।" },
   loginDeletionAsked: { en: "We will delete your AmraCare login within 30 days. You can sign in again until then.", mr: "आम्ही 30 दिवसांत तुमचे AmraCare लॉगिन हटवू. तोपर्यंत पुन्हा साइन इन करू शकता.", hi: "हम 30 दिनों में आपका AmraCare लॉगिन हटा देंगे। तब तक आप फिर साइन इन कर सकते हैं।" },
   cancel: { en: "Cancel", mr: "रद्द करा", hi: "रद्द करें" },
+  rfTitle: { en: "Refill", mr: "रिफिल", hi: "रिफिल" },
+  rfAsk: { en: "Ask for a refill", mr: "रिफिलसाठी विनंती करा", hi: "रिफिल माँगें" },
+  rfAskHint: { en: "The doctor approves it, then the pharmacy tells you when it is ready", mr: "डॉक्टर मंजूर करतात, मग तयार झाल्यावर फार्मसी कळवते", hi: "डॉक्टर मंज़ूर करते हैं, फिर तैयार होने पर फार्मेसी बताती है" },
+  rfCancel: { en: "Cancel the refill", mr: "रिफिल रद्द करा", hi: "रिफिल रद्द करें" },
+  rfRequested: { en: "Asked; waiting for the doctor", mr: "विनंती केली; डॉक्टरांची वाट", hi: "अनुरोध किया; डॉक्टर का इंतज़ार" },
+  rfApproved: { en: "Approved by the doctor; the pharmacy is preparing it", mr: "डॉक्टरांनी मंजूर केले; फार्मसी तयार करत आहे", hi: "डॉक्टर ने मंज़ूर किया; फार्मेसी तैयार कर रही है" },
+  rfDeclined: { en: "The doctor could not approve it", mr: "डॉक्टर मंजूर करू शकले नाहीत", hi: "डॉक्टर मंज़ूर नहीं कर सके" },
+  rfReady: { en: "Ready to collect", mr: "घेऊन जाण्यास तयार", hi: "लेने के लिए तैयार" },
+  rfCollected: { en: "Collected", mr: "घेऊन गेले", hi: "ले गए" },
+  rfCancelled: { en: "Cancelled", mr: "रद्द", hi: "रद्द" },
+  rfCollectAt: { en: "At the pharmacy:", mr: "फार्मसीमध्ये:", hi: "फार्मेसी में:" },
+  rfTooOld: { en: "This prescription is more than six months old. Please book a visit.", mr: "हे प्रिस्क्रिप्शन सहा महिन्यांहून जुने आहे. कृपया भेटीची वेळ घ्या.", hi: "यह पर्चा छह महीने से पुराना है। कृपया विज़िट बुक करें।" },
+  rfAlreadyOpen: { en: "A refill of this prescription is already on its way.", mr: "या प्रिस्क्रिप्शनचे रिफिल आधीच प्रक्रियेत आहे.", hi: "इस पर्चे का रिफिल पहले से प्रक्रिया में है।" },
 } as const satisfies Record<string, Record<Lang, string>>;
 
 export type Key = keyof typeof words;

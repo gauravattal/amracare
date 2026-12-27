@@ -6,8 +6,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ApiProblem } from '../api/client';
 import {
-  myBill, myBills, myVisit, myVisits, payMyBillByUpi,
-  type AppBill, type AppBillDetail, type AppLabTest, type AppVisit, type AppVisitDetail, type Profile,
+  askForRefill, cancelMyRefill, myBill, myBills, myRefills, myVisit, myVisits, payMyBillByUpi,
+  type AppBill, type AppBillDetail, type AppLabTest, type AppVisit, type AppVisitDetail, type Profile, type Refill,
 } from '../api/generated/patient';
 import { openDocument } from '../files';
 import { t, type Key, type Lang } from '../i18n';
@@ -22,6 +22,10 @@ export function day(iso: string, lang: Lang): string {
 }
 const FREQ: Record<string, Key> = { OD: 'fqOD', BD: 'fqBD', TDS: 'fqTDS', QID: 'fqQID', HS: 'fqHS', SOS: 'fqSOS', STAT: 'fqSTAT', WEEKLY: 'fqWeekly' };
 const TIMING: Record<string, Key> = { AFTER_FOOD: 'tmAfter', BEFORE_FOOD: 'tmBefore', ANY: 'tmAny' };
+const REFILL: Record<Refill['state'], Key> = {
+  REQUESTED: 'rfRequested', APPROVED: 'rfApproved', DECLINED: 'rfDeclined', READY: 'rfReady', COLLECTED: 'rfCollected', CANCELLED: 'rfCancelled',
+};
+const OPEN_REFILL = new Set<Refill['state']>(['REQUESTED', 'APPROVED', 'READY']);
 const LAB: Record<AppLabTest['state'], Key> = { WAITING: 'labWaiting', WITH_DOCTOR: 'labWithDoctor', READY: 'labReady', CANCELLED: 'labCancelled' };
 
 export type RecordView = 'visits' | 'prescriptions' | 'reports';
@@ -125,6 +129,7 @@ export function VisitScreen({ profile, visitId, onBack }: { profile: Profile; vi
               {data.prescription.pdfReady
                 ? <Button label={t('openPrescription', lang)} onPress={() => void open(`/api/patient/records/${profile.id}/prescriptions/${data.prescription!.id}/pdf`, 'prescription.pdf', 'application/pdf')} />
                 : <Body muted>{t('pdfNotReady', lang)}</Body>}
+              <RefillBox profile={profile} prescriptionId={data.prescription.id} />
             </>
           ) : <Body muted>{t('noPrescription', lang)}</Body>}
           {data.tests.length > 0 && <Text style={s.section} accessibilityRole="header">{t('reports', lang)}</Text>}
@@ -150,6 +155,43 @@ export function VisitScreen({ profile, visitId, onBack }: { profile: Profile; vi
         </>
       )}
     </Screen>
+  );
+}
+
+/** DEV-091: ask for a refill of this prescription and follow it: asked, approved or declined (with why), ready, collected. */
+export function RefillBox({ profile, prescriptionId }: { profile: Profile; prescriptionId: string }) {
+  const { lang } = useSession();
+  const load = useCallback(() => myRefills(profile.id), [profile.id]);
+  const { data, reload } = useLoad<Refill[]>(load);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const latest = (data ?? []).find((r) => r.prescriptionId === prescriptionId);
+  const act = async (p: () => Promise<unknown>) => {
+    setBusy(true); setNotice(null);
+    try { await p(); await reload(); }
+    catch (e) {
+      const code = e instanceof ApiProblem ? e.code : '';
+      setNotice(t(code === 'rx-too-old' ? 'rfTooOld' : code === 'refill-open' ? 'rfAlreadyOpen' : 'recordFailed', lang));
+    } finally { setBusy(false); }
+  };
+  if (data === null) return null;
+  const decline = latest?.steps.find((x) => x.state === 'DECLINED');
+  return (
+    <View style={s.card} accessible={false}>
+      <Text style={s.head} accessibilityRole="header">{t('rfTitle', lang)}</Text>
+      {notice && <Notice>{notice}</Notice>}
+      {latest && (
+        <>
+          <Text style={latest.state === 'READY' ? s.warn : s.text}>{`${t(REFILL[latest.state], lang)} · ${day(latest.steps[latest.steps.length - 1].at, lang)}`}</Text>
+          {latest.state === 'READY' && <Text style={s.text}>{`${t('rfCollectAt', lang)} ${latest.branch}`}</Text>}
+          {decline?.text && <Text style={s.text}>{`${t('doctorSays', lang)}: ${decline.text}`}</Text>}
+        </>
+      )}
+      {latest?.state === 'REQUESTED' && <Button kind="secondary" disabled={busy} label={t('rfCancel', lang)} onPress={() => void act(() => cancelMyRefill(profile.id, latest.id))} />}
+      {(!latest || !OPEN_REFILL.has(latest.state)) && (
+        <Button disabled={busy} label={t('rfAsk', lang)} hint={t('rfAskHint', lang)} onPress={() => void act(() => askForRefill(profile.id, prescriptionId, {}))} />
+      )}
+    </View>
   );
 }
 

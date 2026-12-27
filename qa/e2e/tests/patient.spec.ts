@@ -64,6 +64,8 @@ test('patient: mobile number + WhatsApp code → tokens → /api/patient/me; ref
     expect(await visits.json()).toEqual(expect.any(Array));
     const bills = await http.get(`${API}/api/patient/records/${p.id}/bills`, { headers: bearer });
     expect(bills.status(), await bills.text()).toBe(200);
+    const refills = await http.get(`${API}/api/patient/records/${p.id}/refills`, { headers: bearer });   // DEV-091
+    expect(refills.status(), await refills.text()).toBe(200);
   }
   expect((await http.get(`${API}/api/patient/records/${crypto.randomUUID()}/visits`, { headers: bearer })).status()).toBe(422);
   // A patient token never opens staff endpoints.

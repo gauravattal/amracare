@@ -14,6 +14,7 @@ import {
 } from '../api/generated/amracare';
 import { fill } from '../appointments/appointments';
 import { t, type Key, type Lang } from '../i18n';
+import { RefillsToPrepare } from '../refill/Refills';
 import { Dispense } from './Dispense';
 import { dispenseProblem } from './dispense';
 import { Purchases } from './Purchases';
@@ -34,6 +35,7 @@ export function Pharmacy({ lang, permissions }: { lang: Lang; permissions: reado
     <>
       <StockAlerts lang={lang} stamp={stamp} />
       {canDispense && <Dispense lang={lang} onStock={() => setStamp((n) => n + 1)} />}
+      {canDispense && <RefillsToPrepare lang={lang} />}
       <Items lang={lang} canManage={canManage} canBatch={canBatch} canReceive={canAdjust} onStock={() => setStamp((n) => n + 1)} />
       <StockHere lang={lang} canAdjust={canAdjust} canIssue={canIssue} stamp={stamp} onChanged={() => setStamp((n) => n + 1)} />
       {canAdjust && <Purchases lang={lang} onStock={() => setStamp((n) => n + 1)} />}

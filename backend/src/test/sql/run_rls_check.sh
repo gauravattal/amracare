@@ -1048,3 +1048,22 @@ for sql in "DELETE FROM patient_login_deletion" "UPDATE patient_login_deletion S
 done
 app -q -c "UPDATE patient_login_deletion SET done_at = now(), done_by = 'ops', done_name = 'Ops' WHERE user_id = 'rls-patient';" >/dev/null || fail "could not mark a deletion done"
 echo "ok  login deletion requests: kept, the number and time never changed, one open per login (DEV-090)"
+
+# DEV-091 refills: the request and its steps are insert-only and tenant-isolated
+RXID='00000000-0000-7000-8000-00000000f002'
+if [ -n "$RXID" ]; then
+  RF="$(app -At -c "BEGIN; $A; INSERT INTO refill_request (id, tenant_id, facility_id, patient_id, prescription_id, version, phone, requested_at, requested_by)
+        SELECT gen_random_uuid(), tenant_id, facility_id, patient_id, id, 1, '+919800000097', now(), 'patient:x' FROM prescription WHERE id = '$RXID' RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+  [ -n "$RF" ] || fail "could not ask for a refill"
+  app -q -c "BEGIN; $A; INSERT INTO refill_event (id, tenant_id, refill_id, seq, kind, at, by_id, by_name) VALUES (gen_random_uuid(), '$TA', '$RF', 1, 'APPROVED', now(), 'd', 'D'); COMMIT;" >/dev/null || fail "could not approve a refill"
+  for sql in "UPDATE refill_request SET version = 2" "DELETE FROM refill_request" "UPDATE refill_event SET kind = 'READY'" "DELETE FROM refill_event" \
+             "INSERT INTO refill_event (id, tenant_id, refill_id, seq, kind, at, by_id, by_name) VALUES (gen_random_uuid(), '$TA', '$RF', 1, 'READY', now(), 'd', 'D')" \
+             "INSERT INTO refill_event (id, tenant_id, refill_id, seq, kind, at, by_id, by_name) VALUES (gen_random_uuid(), '$TA', '$RF', 2, 'DECLINED', now(), 'd', 'D')"; do
+    app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+  done
+  got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM refill_request) + (SELECT count(*) FROM refill_event); COMMIT;" | grep -E '^[0-9]+$')"
+  [ "$got" = "0" ] || fail "another hospital saw refills"
+  echo "ok  refills: request and steps insert-only, one step per number, a decline needs its reason; tenant-isolated (DEV-091)"
+else
+  fail "no prescription in the seed to try a refill on"
+fi

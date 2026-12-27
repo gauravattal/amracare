@@ -80,6 +80,7 @@ Last updated: 16 December 2026, after DEV-017 (CI test environment from the prod
 9be. [Staff licences](#9be-staff-licences)
 9bf. [Tally export](#9bf-tally-export)
 9bg. [Patient app records, bills and payment](#9bg-patient-app-records-bills-and-payment)
+9bh. [Refills](#9bh-refills)
 10. [Staff web app](#10-staff-web-app)
 10a. [Patient mobile app](#10a-patient-mobile-app)
 11. [Local services](#11-local-services)
@@ -906,6 +907,7 @@ Flyway runs on startup as `amracare_owner`. Files are `V<n>__<name>.sql` in `bac
 | 58 | `V58__staff_licences.sql` | DEV-080: `staff_licence` (insert-only; a renewal is a new row), `role_hold` (no RLS: tenant, user, role, held; read on every request), `licence_tenant` (job registry) |
 | 59 | `V59__tally_export.sql` | DEV-082: `tally_setting` (company, ledger names as JSON, version), `tally_export` (insert-only log of periods exported, at most 92 days) |
 | 60 | `V60__patient_login_deletion.sql` | DEV-090: `patient_login_deletion` (platform-wide, no tenant: a patient's request from the app to delete their AmraCare login; one open per login; done by operations) |
+| 61 | `V61__refills.sql` | DEV-091: `refill_request` (insert-only: the prescription and version, the number that asked, a note), `refill_event` (insert-only steps: APPROVED, DECLINED with its reason, READY, COLLECTED, CANCELLED) |
 | 56 | `V56__attendance.sql` | DEV-078: `attendance_setting`, `attendance_day`, `attendance_punch` (kept; only the selfie is erased), `attendance_tenant` (no RLS) |
 | 55 | `V55__roster.sql` | DEV-077: `shift_template`, `roster_entry` (only cancelled), `shift_swap` |
 | 54 | `V54__payout_statements.sql` | DEV-076: `payout_doctor` (engagement, PAN), `payout_setting` (TDS rates, threshold), `payout_statement` (insert-only) |
@@ -2747,6 +2749,15 @@ DEV-090 (app in 10a, store checklist in 10a.3). Done-when: **store-ready build p
 - **Pay by UPI:** `POST …/bills/{id}/upi` starts a UPI order for exactly what is due (`Payments.startUpiFromPatientApp`, the desk's rules: one UPI payment waiting on a bill at a time, never more than due). The app opens the `upi://` link in the phone's UPI app; the bill shows paid when the gateway's webhook or the status job confirms (9x). Created by `patient:<login>`, audited as `billing.upi_started` from `patient-app`. With the pretend gateway (no Cashfree keys yet, DEV-061) the link does not reach a real bank.
 - **Files** (`prescription.opened_in_app`, `lab.report_opened_in_app` in the hospital's audit log) are sent with `Cache-Control: no-store`; the app saves them in its cache and opens them with the phone's share sheet.
 - **Delete my login (store rule):** Privacy, **Delete my AmraCare login**, asked twice, then the app signs out. `POST /api/patient/account/deletion` writes `patient_login_deletion` (asking again returns the same request). Operations see the list on the Platform operations screen (`/api/platform/login-deletions`, OPS_MANAGE), delete the Keycloak user of that number in the `amracare` realm by hand within 30 days, then **Login deleted: mark done** (audit `patient_login.deleted`). Hospital records stay with each hospital, as the law requires; asking a hospital to erase or correct them is a data-rights request (9ac). The web form for people without the app (`https://amracare.in/delete-login`, required by Google Play) is in 10a.3.
+
+## 9bh. Refills
+
+DEV-091 (module `refill`). Done-when: **request → doctor approval → pharmacy → "ready" works** (`RefillIT`: the patient asks in the app, once; a pharmacist cannot approve; the doctor approves and the patient is messaged; the pharmacy marks it ready (message) and collected; the app's tracker shows each step; a decline needs a reason the patient is told; the patient cancels one while it waits; a prescription changed after the request cannot be approved as asked; a prescription over six months old needs a visit. `refills.spec.ts` in the browser, `records.test.tsx` in the app.)
+
+- **Asking (patient app):** on a visit's prescription, **Ask for a refill**. Only the prescription in force, signed within 180 days; one open refill per prescription (`refill-open`). The number that asked (the patient or a guardian) is kept and gets the messages. The patient can cancel while it waits for a doctor.
+- **The doctor** (PRESCRIPTION_WRITE) sees **Refill requests (N)** on the OPD / Doctor desk with the medicines and the patient's note: **Approve refill**, or **Decline** with the reason (5–300 letters; the patient is told). Approving is refused if the prescription was changed after the request (`rx-changed`); decline it and the patient asks again. The patient gets `refill.approved` or `refill.declined`.
+- **The pharmacy** (DISPENSE) sees **Refills** on the Pharmacy screen: **Mark ready** (the patient gets `refill.ready` with the branch) and **Collected**. Medicines are given and billed as usual (Dispense prescriptions, Billing); a refill only tracks the request. Register the three templates with WhatsApp and DLT.
+- **Steps are events** (like claims): the state is the last event; each step is taken under the refill's advisory lock and only from the state before it (`refill-state`). Audit `refill.requested` (from `patient-app`), `refill.approved`, `refill.declined`, `refill.ready`, `refill.collected`.
 
 ## 10. Staff web app
 

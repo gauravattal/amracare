@@ -522,6 +522,52 @@
         "mr": "{{hospital}}: {{name}}, तुमचा {{licence}} {{date}} रोजी संपला. नूतनीकरण नोंदेपर्यंत त्यासाठी लागणारे काम AmraCare मध्ये थांबवले आहे.",
         "hi": "{{hospital}}: {{name}}, आपका {{licence}} {{date}} को समाप्त हो गया। नवीनीकरण दर्ज होने तक उससे जुड़ा काम AmraCare में रोका गया है।"
       }
+    },
+    {
+      "code": "refill.approved",
+      "category": "service",
+      "whatsappName": "amracare_refill_approved",
+      "whatsappParams": [
+        "hospital",
+        "doctor"
+      ],
+      "smsDltTemplateId": "TBD-refill-approved",
+      "text": {
+        "en": "{{hospital}}: {{doctor}} approved your medicine refill. The pharmacy will message you when it is ready.",
+        "mr": "{{hospital}}: {{doctor}} यांनी तुमच्या औषधांचे रिफिल मंजूर केले. तयार झाल्यावर फार्मसी तुम्हाला कळवेल.",
+        "hi": "{{hospital}}: {{doctor}} ने आपकी दवा का रिफिल मंज़ूर किया। तैयार होने पर फार्मेसी आपको बताएगी।"
+      }
+    },
+    {
+      "code": "refill.declined",
+      "category": "service",
+      "whatsappName": "amracare_refill_declined",
+      "whatsappParams": [
+        "hospital",
+        "doctor",
+        "reason"
+      ],
+      "smsDltTemplateId": "TBD-refill-declined",
+      "text": {
+        "en": "{{hospital}}: {{doctor}} could not approve your medicine refill: {{reason}}. Please book a visit.",
+        "mr": "{{hospital}}: {{doctor}} तुमचे औषध रिफिल मंजूर करू शकले नाहीत: {{reason}}. कृपया भेटीची वेळ घ्या.",
+        "hi": "{{hospital}}: {{doctor}} आपका दवा रिफिल मंज़ूर नहीं कर सके: {{reason}}। कृपया विज़िट बुक करें।"
+      }
+    },
+    {
+      "code": "refill.ready",
+      "category": "service",
+      "whatsappName": "amracare_refill_ready",
+      "whatsappParams": [
+        "hospital",
+        "branch"
+      ],
+      "smsDltTemplateId": "TBD-refill-ready",
+      "text": {
+        "en": "{{hospital}}: your medicines are ready at the {{branch}} pharmacy. Bring this message when you collect them.",
+        "mr": "{{hospital}}: तुमची औषधे {{branch}} फार्मसीमध्ये तयार आहेत. घेताना हा संदेश दाखवा.",
+        "hi": "{{hospital}}: आपकी दवाएँ {{branch}} फार्मेसी में तैयार हैं। लेते समय यह संदेश दिखाएँ।"
+      }
     }
   ]
 }

@@ -6,7 +6,7 @@ import { Linking } from 'react-native';
 import * as api from '../api/generated/patient';
 import { openDocument } from '../files';
 import { SessionContext, type Session } from '../session';
-import { BillScreen, VisitScreen, VisitsScreen } from './RecordScreens';
+import { BillScreen, RefillBox, VisitScreen, VisitsScreen } from './RecordScreens';
 
 jest.mock('react-native-safe-area-context', () => {
   const { View } = jest.requireActual('react-native');
@@ -15,6 +15,7 @@ jest.mock('react-native-safe-area-context', () => {
 jest.mock('../files', () => ({ openDocument: jest.fn(async () => {}) }));
 jest.mock('../api/generated/patient', () => ({
   myVisits: jest.fn(), myVisit: jest.fn(), myBills: jest.fn(), myBill: jest.fn(), payMyBillByUpi: jest.fn(),
+  myRefills: jest.fn(), askForRefill: jest.fn(), cancelMyRefill: jest.fn(),
 }));
 const m = api as jest.Mocked<typeof api>;
 const ok = <T,>(data: T) => ({ status: 200, data, headers: new Headers() }) as never;
@@ -77,5 +78,35 @@ describe('a bill', () => {
     expect(await screen.findByText('Finish the payment in your UPI app. The bill shows paid once the bank confirms.')).toBeOnTheScreen();
     expect(await screen.findByRole('button', { name: 'Check payment' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: /Pay by UPI/ })).toBeNull();
+  });
+});
+
+describe('a refill (DEV-091)', () => {
+  const step = (state: api.Refill['state'], at: string, text?: string) => ({ state, at, by: 'Dr. Sneha Kale', text });
+  const refill = (state: api.Refill['state'], steps: api.RefillStep[]): api.Refill => ({ id: 'rf1', prescriptionId: 'rx1', version: 1, patientName: 'Kavita Bobade',
+    hospital: 'Shree Sai Hospital', branch: 'Rajapeth', doctorName: 'Dr. Sneha Kale', prescribedAt: '2027-03-09T05:20:00Z', medicines: ['Amlodipine 5 mg tablet'],
+    state, requestedAt: '2027-04-01T05:00:00Z', steps });
+  it('asks for a refill, then follows it to ready', async () => {
+    m.myRefills.mockResolvedValueOnce(ok([]));
+    m.myRefills.mockResolvedValue(ok([refill('REQUESTED', [step('REQUESTED', '2027-04-01T05:00:00Z')])]));
+    m.askForRefill.mockResolvedValue(ok(refill('REQUESTED', [])));
+    await show(<RefillBox profile={kavita} prescriptionId="rx1" />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Ask for a refill' }));
+    expect(m.askForRefill).toHaveBeenCalledWith('p1', 'rx1', {});
+    expect(await screen.findByText(/Asked; waiting for the doctor/)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Cancel the refill' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Ask for a refill' })).toBeNull();
+  });
+  it('shows why the doctor declined and lets the patient ask again', async () => {
+    m.myRefills.mockResolvedValue(ok([refill('DECLINED', [step('REQUESTED', '2027-04-01T05:00:00Z'), step('DECLINED', '2027-04-01T07:00:00Z', 'BP needs checking first')])]));
+    await show(<RefillBox profile={kavita} prescriptionId="rx1" />);
+    expect(await screen.findByText('Doctor: BP needs checking first')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Ask for a refill' })).toBeOnTheScreen();
+  });
+  it('says where to collect a ready refill', async () => {
+    m.myRefills.mockResolvedValue(ok([refill('READY', [step('REQUESTED', '2027-04-01T05:00:00Z'), step('APPROVED', '2027-04-01T06:00:00Z'), step('READY', '2027-04-01T09:00:00Z')])]));
+    await show(<RefillBox profile={kavita} prescriptionId="rx1" />);
+    expect(await screen.findByText('At the pharmacy: Rajapeth')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Ask for a refill' })).toBeNull();
   });
 });

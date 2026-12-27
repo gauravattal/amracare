@@ -6694,6 +6694,78 @@ export interface RecordConsent {
   offers: boolean;
 }
 
+/**
+ * REQUESTED by the patient; APPROVED or DECLINED by a doctor; READY at the pharmacy; COLLECTED; CANCELLED by the patient before a doctor decided
+ */
+export type RefillState = typeof RefillState[keyof typeof RefillState];
+
+
+export const RefillState = {
+  REQUESTED: 'REQUESTED',
+  APPROVED: 'APPROVED',
+  DECLINED: 'DECLINED',
+  READY: 'READY',
+  COLLECTED: 'COLLECTED',
+  CANCELLED: 'CANCELLED',
+} as const;
+
+/**
+ * REQUESTED by the patient; APPROVED or DECLINED by a doctor; READY at the pharmacy; COLLECTED; CANCELLED by the patient before a doctor decided
+ */
+export type RefillStepState = typeof RefillStepState[keyof typeof RefillStepState];
+
+
+export const RefillStepState = {
+  REQUESTED: 'REQUESTED',
+  APPROVED: 'APPROVED',
+  DECLINED: 'DECLINED',
+  READY: 'READY',
+  COLLECTED: 'COLLECTED',
+  CANCELLED: 'CANCELLED',
+} as const;
+
+export interface RefillStep {
+  at: string;
+  by: string;
+  /** REQUESTED by the patient; APPROVED or DECLINED by a doctor; READY at the pharmacy; COLLECTED; CANCELLED by the patient before a doctor decided */
+  state: RefillStepState;
+  text?: string;
+}
+
+export interface Refill {
+  branch: string;
+  doctorName?: string;
+  hospital: string;
+  id: string;
+  medicines: string[];
+  note?: string;
+  patientName: string;
+  patientNumber?: string;
+  prescribedAt: string;
+  prescriptionId: string;
+  requestedAt: string;
+  /** REQUESTED by the patient; APPROVED or DECLINED by a doctor; READY at the pharmacy; COLLECTED; CANCELLED by the patient before a doctor decided */
+  state: RefillState;
+  steps: RefillStep[];
+  version: number;
+}
+
+export interface RefillDecision {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  note?: string;
+}
+
+export interface RefillDecline {
+  /**
+     * @minLength 5
+     * @maxLength 300
+     */
+  reason: string;
+}
+
 export interface RefundInput {
   /**
      * @minLength 1
@@ -8882,6 +8954,23 @@ export type ConfirmBody = {
 export type StartBody = {
   in: MultiValueMapStringString;
 };
+
+export type ListRefillsParams = {
+  /** REQUESTED by the patient; APPROVED or DECLINED by a doctor; READY at the pharmacy; COLLECTED; CANCELLED by the patient before a doctor decided */
+  state: ListRefillsState;
+};
+
+export type ListRefillsState = typeof ListRefillsState[keyof typeof ListRefillsState];
+
+
+export const ListRefillsState = {
+  REQUESTED: 'REQUESTED',
+  APPROVED: 'APPROVED',
+  DECLINED: 'DECLINED',
+  READY: 'READY',
+  COLLECTED: 'COLLECTED',
+  CANCELLED: 'CANCELLED',
+} as const;
 
 export type ListRefundRequestsParams = {
   status?: string;
@@ -27556,6 +27645,326 @@ return formUrlEncoded;
   }
   return apiFetch<startResponse>(getStartUrl(code),
   requestInit
+);}
+
+
+
+export type listRefillsResponse200 = {
+  data: Refill[]
+  status: 200
+}
+
+export type listRefillsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listRefillsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listRefillsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listRefillsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listRefillsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listRefillsResponseSuccess = (listRefillsResponse200) & {
+  headers: Headers;
+};
+export type listRefillsResponseError = (listRefillsResponse400 | listRefillsResponse401 | listRefillsResponse403 | listRefillsResponse422 | listRefillsResponse500) & {
+  headers: Headers;
+};
+
+export type listRefillsResponse = (listRefillsResponseSuccess | listRefillsResponseError)
+
+export const getListRefillsUrl = (params: ListRefillsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/refills?${stringifiedParams}` : `/api/refills`
+}
+
+/**
+ * @summary Refills at the working branch in one state: REQUESTED for doctors, APPROVED and READY for the pharmacy
+ */
+export const listRefills = async (params: ListRefillsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listRefillsResponse> => {
+
+  return apiFetch<listRefillsResponse>(getListRefillsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type approveRefillResponse200 = {
+  data: Refill
+  status: 200
+}
+
+export type approveRefillResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type approveRefillResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type approveRefillResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type approveRefillResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type approveRefillResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type approveRefillResponseSuccess = (approveRefillResponse200) & {
+  headers: Headers;
+};
+export type approveRefillResponseError = (approveRefillResponse400 | approveRefillResponse401 | approveRefillResponse403 | approveRefillResponse422 | approveRefillResponse500) & {
+  headers: Headers;
+};
+
+export type approveRefillResponse = (approveRefillResponseSuccess | approveRefillResponseError)
+
+export const getApproveRefillUrl = (id: string,) => {
+
+
+
+
+  return `/api/refills/${id}/approve`
+}
+
+/**
+ * @summary A doctor approves; the pharmacy can prepare it; the patient is told
+ */
+export const approveRefill = async (id: string,
+    refillDecision: RefillDecision, options?: Parameters<typeof apiFetch>[1]): Promise<approveRefillResponse> => {
+
+  return apiFetch<approveRefillResponse>(getApproveRefillUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', refillDecision, options?.headers)
+  }
+);}
+
+
+
+export type refillCollectedResponse200 = {
+  data: Refill
+  status: 200
+}
+
+export type refillCollectedResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type refillCollectedResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type refillCollectedResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type refillCollectedResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type refillCollectedResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type refillCollectedResponseSuccess = (refillCollectedResponse200) & {
+  headers: Headers;
+};
+export type refillCollectedResponseError = (refillCollectedResponse400 | refillCollectedResponse401 | refillCollectedResponse403 | refillCollectedResponse422 | refillCollectedResponse500) & {
+  headers: Headers;
+};
+
+export type refillCollectedResponse = (refillCollectedResponseSuccess | refillCollectedResponseError)
+
+export const getRefillCollectedUrl = (id: string,) => {
+
+
+
+
+  return `/api/refills/${id}/collected`
+}
+
+/**
+ * @summary The patient has collected it
+ */
+export const refillCollected = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<refillCollectedResponse> => {
+
+  return apiFetch<refillCollectedResponse>(getRefillCollectedUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type declineRefillResponse200 = {
+  data: Refill
+  status: 200
+}
+
+export type declineRefillResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type declineRefillResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type declineRefillResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type declineRefillResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type declineRefillResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type declineRefillResponseSuccess = (declineRefillResponse200) & {
+  headers: Headers;
+};
+export type declineRefillResponseError = (declineRefillResponse400 | declineRefillResponse401 | declineRefillResponse403 | declineRefillResponse422 | declineRefillResponse500) & {
+  headers: Headers;
+};
+
+export type declineRefillResponse = (declineRefillResponseSuccess | declineRefillResponseError)
+
+export const getDeclineRefillUrl = (id: string,) => {
+
+
+
+
+  return `/api/refills/${id}/decline`
+}
+
+/**
+ * @summary A doctor declines, with the reason the patient is told
+ */
+export const declineRefill = async (id: string,
+    refillDecline: RefillDecline, options?: Parameters<typeof apiFetch>[1]): Promise<declineRefillResponse> => {
+
+  return apiFetch<declineRefillResponse>(getDeclineRefillUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', refillDecline, options?.headers)
+  }
+);}
+
+
+
+export type refillReadyResponse200 = {
+  data: Refill
+  status: 200
+}
+
+export type refillReadyResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type refillReadyResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type refillReadyResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type refillReadyResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type refillReadyResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type refillReadyResponseSuccess = (refillReadyResponse200) & {
+  headers: Headers;
+};
+export type refillReadyResponseError = (refillReadyResponse400 | refillReadyResponse401 | refillReadyResponse403 | refillReadyResponse422 | refillReadyResponse500) & {
+  headers: Headers;
+};
+
+export type refillReadyResponse = (refillReadyResponseSuccess | refillReadyResponseError)
+
+export const getRefillReadyUrl = (id: string,) => {
+
+
+
+
+  return `/api/refills/${id}/ready`
+}
+
+/**
+ * @summary The pharmacy has prepared it; the patient is told to collect
+ */
+export const refillReady = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<refillReadyResponse> => {
+
+  return apiFetch<refillReadyResponse>(getRefillReadyUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
 );}
 
 
