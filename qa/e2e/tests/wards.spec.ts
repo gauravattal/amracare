@@ -937,4 +937,16 @@ test('DEV-077: a night duty belongs to the day it starts; a swap is asked, accep
   const today = await call(token, 'GET', `/api/attendance?day=${ist(0)}`) as { staffName: string; status: string; punches: unknown[] }[];
   expect(today.find((d) => d.staffName === 'Asha Kamble')).toMatchObject({ status: 'CLOSED' });
   expect(today.find((d) => d.staffName === 'Asha Kamble')!.punches).toHaveLength(2);
+
+  // DEV-079: Asha joined on the 1st of this month at ₹18,000; the owner prepares and approves the month; her payslip comes on WhatsApp
+  const month = ist(0).slice(0, 7);
+  const ps = await page.request.put(`${WEB}/api/payroll/staff/${sid('Asha Kamble')}`, { headers: h(token), data: { sex: 'FEMALE', joinedOn: `${month}-01`, version: 0 } });
+  expect(ps.status(), await ps.text()).toBeLessThan(300);
+  await call(token, 'POST', `/api/payroll/staff/${sid('Asha Kamble')}/salaries`, { from: month, basic: '12000', hra: '4800', other: '1200' });
+  const draft = await call(token, 'POST', '/api/payroll/runs', { month });
+  const slip = (draft.payslips as { name: string; net: string; pf: string; esi: string }[]).find((p) => p.name === 'Asha Kamble')!;
+  expect(slip).toMatchObject({ pf: '1440.00', esi: '135.00', net: '16425.00' });   // ₹18,000 − 12% of ₹12,000 − 0.75% of ₹18,000
+  await call(token, 'POST', `/api/payroll/runs/${draft.id}/approve`);
+  const message = (await waitForTemplate(page.request, `+917${String(base + 193).slice(-9)}`, 'amracare_payroll_payslip'));
+  expect(message.join(' ')).toContain('16425.00');
 });

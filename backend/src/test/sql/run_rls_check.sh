@@ -992,3 +992,22 @@ done
 got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM attendance_setting) + (SELECT count(*) FROM attendance_day) + (SELECT count(*) FROM attendance_punch); COMMIT;" | grep -E '^[0-9]+$')"
 [ "$got" = "0" ] || fail "another hospital saw attendance"
 echo "ok  attendance: punches kept, selfies erasable, one open day per person, confirmations named; tenant-isolated (DEV-078)"
+
+# DEV-079 payroll: salaries and payslips insert-only; one live run a month; a payslip's sums agree
+SS="$(app -At -c "BEGIN; $A; INSERT INTO payroll_staff (tenant_id, staff_id, sex, joined_on, updated_at, updated_by) VALUES ('$TA', '$STF', 'FEMALE', DATE '2030-01-10', now(), 'u');
+  INSERT INTO salary_structure (id, tenant_id, staff_id, effective_from, basic_paise, hra_paise, other_paise, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', '$STF', DATE '2030-01-01', 1200000, 480000, 120000, now(), 'u', 'U') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+PR2="$(app -At -c "BEGIN; $A; INSERT INTO payroll_run (id, tenant_id, month, status, proration, gross_paise, net_paise, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', DATE '2030-01-01', 'DRAFT', 'CALENDAR', 1277419, 1165619, now(), 'u', 'U') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$SS" ] && [ -n "$PR2" ] || fail "could not prepare a payroll"
+PSC="id, tenant_id, run_id, staff_id, structure_id, days_in_month, divisor, payable_days, worked_minutes, basic_paise, hra_paise, other_paise, gross_paise, pf_paise, esi_paise, pt_paise, tds_paise, net_paise"
+app -q -c "BEGIN; $A; INSERT INTO payslip ($PSC) VALUES (gen_random_uuid(), '$TA', '$PR2', '$STF', '$SS', 31, 31, 22, 0, 851613, 340645, 85161, 1277419, 102200, 9600, 0, 0, 1165619); COMMIT;" >/dev/null || fail "could not write a payslip"
+for sql in "UPDATE payslip SET net_paise = 1" "DELETE FROM payslip" "UPDATE salary_structure SET basic_paise = 1" "DELETE FROM salary_structure" "DELETE FROM payroll_run" \
+           "UPDATE payroll_run SET net_paise = 1" "UPDATE payroll_run SET status = 'APPROVED'" \
+           "INSERT INTO payroll_run (id, tenant_id, month, status, proration, gross_paise, net_paise, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', DATE '2030-01-01', 'DRAFT', 'CALENDAR', 0, 0, now(), 'u', 'U')" \
+           "INSERT INTO payslip ($PSC) VALUES (gen_random_uuid(), '$TA', '$PR2', '$STF2', '$SS', 31, 31, 22, 0, 100, 0, 0, 100, 0, 0, 0, 0, 90)" \
+           "UPDATE payroll_staff SET sex = 'X'"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+app -q -c "BEGIN; $A; UPDATE payroll_run SET status = 'APPROVED', decided_at = now(), decided_by = 'o', decided_name = 'O' WHERE id = '$PR2'; COMMIT;" >/dev/null || fail "a payroll could not be approved"
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM payroll_staff) + (SELECT count(*) FROM salary_structure) + (SELECT count(*) FROM payroll_run) + (SELECT count(*) FROM payslip) + (SELECT count(*) FROM payroll_setting); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw payroll"
+echo "ok  payroll: salaries and payslips insert-only, one live run a month, sums agree; tenant-isolated (DEV-079)"

@@ -3,10 +3,12 @@
 // set the branch's place.
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import {
-  confirmAttendance, getAttendanceSetting, getMyAttendance, listAttendance, listFlaggedAttendance, punchAttendance, saveAttendanceSetting,
-  type AttendanceDay, type AttendanceSetting, type MyAttendance,
+  confirmAttendance, getAttendanceSetting, getMyAttendance, listAttendance, listFlaggedAttendance, listMyPayslips, punchAttendance, saveAttendanceSetting,
+  type AttendanceDay, type Payslip, type AttendanceSetting, type MyAttendance,
 } from '../api/generated/amracare';
 import { fill } from '../appointments/appointments';
+import { inr } from '../billing/billing';
+import { monthName } from '../payroll/payroll';
 import { t, type Key, type Lang } from '../i18n';
 import { todayIst } from '../schedules/schedules';
 import { attendanceProblem, istClock, istInstant, newPunchId, worked } from './attendance';
@@ -42,6 +44,7 @@ export function Attendance({ lang, permissions }: { lang: Lang; permissions: rea
   return (
     <div className="stack">
       <Mine lang={lang} />
+      <Payslips lang={lang} />
       {manager && <Flagged lang={lang} />}
       {manager && <DayView lang={lang} />}
       {manager && <Place lang={lang} />}
@@ -201,6 +204,23 @@ function Place({ lang }: { lang: Lang }) {
           <button type="submit" className="btn">{t('atSavePlace', lang)}</button>
         </div>
       </form>
+    </section>
+  );
+}
+
+/** DEV-079: my approved payslips (the WhatsApp message says where to find them). */
+function Payslips({ lang }: { lang: Lang }) {
+  const [list, setList] = useState<Payslip[]>([]);
+  const id = useId();
+  useEffect(() => { listMyPayslips().then((r) => setList(r.data as Payslip[])).catch(() => setList([])); }, []);
+  if (list.length === 0) return null;
+  return (
+    <section className="panel stack" aria-labelledby={`${id}-h`}>
+      <h2 id={`${id}-h`}>{t('pyMine', lang)}</h2>
+      <ul className="note-versions" aria-label={t('pyMine', lang)}>
+        {list.map((p) => <li key={p.id}><span><strong>{monthName(p.month, lang)}</strong> · {fill(t('pySlipLine', lang), { days: `${p.payableDays}/${p.divisor}`,
+          gross: inr(p.gross), pf: inr(p.pf), esi: inr(p.esi), pt: inr(p.pt), tds: inr(p.tds), net: inr(p.net) })}</span></li>)}
+      </ul>
     </section>
   );
 }

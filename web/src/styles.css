@@ -286,7 +286,8 @@ fieldset.calc { min-width: 0; }
 .dash-table th, .dash-table td { padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--line); text-align: right; }
 .dash-table th[scope="row"], .dash-table thead th:first-child { text-align: left; }
 .dash-table tr.strong th, .dash-table tr.strong td { font-weight: 700; color: var(--navy); }
-.table-wrap { overflow-x: auto; }
+.table-wrap { overflow-x: auto; max-width: 100%; }
+.stack > *, .panel { min-width: 0; }   /* DEV-079: a wide table scrolls inside its panel instead of widening the page */
 details.panel > summary { cursor: pointer; font-weight: 600; color: var(--navy); }
 .dash { display: grid; gap: 1rem; }
 .dash .panel { max-width: none; margin-top: 0; align-content: start; }

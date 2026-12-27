@@ -472,6 +472,22 @@
         "mr": "{{hospital}}: {{payer}} कडून दावा {{claim}} वरील प्रश्नाचे उत्तर {{due}} पर्यंत द्यायचे आहे. AmraCare मध्ये दावे विभागात उत्तर द्या.",
         "hi": "{{hospital}}: {{payer}} की ओर से दावा {{claim}} पर पूछे गए प्रश्न का उत्तर {{due}} तक देना है। AmraCare में दावे में उत्तर दें।"
       }
+    },
+    {
+      "code": "payroll.payslip",
+      "category": "required",
+      "whatsappName": "amracare_payroll_payslip",
+      "whatsappParams": [
+        "hospital",
+        "month",
+        "net"
+      ],
+      "smsDltTemplateId": "TBD-payroll-payslip",
+      "text": {
+        "en": "{{hospital}}: your payslip for {{month}} is ready. Net pay ₹{{net}}. See it in AmraCare, Payslips.",
+        "mr": "{{hospital}}: तुमची {{month}} ची पगार पावती तयार आहे. निव्वळ पगार ₹{{net}}. AmraCare मध्ये पगार पावती विभागात पाहा.",
+        "hi": "{{hospital}}: आपकी {{month}} की वेतन पर्ची तैयार है। शुद्ध वेतन ₹{{net}}। AmraCare में वेतन पर्ची में देखें।"
+      }
     }
   ]
 }

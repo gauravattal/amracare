@@ -4855,6 +4855,11 @@ export interface NewPayoutRule {
   percent?: string;
 }
 
+export interface NewPayrollRun {
+  /** @pattern ^\d{4}-(0[1-9]|1[0-2])$ */
+  month: string;
+}
+
 /**
  * Start the stay's pre-authorisation: from the patient's coverage (DEV-070), or with a payer and policy number
  */
@@ -4971,6 +4976,20 @@ export interface NewRule {
      * @maximum 7
      */
   weekday: number;
+}
+
+/**
+ * A salary from the first of a month; it replaces the earlier one from then
+ */
+export interface NewSalary {
+  /** @pattern ^\d{1,9}(\.\d{1,2})?$ */
+  basic: string;
+  /** @pattern ^\d{4}-(0[1-9]|1[0-2])$ */
+  from: string;
+  /** @pattern ^\d{1,9}(\.\d{1,2})?$ */
+  hra: string;
+  /** @pattern ^\d{1,9}(\.\d{1,2})?$ */
+  other: string;
 }
 
 export interface NewSelfRegLink {
@@ -5864,6 +5883,103 @@ export interface PayoutStatement {
   threshold: string;
   yearEarned: string;
   yearTds: string;
+}
+
+/**
+ * EC-53: pay a part month by the days in the month (CALENDAR) or by 30 (FIXED_30)
+ */
+export type PayrollRunProration = typeof PayrollRunProration[keyof typeof PayrollRunProration];
+
+
+export const PayrollRunProration = {
+  CALENDAR: 'CALENDAR',
+  FIXED_30: 'FIXED_30',
+} as const;
+
+export type PayrollRunStatus = typeof PayrollRunStatus[keyof typeof PayrollRunStatus];
+
+
+export const PayrollRunStatus = {
+  DRAFT: 'DRAFT',
+  APPROVED: 'APPROVED',
+  DISCARDED: 'DISCARDED',
+} as const;
+
+export interface Payslip {
+  basic: string;
+  daysInMonth: number;
+  divisor: number;
+  esi: string;
+  gross: string;
+  hra: string;
+  id: string;
+  month: string;
+  name: string;
+  net: string;
+  other: string;
+  payableDays: number;
+  pf: string;
+  pt: string;
+  staffId: string;
+  status: string;
+  tds: string;
+  workedMinutes: number;
+}
+
+export interface PayrollRun {
+  createdAt: string;
+  createdName: string;
+  decidedAt?: string;
+  decidedName?: string;
+  gross: string;
+  id: string;
+  month: string;
+  net: string;
+  payslips: Payslip[];
+  /** EC-53: pay a part month by the days in the month (CALENDAR) or by 30 (FIXED_30) */
+  proration: PayrollRunProration;
+  /** Staff left out: no salary, or no payroll details */
+  skipped: string[];
+  status: PayrollRunStatus;
+}
+
+/**
+ * EC-53: pay a part month by the days in the month (CALENDAR) or by 30 (FIXED_30)
+ */
+export type PayrollSettingProration = typeof PayrollSettingProration[keyof typeof PayrollSettingProration];
+
+
+export const PayrollSettingProration = {
+  CALENDAR: 'CALENDAR',
+  FIXED_30: 'FIXED_30',
+} as const;
+
+export interface PayrollSetting {
+  esi: boolean;
+  pf: boolean;
+  /** EC-53: pay a part month by the days in the month (CALENDAR) or by 30 (FIXED_30) */
+  proration: PayrollSettingProration;
+  pt: boolean;
+  tds: boolean;
+  version: number;
+}
+
+/**
+ * A staff member's payroll details and current salary
+ */
+export interface PayrollStaff {
+  basic?: string;
+  hra?: string;
+  joinedOn?: string;
+  leftOn?: string;
+  name: string;
+  other?: string;
+  pan?: string;
+  salaryFrom?: string;
+  sex?: string;
+  staffId: string;
+  uan?: string;
+  version: number;
 }
 
 export interface Pending {
@@ -7227,6 +7343,18 @@ export interface SavePayoutSetting {
   tdsRate: string;
   /** @pattern ^\d{1,9}(\.\d{1,2})?$ */
   threshold: string;
+  version: number;
+}
+
+export interface SavePayrollStaff {
+  joinedOn: string;
+  leftOn?: string;
+  /** @pattern ^[A-Z]{5}[0-9]{4}[A-Z]$ */
+  pan?: string;
+  /** @pattern ^(MALE|FEMALE)$ */
+  sex: string;
+  /** @pattern ^[0-9]{12}$ */
+  uan?: string;
   version: number;
 }
 
@@ -24368,6 +24496,630 @@ export const getListPayoutStatementsUrl = (month: string,) => {
 export const listPayoutStatements = async (month: string, options?: Parameters<typeof apiFetch>[1]): Promise<listPayoutStatementsResponse> => {
 
   return apiFetch<listPayoutStatementsResponse>(getListPayoutStatementsUrl(month),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listPayrollRunsResponse200 = {
+  data: PayrollRun[]
+  status: 200
+}
+
+export type listPayrollRunsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listPayrollRunsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listPayrollRunsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listPayrollRunsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listPayrollRunsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listPayrollRunsResponseSuccess = (listPayrollRunsResponse200) & {
+  headers: Headers;
+};
+export type listPayrollRunsResponseError = (listPayrollRunsResponse400 | listPayrollRunsResponse401 | listPayrollRunsResponse403 | listPayrollRunsResponse422 | listPayrollRunsResponse500) & {
+  headers: Headers;
+};
+
+export type listPayrollRunsResponse = (listPayrollRunsResponseSuccess | listPayrollRunsResponseError)
+
+export const getListPayrollRunsUrl = () => {
+
+
+
+
+  return `/api/payroll/runs`
+}
+
+/**
+ * @summary The last 24 payrolls with their payslips
+ */
+export const listPayrollRuns = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listPayrollRunsResponse> => {
+
+  return apiFetch<listPayrollRunsResponse>(getListPayrollRunsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type preparePayrollResponse200 = {
+  data: PayrollRun
+  status: 200
+}
+
+export type preparePayrollResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type preparePayrollResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type preparePayrollResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type preparePayrollResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type preparePayrollResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type preparePayrollResponseSuccess = (preparePayrollResponse200) & {
+  headers: Headers;
+};
+export type preparePayrollResponseError = (preparePayrollResponse400 | preparePayrollResponse401 | preparePayrollResponse403 | preparePayrollResponse422 | preparePayrollResponse500) & {
+  headers: Headers;
+};
+
+export type preparePayrollResponse = (preparePayrollResponseSuccess | preparePayrollResponseError)
+
+export const getPreparePayrollUrl = () => {
+
+
+
+
+  return `/api/payroll/runs`
+}
+
+/**
+ * @summary Prepare a month's payroll (a draft)
+ */
+export const preparePayroll = async (newPayrollRun: NewPayrollRun, options?: Parameters<typeof apiFetch>[1]): Promise<preparePayrollResponse> => {
+
+  return apiFetch<preparePayrollResponse>(getPreparePayrollUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newPayrollRun, options?.headers)
+  }
+);}
+
+
+
+export type approvePayrollResponse200 = {
+  data: PayrollRun
+  status: 200
+}
+
+export type approvePayrollResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type approvePayrollResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type approvePayrollResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type approvePayrollResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type approvePayrollResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type approvePayrollResponseSuccess = (approvePayrollResponse200) & {
+  headers: Headers;
+};
+export type approvePayrollResponseError = (approvePayrollResponse400 | approvePayrollResponse401 | approvePayrollResponse403 | approvePayrollResponse422 | approvePayrollResponse500) & {
+  headers: Headers;
+};
+
+export type approvePayrollResponse = (approvePayrollResponseSuccess | approvePayrollResponseError)
+
+export const getApprovePayrollUrl = (id: string,) => {
+
+
+
+
+  return `/api/payroll/runs/${id}/approve`
+}
+
+/**
+ * @summary Approve a draft (owners); each payslip goes to the person on WhatsApp
+ */
+export const approvePayroll = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<approvePayrollResponse> => {
+
+  return apiFetch<approvePayrollResponse>(getApprovePayrollUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type discardPayrollResponse200 = {
+  data: PayrollRun
+  status: 200
+}
+
+export type discardPayrollResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type discardPayrollResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type discardPayrollResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type discardPayrollResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type discardPayrollResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type discardPayrollResponseSuccess = (discardPayrollResponse200) & {
+  headers: Headers;
+};
+export type discardPayrollResponseError = (discardPayrollResponse400 | discardPayrollResponse401 | discardPayrollResponse403 | discardPayrollResponse422 | discardPayrollResponse500) & {
+  headers: Headers;
+};
+
+export type discardPayrollResponse = (discardPayrollResponseSuccess | discardPayrollResponseError)
+
+export const getDiscardPayrollUrl = (id: string,) => {
+
+
+
+
+  return `/api/payroll/runs/${id}/discard`
+}
+
+/**
+ * @summary Discard a draft (owners) so the month can be prepared again
+ */
+export const discardPayroll = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<discardPayrollResponse> => {
+
+  return apiFetch<discardPayrollResponse>(getDiscardPayrollUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type getPayrollSettingResponse200 = {
+  data: PayrollSetting
+  status: 200
+}
+
+export type getPayrollSettingResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getPayrollSettingResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getPayrollSettingResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getPayrollSettingResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getPayrollSettingResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getPayrollSettingResponseSuccess = (getPayrollSettingResponse200) & {
+  headers: Headers;
+};
+export type getPayrollSettingResponseError = (getPayrollSettingResponse400 | getPayrollSettingResponse401 | getPayrollSettingResponse403 | getPayrollSettingResponse422 | getPayrollSettingResponse500) & {
+  headers: Headers;
+};
+
+export type getPayrollSettingResponse = (getPayrollSettingResponseSuccess | getPayrollSettingResponseError)
+
+export const getGetPayrollSettingUrl = () => {
+
+
+
+
+  return `/api/payroll/settings`
+}
+
+/**
+ * @summary Proration rule and which deductions apply
+ */
+export const getPayrollSetting = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getPayrollSettingResponse> => {
+
+  return apiFetch<getPayrollSettingResponse>(getGetPayrollSettingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type savePayrollSettingResponse200 = {
+  data: PayrollSetting
+  status: 200
+}
+
+export type savePayrollSettingResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type savePayrollSettingResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type savePayrollSettingResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type savePayrollSettingResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type savePayrollSettingResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type savePayrollSettingResponseSuccess = (savePayrollSettingResponse200) & {
+  headers: Headers;
+};
+export type savePayrollSettingResponseError = (savePayrollSettingResponse400 | savePayrollSettingResponse401 | savePayrollSettingResponse403 | savePayrollSettingResponse422 | savePayrollSettingResponse500) & {
+  headers: Headers;
+};
+
+export type savePayrollSettingResponse = (savePayrollSettingResponseSuccess | savePayrollSettingResponseError)
+
+export const getSavePayrollSettingUrl = () => {
+
+
+
+
+  return `/api/payroll/settings`
+}
+
+/**
+ * @summary Change the proration rule and deductions (PAYROLL_APPROVE)
+ */
+export const savePayrollSetting = async (payrollSetting: PayrollSetting, options?: Parameters<typeof apiFetch>[1]): Promise<savePayrollSettingResponse> => {
+
+  return apiFetch<savePayrollSettingResponse>(getSavePayrollSettingUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', payrollSetting, options?.headers)
+  }
+);}
+
+
+
+export type listPayrollStaffResponse200 = {
+  data: PayrollStaff[]
+  status: 200
+}
+
+export type listPayrollStaffResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listPayrollStaffResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listPayrollStaffResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listPayrollStaffResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listPayrollStaffResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listPayrollStaffResponseSuccess = (listPayrollStaffResponse200) & {
+  headers: Headers;
+};
+export type listPayrollStaffResponseError = (listPayrollStaffResponse400 | listPayrollStaffResponse401 | listPayrollStaffResponse403 | listPayrollStaffResponse422 | listPayrollStaffResponse500) & {
+  headers: Headers;
+};
+
+export type listPayrollStaffResponse = (listPayrollStaffResponseSuccess | listPayrollStaffResponseError)
+
+export const getListPayrollStaffUrl = () => {
+
+
+
+
+  return `/api/payroll/staff`
+}
+
+/**
+ * @summary Staff with their payroll details and current salary
+ */
+export const listPayrollStaff = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listPayrollStaffResponse> => {
+
+  return apiFetch<listPayrollStaffResponse>(getListPayrollStaffUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type savePayrollStaffResponse200 = {
+  data: PayrollStaff[]
+  status: 200
+}
+
+export type savePayrollStaffResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type savePayrollStaffResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type savePayrollStaffResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type savePayrollStaffResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type savePayrollStaffResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type savePayrollStaffResponseSuccess = (savePayrollStaffResponse200) & {
+  headers: Headers;
+};
+export type savePayrollStaffResponseError = (savePayrollStaffResponse400 | savePayrollStaffResponse401 | savePayrollStaffResponse403 | savePayrollStaffResponse422 | savePayrollStaffResponse500) & {
+  headers: Headers;
+};
+
+export type savePayrollStaffResponse = (savePayrollStaffResponseSuccess | savePayrollStaffResponseError)
+
+export const getSavePayrollStaffUrl = (staffId: string,) => {
+
+
+
+
+  return `/api/payroll/staff/${staffId}`
+}
+
+/**
+ * @summary Set a person's sex (for professional tax), joining and leaving days, PAN and UAN
+ */
+export const savePayrollStaff = async (staffId: string,
+    savePayrollStaffBody: SavePayrollStaff, options?: Parameters<typeof apiFetch>[1]): Promise<savePayrollStaffResponse> => {
+
+  return apiFetch<savePayrollStaffResponse>(getSavePayrollStaffUrl(staffId),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', savePayrollStaffBody, options?.headers)
+  }
+);}
+
+
+
+export type addSalaryResponse200 = {
+  data: PayrollStaff[]
+  status: 200
+}
+
+export type addSalaryResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addSalaryResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addSalaryResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addSalaryResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addSalaryResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addSalaryResponseSuccess = (addSalaryResponse200) & {
+  headers: Headers;
+};
+export type addSalaryResponseError = (addSalaryResponse400 | addSalaryResponse401 | addSalaryResponse403 | addSalaryResponse422 | addSalaryResponse500) & {
+  headers: Headers;
+};
+
+export type addSalaryResponse = (addSalaryResponseSuccess | addSalaryResponseError)
+
+export const getAddSalaryUrl = (staffId: string,) => {
+
+
+
+
+  return `/api/payroll/staff/${staffId}/salaries`
+}
+
+/**
+ * @summary A salary from a month (not one already paid)
+ */
+export const addSalary = async (staffId: string,
+    newSalary: NewSalary, options?: Parameters<typeof apiFetch>[1]): Promise<addSalaryResponse> => {
+
+  return apiFetch<addSalaryResponse>(getAddSalaryUrl(staffId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newSalary, options?.headers)
+  }
+);}
+
+
+
+export type listMyPayslipsResponse200 = {
+  data: Payslip[]
+  status: 200
+}
+
+export type listMyPayslipsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listMyPayslipsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listMyPayslipsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listMyPayslipsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listMyPayslipsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listMyPayslipsResponseSuccess = (listMyPayslipsResponse200) & {
+  headers: Headers;
+};
+export type listMyPayslipsResponseError = (listMyPayslipsResponse400 | listMyPayslipsResponse401 | listMyPayslipsResponse403 | listMyPayslipsResponse422 | listMyPayslipsResponse500) & {
+  headers: Headers;
+};
+
+export type listMyPayslipsResponse = (listMyPayslipsResponseSuccess | listMyPayslipsResponseError)
+
+export const getListMyPayslipsUrl = () => {
+
+
+
+
+  return `/api/payslips/mine`
+}
+
+/**
+ * @summary My approved payslips
+ */
+export const listMyPayslips = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listMyPayslipsResponse> => {
+
+  return apiFetch<listMyPayslipsResponse>(getListMyPayslipsUrl(),
   {
     ...options,
     method: 'GET'
