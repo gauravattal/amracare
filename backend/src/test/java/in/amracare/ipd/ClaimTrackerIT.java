@@ -128,10 +128,13 @@ class ClaimTrackerIT extends DatabaseIT {
         return id(f.get("bill"));
     }
     Res claim(String id, String path, String token, Object body) throws Exception { return send("POST", "/api/claims/" + id + path, token, body); }
-    static JdbcClient su;
+    static JdbcClient msgs;   // reads hospital A's queued messages
     long reminders() {
-        if (su == null) su = JdbcClient.create(new SingleConnectionDataSource(DatabaseIT.jdbcUrl(), "postgres", "amracare", true));
-        return su.sql("SELECT count(*) FROM notification_message WHERE template_code = 'claims.query_due'").query(Long.class).single();
+        if (msgs == null) {   // the app role, scoped to hospital A for the whole connection (notification_message has RLS)
+            msgs = JdbcClient.create(new SingleConnectionDataSource(DatabaseIT.jdbcUrl(), "amracare_app", "amracare", true));
+            msgs.sql("SELECT set_config('app.tenant_id', ?, false)").param(TestData.TENANT_A.toString()).query(String.class).single();
+        }
+        return msgs.sql("SELECT count(*) FROM notification_message WHERE template_code = 'claims.query_due'").query(Long.class).single();
     }
 
     @Test void queriesSettlementsWithDeductionsAndAWriteOffApprovedByAnother() throws Exception {
@@ -170,7 +173,7 @@ class ClaimTrackerIT extends DatabaseIT {
         assertThat(reminders()).isEqualTo(before + 1);
         runFor.invoke(reminder, TestData.TENANT_A);
         assertThat(reminders()).isEqualTo(before + 1);                    // once per query
-        assertThat(su.sql("SELECT params::text FROM notification_message WHERE template_code = 'claims.query_due' ORDER BY created_at DESC LIMIT 1").query(String.class).single())
+        assertThat(msgs.sql("SELECT params::text FROM notification_message WHERE template_code = 'claims.query_due' ORDER BY created_at DESC LIMIT 1").query(String.class).single())
             .contains("CL-" + run).contains("06-10-2027").doesNotContain("Mohan");
         assertThat(claim(id, "/settlements", "bina.billing", Map.of("paid", "100", "paidOn", "2027-10-04", "deductions", List.of())).raw()).contains("query-open");
         c = ok(claim(id, "/queries/" + queryId + "/answer", "bina.billing", Map.of("answer", "Case papers sent by courier", "sentOn", "2027-10-04"))).body();
