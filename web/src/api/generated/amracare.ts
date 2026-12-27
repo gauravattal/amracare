@@ -379,6 +379,61 @@ export interface Appointment {
   version: number;
 }
 
+export type AttendanceDayStatus = typeof AttendanceDayStatus[keyof typeof AttendanceDayStatus];
+
+
+export const AttendanceDayStatus = {
+  OPEN: 'OPEN',
+  CLOSED: 'CLOSED',
+  FLAGGED: 'FLAGGED',
+  CONFIRMED: 'CONFIRMED',
+} as const;
+
+export interface AttendancePunch {
+  accuracyM: number;
+  at: string;
+  distanceM: number;
+  id: string;
+  kind: string;
+  selfie: boolean;
+  /** Erased after 90 days */
+  selfieErased?: boolean;
+}
+
+/**
+ * A check-in and its check-out; the day is the matched duty's day (EC-51)
+ */
+export interface AttendanceDay {
+  confirmNote?: string;
+  confirmedName?: string;
+  day: string;
+  dutyId?: string;
+  dutyText?: string;
+  expectedEnd: string;
+  flaggedAt?: string;
+  id: string;
+  inAt: string;
+  /** Worked minutes: check-in to check-out, or as the supervisor confirmed */
+  minutes: number;
+  outAt?: string;
+  punches: AttendancePunch[];
+  staffId: string;
+  staffName: string;
+  status: AttendanceDayStatus;
+}
+
+/**
+ * Where the branch is, how near a punch must be, and whether a selfie is needed
+ */
+export interface AttendanceSetting {
+  latitude?: string;
+  longitude?: string;
+  maxAccuracyM: number;
+  radiusM: number;
+  selfieRequired: boolean;
+  version: number;
+}
+
 export type BalanceBaseUnit = typeof BalanceBaseUnit[keyof typeof BalanceBaseUnit];
 
 
@@ -1679,6 +1734,18 @@ export interface Command {
   /** @minimum 1 */
   seq?: number;
   type: CommandType;
+}
+
+/**
+ * EC-52: the supervisor confirms the hours of a flagged day
+ */
+export interface ConfirmAttendance {
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  note: string;
+  outAt: string;
 }
 
 export type ConflictKind = typeof ConflictKind[keyof typeof ConflictKind];
@@ -4142,6 +4209,17 @@ export interface MultiValueMapStringString {
   all?: MultiValueMapStringStringAll;
   empty?: boolean;
   [key: string]: unknown;
+}
+
+/**
+ * The signed-in person's state for checking in or out
+ */
+export interface MyAttendance {
+  onStaff: boolean;
+  open?: AttendanceDay;
+  placeSet: boolean;
+  recent: AttendanceDay[];
+  selfieRequired: boolean;
 }
 
 export interface NewAdmission {
@@ -6999,6 +7077,31 @@ export interface RxToDispense {
   version: number;
 }
 
+export interface SaveAttendanceSetting {
+  /**
+     * @minimum -90
+     * @maximum 90
+     */
+  latitude: number;
+  /**
+     * @minimum -180
+     * @maximum 180
+     */
+  longitude: number;
+  /**
+     * @minimum 10
+     * @maximum 1000
+     */
+  maxAccuracyM: number;
+  /**
+     * @minimum 30
+     * @maximum 2000
+     */
+  radiusM: number;
+  selfieRequired: boolean;
+  version: number;
+}
+
 export interface SaveClaimsSetting {
   /**
      * @minimum 1
@@ -8228,6 +8331,22 @@ export type GetDischargeDocumentPdfParams = {
 
 export type GetMedicineRoundParams = {
   day?: string;
+};
+
+export type ListAttendanceParams = {
+  day: string;
+};
+
+export type PunchAttendanceParams = {
+  kind: string;
+  latitude: number;
+  longitude: number;
+  accuracyM: number;
+  uploadId: string;
+};
+
+export type PunchAttendanceBody = {
+  selfie?: Blob | File;
 };
 
 export type GetBedBoardParams = {
@@ -10890,6 +11009,535 @@ export const checkInAppointment = async (id: string, options?: Parameters<typeof
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export type listAttendanceResponse200 = {
+  data: AttendanceDay[]
+  status: 200
+}
+
+export type listAttendanceResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listAttendanceResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listAttendanceResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listAttendanceResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listAttendanceResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listAttendanceResponseSuccess = (listAttendanceResponse200) & {
+  headers: Headers;
+};
+export type listAttendanceResponseError = (listAttendanceResponse400 | listAttendanceResponse401 | listAttendanceResponse403 | listAttendanceResponse422 | listAttendanceResponse500) & {
+  headers: Headers;
+};
+
+export type listAttendanceResponse = (listAttendanceResponseSuccess | listAttendanceResponseError)
+
+export const getListAttendanceUrl = (params: ListAttendanceParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/attendance?${stringifiedParams}` : `/api/attendance`
+}
+
+/**
+ * @summary A day's attendance at the branch (ROSTER_MANAGE)
+ */
+export const listAttendance = async (params: ListAttendanceParams, options?: Parameters<typeof apiFetch>[1]): Promise<listAttendanceResponse> => {
+
+  return apiFetch<listAttendanceResponse>(getListAttendanceUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listFlaggedAttendanceResponse200 = {
+  data: AttendanceDay[]
+  status: 200
+}
+
+export type listFlaggedAttendanceResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listFlaggedAttendanceResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listFlaggedAttendanceResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listFlaggedAttendanceResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listFlaggedAttendanceResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listFlaggedAttendanceResponseSuccess = (listFlaggedAttendanceResponse200) & {
+  headers: Headers;
+};
+export type listFlaggedAttendanceResponseError = (listFlaggedAttendanceResponse400 | listFlaggedAttendanceResponse401 | listFlaggedAttendanceResponse403 | listFlaggedAttendanceResponse422 | listFlaggedAttendanceResponse500) & {
+  headers: Headers;
+};
+
+export type listFlaggedAttendanceResponse = (listFlaggedAttendanceResponseSuccess | listFlaggedAttendanceResponseError)
+
+export const getListFlaggedAttendanceUrl = () => {
+
+
+
+
+  return `/api/attendance/flagged`
+}
+
+/**
+ * @summary EC-52: check-ins left open past the next morning, waiting for a supervisor
+ */
+export const listFlaggedAttendance = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listFlaggedAttendanceResponse> => {
+
+  return apiFetch<listFlaggedAttendanceResponse>(getListFlaggedAttendanceUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getMyAttendanceResponse200 = {
+  data: MyAttendance
+  status: 200
+}
+
+export type getMyAttendanceResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getMyAttendanceResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getMyAttendanceResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getMyAttendanceResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getMyAttendanceResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getMyAttendanceResponseSuccess = (getMyAttendanceResponse200) & {
+  headers: Headers;
+};
+export type getMyAttendanceResponseError = (getMyAttendanceResponse400 | getMyAttendanceResponse401 | getMyAttendanceResponse403 | getMyAttendanceResponse422 | getMyAttendanceResponse500) & {
+  headers: Headers;
+};
+
+export type getMyAttendanceResponse = (getMyAttendanceResponseSuccess | getMyAttendanceResponseError)
+
+export const getGetMyAttendanceUrl = () => {
+
+
+
+
+  return `/api/attendance/me`
+}
+
+/**
+ * @summary Whether I am checked in, and my last 14 days
+ */
+export const getMyAttendance = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getMyAttendanceResponse> => {
+
+  return apiFetch<getMyAttendanceResponse>(getGetMyAttendanceUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type punchAttendanceResponse200 = {
+  data: MyAttendance
+  status: 200
+}
+
+export type punchAttendanceResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type punchAttendanceResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type punchAttendanceResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type punchAttendanceResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type punchAttendanceResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type punchAttendanceResponseSuccess = (punchAttendanceResponse200) & {
+  headers: Headers;
+};
+export type punchAttendanceResponseError = (punchAttendanceResponse400 | punchAttendanceResponse401 | punchAttendanceResponse403 | punchAttendanceResponse422 | punchAttendanceResponse500) & {
+  headers: Headers;
+};
+
+export type punchAttendanceResponse = (punchAttendanceResponseSuccess | punchAttendanceResponseError)
+
+export const getPunchAttendanceUrl = (params: PunchAttendanceParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/attendance/punch?${stringifiedParams}` : `/api/attendance/punch`
+}
+
+/**
+ * @summary Check in or out with the phone's location and a selfie (JPEG, at most 1 MB); the same uploadId saves once
+ */
+export const punchAttendance = async (params: PunchAttendanceParams,
+    punchAttendanceBody?: PunchAttendanceBody, options?: Parameters<typeof apiFetch>[1]): Promise<punchAttendanceResponse> => {
+    const formData = punchAttendanceBody === undefined ? undefined : (() => {
+const formData = new FormData();
+if(punchAttendanceBody?.selfie !== undefined) {
+ formData.append(`selfie`, punchAttendanceBody.selfie);
+ }
+return formData;
+})();
+
+  const requestInit: { body?: unknown } & NonNullable<Parameters<typeof apiFetch>[1]> = {
+    ...options,
+    method: 'POST'
+
+
+  };
+  if (formData === undefined) {
+    delete requestInit.body;
+  } else {
+    requestInit.body = formData;
+  }
+  return apiFetch<punchAttendanceResponse>(getPunchAttendanceUrl(params),
+  requestInit
+);}
+
+
+
+export type getAttendanceSelfieResponse200 = {
+  data: Blob
+  status: 200
+}
+
+export type getAttendanceSelfieResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getAttendanceSelfieResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getAttendanceSelfieResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getAttendanceSelfieResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getAttendanceSelfieResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getAttendanceSelfieResponseSuccess = (getAttendanceSelfieResponse200) & {
+  headers: Headers;
+};
+export type getAttendanceSelfieResponseError = (getAttendanceSelfieResponse400 | getAttendanceSelfieResponse401 | getAttendanceSelfieResponse403 | getAttendanceSelfieResponse422 | getAttendanceSelfieResponse500) & {
+  headers: Headers;
+};
+
+export type getAttendanceSelfieResponse = (getAttendanceSelfieResponseSuccess | getAttendanceSelfieResponseError)
+
+export const getGetAttendanceSelfieUrl = (id: string,) => {
+
+
+
+
+  return `/api/attendance/punches/${id}/selfie`
+}
+
+/**
+ * @summary A punch's selfie (ROSTER_MANAGE; audited; erased after 90 days)
+ */
+export const getAttendanceSelfie = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getAttendanceSelfieResponse> => {
+
+  return apiFetch<getAttendanceSelfieResponse>(getGetAttendanceSelfieUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getAttendanceSettingResponse200 = {
+  data: AttendanceSetting
+  status: 200
+}
+
+export type getAttendanceSettingResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getAttendanceSettingResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getAttendanceSettingResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getAttendanceSettingResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getAttendanceSettingResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getAttendanceSettingResponseSuccess = (getAttendanceSettingResponse200) & {
+  headers: Headers;
+};
+export type getAttendanceSettingResponseError = (getAttendanceSettingResponse400 | getAttendanceSettingResponse401 | getAttendanceSettingResponse403 | getAttendanceSettingResponse422 | getAttendanceSettingResponse500) & {
+  headers: Headers;
+};
+
+export type getAttendanceSettingResponse = (getAttendanceSettingResponseSuccess | getAttendanceSettingResponseError)
+
+export const getGetAttendanceSettingUrl = () => {
+
+
+
+
+  return `/api/attendance/settings`
+}
+
+/**
+ * @summary The branch's place, radius and whether a selfie is needed
+ */
+export const getAttendanceSetting = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getAttendanceSettingResponse> => {
+
+  return apiFetch<getAttendanceSettingResponse>(getGetAttendanceSettingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type saveAttendanceSettingResponse200 = {
+  data: AttendanceSetting
+  status: 200
+}
+
+export type saveAttendanceSettingResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type saveAttendanceSettingResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type saveAttendanceSettingResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type saveAttendanceSettingResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type saveAttendanceSettingResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type saveAttendanceSettingResponseSuccess = (saveAttendanceSettingResponse200) & {
+  headers: Headers;
+};
+export type saveAttendanceSettingResponseError = (saveAttendanceSettingResponse400 | saveAttendanceSettingResponse401 | saveAttendanceSettingResponse403 | saveAttendanceSettingResponse422 | saveAttendanceSettingResponse500) & {
+  headers: Headers;
+};
+
+export type saveAttendanceSettingResponse = (saveAttendanceSettingResponseSuccess | saveAttendanceSettingResponseError)
+
+export const getSaveAttendanceSettingUrl = () => {
+
+
+
+
+  return `/api/attendance/settings`
+}
+
+/**
+ * @summary Set the branch's place, radius, accuracy and selfie rule (ROSTER_MANAGE)
+ */
+export const saveAttendanceSetting = async (saveAttendanceSettingBody: SaveAttendanceSetting, options?: Parameters<typeof apiFetch>[1]): Promise<saveAttendanceSettingResponse> => {
+
+  return apiFetch<saveAttendanceSettingResponse>(getSaveAttendanceSettingUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', saveAttendanceSettingBody, options?.headers)
+  }
+);}
+
+
+
+export type confirmAttendanceResponse200 = {
+  data: AttendanceDay
+  status: 200
+}
+
+export type confirmAttendanceResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type confirmAttendanceResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type confirmAttendanceResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type confirmAttendanceResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type confirmAttendanceResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type confirmAttendanceResponseSuccess = (confirmAttendanceResponse200) & {
+  headers: Headers;
+};
+export type confirmAttendanceResponseError = (confirmAttendanceResponse400 | confirmAttendanceResponse401 | confirmAttendanceResponse403 | confirmAttendanceResponse422 | confirmAttendanceResponse500) & {
+  headers: Headers;
+};
+
+export type confirmAttendanceResponse = (confirmAttendanceResponseSuccess | confirmAttendanceResponseError)
+
+export const getConfirmAttendanceUrl = (id: string,) => {
+
+
+
+
+  return `/api/attendance/${id}/confirm`
+}
+
+/**
+ * @summary EC-52: confirm when a flagged day ended (not one's own)
+ */
+export const confirmAttendance = async (id: string,
+    confirmAttendanceBody: ConfirmAttendance, options?: Parameters<typeof apiFetch>[1]): Promise<confirmAttendanceResponse> => {
+
+  return apiFetch<confirmAttendanceResponse>(getConfirmAttendanceUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', confirmAttendanceBody, options?.headers)
   }
 );}
 

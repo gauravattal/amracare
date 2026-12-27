@@ -975,3 +975,20 @@ app -q -c "BEGIN; $A; UPDATE roster_entry SET status = 'CANCELLED', cancelled_at
 got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM shift_template) + (SELECT count(*) FROM roster_entry) + (SELECT count(*) FROM shift_swap); COMMIT;" | grep -E '^[0-9]+$')"
 [ "$got" = "0" ] || fail "another hospital saw the roster"
 echo "ok  roster: duties only cancelled, never moved; one open swap per duty, decided by someone else; tenant-isolated (DEV-077)"
+
+# DEV-078 attendance: punches are kept (only the selfie is erased); one open day per person; confirmation needs a supervisor's name
+AD="$(app -At -c "BEGIN; $A; INSERT INTO attendance_day (id, tenant_id, facility_id, staff_id, day, in_at, expected_end, status) VALUES (gen_random_uuid(), '$TA', '$FA', '$STF', DATE '2030-01-05', now(), now() + interval '8 hours', 'OPEN') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$AD" ] || fail "could not check in"
+PCH="id, tenant_id, facility_id, staff_id, attendance_id, kind, at, latitude, longitude, accuracy_m, distance_m, upload_id, selfie"
+app -q -c "BEGIN; $A; INSERT INTO attendance_punch ($PCH) VALUES (gen_random_uuid(), '$TA', '$FA', '$STF', '$AD', 'IN', now(), 20.932, 77.7523, 10, 5, 'rlspunch01', '\xffd8ff');
+  UPDATE attendance_punch SET selfie = NULL, selfie_erased_at = now() WHERE attendance_id = '$AD'; COMMIT;" >/dev/null || fail "could not punch or erase a selfie"
+for sql in "DELETE FROM attendance_punch" "DELETE FROM attendance_day" "UPDATE attendance_punch SET latitude = 0" "UPDATE attendance_punch SET at = now()" "UPDATE attendance_day SET in_at = now()" \
+           "INSERT INTO attendance_day (id, tenant_id, facility_id, staff_id, day, in_at, expected_end, status) VALUES (gen_random_uuid(), '$TA', '$FA', '$STF', DATE '2030-01-06', now(), now(), 'OPEN')" \
+           "UPDATE attendance_day SET status = 'CONFIRMED', confirmed_at = now(), confirmed_minutes = 60 WHERE id = '$AD'" \
+           "UPDATE attendance_day SET status = 'CLOSED' WHERE id = '$AD'" \
+           "INSERT INTO attendance_punch ($PCH) VALUES (gen_random_uuid(), '$TA', '$FA', '$STF', '$AD', 'IN', now(), 20.932, 77.7523, 10, 5, 'rlspunch02', NULL)"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM attendance_setting) + (SELECT count(*) FROM attendance_day) + (SELECT count(*) FROM attendance_punch); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw attendance"
+echo "ok  attendance: punches kept, selfies erasable, one open day per person, confirmations named; tenant-isolated (DEV-078)"

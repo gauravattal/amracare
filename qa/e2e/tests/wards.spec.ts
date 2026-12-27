@@ -915,4 +915,26 @@ test('DEV-077: a night duty belongs to the day it starts; a swap is asked, accep
   await expect(page.getByRole('status')).toHaveText('Approved. The duties have moved.');
   const after = await call(token, 'GET', `/api/roster?from=${ist(2)}&to=${ist(3)}`) as { shiftCode: string; staffName: string; source: string }[];
   expect(after.map((d) => `${d.shiftCode} ${d.staffName} ${d.source}`).sort()).toEqual(['M Bina More PLAN', 'N Bina More SWAP']);
+
+  // DEV-078: the owner sets the branch's place; Asha checks in and out from her phone, with a selfie
+  const place = await call(token, 'GET', '/api/attendance/settings');
+  const put = await page.request.put(`${WEB}/api/attendance/settings`, { headers: h(token),
+    data: { latitude: 20.932, longitude: 77.7523, radiusM: 150, maxAccuracyM: 100, selfieRequired: true, version: place.version } });
+  expect(put.status(), await put.text()).toBeLessThan(300);
+  const ashaToken = await staffToken(asha);
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0]);
+  const punch = async (kind: string, lat: number) => page.request.post(
+    `${WEB}/api/attendance/punch?kind=${kind}&latitude=${lat}&longitude=77.7523&accuracyM=20&uploadId=qa${kind}${Date.now()}`,
+    { headers: { Authorization: `Bearer ${ashaToken}`, 'X-Facility-Id': branchId }, multipart: { selfie: { name: 'me.jpg', mimeType: 'image/jpeg', buffer: jpeg } } });
+  const far = await punch('IN', 20.95);
+  expect(far.status()).toBe(422);
+  expect(await far.text()).toContain('outside-branch');
+  const inn = await punch('IN', 20.9325);
+  expect(inn.status(), await inn.text()).toBe(200);
+  expect((await inn.json()).open).toMatchObject({ status: 'OPEN' });
+  const out = await punch('OUT', 20.932);
+  expect(out.status(), await out.text()).toBe(200);
+  const today = await call(token, 'GET', `/api/attendance?day=${ist(0)}`) as { staffName: string; status: string; punches: unknown[] }[];
+  expect(today.find((d) => d.staffName === 'Asha Kamble')).toMatchObject({ status: 'CLOSED' });
+  expect(today.find((d) => d.staffName === 'Asha Kamble')!.punches).toHaveLength(2);
 });
