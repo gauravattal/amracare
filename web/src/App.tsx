@@ -34,6 +34,7 @@ import { Schedules } from './schedules/Schedules';
 import { OwnerDashboard } from './reports/OwnerDashboard';
 import { PrivacyAdmin } from './privacy/PrivacyAdmin';
 import { Claims } from './claims/Claims';
+import { Payouts } from './payout/Payouts';
 
 const ME_KEY = 'amracare.me';
 
@@ -375,6 +376,7 @@ function ScreenBody({ screen, lang, items, link, go, roles, permissions, branchI
   if (screen.id === 'privacy') return <PrivacyAdmin key={branchId ?? ''} lang={lang} />;   // DEV-045
   if (screen.id === 'reports') return <OwnerDashboard key={branchId ?? ''} lang={lang} branchCount={branches.length} />;   // DEV-044
   if (screen.id === 'inpatients') return <InPatients key={branchId ?? ''} lang={lang} permissions={permissions} />;   // DEV-051
+  if (screen.id === 'payouts') return <Payouts key={branchId ?? ''} lang={lang} permissions={permissions} />;   // DEV-075
   if (screen.id === 'claims') return <Claims key={branchId ?? ''} lang={lang} permissions={permissions} />;   // DEV-073
   if (screen.id === 'ward') return <WardScreen key={branchId ?? ''} lang={lang} permissions={permissions} />;   // DEV-050
   if (screen.id === 'schedules') return <Schedules key={branchId ?? ''} lang={lang} permissions={permissions} branches={branches} branchId={branchId} />;

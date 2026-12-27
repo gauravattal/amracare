@@ -770,3 +770,75 @@ test('DEV-070: the desk keeps the patient\'s insurance on the record and sees it
   await admit.getByRole('button', { name: 'Admit Vinod Kale' }).click();
   await expect(admit.getByRole('region', { name: 'Insurance and schemes' })).toContainText(line);
 });
+
+test('DEV-075: a doctor earns her payout as her bill is paid, by the rule in force, and gives it back when the bill is cancelled', async ({ browser, page }) => {
+  test.setTimeout(300_000);
+  const short = `po${Date.now().toString(36)}`;
+  const base = Date.now();
+  const ownerMobile = `8${String(base + 171).slice(-9)}`;
+  await newClinic(page.request, short, ownerMobile, 'Owner-Pass-2026');
+  await signInAs(page, `${short}.meera`, 'Owner-Pass-2026', `+91${ownerMobile}`);
+  const token = await staffToken(page);
+  const me = await (await page.request.get(`${WEB}/api/me`, { headers: { Authorization: `Bearer ${token}` } })).json();
+  const branchId = (me.facilities as { id: string }[])[0].id;
+  const h = (t: string) => ({ Authorization: `Bearer ${t}`, 'X-Facility-Id': branchId, 'Idempotency-Key': `qa-${Date.now()}-${Math.floor(Math.random() * 1e9)}` });
+  const call = async (t: string, method: 'GET' | 'POST', path: string, data?: unknown) => {
+    const r = method === 'GET' ? await page.request.get(`${WEB}${path}`, { headers: h(t) }) : await page.request.post(`${WEB}${path}`, { headers: h(t), data });
+    expect(r.status(), `${path}: ${await r.text()}`).toBeLessThan(300);
+    return r.status() === 204 ? null : r.json();
+  };
+  await call(token, 'POST', '/api/charge-items/starter');
+  await call(token, 'POST', '/api/doctors', { fullName: 'Dr. Sneha Kale', specialty: 'General Medicine' });
+  const month = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 7);
+
+  // the owner's rule: 60% of Dr. Kale's consultations
+  await menu(page).filter({ hasText: 'Doctor payouts' }).click();
+  const rules = page.getByRole('region', { name: 'Payout rules' });
+  const form = rules.getByRole('form', { name: 'Add the rule' });
+  await form.getByLabel('Doctor', { exact: true }).selectOption({ label: 'Dr. Sneha Kale' });
+  await form.getByLabel('For').selectOption({ label: 'Consultations' });
+  await form.getByLabel('Percentage').fill('60');
+  await form.getByRole('button', { name: 'Add the rule' }).click();
+  await expect(rules.getByRole('status')).toHaveText('The rule is saved.');
+  await expect(rules.getByRole('list', { name: 'Payout rules' })).toContainText('Dr. Sneha Kale · Consultations · 60% of the line');
+
+  // the billing desk names her on the consultation line
+  const bina = await invite(page, browser, short, { name: 'Bina Bhagat', mobile: `7${String(base + 173).slice(-9)}`, login: 'bina', roles: ['Billing'] });
+  const rita = await invite(page, browser, short, { name: 'Rita Patil', mobile: `7${String(base + 179).slice(-9)}`, login: 'rita', roles: ['Reception'] });
+  const bt = await staffToken(bina), rt = await staffToken(rita);
+  const phone = `9${String(base + 181).slice(-9)}`;
+  await call(rt, 'POST', '/api/patients', { fullName: 'Kishor Mohod', sex: 'MALE', ageYears: 44, phone, confirmedNew: true });
+  await menu(bina).filter({ hasText: 'Billing' }).click();
+  await bina.getByLabel('Find the patient (name, number or mobile)').fill(phone);
+  await bina.getByRole('button', { name: 'Bill Kishor Mohod' }).click();
+  const draft = bina.getByRole('region', { name: 'Draft bill' });
+  const add = draft.getByRole('form', { name: 'Add to the bill' });
+  await add.getByLabel('Charge').selectOption({ label: 'OPD consultation · ₹300.00' });
+  await add.getByLabel('Doctor who earns it').selectOption({ label: 'Dr. Sneha Kale' });
+  await add.getByRole('button', { name: 'Add to the bill' }).click();
+  await expect(draft.getByRole('row').filter({ hasText: 'OPD consultation' })).toContainText('Dr. Sneha Kale');
+  await draft.getByRole('button', { name: 'Finalise the bill' }).click();
+  await expect(bina.getByRole('region', { name: /^Bill / })).toBeVisible();
+  const bill = (await call(bt, 'GET', '/api/bills'))[0];
+  expect(bill).toMatchObject({ status: 'FINAL', payable: '300.00' });
+
+  // paid in two halves: half her ₹180, then the rest
+  const net = async () => {
+    const m = await call(token, 'GET', `/api/payouts/months/${month}`);
+    return (m.doctors as { doctorName: string; net: string; reversed: string }[]).find((d) => d.doctorName === 'Dr. Sneha Kale');
+  };
+  expect(await net()).toBeUndefined();
+  await call(bt, 'POST', `/api/bills/${bill.id}/payments/cash`, { amount: '150' });
+  expect((await net())!.net).toBe('90.00');
+  await call(bt, 'POST', `/api/bills/${bill.id}/payments/cash`, { amount: '150' });
+  expect((await net())!.net).toBe('180.00');
+
+  // cancelled: what she earned goes back
+  const latest = await call(token, 'GET', `/api/bills/${bill.id}`);
+  await call(token, 'POST', `/api/bills/${bill.id}/cancel`, { reason: 'Billed twice', version: latest.version });
+  expect(await net()).toMatchObject({ net: '0.00', reversed: '180.00' });
+  await menu(page).filter({ hasText: 'Doctor payouts' }).click();   // the owner's page was inviting staff
+  const months = page.getByRole('region', { name: "Doctors' payouts by month" });
+  await expect(months.getByRole('table', { name: 'Totals by doctor' })).toContainText('Dr. Sneha Kale');
+  await expect(months.getByRole('table', { name: 'Payout lines' }).getByRole('row')).toHaveCount(5);
+});

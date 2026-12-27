@@ -20,6 +20,7 @@ export const MENU: readonly MenuItem[] = [
   { id: 'medicines', path: '/medicines', label: 'medicines', anyOf: ['DRUG_MANAGE'] },   // DEV-031
   { id: 'billing', path: '/billing', label: 'billing', anyOf: ['BILL_CREATE', 'PAYMENT_COLLECT', 'BILL_CANCEL'] },   // DEV-040: admins and owners cancel and keep charges
   { id: 'claims', path: '/claims', label: 'claims', anyOf: ['CLAIM_MANAGE'] },
+  { id: 'payouts', path: '/payouts', label: 'payouts', anyOf: ['PAYROLL_VIEW', 'PAYOUT_MANAGE'] },   // DEV-075: doctors' payouts
   { id: 'payroll', path: '/payroll', label: 'payroll', anyOf: ['PAYROLL_VIEW'] },
   { id: 'reports', path: '/reports', label: 'dashboard', anyOf: ['REPORTS_VIEW'] },   // DEV-044: the owner dashboard
   { id: 'privacy', path: '/privacy', label: 'privacy', anyOf: ['PRIVACY_MANAGE'] },   // DEV-045: DPDP requests and notice

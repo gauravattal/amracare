@@ -78,7 +78,7 @@ class SchedulesIT extends DatabaseIT {
         String id = doctor("Dr. Asha Ingole");
         assertThat(get("/api/doctors").raw()).contains("Dr. Asha Ingole");
         assertThat(send("GET", "/api/doctors", "nina.nurse", null).status()).isEqualTo(200);
-        assertThat(send("GET", "/api/doctors", "pat.pharmacist", null).status()).isEqualTo(403);
+        assertThat(send("GET", "/api/doctors", "pat.pharmacist", null).status()).isEqualTo(200);   // DEV-075: anyone who bills names the doctor on a line
         assertThat(send("POST", "/api/doctors", "rita.reception", Map.of("fullName", "X", "specialty", "Y")).status()).isEqualTo(403);
         assertThat(admin("/api/doctors", Map.of("fullName", " ", "specialty", "Y")).status()).isEqualTo(400);
 

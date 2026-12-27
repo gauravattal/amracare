@@ -41,6 +41,8 @@ public enum Permission {
     PACKAGE_ABSORB,
     /** DEV-073: approve writing off what a payer did not pay (owners; never the person who asked). */
     CLAIM_WRITE_OFF,
+    /** DEV-075: keep the doctors' payout rules and see payout lines (admins and owners). Closing a payout month is PAYROLL_APPROVE. */
+    PAYOUT_MANAGE,
     /** AmraCare's own operations team: queues, dead letters, jobs. Not for hospital staff. */
     OPS_MANAGE
 }

@@ -42,7 +42,8 @@ public final class BillingDtos {
     public record BillLine(@NotNull UUID id, @NotNull Integer lineNo, @NotNull Source source, UUID chargeItemId, UUID dispensationLineId,
                            @NotNull String description, String hsnSac, @NotNull Integer qty, @NotNull String unitPrice, @NotNull String discount,
                            @NotNull String amount, @NotNull String taxRate, @NotNull String taxable, @NotNull String cgst, @NotNull String sgst,
-                           @Schema(description = "DEV-060: the payer does not pay this line") boolean patientOnly) {}
+                           @Schema(description = "DEV-060: the payer does not pay this line") boolean patientOnly,
+                           @Schema(description = "DEV-075: the doctor who earns this line") UUID doctorId, String doctorName) {}
 
     @Schema(name = "BillPayerShare", description = "DEV-060: what the payer pays on a final in-patient bill; the patient owes the rest")
     public record PayerShare(@NotNull UUID payerId, @NotNull String payerName, @NotNull String approved, @NotNull String patientOnly,
@@ -61,7 +62,8 @@ public final class BillingDtos {
 
     public record AddCharge(@NotNull UUID chargeItemId, @NotNull @Min(1) @Max(1000) Integer qty,
                             @Schema(description = "Rupees off this line (BILL_DISCOUNT)") @Pattern(regexp = RUPEES) String discount,
-                            @NotNull Integer version) {}
+                            @NotNull Integer version,
+                            @Schema(description = "DEV-075: the doctor who earns this line, for payouts") UUID doctorId) {}
 
     public record AddDispensed(@NotNull @Size(min = 1, max = 100) List<@NotNull UUID> dispensationLineIds, @NotNull Integer version) {}
 

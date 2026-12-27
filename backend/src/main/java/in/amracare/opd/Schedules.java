@@ -42,7 +42,9 @@ public class Schedules {
 
     @Transactional(readOnly = true)
     public List<Doctor> doctors(CurrentUser user, UUID branch, boolean includeInactive) {
-        Access.require(user, Permission.SCHEDULE_READ, branch);
+        // DEV-075: the billing desk names the doctor who earns a charge line; payout rules are kept by PAYOUT_MANAGE
+        if (!Access.can(user, Permission.BILL_CREATE, branch) && !Access.can(user, Permission.PAYOUT_MANAGE, branch))
+            Access.require(user, Permission.SCHEDULE_READ, branch);
         TenantScope.apply(jdbc, user.tenantId());
         return jdbc.sql("SELECT * FROM doctor WHERE (active OR :all) ORDER BY active DESC, full_name")
             .param("all", includeInactive).query((rs, n) -> doctor(rs)).list();

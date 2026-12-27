@@ -144,6 +144,8 @@ export interface AddCharge {
      * @pattern [0-9]{1,8}(\.[0-9]{1,2})?
      */
   discount?: string;
+  /** DEV-075: the doctor who earns this line, for payouts */
+  doctorId?: string;
   /**
      * @minimum 1
      * @maximum 1000
@@ -633,6 +635,9 @@ export interface BillLine {
   description: string;
   discount: string;
   dispensationLineId?: string;
+  /** DEV-075: the doctor who earns this line */
+  doctorId?: string;
+  doctorName?: string;
   hsnSac?: string;
   id: string;
   lineNo: number;
@@ -1488,6 +1493,14 @@ export interface CleaningTask {
   reason: CleaningTaskReason;
   requestedAt: string;
   wardName: string;
+}
+
+export interface ClosePayoutMonth {
+  /**
+     * The total the owner saw; refused if it changed
+     * @pattern ^-?\d{1,9}(\.\d{1,2})?$
+     */
+  total: string;
 }
 
 export type CodeRequestKind = typeof CodeRequestKind[keyof typeof CodeRequestKind];
@@ -4636,6 +4649,48 @@ export interface NewPayerPlan {
   roomRentLimitRupees?: string;
 }
 
+export type NewPayoutRuleChargeKind = typeof NewPayoutRuleChargeKind[keyof typeof NewPayoutRuleChargeKind];
+
+
+export const NewPayoutRuleChargeKind = {
+  CONSULTATION: 'CONSULTATION',
+  PROCEDURE: 'PROCEDURE',
+  LAB: 'LAB',
+  ROOM: 'ROOM',
+  OTHER: 'OTHER',
+} as const;
+
+/**
+ * PERCENT of the line before GST; FIXED per unit; PER_VISIT once per bill and doctor; NONE pays nothing
+ */
+export type NewPayoutRuleMethod = typeof NewPayoutRuleMethod[keyof typeof NewPayoutRuleMethod];
+
+
+export const NewPayoutRuleMethod = {
+  PERCENT: 'PERCENT',
+  FIXED: 'FIXED',
+  PER_VISIT: 'PER_VISIT',
+  NONE: 'NONE',
+} as const;
+
+export interface NewPayoutRule {
+  /** @pattern ^\d{1,9}(\.\d{1,2})?$ */
+  amount?: string;
+  chargeItemId?: string;
+  chargeKind?: NewPayoutRuleChargeKind;
+  doctorId?: string;
+  effectiveFrom: string;
+  /** PERCENT of the line before GST; FIXED per unit; PER_VISIT once per bill and doctor; NONE pays nothing */
+  method: NewPayoutRuleMethod;
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  note?: string;
+  /** @pattern ^(100(\.0{1,2})?|\d{1,2}(\.\d{1,2})?)$ */
+  percent?: string;
+}
+
 /**
  * Start the stay's pre-authorisation: from the patient's coverage (DEV-070), or with a payer and policy number
  */
@@ -5429,6 +5484,120 @@ export interface PayerPlanChange {
   copayPercent?: number;
   /** @pattern \d{1,7} */
   roomRentLimitRupees?: string;
+}
+
+export interface PayoutDoctorTotal {
+  doctorId: string;
+  doctorName: string;
+  earned: string;
+  lines: number;
+  net: string;
+  /** Given back this month, as a positive amount */
+  reversed: string;
+}
+
+/**
+ * PERCENT of the line before GST; FIXED per unit; PER_VISIT once per bill and doctor; NONE pays nothing
+ */
+export type PayoutLineMethod = typeof PayoutLineMethod[keyof typeof PayoutLineMethod];
+
+
+export const PayoutLineMethod = {
+  PERCENT: 'PERCENT',
+  FIXED: 'FIXED',
+  PER_VISIT: 'PER_VISIT',
+  NONE: 'NONE',
+} as const;
+
+/**
+ * What a doctor earned (or gave back, negative) on a bill in a month
+ */
+export interface PayoutLine {
+  amount: string;
+  billId: string;
+  billNumber: string;
+  createdAt: string;
+  description: string;
+  doctorId: string;
+  doctorName: string;
+  /** What the line earns when the bill is paid in full */
+  full: string;
+  id: string;
+  /** PERCENT of the line before GST; FIXED per unit; PER_VISIT once per bill and doctor; NONE pays nothing */
+  method: PayoutLineMethod;
+  payable: string;
+  /** Money on the bill when written */
+  received: string;
+}
+
+/**
+ * A month's payout lines; a closed month never changes
+ */
+export interface PayoutMonth {
+  canClose: boolean;
+  closed: boolean;
+  closedAt?: string;
+  closedName?: string;
+  doctors: PayoutDoctorTotal[];
+  lines: PayoutLine[];
+  month: string;
+  total: string;
+}
+
+export interface PayoutMonthSummary {
+  closed: boolean;
+  closedAt?: string;
+  closedName?: string;
+  month: string;
+  total: string;
+}
+
+export type PayoutRuleChargeKind = typeof PayoutRuleChargeKind[keyof typeof PayoutRuleChargeKind];
+
+
+export const PayoutRuleChargeKind = {
+  CONSULTATION: 'CONSULTATION',
+  PROCEDURE: 'PROCEDURE',
+  LAB: 'LAB',
+  ROOM: 'ROOM',
+  OTHER: 'OTHER',
+} as const;
+
+/**
+ * PERCENT of the line before GST; FIXED per unit; PER_VISIT once per bill and doctor; NONE pays nothing
+ */
+export type PayoutRuleMethod = typeof PayoutRuleMethod[keyof typeof PayoutRuleMethod];
+
+
+export const PayoutRuleMethod = {
+  PERCENT: 'PERCENT',
+  FIXED: 'FIXED',
+  PER_VISIT: 'PER_VISIT',
+  NONE: 'NONE',
+} as const;
+
+/**
+ * A payout rule; the most specific one in force on the day a bill is finalised applies
+ */
+export interface PayoutRule {
+  /** FIXED and PER_VISIT: rupees */
+  amount?: string;
+  chargeItemId?: string;
+  chargeItemName?: string;
+  chargeKind?: PayoutRuleChargeKind;
+  createdAt: string;
+  createdName: string;
+  /** The latest rule for its scope that has started (later ones replace it from their date) */
+  current: boolean;
+  doctorId?: string;
+  doctorName?: string;
+  effectiveFrom: string;
+  id: string;
+  /** PERCENT of the line before GST; FIXED per unit; PER_VISIT once per bill and doctor; NONE pays nothing */
+  method: PayoutRuleMethod;
+  note?: string;
+  /** PERCENT: e.g. "40.00" */
+  percent?: string;
 }
 
 export interface Pending {
@@ -22580,6 +22749,318 @@ export const printReceipt = async (id: string, options?: Parameters<typeof apiFe
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type listPayoutRulesResponse200 = {
+  data: PayoutRule[]
+  status: 200
+}
+
+export type listPayoutRulesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listPayoutRulesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listPayoutRulesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listPayoutRulesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listPayoutRulesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listPayoutRulesResponseSuccess = (listPayoutRulesResponse200) & {
+  headers: Headers;
+};
+export type listPayoutRulesResponseError = (listPayoutRulesResponse400 | listPayoutRulesResponse401 | listPayoutRulesResponse403 | listPayoutRulesResponse422 | listPayoutRulesResponse500) & {
+  headers: Headers;
+};
+
+export type listPayoutRulesResponse = (listPayoutRulesResponseSuccess | listPayoutRulesResponseError)
+
+export const getListPayoutRulesUrl = () => {
+
+
+
+
+  return `/api/payout-rules`
+}
+
+/**
+ * @summary The hospital's payout rules, newest first within each doctor and charge
+ */
+export const listPayoutRules = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listPayoutRulesResponse> => {
+
+  return apiFetch<listPayoutRulesResponse>(getListPayoutRulesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addPayoutRuleResponse200 = {
+  data: PayoutRule[]
+  status: 200
+}
+
+export type addPayoutRuleResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addPayoutRuleResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addPayoutRuleResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addPayoutRuleResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addPayoutRuleResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addPayoutRuleResponseSuccess = (addPayoutRuleResponse200) & {
+  headers: Headers;
+};
+export type addPayoutRuleResponseError = (addPayoutRuleResponse400 | addPayoutRuleResponse401 | addPayoutRuleResponse403 | addPayoutRuleResponse422 | addPayoutRuleResponse500) & {
+  headers: Headers;
+};
+
+export type addPayoutRuleResponse = (addPayoutRuleResponseSuccess | addPayoutRuleResponseError)
+
+export const getAddPayoutRuleUrl = () => {
+
+
+
+
+  return `/api/payout-rules`
+}
+
+/**
+ * @summary Add a rule from a date (today or later); it replaces the rule of the same scope from that date
+ */
+export const addPayoutRule = async (newPayoutRule: NewPayoutRule, options?: Parameters<typeof apiFetch>[1]): Promise<addPayoutRuleResponse> => {
+
+  return apiFetch<addPayoutRuleResponse>(getAddPayoutRuleUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newPayoutRule, options?.headers)
+  }
+);}
+
+
+
+export type listPayoutMonthsResponse200 = {
+  data: PayoutMonthSummary[]
+  status: 200
+}
+
+export type listPayoutMonthsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listPayoutMonthsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listPayoutMonthsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listPayoutMonthsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listPayoutMonthsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listPayoutMonthsResponseSuccess = (listPayoutMonthsResponse200) & {
+  headers: Headers;
+};
+export type listPayoutMonthsResponseError = (listPayoutMonthsResponse400 | listPayoutMonthsResponse401 | listPayoutMonthsResponse403 | listPayoutMonthsResponse422 | listPayoutMonthsResponse500) & {
+  headers: Headers;
+};
+
+export type listPayoutMonthsResponse = (listPayoutMonthsResponseSuccess | listPayoutMonthsResponseError)
+
+export const getListPayoutMonthsUrl = () => {
+
+
+
+
+  return `/api/payouts/months`
+}
+
+/**
+ * @summary The last twelve months' payout totals and which are closed
+ */
+export const listPayoutMonths = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listPayoutMonthsResponse> => {
+
+  return apiFetch<listPayoutMonthsResponse>(getListPayoutMonthsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getPayoutMonthResponse200 = {
+  data: PayoutMonth
+  status: 200
+}
+
+export type getPayoutMonthResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getPayoutMonthResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getPayoutMonthResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getPayoutMonthResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getPayoutMonthResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getPayoutMonthResponseSuccess = (getPayoutMonthResponse200) & {
+  headers: Headers;
+};
+export type getPayoutMonthResponseError = (getPayoutMonthResponse400 | getPayoutMonthResponse401 | getPayoutMonthResponse403 | getPayoutMonthResponse422 | getPayoutMonthResponse500) & {
+  headers: Headers;
+};
+
+export type getPayoutMonthResponse = (getPayoutMonthResponseSuccess | getPayoutMonthResponseError)
+
+export const getGetPayoutMonthUrl = (month: string,) => {
+
+
+
+
+  return `/api/payouts/months/${month}`
+}
+
+/**
+ * @summary A month's payout lines and each doctor's total (month as YYYY-MM)
+ */
+export const getPayoutMonth = async (month: string, options?: Parameters<typeof apiFetch>[1]): Promise<getPayoutMonthResponse> => {
+
+  return apiFetch<getPayoutMonthResponse>(getGetPayoutMonthUrl(month),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type closePayoutMonthResponse200 = {
+  data: PayoutMonth
+  status: 200
+}
+
+export type closePayoutMonthResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type closePayoutMonthResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type closePayoutMonthResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type closePayoutMonthResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type closePayoutMonthResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type closePayoutMonthResponseSuccess = (closePayoutMonthResponse200) & {
+  headers: Headers;
+};
+export type closePayoutMonthResponseError = (closePayoutMonthResponse400 | closePayoutMonthResponse401 | closePayoutMonthResponse403 | closePayoutMonthResponse422 | closePayoutMonthResponse500) & {
+  headers: Headers;
+};
+
+export type closePayoutMonthResponse = (closePayoutMonthResponseSuccess | closePayoutMonthResponseError)
+
+export const getClosePayoutMonthUrl = (month: string,) => {
+
+
+
+
+  return `/api/payouts/months/${month}/close`
+}
+
+/**
+ * @summary EC-54: close a month that is over (PAYROLL_APPROVE); its lines never change after
+ */
+export const closePayoutMonth = async (month: string,
+    closePayoutMonthBody: ClosePayoutMonth, options?: Parameters<typeof apiFetch>[1]): Promise<closePayoutMonthResponse> => {
+
+  return apiFetch<closePayoutMonthResponse>(getClosePayoutMonthUrl(month),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', closePayoutMonthBody, options?.headers)
   }
 );}
 

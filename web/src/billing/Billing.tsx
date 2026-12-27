@@ -6,8 +6,8 @@ import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import { apiBlob } from '../api/client';
 import {
   addBillCharge, addBillMedicines, addChargeItem, addStarterCharges, cancelBill, finaliseBill, getBill, listBills, listChargeItems,
-  listUnbilledMedicines, removeBillLine, searchPatients, startBill, updateChargeItem,
-  type Bill, type ChargeItem, type ChargeItemKind as ChargeKind, type PatientSummary, type ChargeItemTaxCategory as TaxCategory, type Unbilled,
+  listDoctors, listUnbilledMedicines, removeBillLine, searchPatients, startBill, updateChargeItem,
+  type Bill, type Doctor, type ChargeItem, type ChargeItemKind as ChargeKind, type PatientSummary, type ChargeItemTaxCategory as TaxCategory, type Unbilled,
 } from '../api/generated/amracare';
 import { fill } from '../appointments/appointments';
 import { t, type Key, type Lang } from '../i18n';
@@ -97,7 +97,7 @@ function BillEditor({ lang, bill, permissions, onChange, onClose }: { lang: Lang
           <thead><tr><th scope="col">{t('blItem', lang)}</th><th scope="col">{t('blQty', lang)}</th><th scope="col">{t('blRate', lang)}</th><th scope="col">{t('blDisc', lang)}</th>
             <th scope="col">{t('blGst', lang)}</th><th scope="col">{t('blAmount', lang)}</th>{draft && <th scope="col"><span className="sr-only">{t('blRemove', lang)}</span></th>}</tr></thead>
           <tbody>{bill.lines.map((l) => (
-            <tr key={l.id}><th scope="row">{l.description}</th><td>{l.qty}</td><td>{l.unitPrice}</td><td>{l.discount}</td><td>{l.taxRate}%</td><td>{l.amount}</td>
+            <tr key={l.id}><th scope="row">{l.description}{l.doctorName ? <span className="small"> · {l.doctorName}</span> : null}</th><td>{l.qty}</td><td>{l.unitPrice}</td><td>{l.discount}</td><td>{l.taxRate}%</td><td>{l.amount}</td>
               {draft && <td><button type="button" className="btn ghost" aria-label={`${t('blRemove', lang)}: ${l.description}`}
                 onClick={() => void run(() => removeBillLine(bill.id, l.id, { version: bill.version }))}>{t('blRemove', lang)}</button></td>}</tr>
           ))}</tbody>
@@ -138,16 +138,20 @@ function BillEditor({ lang, bill, permissions, onChange, onClose }: { lang: Lang
 
 export function AddCharge({ lang, bill, canDiscount, run }: { lang: Lang; bill: Bill; canDiscount: boolean; run: (f: () => Promise<{ data: unknown }>) => Promise<void> }) {
   const [items, setItems] = useState<ChargeItem[]>([]);
-  const [f, setF] = useState({ id: '', qty: '1', discount: '' });
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [f, setF] = useState({ id: '', qty: '1', discount: '', doctor: '' });
   const id = useId();
   useEffect(() => { listChargeItems({}).then((r) => setItems(r.data as ChargeItem[])).catch(() => setItems([])); }, []);
+  // DEV-075: the doctor who earns the line, for payouts
+  useEffect(() => { listDoctors({}).then((r) => setDoctors((r.data as Doctor[]).filter((d) => d.active))).catch(() => setDoctors([])); }, []);
   const chosen = items.find((i) => i.id === f.id);
   const preview = chosen ? lineTotal(Number(f.qty), chosen.price, f.discount) : null;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!chosen || preview === null) return;
-    void run(() => addBillCharge(bill.id, { chargeItemId: chosen.id, qty: Number(f.qty), discount: f.discount.trim() || undefined, version: bill.version }))
-      .then(() => setF({ id: '', qty: '1', discount: '' }));
+    void run(() => addBillCharge(bill.id, { chargeItemId: chosen.id, qty: Number(f.qty), discount: f.discount.trim() || undefined, version: bill.version,
+      doctorId: f.doctor || undefined }))
+      .then(() => setF({ id: '', qty: '1', discount: '', doctor: '' }));
   };
   return (
     <form className="stack lab-form" noValidate onSubmit={submit} aria-label={t('blAddCharge', lang)}>
@@ -158,6 +162,11 @@ export function AddCharge({ lang, bill, canDiscount, run }: { lang: Lang; bill: 
             {items.map((i) => <option key={i.id} value={i.id}>{i.name} · {inr(i.price)}{i.taxCategory !== 'EXEMPT' ? ` · ${t(`blTax${i.taxCategory}` as Key, lang)}` : ''}</option>)}
           </select></div>
         <div className="field"><label htmlFor={`${id}-q`}>{t('blQty', lang)}</label><input id={`${id}-q`} inputMode="numeric" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></div>
+        {doctors.length > 0 && <div className="field"><label htmlFor={`${id}-dr`}>{t('blDoctor', lang)}</label>
+          <select id={`${id}-dr`} value={f.doctor} onChange={(e) => setF({ ...f, doctor: e.target.value })}>
+            <option value="">{t('blNoDoctor', lang)}</option>
+            {doctors.map((d) => <option key={d.id} value={d.id}>{d.fullName}</option>)}
+          </select></div>}
         {canDiscount && <div className="field"><label htmlFor={`${id}-d`}>{t('blDiscount', lang)}</label><input id={`${id}-d`} inputMode="decimal" value={f.discount} onChange={(e) => setF({ ...f, discount: e.target.value })} /></div>}
       </div>
       {chosen && <p className="small">{preview === null ? t('blErrDiscount', lang) : fill(t('blLinePreview', lang), { amount: preview })}</p>}

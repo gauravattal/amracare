@@ -1,6 +1,7 @@
 package in.amracare.billing;
 
 import in.amracare.shared.Ids;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -24,8 +25,9 @@ import java.util.UUID;
 class Allocations {
     private final JdbcClient jdbc;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
-    Allocations(JdbcClient jdbc, Clock clock) { this.jdbc = jdbc; this.clock = clock; }
+    Allocations(JdbcClient jdbc, Clock clock, ApplicationEventPublisher events) { this.jdbc = jdbc; this.clock = clock; this.events = events; }
 
     /** Serialises everything that spends or moves this patient's money at this branch. */
     void lockPatient(UUID facility, UUID patient) {
@@ -124,5 +126,6 @@ class Allocations {
             INSERT INTO payment_allocation (id, tenant_id, facility_id, patient_id, payment_id, bill_id, refund_id, refund_request_id, amount_paise, reason, created_at, created_by)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")
             .params(Ids.newId(), tenant, facility, patient, payment, bill, refund, request, amount, reason, Timestamp.from(clock.instant()), by).update();
+        if (bill != null) events.publishEvent(new BillMoneyChanged(tenant, facility, bill));   // DEV-075 payouts follow the money, in this transaction
     }
 }

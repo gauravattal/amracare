@@ -7,6 +7,8 @@ export interface FakeBilling { requests: Request[]; gatewayPays: (billId: string
 const rupees = (p: number) => (p / 100).toFixed(2);
 const paise = (s: string) => Math.round(Number(s) * 100);
 
+export const DOCTORS = [{ id: 'dr-1', fullName: 'Dr Sneha Kale', specialty: 'Medicine', active: true, slotMinutes: 10, version: 0 }];
+
 export async function fakeBilling(page: Page, opts: { seedPaid?: boolean; user?: string; canDiscount?: boolean; seedAdvance?: string; seedCredit?: boolean; seedRequest?: boolean } = {}): Promise<FakeBilling> {
   const reg: FakeBilling = { requests: [], gatewayPays: () => undefined };
   const charges = [
@@ -17,7 +19,7 @@ export async function fakeBilling(page: Page, opts: { seedPaid?: boolean; user?:
   const meds = [{ dispensationLineId: 'dl-1', dispensationNumber: 'DSP/26-27/000009', dispensedAt: '2027-03-09T05:30:00Z', itemName: 'Amoxicillin 500 mg capsule',
     batchNo: 'AM9', qty: 15, unit: 'capsule', price: '105.00', gstRate: '12' }];
   type Line = { id: string; lineNo: number; source: string; chargeItemId?: string; dispensationLineId?: string; description: string; hsnSac?: string; qty: number;
-    unitPrice: string; discount: string; amount: string; taxRate: string; taxable: string; cgst: string; sgst: string };
+    unitPrice: string; discount: string; amount: string; taxRate: string; taxable: string; cgst: string; sgst: string; doctorId?: string; doctorName?: string };
   type Bill = { id: string; patientId: string; patientName: string; patientNumber: string; status: string; number?: string; lines: Line[]; taxSummary: unknown[];
     total: string; roundOff: string; payable: string; createdAt: string; createdName: string; version: number; cancelReason?: string };
   const bills: Bill[] = [{ id: 'b-0', patientId: 'p-9', patientName: 'Ramesh Patil', patientNumber: 'AMR1/26-27/000100', status: 'FINAL', number: 'B/2627/000007',
@@ -193,6 +195,8 @@ export async function fakeBilling(page: Page, opts: { seedPaid?: boolean; user?:
     return route.fulfill({ json: view(p) });
   });
   await page.route(/\/api\/patients\?/, (route) => route.fulfill({ json: [patient] }));
+  // DEV-075: the doctors a line can name
+  await page.route('**/api/doctors*', (route) => route.fulfill({ json: DOCTORS }));
   await page.route(/\/api\/(charge-items|bills)/, async (route) => {
     const req = route.request();
     reg.requests.push(req);
@@ -254,7 +258,8 @@ export async function fakeBilling(page: Page, opts: { seedPaid?: boolean; user?:
       const c = charges.find((x) => x.id === body.chargeItemId)!;
       const amount = paise(c.price) * body.qty - (body.discount ? paise(body.discount) : 0);
       addLine(b, { source: 'CHARGE', chargeItemId: c.id, description: c.name, hsnSac: c.sacCode, qty: body.qty, unitPrice: c.price, discount: body.discount ? Number(body.discount).toFixed(2) : '0.00',
-        amount: rupees(amount), taxRate: c.taxCategory === 'EXEMPT' ? '0' : c.taxCategory.slice(4) });
+        amount: rupees(amount), taxRate: c.taxCategory === 'EXEMPT' ? '0' : c.taxCategory.slice(4),
+        ...(body.doctorId ? { doctorId: body.doctorId, doctorName: DOCTORS.find((d) => d.id === body.doctorId)?.fullName } : {}) });
     }
     if (m[2] === 'medicines') for (const id of body.dispensationLineIds) {
       const d = meds.find((x) => x.dispensationLineId === id)!;

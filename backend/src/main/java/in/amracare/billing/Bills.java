@@ -81,7 +81,12 @@ public class Bills {
         if (discount > 0) Access.require(user, Permission.BILL_DISCOUNT, branch);
         if (discount > Math.multiplyExact(price, in.qty())) throw new UserError("discount-too-big", "The discount is more than the line.");
         long amount = BillMath.amount(in.qty(), price, discount);
+        if (in.doctorId() != null && jdbc.sql("SELECT count(*) FROM doctor WHERE id = ? AND active").param(in.doctorId()).query(Long.class).single() == 0)
+            throw new UserError("doctor-not-found", "That doctor was not found or is switched off.");
         insertLine(user.tenantId(), id, Source.CHARGE, c.id(), null, c.name(), c.sacCode(), in.qty(), price, discount, BillMath.line(amount, c.taxCategory().rate()));
+        if (in.doctorId() != null)   // DEV-075: the doctor who earns this line (payout rules apply once the bill is paid)
+            jdbc.sql("UPDATE bill_line SET doctor_id = ? WHERE bill_id = ? AND line_no = (SELECT max(line_no) FROM bill_line WHERE bill_id = ?)")
+                .params(in.doctorId(), id, id).update();
         if (discount > 0) audit.record("billing.discount_given", "bill", id, branch, Map.of("charge", c.code(), "discount", in.discount()));
         return changed(user, id);
     }
@@ -446,7 +451,7 @@ public class Bills {
     private Bill bill(UUID tenant, UUID id) {
         TenantScope.apply(jdbc, tenant);
         List<BillMath.Line> maths = new ArrayList<>();
-        var lines = jdbc.sql("SELECT * FROM bill_line WHERE bill_id = ? AND NOT removed ORDER BY line_no").param(id)
+        var lines = jdbc.sql("SELECT l.*, d.full_name AS doctor_name FROM bill_line l LEFT JOIN doctor d ON d.id = l.doctor_id WHERE l.bill_id = ? AND NOT l.removed ORDER BY l.line_no").param(id)
             .query((rs, n) -> {
                 BigDecimal rate = rs.getBigDecimal("tax_rate");
                 maths.add(new BillMath.Line(rs.getLong("amount_paise"), rs.getLong("taxable_paise"), rs.getLong("cgst_paise"), rs.getLong("sgst_paise"), rate));
@@ -454,7 +459,7 @@ public class Bills {
                     rs.getObject("charge_item_id", UUID.class), rs.getObject("dispensation_line_id", UUID.class), rs.getString("description"), rs.getString("hsn_sac"),
                     rs.getInt("qty"), rupees(rs.getLong("unit_price_paise")), rupees(rs.getLong("discount_paise")), rupees(rs.getLong("amount_paise")),
                     rate.stripTrailingZeros().toPlainString(), rupees(rs.getLong("taxable_paise")), rupees(rs.getLong("cgst_paise")), rupees(rs.getLong("sgst_paise")),
-                    rs.getBoolean("patient_only"));
+                    rs.getBoolean("patient_only"), rs.getObject("doctor_id", UUID.class), rs.getString("doctor_name"));
             }).list();
         var t = BillMath.totals(maths);
         var summary = t.summary().stream().map(r -> new TaxRow(r.rate().toPlainString(), rupees(r.taxable()), rupees(r.cgst()), rupees(r.sgst()), rupees(r.amount()))).toList();

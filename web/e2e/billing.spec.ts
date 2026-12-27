@@ -20,8 +20,12 @@ test('the billing desk bills a patient: GST per rate, one round-off, a medicine,
 
   const add = bill.getByRole('form', { name: 'Add to the bill' });
   await add.getByLabel('Charge').selectOption({ label: 'OPD consultation · ₹300.00' });
+  await add.getByLabel('Doctor who earns it').selectOption({ label: 'Dr Sneha Kale' });   // DEV-075: for her payout
   await add.getByRole('button', { name: 'Add to the bill' }).click();
   await expect(bill.getByRole('row').filter({ hasText: 'OPD consultation' })).toContainText('300.00');
+  await expect(bill.getByRole('row').filter({ hasText: 'OPD consultation' })).toContainText('OPD consultation · Dr Sneha Kale');
+  await expect(add.getByLabel('Doctor who earns it')).toHaveValue('');
+  expect(reg.requests.filter((r) => r.url().endsWith('/charges'))[0].postDataJSON()).toEqual({ chargeItemId: 'c-opd', qty: 1, version: 1, doctorId: 'dr-1' });
   await add.getByLabel('Charge').selectOption({ label: 'Copy of medical records (per page) · ₹10.00 · GST 18%' });
   await add.getByLabel('Qty').fill('7');
   await add.getByLabel('Discount (₹)').fill('0.53');

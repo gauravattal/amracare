@@ -54,6 +54,9 @@
     "description" : "Booking, check-in, cancelling (deleting) appointments, and the waitlist",
     "name" : "appointments"
   }, {
+    "description" : "Doctors' payout rules and payout lines",
+    "name" : "payouts"
+  }, {
     "description" : "Stock balances, movements, issues and pending emergency issues",
     "name" : "stock-ledger"
   }, {
@@ -18942,6 +18945,396 @@
         "tags" : [ "payments" ]
       }
     },
+    "/api/payout-rules" : {
+      "get" : {
+        "operationId" : "listPayoutRules",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PayoutRule"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The hospital's payout rules, newest first within each doctor and charge",
+        "tags" : [ "payouts" ]
+      },
+      "post" : {
+        "operationId" : "addPayoutRule",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewPayoutRule"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PayoutRule"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Add a rule from a date (today or later); it replaces the rule of the same scope from that date",
+        "tags" : [ "payouts" ]
+      }
+    },
+    "/api/payouts/months" : {
+      "get" : {
+        "operationId" : "listPayoutMonths",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PayoutMonthSummary"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The last twelve months' payout totals and which are closed",
+        "tags" : [ "payouts" ]
+      }
+    },
+    "/api/payouts/months/{month}" : {
+      "get" : {
+        "operationId" : "getPayoutMonth",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "month",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "^\\d{4}-(0[1-9]|1[0-2])$"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PayoutMonth"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "A month's payout lines and each doctor's total (month as YYYY-MM)",
+        "tags" : [ "payouts" ]
+      }
+    },
+    "/api/payouts/months/{month}/close" : {
+      "post" : {
+        "operationId" : "closePayoutMonth",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "month",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "^\\d{4}-(0[1-9]|1[0-2])$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ClosePayoutMonth"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PayoutMonth"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "EC-54: close a month that is over (PAYROLL_APPROVE); its lines never change after",
+        "tags" : [ "payouts" ]
+      }
+    },
     "/api/pharmacy-setting" : {
       "get" : {
         "operationId" : "getPharmacySetting",
@@ -29817,6 +30210,11 @@
             "description" : "Rupees off this line (BILL_DISCOUNT)",
             "pattern" : "[0-9]{1,8}(\\.[0-9]{1,2})?"
           },
+          "doctorId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "DEV-075: the doctor who earns this line, for payouts"
+          },
           "qty" : {
             "type" : "integer",
             "format" : "int32",
@@ -30621,6 +31019,14 @@
           "dispensationLineId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "doctorId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "DEV-075: the doctor who earns this line"
+          },
+          "doctorName" : {
+            "type" : "string"
           },
           "hsnSac" : {
             "type" : "string"
@@ -31845,6 +32251,17 @@
           }
         },
         "required" : [ "bedCode", "bedId", "bedVersion", "id", "minutes", "reason", "requestedAt", "wardName" ]
+      },
+      "ClosePayoutMonth" : {
+        "type" : "object",
+        "properties" : {
+          "total" : {
+            "type" : "string",
+            "description" : "The total the owner saw; refused if it changed",
+            "pattern" : "^-?\\d{1,9}(\\.\\d{1,2})?$"
+          }
+        },
+        "required" : [ "total" ]
       },
       "CodeRequest" : {
         "type" : "object",
@@ -36228,6 +36645,46 @@
         },
         "required" : [ "name" ]
       },
+      "NewPayoutRule" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string",
+            "pattern" : "^\\d{1,9}(\\.\\d{1,2})?$"
+          },
+          "chargeItemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "chargeKind" : {
+            "type" : "string",
+            "enum" : [ "CONSULTATION", "PROCEDURE", "LAB", "ROOM", "OTHER" ]
+          },
+          "doctorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "effectiveFrom" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "method" : {
+            "type" : "string",
+            "description" : "PERCENT of the line before GST; FIXED per unit; PER_VISIT once per bill and doctor; NONE pays nothing",
+            "enum" : [ "PERCENT", "FIXED", "PER_VISIT", "NONE" ]
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "percent" : {
+            "type" : "string",
+            "pattern" : "^(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)$"
+          }
+        },
+        "required" : [ "effectiveFrom", "method" ]
+      },
       "NewPreauth" : {
         "type" : "object",
         "description" : "Start the stay's pre-authorisation: from the patient's coverage (DEV-070), or with a payer and policy number",
@@ -37715,6 +38172,204 @@
           }
         },
         "required" : [ "amount", "createdAt", "createdName", "id", "method", "status" ]
+      },
+      "PayoutDoctorTotal" : {
+        "type" : "object",
+        "properties" : {
+          "doctorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "doctorName" : {
+            "type" : "string"
+          },
+          "earned" : {
+            "type" : "string"
+          },
+          "lines" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "net" : {
+            "type" : "string"
+          },
+          "reversed" : {
+            "type" : "string",
+            "description" : "Given back this month, as a positive amount"
+          }
+        },
+        "required" : [ "doctorId", "doctorName", "earned", "lines", "net", "reversed" ]
+      },
+      "PayoutLine" : {
+        "type" : "object",
+        "description" : "What a doctor earned (or gave back, negative) on a bill in a month",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "billId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "billNumber" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "doctorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "doctorName" : {
+            "type" : "string"
+          },
+          "full" : {
+            "type" : "string",
+            "description" : "What the line earns when the bill is paid in full"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "method" : {
+            "type" : "string",
+            "description" : "PERCENT of the line before GST; FIXED per unit; PER_VISIT once per bill and doctor; NONE pays nothing",
+            "enum" : [ "PERCENT", "FIXED", "PER_VISIT", "NONE" ]
+          },
+          "payable" : {
+            "type" : "string"
+          },
+          "received" : {
+            "type" : "string",
+            "description" : "Money on the bill when written"
+          }
+        },
+        "required" : [ "amount", "billId", "billNumber", "createdAt", "description", "doctorId", "doctorName", "full", "id", "method", "payable", "received" ]
+      },
+      "PayoutMonth" : {
+        "type" : "object",
+        "description" : "A month's payout lines; a closed month never changes",
+        "properties" : {
+          "canClose" : {
+            "type" : "boolean"
+          },
+          "closed" : {
+            "type" : "boolean"
+          },
+          "closedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "closedName" : {
+            "type" : "string"
+          },
+          "doctors" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PayoutDoctorTotal"
+            }
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PayoutLine"
+            }
+          },
+          "month" : {
+            "type" : "string"
+          },
+          "total" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "canClose", "closed", "doctors", "lines", "month", "total" ]
+      },
+      "PayoutMonthSummary" : {
+        "type" : "object",
+        "properties" : {
+          "closed" : {
+            "type" : "boolean"
+          },
+          "closedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "closedName" : {
+            "type" : "string"
+          },
+          "month" : {
+            "type" : "string"
+          },
+          "total" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "closed", "month", "total" ]
+      },
+      "PayoutRule" : {
+        "type" : "object",
+        "description" : "A payout rule; the most specific one in force on the day a bill is finalised applies",
+        "properties" : {
+          "amount" : {
+            "type" : "string",
+            "description" : "FIXED and PER_VISIT: rupees"
+          },
+          "chargeItemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "chargeItemName" : {
+            "type" : "string"
+          },
+          "chargeKind" : {
+            "type" : "string",
+            "enum" : [ "CONSULTATION", "PROCEDURE", "LAB", "ROOM", "OTHER" ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdName" : {
+            "type" : "string"
+          },
+          "current" : {
+            "type" : "boolean",
+            "description" : "The latest rule for its scope that has started (later ones replace it from their date)"
+          },
+          "doctorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "doctorName" : {
+            "type" : "string"
+          },
+          "effectiveFrom" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "method" : {
+            "type" : "string",
+            "description" : "PERCENT of the line before GST; FIXED per unit; PER_VISIT once per bill and doctor; NONE pays nothing",
+            "enum" : [ "PERCENT", "FIXED", "PER_VISIT", "NONE" ]
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "percent" : {
+            "type" : "string",
+            "description" : "PERCENT: e.g. \"40.00\""
+          }
+        },
+        "required" : [ "createdAt", "createdName", "current", "effectiveFrom", "id", "method" ]
       },
       "Pending" : {
         "type" : "object",

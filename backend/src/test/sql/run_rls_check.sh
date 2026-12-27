@@ -911,3 +911,28 @@ done
 got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM claim) + (SELECT count(*) FROM claim_event) + (SELECT count(*) FROM claim_deduction) + (SELECT count(*) FROM claim_document) + (SELECT count(*) FROM bill_payer_shortfall) + (SELECT count(*) FROM claims_setting); COMMIT;" | grep -E '^[0-9]+$')"
 [ "$got" = "0" ] || fail "another hospital saw claims"
 echo "ok  claims: claims, events, deductions, papers and shortfalls insert-only; a query has a deadline, a rejection a reason, an answer once; tenant-isolated (DEV-073)"
+
+# DEV-075 payouts: rules, bases, lines and closed months are insert-only; a line never goes into a closed month
+PB='00000000-0000-7000-8000-00000000c902'
+PBL="$(app -At -c "BEGIN; $A; SELECT id FROM bill_line WHERE bill_id = '$PB' AND line_no = 1; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+app -q -c "BEGIN; $A; UPDATE bill_line SET doctor_id = '$DR' WHERE id = '$PBL'; COMMIT;" >/dev/null || fail "a charge line could not name its doctor"
+PR="$(app -At -c "BEGIN; $A; INSERT INTO payout_rule (id, tenant_id, doctor_id, charge_kind, method, percent_bp, effective_from, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', '$DR', 'CONSULTATION', 'PERCENT', 6000, current_date, now(), 'u', 'U') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$PR" ] || fail "could not add a payout rule"
+PBS="$(app -At -c "BEGIN; $A; INSERT INTO payout_basis (id, tenant_id, facility_id, bill_id, bill_line_id, doctor_id, rule_id, method, full_paise, created_at) VALUES (gen_random_uuid(), '$TA', '$FA', '$PB', '$PBL', '$DR', '$PR', 'PERCENT', 18000, now()) RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+PLC="id, tenant_id, facility_id, doctor_id, bill_id, basis_id, month, amount_paise, received_paise, payable_paise, created_at"
+app -q -c "BEGIN; $A; INSERT INTO payout_line ($PLC) VALUES (gen_random_uuid(), '$TA', '$FA', '$DR', '$PB', '$PBS', DATE '2026-01-01', 9000, 15000, 30000, now()); COMMIT;" >/dev/null || fail "could not write a payout line"
+app -q -c "BEGIN; $A; INSERT INTO payout_month (tenant_id, facility_id, month, total_paise, closed_at, closed_by, closed_name) VALUES ('$TA', '$FA', DATE '2026-01-01', 9000, now(), 'o', 'O'); COMMIT;" >/dev/null || fail "could not close a payout month"
+for sql in "UPDATE payout_rule SET percent_bp = 1" "DELETE FROM payout_rule" "UPDATE payout_basis SET full_paise = 1" "DELETE FROM payout_basis" \
+           "UPDATE payout_line SET amount_paise = 1" "DELETE FROM payout_line" "UPDATE payout_month SET total_paise = 1" "DELETE FROM payout_month" \
+           "INSERT INTO payout_line ($PLC) VALUES (gen_random_uuid(), '$TA', '$FA', '$DR', '$PB', '$PBS', DATE '2026-01-01', -9000, 0, 30000, now())" \
+           "INSERT INTO payout_line ($PLC) VALUES (gen_random_uuid(), '$TA', '$FA', '$DR', '$PB', '$PBS', DATE '2026-02-03', 1, 0, 30000, now())" \
+           "INSERT INTO payout_line ($PLC) VALUES (gen_random_uuid(), '$TA', '$FA', '$DR', '$PB', '$PBS', DATE '2026-02-01', 0, 0, 30000, now())" \
+           "INSERT INTO payout_basis (id, tenant_id, facility_id, bill_id, bill_line_id, doctor_id, method, full_paise, created_at) VALUES (gen_random_uuid(), '$TA', '$FA', '$PB', '$PBL', '$DR', 'NONE', 0, now())" \
+           "INSERT INTO payout_rule (id, tenant_id, doctor_id, charge_kind, method, effective_from, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', '$DR', 'CONSULTATION', 'PERCENT', current_date + 1, now(), 'u', 'U')" \
+           "INSERT INTO payout_rule (id, tenant_id, doctor_id, charge_kind, method, percent_bp, effective_from, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', '$DR', 'CONSULTATION', 'PERCENT', 5000, current_date, now(), 'u', 'U')"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+app -q -c "BEGIN; $A; INSERT INTO payout_line ($PLC) VALUES (gen_random_uuid(), '$TA', '$FA', '$DR', '$PB', '$PBS', DATE '2026-02-01', -9000, 0, 30000, now()); COMMIT;" >/dev/null || fail "a reversal could not go in the next month"
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM payout_rule) + (SELECT count(*) FROM payout_basis) + (SELECT count(*) FROM payout_line) + (SELECT count(*) FROM payout_month); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw payouts"
+echo "ok  payouts: rules, bases, lines and closed months insert-only; nothing written into a closed month; tenant-isolated (DEV-075)"

@@ -36,7 +36,23 @@ public class ClaimTracker {
     private final Clock clock;
     private final Bills bills;
 
-    ClaimTracker(JdbcClient jdbc, AuditLog audit, Clock clock, Bills bills) { this.jdbc = jdbc; this.audit = audit; this.clock = clock; this.bills = bills; }
+    private final org.springframework.context.ApplicationEventPublisher events;
+
+    ClaimTracker(JdbcClient jdbc, AuditLog audit, Clock clock, Bills bills, org.springframework.context.ApplicationEventPublisher events) {
+        this.jdbc = jdbc; this.audit = audit; this.clock = clock; this.bills = bills; this.events = events;
+    }
+
+    /**
+     * DEV-075: what the payer has paid on a final bill's claim, TDS included (TDS counts as received). The tenant must
+     * already be applied; joins the caller's transaction.
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public long paidByPayer(UUID billId) {
+        return jdbc.sql("""
+                SELECT coalesce((SELECT sum(e.amount_paise) FROM claim_event e JOIN claim c ON c.id = e.claim_id WHERE c.bill_id = ? AND e.kind = 'SETTLED'), 0)
+                     + coalesce((SELECT sum(d.amount_paise) FROM claim_deduction d JOIN claim_event e ON e.id = d.event_id JOIN claim c ON c.id = e.claim_id
+                                  WHERE c.bill_id = ? AND d.reason = 'TDS'), 0)""").params(billId, billId).query(Long.class).single();
+    }
 
     // ---------------------------------------------------------------- lists
 
@@ -203,6 +219,7 @@ public class ClaimTracker {
         for (DeductionLine d : in.deductions())
             jdbc.sql("INSERT INTO claim_deduction (id, tenant_id, event_id, reason, amount_paise, note) VALUES (?, ?, ?, ?, ?, ?)")
                 .params(Ids.newId(), user.tenantId(), e, d.reason().name(), paise(d.amount()), blank(d.note())).update();
+        events.publishEvent(new in.amracare.billing.BillMoneyChanged(user.tenantId(), branch, c.head.billId()));   // DEV-075 payouts
         return done(user, branch, c, "claims.claim_settled", Map.of("paid", rupees(paid), "held_back", rupees(held)));
     }
 
