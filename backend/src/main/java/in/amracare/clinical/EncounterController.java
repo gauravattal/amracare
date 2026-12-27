@@ -24,9 +24,11 @@ class EncounterController {
     private final PrescriptionDocuments rxDocuments;
     private final CurrentUserProvider users;
     private final WorkingBranch branch;
+    private final in.amracare.audit.AuditLog audit;
 
     EncounterController(Encounters encounters, Prescriptions prescriptions, PrescriptionDocuments rxDocuments, CurrentUserProvider users,
-                        WorkingBranch branch) {
+                        WorkingBranch branch, in.amracare.audit.AuditLog audit) {
+        this.audit = audit;
         this.encounters = encounters; this.prescriptions = prescriptions; this.rxDocuments = rxDocuments; this.users = users; this.branch = branch;
     }
 
@@ -40,12 +42,15 @@ class EncounterController {
 
     @GetMapping("/api/encounters/{id}")
     @Operation(operationId = "getEncounter", summary = "A visit with its note: the newest version, the newest signed one, and every version")
-    Encounter get(@PathVariable UUID id) { return encounters.get(user(), id); }
+    Encounter get(@PathVariable UUID id) { return read(encounters.get(user(), id)); }
+
+    /** DEV-093 (EC-09): opening a visit is in the patient's access log. */
+    private Encounter read(Encounter e) { audit.recordRead(e.patientId(), e.facilityId(), "consultation", "treatment"); return e; }
 
     @GetMapping("/api/encounters/by-token/{tokenId}")
     @Operation(operationId = "getEncounterByToken", summary = "The visit of a token; 404 when none was started")
     Encounter byToken(@PathVariable UUID tokenId) {
-        return encounters.byToken(user(), tokenId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return read(encounters.byToken(user(), tokenId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
     }
 
     @PostMapping(value = "/api/encounters/{id}/note", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -58,7 +63,9 @@ class EncounterController {
     @GetMapping("/api/encounters/{id}/prescription")
     @Operation(operationId = "getPrescription", summary = "The visit's prescription with every version; 404 when none was written")
     PrescriptionDtos.Prescription prescription(@PathVariable UUID id) {
-        return prescriptions.get(user(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        var p = prescriptions.get(user(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        audit.recordRead(p.patientId(), p.facilityId(), "prescription", "treatment");
+        return p;
     }
 
     @PostMapping(value = "/api/encounters/{id}/prescription/check", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -111,6 +118,8 @@ class EncounterController {
     @Operation(operationId = "listPatientEncounters", summary = "A patient's visits, newest first")
     List<EncounterSummary> forPatient(@PathVariable UUID id, @RequestParam(defaultValue = "20") int limit) {
         CurrentUser u = user();
-        return encounters.forPatient(u, branch.current(u), id, limit);
+        var list = encounters.forPatient(u, branch.current(u), id, limit);
+        audit.recordRead(id, branch.current(u), "visits", "treatment");
+        return list;
     }
 }

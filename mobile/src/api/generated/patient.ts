@@ -253,6 +253,18 @@ export interface AppPrivacy {
   privacy: PatientPrivacy;
 }
 
+/**
+ * Someone at the hospital opened part of the record (EC-09): who, their role, where and when; repeated opens within an hour are counted together
+ */
+export interface AppRecordAccess {
+  at: string;
+  branch?: string;
+  name: string;
+  roles: string[];
+  times: number;
+  what: string;
+}
+
 export type AppRequestKind = typeof AppRequestKind[keyof typeof AppRequestKind];
 
 
@@ -1232,6 +1244,69 @@ export const newMyDataRequest = async (patientId: string,
   {
     ...options,
     ...jsonRequestOptions('POST', appRequest, options?.headers)
+  }
+);}
+
+
+
+export type whoOpenedMyRecordResponse200 = {
+  data: AppRecordAccess[]
+  status: 200
+}
+
+export type whoOpenedMyRecordResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type whoOpenedMyRecordResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type whoOpenedMyRecordResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type whoOpenedMyRecordResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type whoOpenedMyRecordResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type whoOpenedMyRecordResponseSuccess = (whoOpenedMyRecordResponse200) & {
+  headers: Headers;
+};
+export type whoOpenedMyRecordResponseError = (whoOpenedMyRecordResponse400 | whoOpenedMyRecordResponse401 | whoOpenedMyRecordResponse403 | whoOpenedMyRecordResponse422 | whoOpenedMyRecordResponse500) & {
+  headers: Headers;
+};
+
+export type whoOpenedMyRecordResponse = (whoOpenedMyRecordResponseSuccess | whoOpenedMyRecordResponseError)
+
+export const getWhoOpenedMyRecordUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/patient/records/${patientId}/access-log`
+}
+
+/**
+ * @summary Who at the hospital opened the record, with their role, the branch and when (last 12 months)
+ */
+export const whoOpenedMyRecord = async (patientId: string, options?: Parameters<typeof apiFetch>[1]): Promise<whoOpenedMyRecordResponse> => {
+
+  return apiFetch<whoOpenedMyRecordResponse>(getWhoOpenedMyRecordUrl(patientId),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

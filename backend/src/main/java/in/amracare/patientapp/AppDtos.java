@@ -57,4 +57,7 @@ public final class AppDtos {
 
     @Schema(name = "AppUpiPayment", description = "Open upiLink with a UPI app (GPay, PhonePe, BHIM…); the bill shows paid once the bank confirms")
     public record UpiPayment(@NotNull UUID paymentId, @NotNull String amount, String upiLink, String qrImage) {}
+
+    @Schema(name = "AppRecordAccess", description = "Someone at the hospital opened part of the record (EC-09): who, their role, where and when; repeated opens within an hour are counted together")
+    public record Access(@NotNull Instant at, @NotNull String name, @NotNull List<String> roles, String branch, @NotNull String what, @NotNull Integer times) {}
 }

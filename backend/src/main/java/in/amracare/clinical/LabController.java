@@ -27,7 +27,10 @@ class LabController {
     private final CurrentUserProvider users;
     private final WorkingBranch branch;
 
-    LabController(LabCatalogue catalogue, LabOrders orders, CurrentUserProvider users, WorkingBranch branch) {
+    private final in.amracare.audit.AuditLog audit;
+
+    LabController(LabCatalogue catalogue, LabOrders orders, CurrentUserProvider users, WorkingBranch branch, in.amracare.audit.AuditLog audit) {
+        this.audit = audit;
         this.catalogue = catalogue; this.orders = orders; this.users = users; this.branch = branch;
     }
 
@@ -107,5 +110,10 @@ class LabController {
 
     @GetMapping("/api/patients/{id}/lab-results")
     @Operation(operationId = "listPatientLabResults", summary = "A patient's results, newest first")
-    List<LabWork> patientResults(@PathVariable UUID id) { CurrentUser u = user(); return orders.patientResults(u, branch.current(u), id); }
+    List<LabWork> patientResults(@PathVariable UUID id) {
+        CurrentUser u = user();
+        var list = orders.patientResults(u, branch.current(u), id);
+        audit.recordRead(id, branch.current(u), "lab-results", "treatment");   // DEV-093 (EC-09)
+        return list;
+    }
 }

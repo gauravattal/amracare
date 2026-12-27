@@ -27,7 +27,10 @@ class PatientController {
     private final CurrentUserProvider users;
     private final WorkingBranch branch;
 
-    PatientController(PatientRegistry registry, PatientLinks links, CurrentUserProvider users, WorkingBranch branch) {
+    private final in.amracare.audit.AuditLog audit;
+
+    PatientController(PatientRegistry registry, PatientLinks links, CurrentUserProvider users, WorkingBranch branch, in.amracare.audit.AuditLog audit) {
+        this.audit = audit;
         this.registry = registry; this.links = links; this.users = users; this.branch = branch;
     }
 
@@ -67,7 +70,9 @@ class PatientController {
     @Operation(operationId = "getPatient", summary = "One patient record")
     PatientDetail get(@PathVariable UUID id) {
         Caller c = require(Permission.PATIENT_READ);
-        return registry.get(c.user(), id).orElseThrow(() -> new UserError("patient-not-found", "That patient record was not found."));
+        var p = registry.get(c.user(), id).orElseThrow(() -> new UserError("patient-not-found", "That patient record was not found."));
+        audit.recordRead(id, c.facility(), "details", "care");   // DEV-093 (EC-09): who opened the record
+        return p;
     }
 
     @PutMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)

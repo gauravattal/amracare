@@ -58,6 +58,10 @@ class PatientRecordsController {
     @Operation(operationId = "payMyBillByUpi", summary = "Pay what is due on the bill by UPI; refused while another UPI payment waits on it")
     UpiPayment pay(@PathVariable UUID patientId, @PathVariable UUID billId) { return app.payUpi(patient(), patientId, billId); }
 
+    @GetMapping(value = "/api/patient/records/{patientId}/access-log", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(operationId = "whoOpenedMyRecord", summary = "Who at the hospital opened the record, with their role, the branch and when (last 12 months)")
+    List<Access> accessLog(@PathVariable UUID patientId) { return app.accessLog(patient(), patientId); }
+
     @PostMapping(value = "/api/patient/account/deletion", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(operationId = "askToDeleteMyLogin", summary = "Ask for this number's AmraCare login to be deleted (within 30 days); hospital records are kept by each hospital")
     LoginDeletions.Asked deleteLogin(@jakarta.validation.Valid @RequestBody(required = false) LoginDeletions.Ask in) { return deletions.ask(patient(), in); }

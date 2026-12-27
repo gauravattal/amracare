@@ -22,7 +22,10 @@ class VitalsController {
     private final CurrentUserProvider users;
     private final WorkingBranch branch;
 
-    VitalsController(Vitals vitals, CurrentUserProvider users, WorkingBranch branch) {
+    private final in.amracare.audit.AuditLog audit;
+
+    VitalsController(Vitals vitals, CurrentUserProvider users, WorkingBranch branch, in.amracare.audit.AuditLog audit) {
+        this.audit = audit;
         this.vitals = vitals; this.users = users; this.branch = branch;
     }
 
@@ -50,6 +53,8 @@ class VitalsController {
     @Operation(operationId = "listPatientVitals", summary = "A patient's readings, newest first, entered-in-error ones marked")
     List<Reading> history(@PathVariable UUID id, @RequestParam(defaultValue = "20") int limit) {
         CurrentUser u = user();
-        return vitals.history(u, branch.current(u), id, limit);
+        var list = vitals.history(u, branch.current(u), id, limit);
+        audit.recordRead(id, branch.current(u), "vitals", "treatment");   // DEV-093 (EC-09)
+        return list;
     }
 }

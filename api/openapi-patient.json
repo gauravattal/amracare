@@ -787,6 +787,87 @@
         "tags" : [ "patient-privacy" ]
       }
     },
+    "/api/patient/records/{patientId}/access-log" : {
+      "get" : {
+        "operationId" : "whoOpenedMyRecord",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "patientId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AppRecordAccess"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Who at the hospital opened the record, with their role, the branch and when (last 12 months)",
+        "tags" : [ "patient-records" ]
+      }
+    },
     "/api/patient/records/{patientId}/bills" : {
       "get" : {
         "operationId" : "myBills",
@@ -2141,6 +2222,36 @@
           }
         },
         "required" : [ "privacy" ]
+      },
+      "AppRecordAccess" : {
+        "type" : "object",
+        "description" : "Someone at the hospital opened part of the record (EC-09): who, their role, where and when; repeated opens within an hour are counted together",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "branch" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "roles" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "times" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "what" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "at", "name", "roles", "times", "what" ]
       },
       "AppRequest" : {
         "type" : "object",

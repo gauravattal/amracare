@@ -65,6 +65,15 @@ public class AuditLog {
         sink.write(new AuditEntry(tenantId, null, "system:" + job, java.util.List.of(), action, entityType, entityId, details, RequestIds.current()));
     }
 
+    /**
+     * DEV-093 (EC-09): one access_log row for a clinical read by the signed-in user, where the patient is not a
+     * parameter of the method (so @ClinicalRead cannot find it). Kept even if the request later fails.
+     */
+    public void recordRead(UUID patientId, UUID facilityId, String resource, String purpose) {
+        CurrentUser u = users.current().orElseThrow(() -> new IllegalStateException("clinical read without a signed-in user"));
+        sink.write(new AccessEntry(u.tenantId(), facilityId, u.userId(), roleNames(u), patientId, resource, purpose, RequestIds.current()));
+    }
+
     static java.util.List<String> roleNames(CurrentUser u) {
         return u.roles().stream().map(Role::claimName).sorted().toList();
     }

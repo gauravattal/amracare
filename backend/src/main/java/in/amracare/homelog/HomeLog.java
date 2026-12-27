@@ -94,6 +94,7 @@ public class HomeLog {
         int d = Math.max(7, Math.min(days, 180));
         var list = readings(patient, d);
         audit.record("home_readings.viewed", "patient", patient, branch, Map.of("days", d));
+        audit.recordRead(patient, branch, "home-readings", "treatment");   // DEV-093 (EC-09)
         Timestamp t7 = Timestamp.from(clock.instant().minus(Duration.ofDays(7))), t30 = Timestamp.from(clock.instant().minus(Duration.ofDays(30)));
         var bp7 = jdbc.sql(LIVE + " AND kind = 'BP' AND measured_at >= ?").params(patient, t7)
             .query((rs, n) -> new Bp(rs.getInt("n"), (Double) rs.getObject("s"), (Double) rs.getObject("d"))).single();

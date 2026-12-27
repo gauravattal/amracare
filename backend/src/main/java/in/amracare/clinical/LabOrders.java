@@ -151,6 +151,7 @@ public class LabOrders {
         var it = itemRow(f.item());
         requireRead(user, it.facilityId());
         audit.record("lab.result_opened", "lab_result", resultId, it.facilityId(), Map.of("patient", it.patientId().toString()));
+        audit.recordRead(it.patientId(), it.facilityId(), "lab-report", "treatment");   // DEV-093 (EC-09)
         return new ResultFile(f.file(), f.type(), f.name());
     }
 

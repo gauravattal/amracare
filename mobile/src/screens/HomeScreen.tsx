@@ -11,6 +11,7 @@ import { MessagesScreen } from './MessagesScreen';
 import { PrivacyScreen } from './PrivacyScreen';
 import { BillsScreen, VisitsScreen } from './RecordScreens';
 import { HomeLogScreen } from './HomeLogScreen';
+import { AccessLogScreen } from './AccessLogScreen';
 
 type Section = 'visits' | 'prescriptions' | 'bills' | 'reports' | 'homeLog';
 const SECTIONS: Section[] = ['visits', 'prescriptions', 'bills', 'reports', 'homeLog'];
@@ -18,7 +19,7 @@ const NOTE: Record<Section, Key> = { visits: 'visitsNote', prescriptions: 'presc
 
 export function HomeScreen({ me, profile }: { me: PatientMeResponse; profile: Profile }) {
   const { lang, setLang, signOut, pickAgain } = useSession();
-  const [view, setView] = useState<'home' | 'messages' | 'privacy' | Section>('home');
+  const [view, setView] = useState<'home' | 'messages' | 'privacy' | 'access' | Section>('home');
   const [unread, setUnread] = useState(0);
   const name = profile.name || t('noName', lang);
 
@@ -34,6 +35,7 @@ export function HomeScreen({ me, profile }: { me: PatientMeResponse; profile: Pr
 
   if (view === 'messages') return <MessagesScreen onBack={() => setView('home')} />;
   if (view === 'privacy') return <PrivacyScreen onBack={() => setView('home')} />;   // DEV-045
+  if (view === 'access') return <AccessLogScreen profile={profile} onBack={() => setView('home')} />;   // DEV-093
   if (view === 'homeLog') return <HomeLogScreen profile={profile} onBack={() => setView('home')} />;   // DEV-092
   if (view === 'bills') return <BillsScreen profile={profile} onBack={() => setView('home')} />;   // DEV-090
   if (view === 'visits' || view === 'prescriptions' || view === 'reports') return <VisitsScreen profile={profile} view={view} onBack={() => setView('home')} />;
@@ -57,6 +59,7 @@ export function HomeScreen({ me, profile }: { me: PatientMeResponse; profile: Pr
         <Button kind="secondary" label={`${t('switchPerson', lang)} (${name})`} onPress={pickAgain} />
       )}
       <Button kind="secondary" label={t('privacy', lang)} onPress={() => setView('privacy')} />
+      <Button kind="secondary" label={t('accessLog', lang)} onPress={() => setView('access')} />
       <Body muted>{t('language', lang)}</Body>
       <LanguagePicker lang={lang} onChange={setLang} />
       <Button kind="secondary" label={t('signOut', lang)} onPress={() => void signOut()} />

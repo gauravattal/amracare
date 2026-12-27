@@ -82,6 +82,7 @@ Last updated: 16 December 2026, after DEV-017 (CI test environment from the prod
 9bg. [Patient app records, bills and payment](#9bg-patient-app-records-bills-and-payment)
 9bh. [Refills](#9bh-refills)
 9bi. [Home BP and sugar](#9bi-home-bp-and-sugar)
+9bj. [Who opened my record](#9bj-who-opened-my-record)
 10. [Staff web app](#10-staff-web-app)
 10a. [Patient mobile app](#10a-patient-mobile-app)
 11. [Local services](#11-local-services)
@@ -2769,6 +2770,14 @@ DEV-092 (module `homelog`). Done-when: **the doctor sees the trend in the consul
 - **Doctor:** on the desk, for the patient with the doctor, **Home BP and sugar (from the patient app)**: BP averages over 7 and 30 days with how many were high, the fasting sugar average, a BP chart (upper and lower lines, dashed 140/90) and a sugar chart (dashed 126), each on its own axis, with a tooltip on each point and the readings as a table. Opening it is audited (`home_readings.viewed`). Nothing is shown when there are no readings.
 - **Marks** (adult targets, a hint only): BP high at 140/90 or more, low under 90/60; sugar low under 70, high at 126+ fasting or 200+ otherwise. The doctor decides.
 - Insert-only; taking a reading off adds a row to `home_reading_removed`.
+
+## 9bj. Who opened my record
+
+DEV-093. Done-when: **EC-09 passes** ("Access log shown in the patient app with role, name and time": `AccessLogIT`: the desk opens a patient's details, the doctor her readings twice and her results; the patient's app lists exactly those, with names from the staff list, roles, branch and time, the two readings opens counted together; another record's opens are not shown; a refused read is not logged; another number is refused; the log cannot be changed. `accesslog.test.tsx` in the app.)
+
+- **What is logged** (in `access_log`, insert-only and tenant-isolated since V2, kept even when the request later fails, `AuditLog.recordRead` or `@ClinicalRead`): opening a patient's details (`details`), a visit and its note (`consultation`), the list of visits (`visits`), a prescription (`prescription`), BP and other readings (`vitals`), test results (`lab-results`), a lab report file (`lab-report`), home BP and sugar (`home-readings`). Each row has the staff login, their roles, the branch and the time. Searching for a patient and the queue lists are not record opens.
+- **What the patient sees:** in the app, **Who opened my record**: the last 12 months for the chosen person, newest first, each as name (from the hospital's staff list; "AmraCare support" for support under an owner's grant; "Former staff member" for a login no longer on the list), role, what was opened, branch and time; several opens of the same part by the same person within an hour are one line with "(N times)". A guardian sees it for the child's record.
+- If something looks wrong, the patient makes a complaint (Privacy, 9ac); the owner sees every view in the hospital's audit log.
 
 ## 10. Staff web app
 

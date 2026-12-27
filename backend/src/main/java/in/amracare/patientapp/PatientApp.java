@@ -123,6 +123,25 @@ public class PatientApp {
                 (Integer) rs.getObject(5), rs.getBigDecimal(6), rs.getBigDecimal(7), (Integer) rs.getObject(8))).list();
     }
 
+    // ---------------------------------------------------------------- DEV-093 who opened the record (EC-09)
+
+    /** The record's access log of the last 12 months, newest first: staff names from the staff list, support as such. */
+    public List<Access> accessLog(PatientUser u, UUID patient) {
+        return read(u, patient, t -> jdbc.sql("""
+                SELECT max(a.occurred_at) AS at, a.actor_id, (array_agg(array_to_string(a.actor_roles, ',') ORDER BY a.occurred_at DESC))[1] AS roles, f.name AS branch, a.resource,
+                       count(*) AS times, s.full_name
+                  FROM access_log a LEFT JOIN facility f ON f.id = a.facility_id LEFT JOIN staff_member s ON s.user_id = a.actor_id
+                 WHERE a.patient_id = ? AND a.occurred_at >= now() - interval '12 months'
+                 GROUP BY a.actor_id, s.full_name, f.name, a.resource, date_trunc('hour', a.occurred_at)
+                 ORDER BY 1 DESC LIMIT 300""").param(patient)
+            .query((rs, n) -> {
+                String actor = rs.getString("actor_id"), name = rs.getString("full_name");
+                if (name == null) name = actor.startsWith("support:") ? "AmraCare support" : actor.startsWith("system:") ? "AmraCare (automatic)" : "Former staff member";
+                return new Access(rs.getTimestamp("at").toInstant(), name, rs.getString("roles") == null || rs.getString("roles").isEmpty() ? List.of() : List.of(rs.getString("roles").split(",")), rs.getString("branch"),
+                    rs.getString("resource"), rs.getInt("times"));
+            }).list());
+    }
+
     // ---------------------------------------------------------------- files
 
     public record File(byte[] bytes, String contentType, String name) {}
