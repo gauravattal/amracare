@@ -22,6 +22,7 @@ import { SupportAccess } from './settings/SupportAccess';
 import { DataExport } from './settings/DataExport';
 import { SetupScreen } from './setup/SetupScreen';
 import { StaffScreen } from './staff/StaffScreen';
+import { LicenceNotice } from './staff/Licences';
 import { SupportConsole } from './ops/SupportConsole';
 import { Queue } from './queue/Queue';
 import { Triage } from './clinical/Triage';
@@ -329,6 +330,7 @@ function Shell({ lang, setLang, user, me, path, go, offline, wipe }: {
         <h1 ref={heading} tabIndex={-1}>{title}</h1>
         {branch && <p className="muted branch-now">{t('branch', lang)}: {branch.name}</p>}
         {/* AmraCare's own support staff (OPS_MANAGE only) work across hospitals and have no branch (DEV-048). */}
+        {me.facilities.length > 0 && <LicenceNotice lang={lang} />}
         {me.facilities.length === 0 && !(me.permissions.length > 0 && me.permissions.every((p) => p === 'OPS_MANAGE')) && <p role="alert" className="notice">{t('noBranch', lang)}</p>}
         {screen !== 'home' && screen !== 'denied' && screen.id === 'offline' ? <OfflineCounter lang={lang} userName={displayName(user)} hospital={branch?.name ?? ''} />
           : mustRegister

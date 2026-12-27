@@ -488,6 +488,40 @@
         "mr": "{{hospital}}: तुमची {{month}} ची पगार पावती तयार आहे. निव्वळ पगार ₹{{net}}. AmraCare मध्ये पगार पावती विभागात पाहा.",
         "hi": "{{hospital}}: आपकी {{month}} की वेतन पर्ची तैयार है। शुद्ध वेतन ₹{{net}}। AmraCare में वेतन पर्ची में देखें।"
       }
+    },
+    {
+      "code": "staff.licence_due",
+      "category": "required",
+      "whatsappName": "amracare_staff_licence_due",
+      "whatsappParams": [
+        "hospital",
+        "name",
+        "licence",
+        "date"
+      ],
+      "smsDltTemplateId": "TBD-staff-licence-due",
+      "text": {
+        "en": "{{hospital}}: {{name}}, your {{licence}} ends on {{date}}. Please renew it and give the new copy to the office.",
+        "mr": "{{hospital}}: {{name}}, तुमचा {{licence}} {{date}} रोजी संपतो. कृपया नूतनीकरण करून नवी प्रत कार्यालयात द्या.",
+        "hi": "{{hospital}}: {{name}}, आपका {{licence}} {{date}} को समाप्त हो रहा है। कृपया नवीनीकरण कराकर नई प्रति कार्यालय में दें।"
+      }
+    },
+    {
+      "code": "staff.licence_expired",
+      "category": "required",
+      "whatsappName": "amracare_staff_licence_expired",
+      "whatsappParams": [
+        "hospital",
+        "name",
+        "licence",
+        "date"
+      ],
+      "smsDltTemplateId": "TBD-staff-licence-expired",
+      "text": {
+        "en": "{{hospital}}: {{name}}, your {{licence}} ended on {{date}}. The work that needs it is paused in AmraCare until the renewal is recorded.",
+        "mr": "{{hospital}}: {{name}}, तुमचा {{licence}} {{date}} रोजी संपला. नूतनीकरण नोंदेपर्यंत त्यासाठी लागणारे काम AmraCare मध्ये थांबवले आहे.",
+        "hi": "{{hospital}}: {{name}}, आपका {{licence}} {{date}} को समाप्त हो गया। नवीनीकरण दर्ज होने तक उससे जुड़ा काम AmraCare में रोका गया है।"
+      }
     }
   ]
 }

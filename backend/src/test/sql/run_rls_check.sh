@@ -1011,3 +1011,17 @@ app -q -c "BEGIN; $A; UPDATE payroll_run SET status = 'APPROVED', decided_at = n
 got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM payroll_staff) + (SELECT count(*) FROM salary_structure) + (SELECT count(*) FROM payroll_run) + (SELECT count(*) FROM payslip) + (SELECT count(*) FROM payroll_setting); COMMIT;" | grep -E '^[0-9]+$')"
 [ "$got" = "0" ] || fail "another hospital saw payroll"
 echo "ok  payroll: salaries and payslips insert-only, one live run a month, sums agree; tenant-isolated (DEV-079)"
+
+# DEV-080 staff licences: insert-only; a hold is lifted, never deleted, and names only a licensed role
+LC="$(app -At -c "BEGIN; $A; INSERT INTO staff_licence (id, tenant_id, staff_id, kind, number, council, valid_until, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', '$STF', 'NURSING_COUNCIL', 'MNC-1', 'Maharashtra Nursing Council', DATE '2030-03-01', now(), 'u', 'U') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$LC" ] || fail "could not record a licence"
+app -q -c "INSERT INTO role_hold (tenant_id, user_id, role, held, since, updated_at) VALUES ('$TA', 'rlsnurse', 'nurse', true, now(), now());" >/dev/null || fail "could not hold a role"
+app -q -c "UPDATE role_hold SET held = false, since = now(), updated_at = now() WHERE user_id = 'rlsnurse';" >/dev/null || fail "could not lift a hold"
+for sql in "UPDATE staff_licence SET valid_until = DATE '2040-01-01'" "DELETE FROM staff_licence" "DELETE FROM role_hold" "UPDATE role_hold SET role = 'admin'" "UPDATE role_hold SET user_id = 'x'" \
+           "INSERT INTO role_hold (tenant_id, user_id, role, held, since, updated_at) VALUES ('$TA', 'rlsadmin', 'owner', true, now(), now())" \
+           "INSERT INTO staff_licence (id, tenant_id, staff_id, kind, number, council, valid_until, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', '$STF', 'DRIVING', 'X1', 'RTO', DATE '2030-03-01', now(), 'u', 'U')"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT count(*) FROM staff_licence; COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw staff licences"
+echo "ok  staff licences: insert-only, holds lifted not deleted, licensed roles only; tenant-isolated (DEV-080)"

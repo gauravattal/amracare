@@ -949,4 +949,20 @@ test('DEV-077: a night duty belongs to the day it starts; a swap is asked, accep
   await call(token, 'POST', `/api/payroll/runs/${draft.id}/approve`);
   const message = (await waitForTemplate(page.request, `+917${String(base + 193).slice(-9)}`, 'amracare_payroll_payslip'));
   expect(message.join(' ')).toContain('16425.00');
+
+  // DEV-080 (EC-55): Asha's nursing licence on file ended yesterday: her nurse role is held back; the renewal (ending in
+  // 10 days) lifts the hold at once and the 15-day reminder comes on WhatsApp
+  const ashaMobile = `+917${String(base + 193).slice(-9)}`;
+  const licence = (until: string) => call(token, 'POST', `/api/staff/${sid('Asha Kamble')}/licences`,
+    { kind: 'NURSING_COUNCIL', number: 'MNC-QA-1', council: 'Maharashtra Nursing Council', validUntil: until });
+  await licence(ist(-1));
+  const held = await (await page.request.get(`${WEB}/api/me`, { headers: h(ashaToken) })).json();
+  expect(held.roles).toEqual([]);
+  expect(held.permissions).not.toContain('VITALS_WRITE');
+  expect(await waitForTemplate(page.request, ashaMobile, 'amracare_staff_licence_expired')).toContain('nursing council licence');
+  const renewed = await licence(ist(10)) as { staffName: string; state: string; roleHeld: boolean }[];
+  expect(renewed.find((l) => l.staffName === 'Asha Kamble')).toMatchObject({ state: 'DUE_15', roleHeld: false });
+  const back = await (await page.request.get(`${WEB}/api/me`, { headers: h(ashaToken) })).json();
+  expect(back.permissions).toContain('VITALS_WRITE');
+  expect(await waitForTemplate(page.request, ashaMobile, 'amracare_staff_licence_due')).toContain('nursing council licence');
 });

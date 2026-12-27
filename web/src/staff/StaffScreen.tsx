@@ -9,6 +9,7 @@ import {
 } from '../api/generated/amracare';
 import { fill } from '../appointments/appointments';
 import { LANG_NAMES, LANGS, t, type Key, type Lang } from '../i18n';
+import { StaffLicences } from './Licences';
 
 type Role = 'reception' | 'doctor' | 'nurse' | 'pharmacist' | 'billing' | 'admin' | 'owner';
 const ROLES: readonly Role[] = ['reception', 'doctor', 'nurse', 'pharmacist', 'billing', 'admin', 'owner'];
@@ -63,6 +64,7 @@ export function StaffScreen({ lang, branches, isOwner }: { lang: Lang; branches:
       <ul className="results" aria-label={t('staff', lang)}>
         {list?.map((m) => <Row key={m.id} lang={lang} m={m} branches={branches} doctors={doctors} isOwner={isOwner} branchName={branchName} onChange={reload} />)}
       </ul>
+      <StaffLicences lang={lang} />
     </section>
   );
 }

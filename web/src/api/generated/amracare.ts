@@ -4222,6 +4222,55 @@ export interface MyAttendance {
   selfieRequired: boolean;
 }
 
+/**
+ * Nurses need a nursing council licence, pharmacists a pharmacy council one, doctors a medical council registration
+ */
+export type StaffLicenceKind = typeof StaffLicenceKind[keyof typeof StaffLicenceKind];
+
+
+export const StaffLicenceKind = {
+  NURSING_COUNCIL: 'NURSING_COUNCIL',
+  PHARMACY_COUNCIL: 'PHARMACY_COUNCIL',
+  MEDICAL_COUNCIL: 'MEDICAL_COUNCIL',
+} as const;
+
+/**
+ * VALID; DUE_60 within 60 days; DUE_15 within 15 days; EXPIRED (the role is held back); MISSING (none on file)
+ */
+export type StaffLicenceState = typeof StaffLicenceState[keyof typeof StaffLicenceState];
+
+
+export const StaffLicenceState = {
+  VALID: 'VALID',
+  DUE_60: 'DUE_60',
+  DUE_15: 'DUE_15',
+  EXPIRED: 'EXPIRED',
+  MISSING: 'MISSING',
+} as const;
+
+export interface StaffLicence {
+  council?: string;
+  daysLeft?: number;
+  id?: string;
+  /** Nurses need a nursing council licence, pharmacists a pharmacy council one, doctors a medical council registration */
+  kind: StaffLicenceKind;
+  number?: string;
+  recordedAt?: string;
+  recordedName?: string;
+  role: string;
+  roleHeld: boolean;
+  staffId: string;
+  staffName: string;
+  /** VALID; DUE_60 within 60 days; DUE_15 within 15 days; EXPIRED (the role is held back); MISSING (none on file) */
+  state: StaffLicenceState;
+  validUntil?: string;
+}
+
+export interface MyLicences {
+  heldRoles: string[];
+  licences: StaffLicence[];
+}
+
 export interface NewAdmission {
   bedId: string;
   doctorId: string;
@@ -5029,6 +5078,37 @@ export interface NewShiftSwap {
   /** The colleague's duty to exchange; none to give the duty away */
   toDutyId?: string;
   toStaffId: string;
+}
+
+/**
+ * Nurses need a nursing council licence, pharmacists a pharmacy council one, doctors a medical council registration
+ */
+export type NewStaffLicenceKind = typeof NewStaffLicenceKind[keyof typeof NewStaffLicenceKind];
+
+
+export const NewStaffLicenceKind = {
+  NURSING_COUNCIL: 'NURSING_COUNCIL',
+  PHARMACY_COUNCIL: 'PHARMACY_COUNCIL',
+  MEDICAL_COUNCIL: 'MEDICAL_COUNCIL',
+} as const;
+
+/**
+ * A licence or its renewal; the latest of a kind counts
+ */
+export interface NewStaffLicence {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  council: string;
+  /** Nurses need a nursing council licence, pharmacists a pharmacy council one, doctors a medical council registration */
+  kind: NewStaffLicenceKind;
+  /**
+     * @minLength 2
+     * @maxLength 40
+     */
+  number: string;
+  validUntil: string;
 }
 
 export type NewSupportGrantScope = typeof NewSupportGrantScope[keyof typeof NewSupportGrantScope];
@@ -21136,6 +21216,69 @@ export const getMe = async ( options?: Parameters<typeof apiFetch>[1]): Promise<
 
 
 
+export type myLicencesResponse200 = {
+  data: MyLicences
+  status: 200
+}
+
+export type myLicencesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type myLicencesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type myLicencesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type myLicencesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type myLicencesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type myLicencesResponseSuccess = (myLicencesResponse200) & {
+  headers: Headers;
+};
+export type myLicencesResponseError = (myLicencesResponse400 | myLicencesResponse401 | myLicencesResponse403 | myLicencesResponse422 | myLicencesResponse500) & {
+  headers: Headers;
+};
+
+export type myLicencesResponse = (myLicencesResponseSuccess | myLicencesResponseError)
+
+export const getMyLicencesUrl = () => {
+
+
+
+
+  return `/api/me/licences`
+}
+
+/**
+ * @summary The signed-in person's licences and any role held back because one expired
+ */
+export const myLicences = async ( options?: Parameters<typeof apiFetch>[1]): Promise<myLicencesResponse> => {
+
+  return apiFetch<myLicencesResponse>(getMyLicencesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type listParLevelsResponse200 = {
   data: ParLevel[]
   status: 200
@@ -29928,6 +30071,69 @@ export const inviteStaff = async (inviteStaffBody: InviteStaff, options?: Parame
 
 
 
+export type listStaffLicencesResponse200 = {
+  data: StaffLicence[]
+  status: 200
+}
+
+export type listStaffLicencesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listStaffLicencesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listStaffLicencesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listStaffLicencesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listStaffLicencesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listStaffLicencesResponseSuccess = (listStaffLicencesResponse200) & {
+  headers: Headers;
+};
+export type listStaffLicencesResponseError = (listStaffLicencesResponse400 | listStaffLicencesResponse401 | listStaffLicencesResponse403 | listStaffLicencesResponse422 | listStaffLicencesResponse500) & {
+  headers: Headers;
+};
+
+export type listStaffLicencesResponse = (listStaffLicencesResponseSuccess | listStaffLicencesResponseError)
+
+export const getListStaffLicencesUrl = () => {
+
+
+
+
+  return `/api/staff-licences`
+}
+
+/**
+ * @summary Each nurse's, pharmacist's and doctor's licence, with what is due, expired or missing
+ */
+export const listStaffLicences = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listStaffLicencesResponse> => {
+
+  return apiFetch<listStaffLicencesResponse>(getListStaffLicencesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type updateStaffResponse200 = {
   data: StaffMember
   status: 200
@@ -30173,6 +30379,68 @@ export const staffHistory = async (id: string, options?: Parameters<typeof apiFe
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type recordStaffLicenceResponse200 = {
+  data: StaffLicence[]
+  status: 200
+}
+
+export type recordStaffLicenceResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type recordStaffLicenceResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type recordStaffLicenceResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type recordStaffLicenceResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type recordStaffLicenceResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type recordStaffLicenceResponseSuccess = (recordStaffLicenceResponse200) & {
+  headers: Headers;
+};
+export type recordStaffLicenceResponseError = (recordStaffLicenceResponse400 | recordStaffLicenceResponse401 | recordStaffLicenceResponse403 | recordStaffLicenceResponse422 | recordStaffLicenceResponse500) & {
+  headers: Headers;
+};
+
+export type recordStaffLicenceResponse = (recordStaffLicenceResponseSuccess | recordStaffLicenceResponseError)
+
+export const getRecordStaffLicenceUrl = (id: string,) => {
+
+
+
+
+  return `/api/staff/${id}/licences`
+}
+
+/**
+ * @summary Record a licence or its renewal; a renewal lifts a hold at once
+ */
+export const recordStaffLicence = async (id: string,
+    newStaffLicence: NewStaffLicence, options?: Parameters<typeof apiFetch>[1]): Promise<recordStaffLicenceResponse> => {
+
+  return apiFetch<recordStaffLicenceResponse>(getRecordStaffLicenceUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newStaffLicence, options?.headers)
   }
 );}
 
