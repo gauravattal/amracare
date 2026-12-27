@@ -18945,6 +18945,169 @@
         "tags" : [ "payments" ]
       }
     },
+    "/api/payout-doctors" : {
+      "get" : {
+        "operationId" : "listPayoutDoctors",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PayoutDoctor"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Each active doctor's engagement (visiting or salaried) and PAN, for TDS",
+        "tags" : [ "payouts" ]
+      }
+    },
+    "/api/payout-doctors/{doctorId}" : {
+      "put" : {
+        "operationId" : "savePayoutDoctor",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "doctorId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SavePayoutDoctor"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PayoutDoctor"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Set a doctor's engagement and PAN (the version read; 0 the first time)",
+        "tags" : [ "payouts" ]
+      }
+    },
     "/api/payout-rules" : {
       "get" : {
         "operationId" : "listPayoutRules",
@@ -19094,6 +19257,230 @@
           }
         },
         "summary" : "Add a rule from a date (today or later); it replaces the rule of the same scope from that date",
+        "tags" : [ "payouts" ]
+      }
+    },
+    "/api/payout-settings" : {
+      "get" : {
+        "operationId" : "getPayoutSetting",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PayoutSetting"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "TDS on professional fees: rates and the tax year's threshold",
+        "tags" : [ "payouts" ]
+      },
+      "put" : {
+        "operationId" : "savePayoutSetting",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SavePayoutSetting"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PayoutSetting"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Change the TDS rates or threshold (applies to statements written after)",
+        "tags" : [ "payouts" ]
+      }
+    },
+    "/api/payout-statements/{id}/print" : {
+      "get" : {
+        "operationId" : "printPayoutStatement",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/html" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "A doctor's statement to print (audited)",
         "tags" : [ "payouts" ]
       }
     },
@@ -19332,6 +19719,87 @@
           }
         },
         "summary" : "EC-54: close a month that is over (PAYROLL_APPROVE); its lines never change after",
+        "tags" : [ "payouts" ]
+      }
+    },
+    "/api/payouts/months/{month}/statements" : {
+      "get" : {
+        "operationId" : "listPayoutStatements",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "month",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "^\\d{4}-(0[1-9]|1[0-2])$"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PayoutStatement"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The doctors' statements of a closed month (none while it is open)",
         "tags" : [ "payouts" ]
       }
     },
@@ -38173,6 +38641,32 @@
         },
         "required" : [ "amount", "createdAt", "createdName", "id", "method", "status" ]
       },
+      "PayoutDoctor" : {
+        "type" : "object",
+        "description" : "How a doctor is engaged, for TDS",
+        "properties" : {
+          "doctorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "doctorName" : {
+            "type" : "string"
+          },
+          "engagement" : {
+            "type" : "string",
+            "description" : "VISITING consultants have TDS on professional fees; EMPLOYEE doctors are paid through payroll",
+            "enum" : [ "VISITING", "EMPLOYEE" ]
+          },
+          "pan" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "doctorId", "doctorName", "engagement", "version" ]
+      },
       "PayoutDoctorTotal" : {
         "type" : "object",
         "properties" : {
@@ -38370,6 +38864,97 @@
           }
         },
         "required" : [ "createdAt", "createdName", "current", "effectiveFrom", "id", "method" ]
+      },
+      "PayoutSetting" : {
+        "type" : "object",
+        "description" : "TDS on professional fees: the rates and the tax year's threshold",
+        "properties" : {
+          "noPanRate" : {
+            "type" : "string"
+          },
+          "tdsRate" : {
+            "type" : "string"
+          },
+          "threshold" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "noPanRate", "tdsRate", "threshold", "version" ]
+      },
+      "PayoutStatement" : {
+        "type" : "object",
+        "description" : "A doctor's statement for a closed month",
+        "properties" : {
+          "carriedIn" : {
+            "type" : "string"
+          },
+          "carriedOut" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdName" : {
+            "type" : "string"
+          },
+          "doctorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "doctorName" : {
+            "type" : "string"
+          },
+          "earned" : {
+            "type" : "string"
+          },
+          "engagement" : {
+            "type" : "string",
+            "description" : "VISITING consultants have TDS on professional fees; EMPLOYEE doctors are paid through payroll",
+            "enum" : [ "VISITING", "EMPLOYEE" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "lines" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "month" : {
+            "type" : "string"
+          },
+          "pan" : {
+            "type" : "string"
+          },
+          "payable" : {
+            "type" : "string"
+          },
+          "taxYear" : {
+            "type" : "string",
+            "description" : "e.g. 2027-28"
+          },
+          "tds" : {
+            "type" : "string"
+          },
+          "tdsRate" : {
+            "type" : "string"
+          },
+          "threshold" : {
+            "type" : "string"
+          },
+          "yearEarned" : {
+            "type" : "string"
+          },
+          "yearTds" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "carriedIn", "carriedOut", "createdAt", "createdName", "doctorId", "doctorName", "earned", "engagement", "id", "lines", "month", "payable", "taxYear", "tds", "tdsRate", "threshold", "yearEarned", "yearTds" ]
       },
       "Pending" : {
         "type" : "object",
@@ -40524,6 +41109,47 @@
           }
         },
         "required" : [ "baseVersion", "text" ]
+      },
+      "SavePayoutDoctor" : {
+        "type" : "object",
+        "properties" : {
+          "engagement" : {
+            "type" : "string",
+            "description" : "VISITING consultants have TDS on professional fees; EMPLOYEE doctors are paid through payroll",
+            "enum" : [ "VISITING", "EMPLOYEE" ]
+          },
+          "pan" : {
+            "type" : "string",
+            "pattern" : "^[A-Z]{5}[0-9]{4}[A-Z]$"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "engagement", "version" ]
+      },
+      "SavePayoutSetting" : {
+        "type" : "object",
+        "properties" : {
+          "noPanRate" : {
+            "type" : "string",
+            "pattern" : "^\\d{1,2}(\\.\\d{1,2})?$"
+          },
+          "tdsRate" : {
+            "type" : "string",
+            "pattern" : "^\\d{1,2}(\\.\\d{1,2})?$"
+          },
+          "threshold" : {
+            "type" : "string",
+            "pattern" : "^\\d{1,9}(\\.\\d{1,2})?$"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "noPanRate", "tdsRate", "threshold", "version" ]
       },
       "SaveRx" : {
         "type" : "object",

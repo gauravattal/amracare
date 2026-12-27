@@ -50,6 +50,7 @@ const CODES: Record<string, Key> = {
   'rule-scope': 'poErrScope', 'percent-needed': 'poErrPercent', 'amount-needed': 'poErrAmount', 'rule-in-past': 'poErrPast',
   'rule-exists': 'poErrExists', 'doctor-not-found': 'poErrDoctor', 'charge-not-found': 'poErrCharge', 'month-not-over': 'poErrNotOver',
   'payout-changed': 'poErrChanged', 'month-closed': 'poErrClosed', 'bad-month': 'poErrMonth',
+  'doctor-changed': 'poErrStale', 'setting-changed': 'poErrStale', 'no-pan-rate-lower': 'poErrNoPanLower', 'bad-rate': 'poErrPercent', 'statement-not-found': 'poErrMonth',
 };
 export function payoutProblem(x: unknown, lang: Lang): string {
   if (x instanceof ApiProblem) {

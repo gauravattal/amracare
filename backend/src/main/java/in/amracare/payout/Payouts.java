@@ -47,9 +47,10 @@ public class Payouts {
     private final ClaimTracker claims;
     private final AuditLog audit;
     private final Clock clock;
+    private final Statements statements;
 
-    Payouts(JdbcClient jdbc, BillEarnings bills, ClaimTracker claims, AuditLog audit, Clock clock) {
-        this.jdbc = jdbc; this.bills = bills; this.claims = claims; this.audit = audit; this.clock = clock;
+    Payouts(JdbcClient jdbc, BillEarnings bills, ClaimTracker claims, AuditLog audit, Clock clock, Statements statements) {
+        this.jdbc = jdbc; this.bills = bills; this.claims = claims; this.audit = audit; this.clock = clock; this.statements = statements;
     }
 
     // ---------------------------------------------------------------- following the money
@@ -281,6 +282,7 @@ public class Payouts {
             throw new UserError("month-closed", "That month is already closed.");
         }
         audit.record("payout.month_closed", "payout_month", branch, branch, Map.of("month", YearMonth.from(m).toString(), "total", rupees(total)));
+        statements.make(user, branch, m);   // DEV-076: each doctor's statement, with TDS, in the same transaction
         return month(user, branch, month);
     }
 
@@ -288,7 +290,7 @@ public class Payouts {
         return jdbc.sql("SELECT coalesce(sum(amount_paise), 0) FROM payout_line WHERE facility_id = ? AND month = ?").params(branch, m).query(Long.class).single();
     }
 
-    private static LocalDate parse(String month) {
+    static LocalDate parse(String month) {
         try { return YearMonth.parse(month).atDay(1); }
         catch (java.time.DateTimeException e) { throw new UserError("bad-month", "Give the month as YYYY-MM."); }
     }

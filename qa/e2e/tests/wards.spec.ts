@@ -801,6 +801,12 @@ test('DEV-075: a doctor earns her payout as her bill is paid, by the rule in for
   await form.getByRole('button', { name: 'Add the rule' }).click();
   await expect(rules.getByRole('status')).toHaveText('The rule is saved.');
   await expect(rules.getByRole('list', { name: 'Payout rules' })).toContainText('Dr. Sneha Kale · Consultations · 60% of the line');
+  // DEV-076: she is a visiting consultant with a PAN, for TDS on her statements
+  const tds = page.getByRole('region', { name: 'TDS on professional fees' });
+  await tds.getByLabel('PAN of Dr. Sneha Kale').fill('ABCDE1234F');
+  await tds.getByRole('button', { name: 'Save Dr. Sneha Kale' }).click();
+  await expect(tds.getByRole('status')).toHaveText('Dr. Sneha Kale saved.');
+  await expect(tds.getByRole('form', { name: 'TDS rates' }).getByLabel('Tax year threshold (₹)')).toHaveValue('50000.00');
 
   // the billing desk names her on the consultation line
   const bina = await invite(page, browser, short, { name: 'Bina Bhagat', mobile: `7${String(base + 173).slice(-9)}`, login: 'bina', roles: ['Billing'] });
@@ -837,6 +843,7 @@ test('DEV-075: a doctor earns her payout as her bill is paid, by the rule in for
   const latest = await call(token, 'GET', `/api/bills/${bill.id}`);
   await call(token, 'POST', `/api/bills/${bill.id}/cancel`, { reason: 'Billed twice', version: latest.version });
   expect(await net()).toMatchObject({ net: '0.00', reversed: '180.00' });
+  expect(await call(token, 'GET', `/api/payouts/months/${month}/statements`)).toEqual([]);   // statements come when the month is closed
   await menu(page).filter({ hasText: 'Doctor payouts' }).click();   // the owner's page was inviting staff
   const months = page.getByRole('region', { name: "Doctors' payouts by month" });
   await expect(months.getByRole('table', { name: 'Totals by doctor' })).toContainText('Dr. Sneha Kale');

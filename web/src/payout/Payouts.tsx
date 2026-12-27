@@ -3,10 +3,13 @@
 // the server as money reaches a bill or goes back; a closed month never changes.
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import {
-  addPayoutRule, closePayoutMonth, getPayoutMonth, listChargeItems, listDoctors, listPayoutMonths, listPayoutRules,
-  type ChargeItem, type Doctor, type NewPayoutRuleChargeKind, type PayoutMonth, type PayoutMonthSummary, type PayoutRule,
+  addPayoutRule, closePayoutMonth, getPayoutMonth, getPayoutSetting, listChargeItems, listDoctors, listPayoutDoctors, listPayoutMonths, listPayoutRules,
+  listPayoutStatements, savePayoutDoctor, savePayoutSetting,
+  type ChargeItem, type Doctor, type NewPayoutRuleChargeKind, type PayoutDoctor, type PayoutMonth, type PayoutMonthSummary, type PayoutRule,
+  type PayoutSetting, type PayoutStatement,
 } from '../api/generated/amracare';
 import { fill } from '../appointments/appointments';
+import { printHtml } from '../billing/Billing';
 import { inr } from '../billing/billing';
 import { t, type Key, type Lang } from '../i18n';
 import { todayIst } from '../schedules/schedules';
@@ -20,6 +23,7 @@ export function Payouts({ lang, permissions }: { lang: Lang; permissions: readon
     <div className="stack">
       {canView && <MonthView lang={lang} />}
       {permissions.includes('PAYOUT_MANAGE') && <Rules lang={lang} />}
+      {permissions.includes('PAYOUT_MANAGE') && <TdsSetup lang={lang} />}
     </div>
   );
 }
@@ -63,6 +67,7 @@ function MonthView({ lang }: { lang: Lang }) {
           <div className="actions">
             <button type="button" className="btn" onClick={() => void close()}>{fill(t('poClose', lang), { month: monthName(m.month, lang), amount: inr(m.total) })}</button>
           </div>)}
+        {m.closed && <StatementList key={m.month + String(m.closedAt)} lang={lang} month={m.month} />}
         {m.doctors.length === 0 ? <p className="muted">{t('poNoLines', lang)}</p> : <>
           <div className="table-wrap" tabIndex={0} role="region" aria-label={t('poByDoctor', lang)}><table className="table" aria-label={t('poByDoctor', lang)}>
             <thead><tr><th>{t('poDoctor', lang)}</th><th>{t('poLines', lang)}</th><th>{t('poEarned', lang)}</th><th>{t('poReversed', lang)}</th><th>{t('poNet', lang)}</th></tr></thead>
@@ -150,5 +155,97 @@ function Rules({ lang }: { lang: Lang }) {
         <div className="actions"><button type="submit" className="btn">{t('poAddRule', lang)}</button></div>
       </form>
     </section>
+  );
+}
+
+/** DEV-076: the doctors' statements of a closed month, with TDS, to print. */
+function StatementList({ lang, month }: { lang: Lang; month: string }) {
+  const [list, setList] = useState<PayoutStatement[] | null>(null);
+  const [err, setErr] = useState('');
+  useEffect(() => { listPayoutStatements(month).then((r) => setList(r.data as PayoutStatement[])).catch((x) => setErr(payoutProblem(x, lang))); }, [month, lang]);
+  if (err) return <p role="alert" className="notice">{err}</p>;
+  if (!list || list.length === 0) return null;
+  return (
+    <div className="table-wrap" tabIndex={0} role="region" aria-label={t('poStatements', lang)}><table className="table" aria-label={t('poStatements', lang)}>
+      <thead><tr><th>{t('poDoctor', lang)}</th><th>{t('poEngagement', lang)}</th><th>{t('poEarned', lang)}</th><th>{t('poTds', lang)}</th>
+        <th>{t('poPayable', lang)}</th><th>{t('poYearToDate', lang)}</th><th><span className="sr-only">{t('poPrint', lang)}</span></th></tr></thead>
+      <tbody>{list.map((s) => (
+        <tr key={s.id}><td>{s.doctorName}{s.pan ? <span className="small"> · {s.pan}</span> : null}</td>
+          <td>{t(s.engagement === 'EMPLOYEE' ? 'poEmployee' : 'poVisiting', lang)}</td><td>{inr(s.earned)}</td>
+          <td>{s.engagement === 'EMPLOYEE' ? t('poViaPayroll', lang) : `${inr(s.tds)} (${Number(s.tdsRate)}%${s.pan ? '' : `, ${t('poNoPan', lang)}`})`}</td>
+          <td><strong>{inr(s.payable)}</strong>{s.carriedOut !== '0.00' ? <span className="small"> · {fill(t('poCarried', lang), { amount: inr(s.carriedOut) })}</span> : null}</td>
+          <td>{fill(t('poYearFigures', lang), { year: s.taxYear, fees: inr(s.yearEarned), tds: inr(s.yearTds) })}</td>
+          <td><button type="button" className="btn ghost" onClick={() => void printHtml(`/api/payout-statements/${s.id}/print`).catch((x) => setErr(payoutProblem(x, lang)))}>
+            {fill(t('poPrintFor', lang), { name: s.doctorName })}</button></td></tr>))}
+      </tbody>
+    </table></div>
+  );
+}
+
+/** DEV-076: who is a visiting consultant (TDS) or salaried (payroll), their PAN, and the TDS rates and threshold. */
+function TdsSetup({ lang }: { lang: Lang }) {
+  const [docs, setDocs] = useState<PayoutDoctor[]>([]);
+  const [s, setS] = useState<PayoutSetting | null>(null);
+  const [f, setF] = useState({ rate: '', noPan: '', threshold: '' });
+  const [msg, setMsg] = useState<Msg>(null);
+  const id = useId();
+  useEffect(() => {
+    listPayoutDoctors().then((r) => setDocs(r.data as PayoutDoctor[])).catch(() => setDocs([]));
+    getPayoutSetting().then((r) => { const v = r.data as PayoutSetting; setS(v); setF({ rate: String(Number(v.tdsRate)), noPan: String(Number(v.noPanRate)), threshold: v.threshold }); })
+      .catch(() => setS(null));
+  }, []);
+  const saveDoctor = async (d: PayoutDoctor, engagement: PayoutDoctor['engagement'], pan: string) => {
+    const p = pan.trim().toUpperCase();
+    if (p && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(p)) { setMsg({ ok: false, text: t('poErrPan', lang) }); return; }
+    try {
+      setDocs((await savePayoutDoctor(d.doctorId, { engagement, pan: p || undefined, version: d.version })).data as PayoutDoctor[]);
+      setMsg({ ok: true, text: fill(t('poDoctorSaved', lang), { name: d.doctorName }) });
+    } catch (x) { setMsg({ ok: false, text: payoutProblem(x, lang) }); }
+  };
+  const saveSetting = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!s) return;
+    const rate = percent(f.rate), noPan = percent(f.noPan), threshold = f.threshold.replace(/[₹,\s]/g, '');
+    if (!rate || !noPan) { setMsg({ ok: false, text: t('poErrPercent', lang) }); return; }
+    if (!/^\d{1,9}(\.\d{1,2})?$/.test(threshold)) { setMsg({ ok: false, text: t('poErrAmount', lang) }); return; }
+    try { setS((await savePayoutSetting({ tdsRate: rate, noPanRate: noPan, threshold, version: s.version })).data as PayoutSetting); setMsg({ ok: true, text: t('saved', lang) }); }
+    catch (x) { setMsg({ ok: false, text: payoutProblem(x, lang) }); }
+  };
+  return (
+    <section className="panel stack" aria-labelledby={`${id}-h`}>
+      <h2 id={`${id}-h`}>{t('poTdsTitle', lang)}</h2>
+      <p className="muted">{t('poTdsLead', lang)}</p>
+      {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'success' : 'notice'}>{msg.text}</p>}
+      {docs.length > 0 && (
+        <ul className="note-versions" aria-label={t('poDoctorsTds', lang)}>
+          {docs.map((d) => <DoctorRow key={d.doctorId + d.version} lang={lang} d={d} onSave={saveDoctor} />)}
+        </ul>)}
+      {s && (
+        <form className="stack lab-form" noValidate onSubmit={(e) => void saveSetting(e)} aria-label={t('poTdsSettings', lang)}>
+          <div className="rx-grid">
+            <div className="field"><label htmlFor={`${id}-r`}>{t('poRate', lang)}</label><input id={`${id}-r`} inputMode="decimal" value={f.rate} onChange={(e) => setF({ ...f, rate: e.target.value })} /></div>
+            <div className="field"><label htmlFor={`${id}-n`}>{t('poRateNoPan', lang)}</label><input id={`${id}-n`} inputMode="decimal" value={f.noPan} onChange={(e) => setF({ ...f, noPan: e.target.value })} /></div>
+            <div className="field"><label htmlFor={`${id}-t`}>{t('poThreshold', lang)}</label><input id={`${id}-t`} inputMode="decimal" value={f.threshold} onChange={(e) => setF({ ...f, threshold: e.target.value })} /></div>
+          </div>
+          <div className="actions"><button type="submit" className="btn">{t('poSaveTds', lang)}</button></div>
+        </form>)}
+    </section>
+  );
+}
+
+function DoctorRow({ lang, d, onSave }: { lang: Lang; d: PayoutDoctor; onSave: (d: PayoutDoctor, e: PayoutDoctor['engagement'], pan: string) => Promise<void> }) {
+  const [engagement, setEngagement] = useState(d.engagement);
+  const [pan, setPan] = useState(d.pan ?? '');
+  const id = useId();
+  return (
+    <li><span><strong>{d.doctorName}</strong></span>
+      <div className="field inline"><label htmlFor={`${id}-e`}>{fill(t('poEngagementOf', lang), { name: d.doctorName })}</label>
+        <select id={`${id}-e`} value={engagement} onChange={(e) => setEngagement(e.target.value as PayoutDoctor['engagement'])}>
+          <option value="VISITING">{t('poVisiting', lang)}</option><option value="EMPLOYEE">{t('poEmployee', lang)}</option>
+        </select></div>
+      <div className="field inline"><label htmlFor={`${id}-p`}>{fill(t('poPanOf', lang), { name: d.doctorName })}</label>
+        <input id={`${id}-p`} maxLength={10} value={pan} onChange={(e) => setPan(e.target.value)} /></div>
+      <button type="button" className="btn ghost" onClick={() => void onSave(d, engagement, pan)}>{fill(t('poSaveDoctor', lang), { name: d.doctorName })}</button>
+    </li>
   );
 }

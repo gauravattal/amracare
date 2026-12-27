@@ -936,3 +936,22 @@ app -q -c "BEGIN; $A; INSERT INTO payout_line ($PLC) VALUES (gen_random_uuid(), 
 got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM payout_rule) + (SELECT count(*) FROM payout_basis) + (SELECT count(*) FROM payout_line) + (SELECT count(*) FROM payout_month); COMMIT;" | grep -E '^[0-9]+$')"
 [ "$got" = "0" ] || fail "another hospital saw payouts"
 echo "ok  payouts: rules, bases, lines and closed months insert-only; nothing written into a closed month; tenant-isolated (DEV-075)"
+
+# DEV-076 statements: one per doctor and month, insert-only, the sums agree; doctors' PAN and the TDS settings change in place
+app -q -c "BEGIN; $A; INSERT INTO payout_doctor (tenant_id, doctor_id, engagement, pan, updated_at, updated_by) VALUES ('$TA', '$DR', 'VISITING', 'ABCDE1234F', now(), 'u');
+  UPDATE payout_doctor SET engagement = 'EMPLOYEE', version = version + 1 WHERE doctor_id = '$DR';
+  INSERT INTO payout_setting (tenant_id, tds_rate_bp, no_pan_rate_bp, threshold_paise, updated_at, updated_by) VALUES ('$TA', 1000, 2000, 5000000, now(), 'u');
+  UPDATE payout_setting SET threshold_paise = 3000000; COMMIT;" >/dev/null || fail "could not keep a doctor's PAN or the TDS settings"
+STC="id, tenant_id, facility_id, doctor_id, month, tax_year_start, engagement, pan, lines, earned_paise, year_earned_paise, tds_rate_bp, threshold_paise, tds_paise, year_tds_paise, carried_in_paise, payable_paise, carried_out_paise, created_at, created_by, created_name"
+app -q -c "BEGIN; $A; INSERT INTO payout_statement ($STC) VALUES (gen_random_uuid(), '$TA', '$FA', '$DR', DATE '2026-01-01', DATE '2025-04-01', 'VISITING', 'ABCDE1234F', 1, 9000, 9000, 1000, 5000000, 0, 0, 0, 9000, 0, now(), 'o', 'O'); COMMIT;" >/dev/null || fail "could not write a statement"
+for sql in "UPDATE payout_statement SET tds_paise = 1" "DELETE FROM payout_statement" "DELETE FROM payout_doctor" "DELETE FROM payout_setting" \
+           "UPDATE payout_doctor SET pan = 'abcde1234f'" \
+           "INSERT INTO payout_statement ($STC) VALUES (gen_random_uuid(), '$TA', '$FA', '$DR', DATE '2026-01-01', DATE '2025-04-01', 'VISITING', NULL, 1, 9000, 9000, 1000, 5000000, 0, 0, 0, 9000, 0, now(), 'o', 'O')" \
+           "INSERT INTO payout_statement ($STC) VALUES (gen_random_uuid(), '$TA', '$FA', '$DR', DATE '2026-02-01', DATE '2025-04-01', 'VISITING', NULL, 1, 9000, 9000, 1000, 5000000, 0, 0, 0, 8000, 0, now(), 'o', 'O')" \
+           "INSERT INTO payout_statement ($STC) VALUES (gen_random_uuid(), '$TA', '$FA', '$DR', DATE '2026-03-01', DATE '2025-05-01', 'VISITING', NULL, 1, 9000, 9000, 1000, 5000000, 0, 0, 0, 9000, 0, now(), 'o', 'O')" \
+           "INSERT INTO payout_setting (tenant_id, tds_rate_bp, no_pan_rate_bp, threshold_paise, updated_at, updated_by) VALUES ('$TA', 1000, 2000, 1, now(), 'u')"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM payout_doctor) + (SELECT count(*) FROM payout_setting) + (SELECT count(*) FROM payout_statement); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw payout statements"
+echo "ok  payout statements: one per doctor and month, insert-only, sums agree; PAN checked; tenant-isolated (DEV-076)"

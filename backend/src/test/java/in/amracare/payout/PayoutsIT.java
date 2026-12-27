@@ -195,4 +195,85 @@ class PayoutsIT extends DatabaseIT {
         ok(send("POST", "/api/bill-credit-notes/" + id(cn) + "/approve", "omkar.owner", Map.of("note", "OK")));
         assertThat(amounts(month("2027-09"), name)).containsExactly("OPD consultation 250.00", "OPD consultation -50.00");
     }
+
+    /** DEV-076 done-when: the statements match a hand calculation (threshold ₹200 for the test; 10%, 20% without a PAN). */
+    @Test void dev076StatementsWithTdsMatchAHandCalculation() throws Exception {
+        clock.setIst(LocalDateTime.of(2028, 1, 5, 10, 0));
+        var c = charges();
+        String a = doctor("Dr Asha Wagh"), b = doctor("Dr Bhushan Rane"), e = doctor("Dr Chitra Deo");
+        assertThat(send("PUT", "/api/payout-doctors/" + a, "ajay.admin", Map.of("engagement", "VISITING", "pan", "abcde1234f", "version", 0)).status()).isEqualTo(400);
+        ok(send("PUT", "/api/payout-doctors/" + a, "ajay.admin", Map.of("engagement", "VISITING", "pan", "ABCDE1234F", "version", 0)));
+        assertThat(send("PUT", "/api/payout-doctors/" + a, "ajay.admin", Map.of("engagement", "VISITING", "pan", "ABCDE1234F", "version", 0)).raw()).contains("doctor-changed");
+        ok(send("PUT", "/api/payout-doctors/" + b, "ajay.admin", Map.of("engagement", "VISITING", "version", 0)));   // no PAN
+        var docs = ok(send("PUT", "/api/payout-doctors/" + e, "ajay.admin", Map.of("engagement", "EMPLOYEE", "version", 0))).body();
+        assertThat(docs.findValuesAsString("doctorId")).contains(a, b, e);
+        var before = ok(send("GET", "/api/payout-settings", "ajay.admin", null)).body();
+        assertThat(send("PUT", "/api/payout-settings", "ajay.admin", Map.of("tdsRate", "20", "noPanRate", "10", "threshold", "200", "version", before.get("version").asInt()))
+            .raw()).contains("no-pan-rate-lower");
+        var set = ok(send("PUT", "/api/payout-settings", "ajay.admin", Map.of("tdsRate", "10", "noPanRate", "20", "threshold", "200", "version", before.get("version").asInt()))).body();
+        try {
+            for (String d : List.of(a, b, e))
+                ok(send("POST", "/api/payout-rules", "ajay.admin", Map.of("doctorId", d, "chargeKind", "CONSULTATION", "method", "PERCENT", "percent", "50", "effectiveFrom", "2028-01-05")));
+            // January: one ₹300 consultation each, paid: ₹150 each
+            Map<String, String> janBill = new HashMap<>();
+            for (String d : List.of(a, b, e)) janBill.put(d, paidBill(c.get("OPD-CONSULT"), 1, d, "300"));
+            clock.setIst(LocalDateTime.of(2028, 2, 2, 10, 0));
+            assertThat(ok(send("GET", "/api/payouts/months/2028-01/statements", "omkar.owner", null)).body()).isEmpty();   // open: no statements
+            ok(send("POST", "/api/payouts/months/2028-01/close", "omkar.owner", Map.of("total", month("2028-01").get("total").asString())));
+            var jan = statements("2028-01");
+            // the year at ₹150, not over ₹200: no TDS
+            assertThat(jan.get(a)).containsEntry("earned", "150.00").containsEntry("yearEarned", "150.00").containsEntry("tds", "0.00").containsEntry("payable", "150.00");
+            assertThat(jan.get(b)).containsEntry("tds", "0.00").containsEntry("payable", "150.00");
+            assertThat(jan.get(e)).containsEntry("engagement", "EMPLOYEE").containsEntry("tdsRate", "0.00").containsEntry("payable", "150.00");
+
+            // February: Dr Wagh two consultations (₹300 earned), Dr Rane one (₹150); Dr Deo's January bill is cancelled (-₹150)
+            clock.setIst(LocalDateTime.of(2028, 2, 10, 10, 0));
+            paidBill(c.get("OPD-CONSULT"), 2, a, "600");
+            paidBill(c.get("OPD-CONSULT"), 1, b, "300");
+            var latest = ok(send("GET", "/api/bills/" + janBill.get(e), "ajay.admin", null)).body();
+            ok(send("POST", "/api/bills/" + janBill.get(e) + "/cancel", "ajay.admin", Map.of("reason", "Wrong patient", "version", latest.get("version").asInt())));
+            clock.setIst(LocalDateTime.of(2028, 3, 2, 10, 0));
+            ok(send("POST", "/api/payouts/months/2028-02/close", "omkar.owner", Map.of("total", month("2028-02").get("total").asString())));
+            var feb = statements("2028-02");
+            // Dr Wagh: the year ₹450 > ₹200, 10% = ₹45 (January's share deducted now); ₹300 - ₹45 = ₹255
+            assertThat(feb.get(a)).containsEntry("earned", "300.00").containsEntry("yearEarned", "450.00").containsEntry("tdsRate", "10.00")
+                .containsEntry("tds", "45.00").containsEntry("yearTds", "45.00").containsEntry("payable", "255.00").containsEntry("taxYear", "2027-28");
+            // Dr Rane, no PAN: the year ₹300, 20% = ₹60; ₹150 - ₹60 = ₹90
+            assertThat(feb.get(b)).containsEntry("yearEarned", "300.00").containsEntry("tdsRate", "20.00").containsEntry("tds", "60.00").containsEntry("payable", "90.00");
+            // Dr Deo, salaried: -₹150, nothing payable, -₹150 carried
+            assertThat(feb.get(e)).containsEntry("earned", "-150.00").containsEntry("payable", "0.00").containsEntry("carriedOut", "-150.00").containsEntry("tds", "0.00");
+
+            var raw = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/payout-statements/" + feb.get(a).get("id") + "/print"))
+                .header("Authorization", "Bearer omkar.owner").header("X-Facility-Id", A).build(), HttpResponse.BodyHandlers.ofString()).body();
+            assertThat(raw).contains("Payout statement for February 2028").contains("PAN ABCDE1234F").contains("s. 393(1)").contains("₹-45.00")
+                .contains("Tax year 2027-28 to date: fees ₹450.00").contains("<td>Payable</td><td class=\"r\">₹255.00</td>");
+            String deo = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/payout-statements/" + feb.get(e).get("id") + "/print"))
+                .header("Authorization", "Bearer omkar.owner").header("X-Facility-Id", A).build(), HttpResponse.BodyHandlers.ofString()).body();
+            assertThat(deo).contains("Salaried: paid through payroll").contains("Carried to the next statement").doesNotContain("393(1)");
+            assertThat(send("GET", "/api/payouts/months/2028-02/statements", "nina.nurse", null).status()).isEqualTo(403);
+            assertThat(catchThrowable(() -> app.sql("UPDATE payout_statement SET tds_paise = 0").update())).isNotNull();
+            assertThat(catchThrowable(() -> app.sql("DELETE FROM payout_statement").update())).isNotNull();
+        } finally {
+            ok(send("PUT", "/api/payout-settings", "ajay.admin", Map.of("tdsRate", "10", "noPanRate", "20", "threshold", "50000", "version", set.get("version").asInt())));
+        }
+    }
+
+    String paidBill(String charge, int qty, String doctor, String pay) throws Exception {
+        var bill = ok(send("POST", "/api/bills", "bina.billing", Map.of("patientId", patient()))).body();
+        bill = addLine(bill, charge, qty, doctor);
+        bill = ok(send("POST", "/api/bills/" + id(bill) + "/finalise", "bina.billing", Map.of("version", bill.get("version").asInt()))).body();
+        ok(send("POST", "/api/bills/" + id(bill) + "/payments/cash", "rita.reception", Map.of("amount", pay)));
+        return id(bill);
+    }
+
+    Map<String, Map<String, String>> statements(String month) throws Exception {
+        Map<String, Map<String, String>> out = new HashMap<>();
+        for (var s : ok(send("GET", "/api/payouts/months/" + month + "/statements", "omkar.owner", null)).body()) {
+            Map<String, String> m = new HashMap<>();
+            for (String f : List.of("id", "earned", "yearEarned", "tds", "yearTds", "tdsRate", "payable", "carriedOut", "engagement", "taxYear"))
+                m.put(f, s.get(f).asString());
+            out.put(s.get("doctorId").asString(), m);
+        }
+        return out;
+    }
 }

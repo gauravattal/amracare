@@ -18,10 +18,11 @@ import java.util.List;
 @RequestMapping(produces = MediaType.APPLICATION_JSON_VALUE)
 class PayoutController {
     private final Payouts payouts;
+    private final Statements statements;
     private final CurrentUserProvider users;
     private final WorkingBranch branch;
 
-    PayoutController(Payouts payouts, CurrentUserProvider users, WorkingBranch branch) { this.payouts = payouts; this.users = users; this.branch = branch; }
+    PayoutController(Payouts payouts, Statements statements, CurrentUserProvider users, WorkingBranch branch) { this.payouts = payouts; this.statements = statements; this.users = users; this.branch = branch; }
 
     private CurrentUser user() { return users.current().orElseThrow(() -> new TokenClaims.InvalidToken("no signed-in user")); }
 
@@ -47,5 +48,38 @@ class PayoutController {
     @Operation(operationId = "closePayoutMonth", summary = "EC-54: close a month that is over (PAYROLL_APPROVE); its lines never change after")
     Month close(@PathVariable @Pattern(regexp = PayoutDtos.MONTH) String month, @Valid @RequestBody Close in) {
         CurrentUser u = user(); return payouts.close(u, branch.current(u), month, in);
+    }
+
+    // ---------------------------------------------------------------- DEV-076 statements with TDS
+
+    @GetMapping("/api/payout-doctors")
+    @Operation(operationId = "listPayoutDoctors", summary = "Each active doctor's engagement (visiting or salaried) and PAN, for TDS")
+    List<Doctor> doctors() { CurrentUser u = user(); return statements.doctors(u, branch.current(u)); }
+
+    @PutMapping(value = "/api/payout-doctors/{doctorId}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Idempotent
+    @Operation(operationId = "savePayoutDoctor", summary = "Set a doctor's engagement and PAN (the version read; 0 the first time)")
+    List<Doctor> saveDoctor(@PathVariable java.util.UUID doctorId, @Valid @RequestBody SaveDoctor in) { CurrentUser u = user(); return statements.saveDoctor(u, branch.current(u), doctorId, in); }
+
+    @GetMapping("/api/payout-settings")
+    @Operation(operationId = "getPayoutSetting", summary = "TDS on professional fees: rates and the tax year's threshold")
+    Setting setting() { CurrentUser u = user(); return statements.setting(u, branch.current(u)); }
+
+    @PutMapping(value = "/api/payout-settings", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Idempotent
+    @Operation(operationId = "savePayoutSetting", summary = "Change the TDS rates or threshold (applies to statements written after)")
+    Setting saveSetting(@Valid @RequestBody SaveSetting in) { CurrentUser u = user(); return statements.saveSetting(u, branch.current(u), in); }
+
+    @GetMapping("/api/payouts/months/{month}/statements")
+    @Operation(operationId = "listPayoutStatements", summary = "The doctors' statements of a closed month (none while it is open)")
+    List<Statement> statements(@PathVariable @Pattern(regexp = PayoutDtos.MONTH) String month) { CurrentUser u = user(); return statements.forMonth(u, branch.current(u), month); }
+
+    @GetMapping(value = "/api/payout-statements/{id}/print", produces = MediaType.TEXT_HTML_VALUE)
+    @Operation(operationId = "printPayoutStatement", summary = "A doctor's statement to print (audited)")
+    org.springframework.http.ResponseEntity<String> print(@PathVariable java.util.UUID id) {
+        CurrentUser u = user();
+        return org.springframework.http.ResponseEntity.ok().contentType(new MediaType("text", "html", java.nio.charset.StandardCharsets.UTF_8))
+            .header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'").header("Cache-Control", "no-store")
+            .body(statements.print(u, branch.current(u), id));
     }
 }

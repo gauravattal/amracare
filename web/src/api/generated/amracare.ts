@@ -5486,6 +5486,29 @@ export interface PayerPlanChange {
   roomRentLimitRupees?: string;
 }
 
+/**
+ * VISITING consultants have TDS on professional fees; EMPLOYEE doctors are paid through payroll
+ */
+export type PayoutDoctorEngagement = typeof PayoutDoctorEngagement[keyof typeof PayoutDoctorEngagement];
+
+
+export const PayoutDoctorEngagement = {
+  VISITING: 'VISITING',
+  EMPLOYEE: 'EMPLOYEE',
+} as const;
+
+/**
+ * How a doctor is engaged, for TDS
+ */
+export interface PayoutDoctor {
+  doctorId: string;
+  doctorName: string;
+  /** VISITING consultants have TDS on professional fees; EMPLOYEE doctors are paid through payroll */
+  engagement: PayoutDoctorEngagement;
+  pan?: string;
+  version: number;
+}
+
 export interface PayoutDoctorTotal {
   doctorId: string;
   doctorName: string;
@@ -5598,6 +5621,54 @@ export interface PayoutRule {
   note?: string;
   /** PERCENT: e.g. "40.00" */
   percent?: string;
+}
+
+/**
+ * TDS on professional fees: the rates and the tax year's threshold
+ */
+export interface PayoutSetting {
+  noPanRate: string;
+  tdsRate: string;
+  threshold: string;
+  version: number;
+}
+
+/**
+ * VISITING consultants have TDS on professional fees; EMPLOYEE doctors are paid through payroll
+ */
+export type PayoutStatementEngagement = typeof PayoutStatementEngagement[keyof typeof PayoutStatementEngagement];
+
+
+export const PayoutStatementEngagement = {
+  VISITING: 'VISITING',
+  EMPLOYEE: 'EMPLOYEE',
+} as const;
+
+/**
+ * A doctor's statement for a closed month
+ */
+export interface PayoutStatement {
+  carriedIn: string;
+  carriedOut: string;
+  createdAt: string;
+  createdName: string;
+  doctorId: string;
+  doctorName: string;
+  earned: string;
+  /** VISITING consultants have TDS on professional fees; EMPLOYEE doctors are paid through payroll */
+  engagement: PayoutStatementEngagement;
+  id: string;
+  lines: number;
+  month: string;
+  pan?: string;
+  payable: string;
+  /** e.g. 2027-28 */
+  taxYear: string;
+  tds: string;
+  tdsRate: string;
+  threshold: string;
+  yearEarned: string;
+  yearTds: string;
 }
 
 export interface Pending {
@@ -6898,6 +6969,35 @@ export interface SaveNote {
   /** Sign now (the note then cannot change; later changes are amendments) */
   sign?: boolean;
   text: NoteText;
+}
+
+/**
+ * VISITING consultants have TDS on professional fees; EMPLOYEE doctors are paid through payroll
+ */
+export type SavePayoutDoctorEngagement = typeof SavePayoutDoctorEngagement[keyof typeof SavePayoutDoctorEngagement];
+
+
+export const SavePayoutDoctorEngagement = {
+  VISITING: 'VISITING',
+  EMPLOYEE: 'EMPLOYEE',
+} as const;
+
+export interface SavePayoutDoctor {
+  /** VISITING consultants have TDS on professional fees; EMPLOYEE doctors are paid through payroll */
+  engagement: SavePayoutDoctorEngagement;
+  /** @pattern ^[A-Z]{5}[0-9]{4}[A-Z]$ */
+  pan?: string;
+  version: number;
+}
+
+export interface SavePayoutSetting {
+  /** @pattern ^\d{1,2}(\.\d{1,2})?$ */
+  noPanRate: string;
+  /** @pattern ^\d{1,2}(\.\d{1,2})?$ */
+  tdsRate: string;
+  /** @pattern ^\d{1,9}(\.\d{1,2})?$ */
+  threshold: string;
+  version: number;
 }
 
 export interface SaveRx {
@@ -22754,6 +22854,131 @@ export const printReceipt = async (id: string, options?: Parameters<typeof apiFe
 
 
 
+export type listPayoutDoctorsResponse200 = {
+  data: PayoutDoctor[]
+  status: 200
+}
+
+export type listPayoutDoctorsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listPayoutDoctorsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listPayoutDoctorsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listPayoutDoctorsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listPayoutDoctorsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listPayoutDoctorsResponseSuccess = (listPayoutDoctorsResponse200) & {
+  headers: Headers;
+};
+export type listPayoutDoctorsResponseError = (listPayoutDoctorsResponse400 | listPayoutDoctorsResponse401 | listPayoutDoctorsResponse403 | listPayoutDoctorsResponse422 | listPayoutDoctorsResponse500) & {
+  headers: Headers;
+};
+
+export type listPayoutDoctorsResponse = (listPayoutDoctorsResponseSuccess | listPayoutDoctorsResponseError)
+
+export const getListPayoutDoctorsUrl = () => {
+
+
+
+
+  return `/api/payout-doctors`
+}
+
+/**
+ * @summary Each active doctor's engagement (visiting or salaried) and PAN, for TDS
+ */
+export const listPayoutDoctors = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listPayoutDoctorsResponse> => {
+
+  return apiFetch<listPayoutDoctorsResponse>(getListPayoutDoctorsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type savePayoutDoctorResponse200 = {
+  data: PayoutDoctor[]
+  status: 200
+}
+
+export type savePayoutDoctorResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type savePayoutDoctorResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type savePayoutDoctorResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type savePayoutDoctorResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type savePayoutDoctorResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type savePayoutDoctorResponseSuccess = (savePayoutDoctorResponse200) & {
+  headers: Headers;
+};
+export type savePayoutDoctorResponseError = (savePayoutDoctorResponse400 | savePayoutDoctorResponse401 | savePayoutDoctorResponse403 | savePayoutDoctorResponse422 | savePayoutDoctorResponse500) & {
+  headers: Headers;
+};
+
+export type savePayoutDoctorResponse = (savePayoutDoctorResponseSuccess | savePayoutDoctorResponseError)
+
+export const getSavePayoutDoctorUrl = (doctorId: string,) => {
+
+
+
+
+  return `/api/payout-doctors/${doctorId}`
+}
+
+/**
+ * @summary Set a doctor's engagement and PAN (the version read; 0 the first time)
+ */
+export const savePayoutDoctor = async (doctorId: string,
+    savePayoutDoctorBody: SavePayoutDoctor, options?: Parameters<typeof apiFetch>[1]): Promise<savePayoutDoctorResponse> => {
+
+  return apiFetch<savePayoutDoctorResponse>(getSavePayoutDoctorUrl(doctorId),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', savePayoutDoctorBody, options?.headers)
+  }
+);}
+
+
+
 export type listPayoutRulesResponse200 = {
   data: PayoutRule[]
   status: 200
@@ -22873,6 +23098,193 @@ export const addPayoutRule = async (newPayoutRule: NewPayoutRule, options?: Para
   {
     ...options,
     ...jsonRequestOptions('POST', newPayoutRule, options?.headers)
+  }
+);}
+
+
+
+export type getPayoutSettingResponse200 = {
+  data: PayoutSetting
+  status: 200
+}
+
+export type getPayoutSettingResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getPayoutSettingResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getPayoutSettingResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getPayoutSettingResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getPayoutSettingResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getPayoutSettingResponseSuccess = (getPayoutSettingResponse200) & {
+  headers: Headers;
+};
+export type getPayoutSettingResponseError = (getPayoutSettingResponse400 | getPayoutSettingResponse401 | getPayoutSettingResponse403 | getPayoutSettingResponse422 | getPayoutSettingResponse500) & {
+  headers: Headers;
+};
+
+export type getPayoutSettingResponse = (getPayoutSettingResponseSuccess | getPayoutSettingResponseError)
+
+export const getGetPayoutSettingUrl = () => {
+
+
+
+
+  return `/api/payout-settings`
+}
+
+/**
+ * @summary TDS on professional fees: rates and the tax year's threshold
+ */
+export const getPayoutSetting = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getPayoutSettingResponse> => {
+
+  return apiFetch<getPayoutSettingResponse>(getGetPayoutSettingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type savePayoutSettingResponse200 = {
+  data: PayoutSetting
+  status: 200
+}
+
+export type savePayoutSettingResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type savePayoutSettingResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type savePayoutSettingResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type savePayoutSettingResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type savePayoutSettingResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type savePayoutSettingResponseSuccess = (savePayoutSettingResponse200) & {
+  headers: Headers;
+};
+export type savePayoutSettingResponseError = (savePayoutSettingResponse400 | savePayoutSettingResponse401 | savePayoutSettingResponse403 | savePayoutSettingResponse422 | savePayoutSettingResponse500) & {
+  headers: Headers;
+};
+
+export type savePayoutSettingResponse = (savePayoutSettingResponseSuccess | savePayoutSettingResponseError)
+
+export const getSavePayoutSettingUrl = () => {
+
+
+
+
+  return `/api/payout-settings`
+}
+
+/**
+ * @summary Change the TDS rates or threshold (applies to statements written after)
+ */
+export const savePayoutSetting = async (savePayoutSettingBody: SavePayoutSetting, options?: Parameters<typeof apiFetch>[1]): Promise<savePayoutSettingResponse> => {
+
+  return apiFetch<savePayoutSettingResponse>(getSavePayoutSettingUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', savePayoutSettingBody, options?.headers)
+  }
+);}
+
+
+
+export type printPayoutStatementResponse200 = {
+  data: string
+  status: 200
+}
+
+export type printPayoutStatementResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type printPayoutStatementResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type printPayoutStatementResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type printPayoutStatementResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type printPayoutStatementResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type printPayoutStatementResponseSuccess = (printPayoutStatementResponse200) & {
+  headers: Headers;
+};
+export type printPayoutStatementResponseError = (printPayoutStatementResponse400 | printPayoutStatementResponse401 | printPayoutStatementResponse403 | printPayoutStatementResponse422 | printPayoutStatementResponse500) & {
+  headers: Headers;
+};
+
+export type printPayoutStatementResponse = (printPayoutStatementResponseSuccess | printPayoutStatementResponseError)
+
+export const getPrintPayoutStatementUrl = (id: string,) => {
+
+
+
+
+  return `/api/payout-statements/${id}/print`
+}
+
+/**
+ * @summary A doctor's statement to print (audited)
+ */
+export const printPayoutStatement = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<printPayoutStatementResponse> => {
+
+  return apiFetch<printPayoutStatementResponse>(getPrintPayoutStatementUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 
@@ -23061,6 +23473,69 @@ export const closePayoutMonth = async (month: string,
   {
     ...options,
     ...jsonRequestOptions('POST', closePayoutMonthBody, options?.headers)
+  }
+);}
+
+
+
+export type listPayoutStatementsResponse200 = {
+  data: PayoutStatement[]
+  status: 200
+}
+
+export type listPayoutStatementsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listPayoutStatementsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listPayoutStatementsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listPayoutStatementsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listPayoutStatementsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listPayoutStatementsResponseSuccess = (listPayoutStatementsResponse200) & {
+  headers: Headers;
+};
+export type listPayoutStatementsResponseError = (listPayoutStatementsResponse400 | listPayoutStatementsResponse401 | listPayoutStatementsResponse403 | listPayoutStatementsResponse422 | listPayoutStatementsResponse500) & {
+  headers: Headers;
+};
+
+export type listPayoutStatementsResponse = (listPayoutStatementsResponseSuccess | listPayoutStatementsResponseError)
+
+export const getListPayoutStatementsUrl = (month: string,) => {
+
+
+
+
+  return `/api/payouts/months/${month}/statements`
+}
+
+/**
+ * @summary The doctors' statements of a closed month (none while it is open)
+ */
+export const listPayoutStatements = async (month: string, options?: Parameters<typeof apiFetch>[1]): Promise<listPayoutStatementsResponse> => {
+
+  return apiFetch<listPayoutStatementsResponse>(getListPayoutStatementsUrl(month),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

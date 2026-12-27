@@ -40,6 +40,20 @@ async function fake(page: import('@playwright/test').Page) {
     }
     return r.fulfill({ json: rules });
   });
+  // DEV-076: statements once November is closed, doctors for TDS and the rates
+  await page.route(/\/api\/payouts\/months\/2027-1[12]\/statements$/, (r) => r.fulfill({ json: closed && r.request().url().includes('2027-11') ? [
+    { id: 'st1', doctorId: 'dr-1', doctorName: 'Dr Sneha Kale', month: '2027-11', taxYear: '2027-28', engagement: 'VISITING', pan: 'ABCDE1234F', lines: 4,
+      earned: '380.00', yearEarned: '52380.00', tdsRate: '10.00', threshold: '50000.00', tds: '5238.00', yearTds: '5238.00', carriedIn: '0.00',
+      payable: '0.00', carriedOut: '-4858.00', createdName: 'Omkar Deshmukh', createdAt: '2027-12-03T04:30:00Z' }] : [] }));
+  let docVersion = 0;
+  await page.route('**/api/payout-doctors**', (r) => {
+    if (r.request().method() === 'PUT') { sent.push({ path: new URL(r.request().url()).pathname, body: r.request().postDataJSON() as Json }); docVersion++; }
+    return r.fulfill({ json: [{ doctorId: 'dr-1', doctorName: 'Dr Sneha Kale', engagement: docVersion ? 'EMPLOYEE' : 'VISITING', pan: docVersion ? 'ABCDE1234F' : undefined, version: docVersion }] });
+  });
+  await page.route('**/api/payout-settings', (r) => {
+    if (r.request().method() === 'PUT') sent.push({ path: '/api/payout-settings', body: r.request().postDataJSON() as Json });
+    return r.fulfill({ json: { tdsRate: '10.00', noPanRate: '20.00', threshold: '50000.00', version: 1 } });
+  });
   await page.route('**/api/doctors*', (r) => r.fulfill({ json: [{ id: 'dr-1', fullName: 'Dr Sneha Kale', specialty: 'Medicine', active: true, slotMinutes: 10, version: 0 }] }));
   await page.route('**/api/charge-items*', (r) => r.fulfill({ json: [{ id: 'c-ecg', code: 'PROC-ECG', name: 'ECG', kind: 'PROCEDURE', price: '250.00',
     taxCategory: 'EXEMPT', active: true, version: 1 }] }));
@@ -65,6 +79,10 @@ test('the owner reads a month by doctor and closes it; a refund after shows in t
   expect(sent[0]).toEqual({ path: '/api/payouts/months/2027-11/close', body: { total: '380.00' } });
   await expect(months).toContainText('Closed by Omkar Deshmukh on 2027-12-03');
   await expect(months.getByRole('button', { name: /^Close/ })).toHaveCount(0);
+  // DEV-076: the doctors' statements, with TDS deducted on the whole tax year once past the threshold
+  await expect(months.getByRole('table', { name: "Doctors' statements" }).getByRole('row').nth(1)).toHaveText(
+    'Dr Sneha Kale · ABCDE1234FVisiting consultant₹380.00₹5238.00 (10%)₹0.00 · ₹-4858.00 carried2027-28: fees ₹52380.00, TDS ₹5238.00Print the statement of Dr Sneha Kale');
+  await expectAccessible(page, 'statements');
   await months.getByLabel('Month').selectOption('2027-12');
   await expect(months.getByRole('table', { name: 'Payout lines' })).toContainText('₹-180.00');
 });
@@ -93,4 +111,22 @@ test('the admin adds payout rules; a clash is refused', async ({ page }) => {
   expect(sent.at(-1)!.body).toEqual({ doctorId: 'dr-1', chargeItemId: 'c-ecg', method: 'FIXED', amount: '100', effectiveFrom: '2027-12-10' });
   await expect(rules.getByRole('list', { name: 'Payout rules' })).toContainText('Dr Sneha Kale · ECG · ₹100.00 a unit · from 2027-12-10 Starts later');
   await expectAccessible(page, 'payout rules');
+
+  // DEV-076: who is salaried, their PAN, and the TDS rates
+  const tds = page.getByRole('region', { name: 'TDS on professional fees' });
+  await tds.getByLabel('PAN of Dr Sneha Kale').fill('abcde12');
+  await tds.getByRole('button', { name: 'Save Dr Sneha Kale' }).click();
+  await expect(tds.getByRole('alert')).toHaveText('A PAN is 5 letters, 4 digits and a letter, like ABCDE1234F.');
+  await tds.getByLabel('PAN of Dr Sneha Kale').fill('abcde1234f');
+  await tds.getByLabel('Dr Sneha Kale is engaged as').selectOption({ label: 'Salaried (payroll)' });
+  await tds.getByRole('button', { name: 'Save Dr Sneha Kale' }).click();
+  await expect(tds.getByRole('status')).toHaveText('Dr Sneha Kale saved.');
+  expect(sent.at(-1)).toEqual({ path: '/api/payout-doctors/dr-1', body: { engagement: 'EMPLOYEE', pan: 'ABCDE1234F', version: 0 } });
+  const rates = tds.getByRole('form', { name: 'TDS rates' });
+  await expect(rates.getByLabel('TDS % with a PAN')).toHaveValue('10');
+  await rates.getByLabel('Tax year threshold (₹)').fill('50,000');
+  await rates.getByRole('button', { name: 'Save the TDS rates' }).click();
+  await expect(tds.getByRole('status')).toHaveText('Saved.');
+  expect(sent.at(-1)).toEqual({ path: '/api/payout-settings', body: { tdsRate: '10', noPanRate: '20', threshold: '50000', version: 1 } });
+  await expectAccessible(page, 'tds setup');
 });
