@@ -849,3 +849,70 @@ test('DEV-075: a doctor earns her payout as her bill is paid, by the rule in for
   await expect(months.getByRole('table', { name: 'Totals by doctor' })).toContainText('Dr. Sneha Kale');
   await expect(months.getByRole('table', { name: 'Payout lines' }).getByRole('row')).toHaveCount(5);
 });
+
+test('DEV-077: a night duty belongs to the day it starts; a swap is asked, accepted and approved, and the duties move', async ({ browser, page }) => {
+  test.setTimeout(300_000);
+  const short = `ro${Date.now().toString(36)}`;
+  const base = Date.now();
+  const ownerMobile = `8${String(base + 191).slice(-9)}`;
+  await newClinic(page.request, short, ownerMobile, 'Owner-Pass-2026');
+  await signInAs(page, `${short}.meera`, 'Owner-Pass-2026', `+91${ownerMobile}`);
+  const token = await staffToken(page);
+  const me = await (await page.request.get(`${WEB}/api/me`, { headers: { Authorization: `Bearer ${token}` } })).json();
+  const branchId = (me.facilities as { id: string }[])[0].id;
+  const h = (t: string) => ({ Authorization: `Bearer ${t}`, 'X-Facility-Id': branchId, 'Idempotency-Key': `qa-${Date.now()}-${Math.floor(Math.random() * 1e9)}` });
+  const call = async (t: string, method: 'GET' | 'POST', path: string, data?: unknown) => {
+    const r = method === 'GET' ? await page.request.get(`${WEB}${path}`, { headers: h(t) }) : await page.request.post(`${WEB}${path}`, { headers: h(t), data });
+    expect(r.status(), `${path}: ${await r.text()}`).toBeLessThan(300);
+    return r.status() === 204 ? null : r.json();
+  };
+  const asha = await invite(page, browser, short, { name: 'Asha Kamble', mobile: `7${String(base + 193).slice(-9)}`, login: 'asha', roles: ['Nurse'] });
+  const bina = await invite(page, browser, short, { name: 'Bina More', mobile: `7${String(base + 197).slice(-9)}`, login: 'bina', roles: ['Nurse'] });
+
+  // the owner adds the shifts in the roster screen
+  await menu(page).filter({ hasText: 'Duty roster' }).click();
+  const add = page.getByRole('form', { name: 'Add the shift' });
+  for (const [code, name, from, to, brk] of [['M', 'Morning', '07:00', '15:00', '30'], ['N', 'Night', '22:00', '07:00', '60']]) {
+    await add.getByLabel('Code').fill(code);
+    await add.getByLabel('Name').fill(name);
+    await add.getByLabel('Starts').fill(from);
+    await add.getByLabel('Ends').fill(to);
+    await add.getByLabel('Break (minutes)').fill(brk);
+    await add.getByRole('button', { name: 'Add the shift' }).click();
+    await expect(page.getByRole('status')).toHaveText('The shift is added.');
+  }
+  await expect(page.getByRole('list', { name: 'Shifts' })).toContainText('N · Night · 22:00–07:00 (next day) · break 60 min · 8 h');
+
+  // nights for Asha the day after tomorrow, mornings for Bina the day after
+  const ist = (days: number) => new Date(Date.now() + 5.5 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10);
+  const shifts = await call(token, 'GET', '/api/shifts') as { id: string; code: string }[];
+  const staff = await call(token, 'GET', '/api/roster/staff') as { staffId: string; name: string }[];
+  const sid = (n: string) => staff.find((s) => s.name === n)!.staffId, shift = (c: string) => shifts.find((s) => s.code === c)!.id;
+  const [night] = await call(token, 'POST', '/api/roster', { duties: [{ staffId: sid('Asha Kamble'), dutyDate: ist(2), shiftId: shift('N') }] });
+  await call(token, 'POST', '/api/roster', { duties: [{ staffId: sid('Bina More'), dutyDate: ist(3), shiftId: shift('M') }] });
+  expect(night).toMatchObject({ dutyDate: ist(2), overnight: true, paidMinutes: 480 });
+  expect(night.minutesByDate).toEqual([{ date: ist(2), minutes: 120 }, { date: ist(3), minutes: 420 }]);   // EC-51
+  const at = await call(await staffToken(asha), 'GET', `/api/roster?from=${ist(3)}&to=${ist(3)}`) as { shiftCode: string; staffName: string }[];
+  expect(at.filter((d) => d.shiftCode === 'N')).toEqual([]);   // the night is on the day it starts
+
+  // Asha asks Bina to exchange, in the roster screen
+  await menu(asha).filter({ hasText: 'Duty roster' }).click();
+  const weekOf = (d: string) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
+  if (weekOf(ist(2)) !== weekOf(ist(0))) await asha.getByRole('button', { name: 'Next week' }).click();
+  await asha.getByRole('button', { name: `Asha Kamble, ${ist(2)}: N 22:00–07:00 (next day)` }).click();
+  const ask = asha.getByRole('form', { name: 'Ask for a swap' });
+  await ask.getByLabel('Colleague').selectOption({ label: 'Bina More' });
+  await ask.getByLabel('Reason').fill('Family function');
+  await ask.getByRole('button', { name: 'Ask for a swap' }).click();
+  await expect(asha.getByRole('status')).toHaveText('The swap is asked. The colleague answers, then a planner approves.');
+
+  // Bina accepts; the owner approves
+  await menu(bina).filter({ hasText: 'Duty roster' }).click();
+  await bina.getByRole('button', { name: 'Accept the swap with Asha Kamble' }).click();
+  await expect(bina.getByRole('status')).toHaveText('Accepted. A planner approves next.');
+  await page.reload();   // the owner's page is still on the roster: load the swap Bina accepted
+  await page.getByRole('button', { name: 'Approve the swap of Asha Kamble and Bina More' }).click();
+  await expect(page.getByRole('status')).toHaveText('Approved. The duties have moved.');
+  const after = await call(token, 'GET', `/api/roster?from=${ist(2)}&to=${ist(3)}`) as { shiftCode: string; staffName: string; source: string }[];
+  expect(after.map((d) => `${d.shiftCode} ${d.staffName} ${d.source}`).sort()).toEqual(['M Bina More PLAN', 'N Bina More SWAP']);
+});

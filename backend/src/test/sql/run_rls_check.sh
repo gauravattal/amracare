@@ -955,3 +955,23 @@ done
 got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM payout_doctor) + (SELECT count(*) FROM payout_setting) + (SELECT count(*) FROM payout_statement); COMMIT;" | grep -E '^[0-9]+$')"
 [ "$got" = "0" ] || fail "another hospital saw payout statements"
 echo "ok  payout statements: one per doctor and month, insert-only, sums agree; PAN checked; tenant-isolated (DEV-076)"
+
+# DEV-077 roster: shifts, duties and swaps; a duty's times never change, it is only cancelled; the swap's decider is someone else
+STF="$(app -At -c "BEGIN; $A; INSERT INTO staff_member (id, tenant_id, user_id, username, full_name, phone, roles, branch_ids, status, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', 'rls-nurse', 'rls.nurse', 'RLS Nurse', '+919800000077', ARRAY['nurse'], ARRAY['$FA'::uuid], 'ACTIVE', now(), 'u', 'U') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+STF2="$(app -At -c "BEGIN; $A; INSERT INTO staff_member (id, tenant_id, user_id, username, full_name, phone, roles, branch_ids, status, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', 'rls-nurse2', 'rls.nurse2', 'RLS Nurse Two', '+919800000078', ARRAY['nurse'], ARRAY['$FA'::uuid], 'ACTIVE', now(), 'u', 'U') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+SH="$(app -At -c "BEGIN; $A; INSERT INTO shift_template (id, tenant_id, facility_id, code, name, starts_at, ends_at, break_minutes, created_at, created_by) VALUES (gen_random_uuid(), '$TA', '$FA', 'N', 'Night', '22:00', '07:00', 60, now(), 'u') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+RE="$(app -At -c "BEGIN; $A; INSERT INTO roster_entry (id, tenant_id, facility_id, staff_id, duty_date, shift_id, starts_at, ends_at, break_minutes, source, status, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', '$FA', '$STF', DATE '2030-01-05', '$SH', TIMESTAMPTZ '2030-01-05 22:00+05:30', TIMESTAMPTZ '2030-01-06 07:00+05:30', 60, 'PLAN', 'ON', now(), 'u', 'U') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$STF" ] && [ -n "$STF2" ] && [ -n "$SH" ] && [ -n "$RE" ] || fail "could not plan a duty"
+SW="$(app -At -c "BEGIN; $A; INSERT INTO shift_swap (id, tenant_id, facility_id, from_entry_id, from_staff_id, to_staff_id, reason, status, asked_at, asked_by) VALUES (gen_random_uuid(), '$TA', '$FA', '$RE', '$STF', '$STF2', 'Exam', 'ASKED', now(), 'rls-nurse') RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$SW" ] || fail "could not ask a swap"
+for sql in "DELETE FROM roster_entry" "DELETE FROM shift_swap" "DELETE FROM shift_template" "UPDATE roster_entry SET starts_at = now()" "UPDATE roster_entry SET staff_id = '$STF2'" \
+           "UPDATE shift_swap SET to_staff_id = '$STF'" "UPDATE shift_swap SET status = 'APPROVED', decided_at = now(), decided_by = 'rls-nurse' WHERE id = '$SW'" \
+           "INSERT INTO shift_swap (id, tenant_id, facility_id, from_entry_id, from_staff_id, to_staff_id, reason, status, asked_at, asked_by) VALUES (gen_random_uuid(), '$TA', '$FA', '$RE', '$STF', '$STF2', 'Again', 'ASKED', now(), 'rls-nurse')" \
+           "INSERT INTO shift_swap (id, tenant_id, facility_id, from_entry_id, from_staff_id, to_staff_id, reason, status, asked_at, asked_by) VALUES (gen_random_uuid(), '$TA', '$FA', '$RE', '$STF', '$STF', 'Self', 'DECLINED', now(), 'rls-nurse')" \
+           "INSERT INTO roster_entry (id, tenant_id, facility_id, staff_id, duty_date, shift_id, starts_at, ends_at, break_minutes, source, status, created_at, created_by, created_name) VALUES (gen_random_uuid(), '$TA', '$FA', '$STF', DATE '2030-01-07', '$SH', TIMESTAMPTZ '2030-01-07 22:00+05:30', TIMESTAMPTZ '2030-01-09 07:00+05:30', 60, 'PLAN', 'ON', now(), 'u', 'U')"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+app -q -c "BEGIN; $A; UPDATE roster_entry SET status = 'CANCELLED', cancelled_at = now(), cancelled_by = 'u', cancel_reason = 'Not needed' WHERE id = '$RE'; COMMIT;" >/dev/null || fail "a duty could not be cancelled"
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM shift_template) + (SELECT count(*) FROM roster_entry) + (SELECT count(*) FROM shift_swap); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw the roster"
+echo "ok  roster: duties only cancelled, never moved; one open swap per duty, decided by someone else; tenant-isolated (DEV-077)"

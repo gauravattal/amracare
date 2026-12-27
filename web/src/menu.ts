@@ -21,6 +21,7 @@ export const MENU: readonly MenuItem[] = [
   { id: 'billing', path: '/billing', label: 'billing', anyOf: ['BILL_CREATE', 'PAYMENT_COLLECT', 'BILL_CANCEL'] },   // DEV-040: admins and owners cancel and keep charges
   { id: 'claims', path: '/claims', label: 'claims', anyOf: ['CLAIM_MANAGE'] },
   { id: 'payouts', path: '/payouts', label: 'payouts', anyOf: ['PAYROLL_VIEW', 'PAYOUT_MANAGE'] },   // DEV-075: doctors' payouts
+  { id: 'roster', path: '/roster', label: 'roster', anyOf: ['ROSTER_VIEW', 'ROSTER_MANAGE'] },   // DEV-077: duty roster and swaps
   { id: 'payroll', path: '/payroll', label: 'payroll', anyOf: ['PAYROLL_VIEW'] },
   { id: 'reports', path: '/reports', label: 'dashboard', anyOf: ['REPORTS_VIEW'] },   // DEV-044: the owner dashboard
   { id: 'privacy', path: '/privacy', label: 'privacy', anyOf: ['PRIVACY_MANAGE'] },   // DEV-045: DPDP requests and notice

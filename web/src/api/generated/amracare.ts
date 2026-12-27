@@ -837,6 +837,14 @@ export interface CancelBill {
   version: number;
 }
 
+export interface CancelDuty {
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  reason: string;
+}
+
 export interface CancelLabItem {
   /**
      * @minLength 0
@@ -960,6 +968,28 @@ export interface ChangeConsent {
   givenByName?: string;
   noticeLang?: ChangeConsentNoticeLang;
   purpose: ChangeConsentPurpose;
+}
+
+/**
+ * Changes apply to duties planned after; duties already planned keep their times
+ */
+export interface ChangeShift {
+  active: boolean;
+  /**
+     * @minimum 0
+     * @maximum 240
+     */
+  breakMinutes: number;
+  /** @pattern ^([01]\d|2[0-3]):[0-5]\d$ */
+  endsAt: string;
+  /**
+     * @minLength 2
+     * @maxLength 60
+     */
+  name: string;
+  /** @pattern ^([01]\d|2[0-3]):[0-5]\d$ */
+  startsAt: string;
+  version: number;
 }
 
 export type ChargeInputKind = typeof ChargeInputKind[keyof typeof ChargeInputKind];
@@ -2092,6 +2122,11 @@ export interface DataRequest {
   status: DataRequestStatus;
 }
 
+export interface DayMinutes {
+  date: string;
+  minutes: number;
+}
+
 export type DecideRequestOutcome = typeof DecideRequestOutcome[keyof typeof DecideRequestOutcome];
 
 
@@ -2806,6 +2841,30 @@ export interface DuplicateQuery {
      */
   phone?: string;
   sex?: DuplicateQuerySex;
+}
+
+/**
+ * One person on one shift; it belongs to the day the shift starts (EC-51)
+ */
+export interface Duty {
+  breakMinutes: number;
+  dutyDate: string;
+  endsAt: string;
+  id: string;
+  /** Clock minutes on each date, for allowance rules (a night shift has two) */
+  minutesByDate: DayMinutes[];
+  note?: string;
+  overnight: boolean;
+  paidMinutes: number;
+  shiftCode: string;
+  shiftId: string;
+  shiftName: string;
+  source: string;
+  staffId: string;
+  staffName: string;
+  startsAt: string;
+  status: string;
+  unit?: string;
 }
 
 export interface EmergencyIssue {
@@ -4379,6 +4438,33 @@ export interface NewDose {
   wristbandCode?: string;
 }
 
+export interface NewDuty {
+  dutyDate: string;
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  note?: string;
+  shiftId: string;
+  staffId: string;
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  unit?: string;
+}
+
+/**
+ * Duties to add together; all or none
+ */
+export interface NewDuties {
+  /**
+     * @minItems 1
+     * @maxItems 200
+     */
+  duties: NewDuty[];
+}
+
 export type NewExportKind = typeof NewExportKind[keyof typeof NewExportKind];
 
 
@@ -4815,6 +4901,37 @@ export interface NewSelfRegLink {
      * @maxLength 80
      */
   name: string;
+}
+
+export interface NewShift {
+  /**
+     * @minimum 0
+     * @maximum 240
+     */
+  breakMinutes: number;
+  /** @pattern ^[A-Za-z0-9]{1,4}$ */
+  code: string;
+  /** @pattern ^([01]\d|2[0-3]):[0-5]\d$ */
+  endsAt: string;
+  /**
+     * @minLength 2
+     * @maxLength 60
+     */
+  name: string;
+  /** @pattern ^([01]\d|2[0-3]):[0-5]\d$ */
+  startsAt: string;
+}
+
+export interface NewShiftSwap {
+  fromDutyId: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  reason: string;
+  /** The colleague's duty to exchange; none to give the duty away */
+  toDutyId?: string;
+  toStaffId: string;
 }
 
 export type NewSupportGrantScope = typeof NewSupportGrantScope[keyof typeof NewSupportGrantScope];
@@ -6556,6 +6673,16 @@ export interface Revoke {
   reason: string;
 }
 
+/**
+ * Someone who can be put on the roster at this branch
+ */
+export interface RosterStaff {
+  me: boolean;
+  name: string;
+  roles: string[];
+  staffId: string;
+}
+
 export interface Rule {
   current: boolean;
   doctorId: string;
@@ -7211,6 +7338,62 @@ export interface SettingChange {
 export interface Settled {
   bills: OpenBill[];
   used: string;
+}
+
+/**
+ * A branch's shift; overnight when it ends at or before its start (it ends the next day)
+ */
+export interface Shift {
+  active: boolean;
+  breakMinutes: number;
+  code: string;
+  endsAt: string;
+  id: string;
+  name: string;
+  overnight: boolean;
+  paidMinutes: number;
+  startsAt: string;
+  version: number;
+}
+
+export type ShiftSwapStatus = typeof ShiftSwapStatus[keyof typeof ShiftSwapStatus];
+
+
+export const ShiftSwapStatus = {
+  ASKED: 'ASKED',
+  ACCEPTED: 'ACCEPTED',
+  DECLINED: 'DECLINED',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  WITHDRAWN: 'WITHDRAWN',
+} as const;
+
+/**
+ * A swap: the colleague takes the duty, or the two exchange duties
+ */
+export interface ShiftSwap {
+  askedAt: string;
+  canAnswer: boolean;
+  canDecide: boolean;
+  canWithdraw: boolean;
+  decidedAt?: string;
+  decidedName?: string;
+  decisionNote?: string;
+  from: Duty;
+  id: string;
+  reason: string;
+  status: ShiftSwapStatus;
+  to?: Duty;
+  toStaffId: string;
+  toStaffName: string;
+}
+
+export interface ShiftSwapDecision {
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  note?: string;
 }
 
 export interface SignupFinished {
@@ -8254,6 +8437,12 @@ export type StartBody = {
 
 export type ListRefundRequestsParams = {
   status?: string;
+};
+
+export type GetRosterParams = {
+  from: string;
+  to: string;
+  mine?: boolean;
 };
 
 export type GetSessionBookParams = {
@@ -25896,6 +26085,262 @@ export const printRefundVoucher = async (id: string, options?: Parameters<typeof
 
 
 
+export type getRosterResponse200 = {
+  data: Duty[]
+  status: 200
+}
+
+export type getRosterResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type getRosterResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type getRosterResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type getRosterResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type getRosterResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type getRosterResponseSuccess = (getRosterResponse200) & {
+  headers: Headers;
+};
+export type getRosterResponseError = (getRosterResponse400 | getRosterResponse401 | getRosterResponse403 | getRosterResponse422 | getRosterResponse500) & {
+  headers: Headers;
+};
+
+export type getRosterResponse = (getRosterResponseSuccess | getRosterResponseError)
+
+export const getGetRosterUrl = (params: GetRosterParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/roster?${stringifiedParams}` : `/api/roster`
+}
+
+/**
+ * @summary Duties by the day they start, up to 31 days (mine: only my own)
+ */
+export const getRoster = async (params: GetRosterParams, options?: Parameters<typeof apiFetch>[1]): Promise<getRosterResponse> => {
+
+  return apiFetch<getRosterResponse>(getGetRosterUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addDutiesResponse200 = {
+  data: Duty[]
+  status: 200
+}
+
+export type addDutiesResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addDutiesResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addDutiesResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addDutiesResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addDutiesResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addDutiesResponseSuccess = (addDutiesResponse200) & {
+  headers: Headers;
+};
+export type addDutiesResponseError = (addDutiesResponse400 | addDutiesResponse401 | addDutiesResponse403 | addDutiesResponse422 | addDutiesResponse500) & {
+  headers: Headers;
+};
+
+export type addDutiesResponse = (addDutiesResponseSuccess | addDutiesResponseError)
+
+export const getAddDutiesUrl = () => {
+
+
+
+
+  return `/api/roster`
+}
+
+/**
+ * @summary Add duties, all or none (no overlap for anyone)
+ */
+export const addDuties = async (newDuties: NewDuties, options?: Parameters<typeof apiFetch>[1]): Promise<addDutiesResponse> => {
+
+  return apiFetch<addDutiesResponse>(getAddDutiesUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newDuties, options?.headers)
+  }
+);}
+
+
+
+export type listRosterStaffResponse200 = {
+  data: RosterStaff[]
+  status: 200
+}
+
+export type listRosterStaffResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listRosterStaffResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listRosterStaffResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listRosterStaffResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listRosterStaffResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listRosterStaffResponseSuccess = (listRosterStaffResponse200) & {
+  headers: Headers;
+};
+export type listRosterStaffResponseError = (listRosterStaffResponse400 | listRosterStaffResponse401 | listRosterStaffResponse403 | listRosterStaffResponse422 | listRosterStaffResponse500) & {
+  headers: Headers;
+};
+
+export type listRosterStaffResponse = (listRosterStaffResponseSuccess | listRosterStaffResponseError)
+
+export const getListRosterStaffUrl = () => {
+
+
+
+
+  return `/api/roster/staff`
+}
+
+/**
+ * @summary Active staff at this branch
+ */
+export const listRosterStaff = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listRosterStaffResponse> => {
+
+  return apiFetch<listRosterStaffResponse>(getListRosterStaffUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type cancelDutyResponse200 = {
+  data: Duty
+  status: 200
+}
+
+export type cancelDutyResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type cancelDutyResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type cancelDutyResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type cancelDutyResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type cancelDutyResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type cancelDutyResponseSuccess = (cancelDutyResponse200) & {
+  headers: Headers;
+};
+export type cancelDutyResponseError = (cancelDutyResponse400 | cancelDutyResponse401 | cancelDutyResponse403 | cancelDutyResponse422 | cancelDutyResponse500) & {
+  headers: Headers;
+};
+
+export type cancelDutyResponse = (cancelDutyResponseSuccess | cancelDutyResponseError)
+
+export const getCancelDutyUrl = (id: string,) => {
+
+
+
+
+  return `/api/roster/${id}/cancel`
+}
+
+/**
+ * @summary Cancel a duty, with a reason
+ */
+export const cancelDuty = async (id: string,
+    cancelDutyBody: CancelDuty, options?: Parameters<typeof apiFetch>[1]): Promise<cancelDutyResponse> => {
+
+  return apiFetch<cancelDutyResponse>(getCancelDutyUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', cancelDutyBody, options?.headers)
+  }
+);}
+
+
+
 export type openPrescriptionLinkResponse200 = {
   data: Blob
   status: 200
@@ -27208,6 +27653,629 @@ export const saveHospitalDetails = async (saveHospital: SaveHospital, options?: 
   {
     ...options,
     ...jsonRequestOptions('PUT', saveHospital, options?.headers)
+  }
+);}
+
+
+
+export type listShiftSwapsResponse200 = {
+  data: ShiftSwap[]
+  status: 200
+}
+
+export type listShiftSwapsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listShiftSwapsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listShiftSwapsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listShiftSwapsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listShiftSwapsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listShiftSwapsResponseSuccess = (listShiftSwapsResponse200) & {
+  headers: Headers;
+};
+export type listShiftSwapsResponseError = (listShiftSwapsResponse400 | listShiftSwapsResponse401 | listShiftSwapsResponse403 | listShiftSwapsResponse422 | listShiftSwapsResponse500) & {
+  headers: Headers;
+};
+
+export type listShiftSwapsResponse = (listShiftSwapsResponseSuccess | listShiftSwapsResponseError)
+
+export const getListShiftSwapsUrl = () => {
+
+
+
+
+  return `/api/shift-swaps`
+}
+
+/**
+ * @summary Open swaps and those of the last 30 days (planners see all at the branch; others their own)
+ */
+export const listShiftSwaps = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listShiftSwapsResponse> => {
+
+  return apiFetch<listShiftSwapsResponse>(getListShiftSwapsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type askShiftSwapResponse200 = {
+  data: ShiftSwap
+  status: 200
+}
+
+export type askShiftSwapResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type askShiftSwapResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type askShiftSwapResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type askShiftSwapResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type askShiftSwapResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type askShiftSwapResponseSuccess = (askShiftSwapResponse200) & {
+  headers: Headers;
+};
+export type askShiftSwapResponseError = (askShiftSwapResponse400 | askShiftSwapResponse401 | askShiftSwapResponse403 | askShiftSwapResponse422 | askShiftSwapResponse500) & {
+  headers: Headers;
+};
+
+export type askShiftSwapResponse = (askShiftSwapResponseSuccess | askShiftSwapResponseError)
+
+export const getAskShiftSwapUrl = () => {
+
+
+
+
+  return `/api/shift-swaps`
+}
+
+/**
+ * @summary Ask a colleague to take your duty, or to exchange duties
+ */
+export const askShiftSwap = async (newShiftSwap: NewShiftSwap, options?: Parameters<typeof apiFetch>[1]): Promise<askShiftSwapResponse> => {
+
+  return apiFetch<askShiftSwapResponse>(getAskShiftSwapUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newShiftSwap, options?.headers)
+  }
+);}
+
+
+
+export type acceptShiftSwapResponse200 = {
+  data: ShiftSwap
+  status: 200
+}
+
+export type acceptShiftSwapResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type acceptShiftSwapResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type acceptShiftSwapResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type acceptShiftSwapResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type acceptShiftSwapResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type acceptShiftSwapResponseSuccess = (acceptShiftSwapResponse200) & {
+  headers: Headers;
+};
+export type acceptShiftSwapResponseError = (acceptShiftSwapResponse400 | acceptShiftSwapResponse401 | acceptShiftSwapResponse403 | acceptShiftSwapResponse422 | acceptShiftSwapResponse500) & {
+  headers: Headers;
+};
+
+export type acceptShiftSwapResponse = (acceptShiftSwapResponseSuccess | acceptShiftSwapResponseError)
+
+export const getAcceptShiftSwapUrl = (id: string,) => {
+
+
+
+
+  return `/api/shift-swaps/${id}/accept`
+}
+
+/**
+ * @summary The colleague accepts; a planner then approves
+ */
+export const acceptShiftSwap = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<acceptShiftSwapResponse> => {
+
+  return apiFetch<acceptShiftSwapResponse>(getAcceptShiftSwapUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type approveShiftSwapResponse200 = {
+  data: ShiftSwap
+  status: 200
+}
+
+export type approveShiftSwapResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type approveShiftSwapResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type approveShiftSwapResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type approveShiftSwapResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type approveShiftSwapResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type approveShiftSwapResponseSuccess = (approveShiftSwapResponse200) & {
+  headers: Headers;
+};
+export type approveShiftSwapResponseError = (approveShiftSwapResponse400 | approveShiftSwapResponse401 | approveShiftSwapResponse403 | approveShiftSwapResponse422 | approveShiftSwapResponse500) & {
+  headers: Headers;
+};
+
+export type approveShiftSwapResponse = (approveShiftSwapResponseSuccess | approveShiftSwapResponseError)
+
+export const getApproveShiftSwapUrl = (id: string,) => {
+
+
+
+
+  return `/api/shift-swaps/${id}/approve`
+}
+
+/**
+ * @summary Approve an accepted swap (ROSTER_MANAGE; not one of the two)
+ */
+export const approveShiftSwap = async (id: string,
+    shiftSwapDecision: ShiftSwapDecision, options?: Parameters<typeof apiFetch>[1]): Promise<approveShiftSwapResponse> => {
+
+  return apiFetch<approveShiftSwapResponse>(getApproveShiftSwapUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', shiftSwapDecision, options?.headers)
+  }
+);}
+
+
+
+export type declineShiftSwapResponse200 = {
+  data: ShiftSwap
+  status: 200
+}
+
+export type declineShiftSwapResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type declineShiftSwapResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type declineShiftSwapResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type declineShiftSwapResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type declineShiftSwapResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type declineShiftSwapResponseSuccess = (declineShiftSwapResponse200) & {
+  headers: Headers;
+};
+export type declineShiftSwapResponseError = (declineShiftSwapResponse400 | declineShiftSwapResponse401 | declineShiftSwapResponse403 | declineShiftSwapResponse422 | declineShiftSwapResponse500) & {
+  headers: Headers;
+};
+
+export type declineShiftSwapResponse = (declineShiftSwapResponseSuccess | declineShiftSwapResponseError)
+
+export const getDeclineShiftSwapUrl = (id: string,) => {
+
+
+
+
+  return `/api/shift-swaps/${id}/decline`
+}
+
+/**
+ * @summary The colleague declines
+ */
+export const declineShiftSwap = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<declineShiftSwapResponse> => {
+
+  return apiFetch<declineShiftSwapResponse>(getDeclineShiftSwapUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type rejectShiftSwapResponse200 = {
+  data: ShiftSwap
+  status: 200
+}
+
+export type rejectShiftSwapResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type rejectShiftSwapResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type rejectShiftSwapResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type rejectShiftSwapResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type rejectShiftSwapResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type rejectShiftSwapResponseSuccess = (rejectShiftSwapResponse200) & {
+  headers: Headers;
+};
+export type rejectShiftSwapResponseError = (rejectShiftSwapResponse400 | rejectShiftSwapResponse401 | rejectShiftSwapResponse403 | rejectShiftSwapResponse422 | rejectShiftSwapResponse500) & {
+  headers: Headers;
+};
+
+export type rejectShiftSwapResponse = (rejectShiftSwapResponseSuccess | rejectShiftSwapResponseError)
+
+export const getRejectShiftSwapUrl = (id: string,) => {
+
+
+
+
+  return `/api/shift-swaps/${id}/reject`
+}
+
+/**
+ * @summary Reject an accepted swap
+ */
+export const rejectShiftSwap = async (id: string,
+    shiftSwapDecision: ShiftSwapDecision, options?: Parameters<typeof apiFetch>[1]): Promise<rejectShiftSwapResponse> => {
+
+  return apiFetch<rejectShiftSwapResponse>(getRejectShiftSwapUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', shiftSwapDecision, options?.headers)
+  }
+);}
+
+
+
+export type withdrawShiftSwapResponse200 = {
+  data: ShiftSwap
+  status: 200
+}
+
+export type withdrawShiftSwapResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type withdrawShiftSwapResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type withdrawShiftSwapResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type withdrawShiftSwapResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type withdrawShiftSwapResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type withdrawShiftSwapResponseSuccess = (withdrawShiftSwapResponse200) & {
+  headers: Headers;
+};
+export type withdrawShiftSwapResponseError = (withdrawShiftSwapResponse400 | withdrawShiftSwapResponse401 | withdrawShiftSwapResponse403 | withdrawShiftSwapResponse422 | withdrawShiftSwapResponse500) & {
+  headers: Headers;
+};
+
+export type withdrawShiftSwapResponse = (withdrawShiftSwapResponseSuccess | withdrawShiftSwapResponseError)
+
+export const getWithdrawShiftSwapUrl = (id: string,) => {
+
+
+
+
+  return `/api/shift-swaps/${id}/withdraw`
+}
+
+/**
+ * @summary The person who asked withdraws
+ */
+export const withdrawShiftSwap = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<withdrawShiftSwapResponse> => {
+
+  return apiFetch<withdrawShiftSwapResponse>(getWithdrawShiftSwapUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type listShiftsResponse200 = {
+  data: Shift[]
+  status: 200
+}
+
+export type listShiftsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type listShiftsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listShiftsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listShiftsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type listShiftsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type listShiftsResponseSuccess = (listShiftsResponse200) & {
+  headers: Headers;
+};
+export type listShiftsResponseError = (listShiftsResponse400 | listShiftsResponse401 | listShiftsResponse403 | listShiftsResponse422 | listShiftsResponse500) & {
+  headers: Headers;
+};
+
+export type listShiftsResponse = (listShiftsResponseSuccess | listShiftsResponseError)
+
+export const getListShiftsUrl = () => {
+
+
+
+
+  return `/api/shifts`
+}
+
+/**
+ * @summary The branch's shifts
+ */
+export const listShifts = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listShiftsResponse> => {
+
+  return apiFetch<listShiftsResponse>(getListShiftsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addShiftResponse200 = {
+  data: Shift[]
+  status: 200
+}
+
+export type addShiftResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addShiftResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addShiftResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addShiftResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addShiftResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addShiftResponseSuccess = (addShiftResponse200) & {
+  headers: Headers;
+};
+export type addShiftResponseError = (addShiftResponse400 | addShiftResponse401 | addShiftResponse403 | addShiftResponse422 | addShiftResponse500) & {
+  headers: Headers;
+};
+
+export type addShiftResponse = (addShiftResponseSuccess | addShiftResponseError)
+
+export const getAddShiftUrl = () => {
+
+
+
+
+  return `/api/shifts`
+}
+
+/**
+ * @summary Add a shift (it ends the next day when its end is at or before its start)
+ */
+export const addShift = async (newShift: NewShift, options?: Parameters<typeof apiFetch>[1]): Promise<addShiftResponse> => {
+
+  return apiFetch<addShiftResponse>(getAddShiftUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newShift, options?.headers)
+  }
+);}
+
+
+
+export type changeShiftResponse200 = {
+  data: Shift[]
+  status: 200
+}
+
+export type changeShiftResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type changeShiftResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type changeShiftResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type changeShiftResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type changeShiftResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type changeShiftResponseSuccess = (changeShiftResponse200) & {
+  headers: Headers;
+};
+export type changeShiftResponseError = (changeShiftResponse400 | changeShiftResponse401 | changeShiftResponse403 | changeShiftResponse422 | changeShiftResponse500) & {
+  headers: Headers;
+};
+
+export type changeShiftResponse = (changeShiftResponseSuccess | changeShiftResponseError)
+
+export const getChangeShiftUrl = (id: string,) => {
+
+
+
+
+  return `/api/shifts/${id}`
+}
+
+/**
+ * @summary Change a shift for duties planned after; switch it off
+ */
+export const changeShift = async (id: string,
+    changeShiftBody: ChangeShift, options?: Parameters<typeof apiFetch>[1]): Promise<changeShiftResponse> => {
+
+  return apiFetch<changeShiftResponse>(getChangeShiftUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', changeShiftBody, options?.headers)
   }
 );}
 
