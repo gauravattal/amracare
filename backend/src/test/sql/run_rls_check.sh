@@ -1067,3 +1067,17 @@ if [ -n "$RXID" ]; then
 else
   fail "no prescription in the seed to try a refill on"
 fi
+
+# DEV-092 home readings: insert-only, removal by a second row, numbers checked; tenant-isolated
+HR="$(app -At -c "BEGIN; $A; INSERT INTO home_reading (id, tenant_id, patient_id, kind, systolic, diastolic, measured_at, entered_at, entered_by)
+      SELECT gen_random_uuid(), tenant_id, patient_id, 'BP', 150, 96, now(), now(), 'patient:x' FROM prescription WHERE id = '00000000-0000-7000-8000-00000000f002' RETURNING id; COMMIT;" | grep -E '^[0-9a-f-]{36}$')"
+[ -n "$HR" ] || fail "could not log a home reading"
+app -q -c "BEGIN; $A; INSERT INTO home_reading_removed (reading_id, tenant_id, removed_at, removed_by) VALUES ('$HR', '$TA', now(), 'patient:x'); COMMIT;" >/dev/null || fail "could not remove a home reading"
+for sql in "UPDATE home_reading SET systolic = 120" "DELETE FROM home_reading" "DELETE FROM home_reading_removed" \
+           "INSERT INTO home_reading (id, tenant_id, patient_id, kind, systolic, diastolic, measured_at, entered_at, entered_by) SELECT gen_random_uuid(), tenant_id, patient_id, 'BP', 80, 90, now(), now(), 'x' FROM home_reading WHERE id = '$HR'" \
+           "INSERT INTO home_reading (id, tenant_id, patient_id, kind, glucose_mg_dl, measured_at, entered_at, entered_by) SELECT gen_random_uuid(), tenant_id, patient_id, 'SUGAR', 110, now(), now(), 'x' FROM home_reading WHERE id = '$HR'"; do
+  app -c "BEGIN; $A; $sql; COMMIT;" >/dev/null 2>&1 && fail "the app role could: $sql"
+done
+got="$(app -At -c "BEGIN; SET LOCAL app.tenant_id='00000000-0000-7000-8000-00000000000b'; SELECT (SELECT count(*) FROM home_reading) + (SELECT count(*) FROM home_reading_removed); COMMIT;" | grep -E '^[0-9]+$')"
+[ "$got" = "0" ] || fail "another hospital saw home readings"
+echo "ok  home readings: insert-only, removed by a second row, numbers checked; tenant-isolated (DEV-092)"

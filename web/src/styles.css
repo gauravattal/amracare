@@ -359,3 +359,16 @@ input.qty { width: 4.5em; }
 dl.figures { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 1rem; margin: 0; }
 dl.figures dd { margin: 0; text-align: right; }
 .warn-text { color: var(--orange-text); font-weight: 600; }
+/* DEV-092 home BP and sugar trend: validated default categorical slots 1 (blue) and 2 (orange) */
+.ht-figure { margin: 0; }
+.ht-chart { width: 100%; height: auto; display: block; --ser-1: #257de0; --ser-2: #f47230; }
+.ht-chart .grid { stroke: var(--line); stroke-width: 1; }
+.ht-chart .ref { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+.ht-chart .tick { font-size: 10px; fill: var(--muted); }
+.ht-chart .line { fill: none; stroke-width: 2; }
+.ht-chart .ser-1 .line { stroke: var(--ser-1); } .ht-chart .ser-2 .line { stroke: var(--ser-2); }
+.ht-chart .ser-1 .dot { fill: var(--ser-1); } .ht-chart .ser-2 .dot { fill: var(--ser-2); }
+.ht-chart .dot { stroke: #fff; stroke-width: 2; pointer-events: none; }
+.ht-chart .hit { fill: transparent; }
+.legend .key.ser-1 { background: #257de0; } .legend .key.ser-2 { background: #f47230; }
+@media (max-width: 600px) { .ht-chart .tick { font-size: 18px; } }

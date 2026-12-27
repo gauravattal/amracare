@@ -18269,6 +18269,93 @@
         "tags" : [ "payments" ]
       }
     },
+    "/api/patients/{patientId}/home-readings" : {
+      "get" : {
+        "operationId" : "homeReadingTrend",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "patientId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "days",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 90
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HomeTrend"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unprocessable Content"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "The patient's home BP and sugar for the consultation, with averages",
+        "tags" : [ "clinical" ]
+      }
+    },
     "/api/patients/{patientId}/privacy" : {
       "get" : {
         "operationId" : "getPatientPrivacy",
@@ -39313,6 +39400,94 @@
           }
         },
         "required" : [ "batchNo", "date", "doctorName", "itemName", "number", "patientName", "qty" ]
+      },
+      "HomeReading" : {
+        "type" : "object",
+        "properties" : {
+          "diastolic" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "glucoseMgDl" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "glucoseWhen" : {
+            "type" : "string",
+            "enum" : [ "FASTING", "AFTER_MEAL", "RANDOM" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "BP", "SUGAR" ]
+          },
+          "level" : {
+            "type" : "string",
+            "description" : "Against the usual adult targets: OK, HIGH (BP 140/90 or more; fasting sugar 126+, after a meal or random 200+), LOW (BP under 90/60; sugar under 70)",
+            "enum" : [ "OK", "HIGH", "LOW" ]
+          },
+          "measuredAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "pulse" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "systolic" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "id", "kind", "level", "measuredAt" ]
+      },
+      "HomeTrend" : {
+        "type" : "object",
+        "description" : "For the doctor: the readings of the last days, and averages of the last 7 and 30 days",
+        "properties" : {
+          "bpAverage30" : {
+            "type" : "string"
+          },
+          "bpAverage7" : {
+            "type" : "string"
+          },
+          "bpCount7" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "bpHigh30" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "days" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "fastingAverage30" : {
+            "type" : "string"
+          },
+          "lastAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "readings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HomeReading"
+            }
+          },
+          "sugarHigh30" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "days", "readings" ]
       },
       "HospitalDetails" : {
         "type" : "object",

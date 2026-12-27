@@ -337,6 +337,49 @@ export interface DeviceSignOut {
   pushToken: string;
 }
 
+export type HomeReadingGlucoseWhen = typeof HomeReadingGlucoseWhen[keyof typeof HomeReadingGlucoseWhen];
+
+
+export const HomeReadingGlucoseWhen = {
+  FASTING: 'FASTING',
+  AFTER_MEAL: 'AFTER_MEAL',
+  RANDOM: 'RANDOM',
+} as const;
+
+export type HomeReadingKind = typeof HomeReadingKind[keyof typeof HomeReadingKind];
+
+
+export const HomeReadingKind = {
+  BP: 'BP',
+  SUGAR: 'SUGAR',
+} as const;
+
+/**
+ * Against the usual adult targets: OK, HIGH (BP 140/90 or more; fasting sugar 126+, after a meal or random 200+), LOW (BP under 90/60; sugar under 70)
+ */
+export type HomeReadingLevel = typeof HomeReadingLevel[keyof typeof HomeReadingLevel];
+
+
+export const HomeReadingLevel = {
+  OK: 'OK',
+  HIGH: 'HIGH',
+  LOW: 'LOW',
+} as const;
+
+export interface HomeReading {
+  diastolic?: number;
+  glucoseMgDl?: number;
+  glucoseWhen?: HomeReadingGlucoseWhen;
+  id: string;
+  kind: HomeReadingKind;
+  /** Against the usual adult targets: OK, HIGH (BP 140/90 or more; fasting sugar 126+, after a meal or random 200+), LOW (BP under 90/60; sugar under 70) */
+  level: HomeReadingLevel;
+  measuredAt: string;
+  note?: string;
+  pulse?: number;
+  systolic?: number;
+}
+
 export interface Message {
   body: string;
   createdAt: string;
@@ -365,6 +408,57 @@ export interface LoginDeletionAsk {
  */
 export interface LoginDeletionAsked {
   requestedAt: string;
+}
+
+export type NewHomeReadingGlucoseWhen = typeof NewHomeReadingGlucoseWhen[keyof typeof NewHomeReadingGlucoseWhen];
+
+
+export const NewHomeReadingGlucoseWhen = {
+  FASTING: 'FASTING',
+  AFTER_MEAL: 'AFTER_MEAL',
+  RANDOM: 'RANDOM',
+} as const;
+
+export type NewHomeReadingKind = typeof NewHomeReadingKind[keyof typeof NewHomeReadingKind];
+
+
+export const NewHomeReadingKind = {
+  BP: 'BP',
+  SUGAR: 'SUGAR',
+} as const;
+
+/**
+ * BP: systolic and diastolic (pulse optional); SUGAR: glucose and when. Measured in the last 30 days, not in the future
+ */
+export interface NewHomeReading {
+  /**
+     * @minimum 30
+     * @maximum 160
+     */
+  diastolic?: number;
+  /**
+     * @minimum 20
+     * @maximum 600
+     */
+  glucoseMgDl?: number;
+  glucoseWhen?: NewHomeReadingGlucoseWhen;
+  kind: NewHomeReadingKind;
+  measuredAt: string;
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  note?: string;
+  /**
+     * @minimum 30
+     * @maximum 220
+     */
+  pulse?: number;
+  /**
+     * @minimum 60
+     * @maximum 260
+     */
+  systolic?: number;
 }
 
 export interface NewRefill {
@@ -1326,6 +1420,196 @@ export const payMyBillByUpi = async (patientId: string,
     billId: string, options?: Parameters<typeof apiFetch>[1]): Promise<payMyBillByUpiResponse> => {
 
   return apiFetch<payMyBillByUpiResponse>(getPayMyBillByUpiUrl(patientId,billId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type myHomeReadingsResponse200 = {
+  data: HomeReading[]
+  status: 200
+}
+
+export type myHomeReadingsResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type myHomeReadingsResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type myHomeReadingsResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type myHomeReadingsResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type myHomeReadingsResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type myHomeReadingsResponseSuccess = (myHomeReadingsResponse200) & {
+  headers: Headers;
+};
+export type myHomeReadingsResponseError = (myHomeReadingsResponse400 | myHomeReadingsResponse401 | myHomeReadingsResponse403 | myHomeReadingsResponse422 | myHomeReadingsResponse500) & {
+  headers: Headers;
+};
+
+export type myHomeReadingsResponse = (myHomeReadingsResponseSuccess | myHomeReadingsResponseError)
+
+export const getMyHomeReadingsUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/patient/records/${patientId}/home-readings`
+}
+
+/**
+ * @summary Home readings of the last 90 days, newest first
+ */
+export const myHomeReadings = async (patientId: string, options?: Parameters<typeof apiFetch>[1]): Promise<myHomeReadingsResponse> => {
+
+  return apiFetch<myHomeReadingsResponse>(getMyHomeReadingsUrl(patientId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addHomeReadingResponse200 = {
+  data: HomeReading
+  status: 200
+}
+
+export type addHomeReadingResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type addHomeReadingResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type addHomeReadingResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type addHomeReadingResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type addHomeReadingResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type addHomeReadingResponseSuccess = (addHomeReadingResponse200) & {
+  headers: Headers;
+};
+export type addHomeReadingResponseError = (addHomeReadingResponse400 | addHomeReadingResponse401 | addHomeReadingResponse403 | addHomeReadingResponse422 | addHomeReadingResponse500) & {
+  headers: Headers;
+};
+
+export type addHomeReadingResponse = (addHomeReadingResponseSuccess | addHomeReadingResponseError)
+
+export const getAddHomeReadingUrl = (patientId: string,) => {
+
+
+
+
+  return `/api/patient/records/${patientId}/home-readings`
+}
+
+/**
+ * @summary Log a BP or sugar reading taken at home
+ */
+export const addHomeReading = async (patientId: string,
+    newHomeReading: NewHomeReading, options?: Parameters<typeof apiFetch>[1]): Promise<addHomeReadingResponse> => {
+
+  return apiFetch<addHomeReadingResponse>(getAddHomeReadingUrl(patientId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newHomeReading, options?.headers)
+  }
+);}
+
+
+
+export type removeHomeReadingResponse200 = {
+  data: void
+  status: 200
+}
+
+export type removeHomeReadingResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type removeHomeReadingResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type removeHomeReadingResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type removeHomeReadingResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type removeHomeReadingResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type removeHomeReadingResponseSuccess = (removeHomeReadingResponse200) & {
+  headers: Headers;
+};
+export type removeHomeReadingResponseError = (removeHomeReadingResponse400 | removeHomeReadingResponse401 | removeHomeReadingResponse403 | removeHomeReadingResponse422 | removeHomeReadingResponse500) & {
+  headers: Headers;
+};
+
+export type removeHomeReadingResponse = (removeHomeReadingResponseSuccess | removeHomeReadingResponseError)
+
+export const getRemoveHomeReadingUrl = (patientId: string,
+    readingId: string,) => {
+
+
+
+
+  return `/api/patient/records/${patientId}/home-readings/${readingId}/remove`
+}
+
+/**
+ * @summary Take off a reading entered by mistake
+ */
+export const removeHomeReading = async (patientId: string,
+    readingId: string, options?: Parameters<typeof apiFetch>[1]): Promise<removeHomeReadingResponse> => {
+
+  return apiFetch<removeHomeReadingResponse>(getRemoveHomeReadingUrl(patientId,readingId),
   {
     ...options,
     method: 'POST'

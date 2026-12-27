@@ -10,10 +10,11 @@ import { Body, Brand, Button, LanguagePicker, Screen, Title } from '../ui';
 import { MessagesScreen } from './MessagesScreen';
 import { PrivacyScreen } from './PrivacyScreen';
 import { BillsScreen, VisitsScreen } from './RecordScreens';
+import { HomeLogScreen } from './HomeLogScreen';
 
-type Section = 'visits' | 'prescriptions' | 'bills' | 'reports';
-const SECTIONS: Section[] = ['visits', 'prescriptions', 'bills', 'reports'];
-const NOTE: Record<Section, Key> = { visits: 'visitsNote', prescriptions: 'prescriptionsNote', bills: 'billsNote', reports: 'reportsNote' };
+type Section = 'visits' | 'prescriptions' | 'bills' | 'reports' | 'homeLog';
+const SECTIONS: Section[] = ['visits', 'prescriptions', 'bills', 'reports', 'homeLog'];
+const NOTE: Record<Section, Key> = { visits: 'visitsNote', prescriptions: 'prescriptionsNote', bills: 'billsNote', reports: 'reportsNote', homeLog: 'homeLogNote' };
 
 export function HomeScreen({ me, profile }: { me: PatientMeResponse; profile: Profile }) {
   const { lang, setLang, signOut, pickAgain } = useSession();
@@ -33,6 +34,7 @@ export function HomeScreen({ me, profile }: { me: PatientMeResponse; profile: Pr
 
   if (view === 'messages') return <MessagesScreen onBack={() => setView('home')} />;
   if (view === 'privacy') return <PrivacyScreen onBack={() => setView('home')} />;   // DEV-045
+  if (view === 'homeLog') return <HomeLogScreen profile={profile} onBack={() => setView('home')} />;   // DEV-092
   if (view === 'bills') return <BillsScreen profile={profile} onBack={() => setView('home')} />;   // DEV-090
   if (view === 'visits' || view === 'prescriptions' || view === 'reports') return <VisitsScreen profile={profile} view={view} onBack={() => setView('home')} />;
   const messagesLabel = unread > 0 ? `${t('messages', lang)} (${unread} ${t('unread', lang)})` : t('messages', lang);

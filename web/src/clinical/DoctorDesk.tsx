@@ -10,6 +10,7 @@ import { DaySessions } from '../queue/DaySessions';
 import { queueProblem, subscribeQueue } from '../queue/queue';
 import { statusText } from './Triage';
 import { LabToReview } from './Lab';
+import { HomeTrend } from './HomeTrend';
 import { RefillsToDecide } from '../refill/Refills';
 import { PastVisits, UnsignedNotes, VisitNote } from './Notes';
 import { FlagChips, ReadingTable, VitalsEntry } from './VitalsParts';
@@ -117,6 +118,7 @@ function Current({ lang, line, canVitals, canNote, canRx, canLab, onChange, onNo
           {earlier.map((r) => <div key={r.id} className="stack"><FlagChips lang={lang} reading={r} /><ReadingTable lang={lang} reading={r} canVoid={false} /></div>)}
         </details>
       )}
+      <HomeTrend lang={lang} patientId={line.patientId} />
       <VisitNote lang={lang} tokenId={line.tokenId} canWrite={canNote} canPrescribe={canRx} canOrderLab={canLab} onChange={onNote} />
       <PastVisits lang={lang} patientId={line.patientId} />
     </div>

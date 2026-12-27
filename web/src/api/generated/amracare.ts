@@ -3335,6 +3335,64 @@ export interface H1Row {
   qty: number;
 }
 
+export type HomeReadingGlucoseWhen = typeof HomeReadingGlucoseWhen[keyof typeof HomeReadingGlucoseWhen];
+
+
+export const HomeReadingGlucoseWhen = {
+  FASTING: 'FASTING',
+  AFTER_MEAL: 'AFTER_MEAL',
+  RANDOM: 'RANDOM',
+} as const;
+
+export type HomeReadingKind = typeof HomeReadingKind[keyof typeof HomeReadingKind];
+
+
+export const HomeReadingKind = {
+  BP: 'BP',
+  SUGAR: 'SUGAR',
+} as const;
+
+/**
+ * Against the usual adult targets: OK, HIGH (BP 140/90 or more; fasting sugar 126+, after a meal or random 200+), LOW (BP under 90/60; sugar under 70)
+ */
+export type HomeReadingLevel = typeof HomeReadingLevel[keyof typeof HomeReadingLevel];
+
+
+export const HomeReadingLevel = {
+  OK: 'OK',
+  HIGH: 'HIGH',
+  LOW: 'LOW',
+} as const;
+
+export interface HomeReading {
+  diastolic?: number;
+  glucoseMgDl?: number;
+  glucoseWhen?: HomeReadingGlucoseWhen;
+  id: string;
+  kind: HomeReadingKind;
+  /** Against the usual adult targets: OK, HIGH (BP 140/90 or more; fasting sugar 126+, after a meal or random 200+), LOW (BP under 90/60; sugar under 70) */
+  level: HomeReadingLevel;
+  measuredAt: string;
+  note?: string;
+  pulse?: number;
+  systolic?: number;
+}
+
+/**
+ * For the doctor: the readings of the last days, and averages of the last 7 and 30 days
+ */
+export interface HomeTrend {
+  bpAverage30?: string;
+  bpAverage7?: string;
+  bpCount7?: number;
+  bpHigh30?: number;
+  days: number;
+  fastingAverage30?: string;
+  lastAt?: string;
+  readings: HomeReading[];
+  sugarHigh30?: number;
+}
+
 export type HospitalDetailsKind = typeof HospitalDetailsKind[keyof typeof HospitalDetailsKind];
 
 
@@ -8929,6 +8987,10 @@ export type ListPatientVitalsParams = {
 
 export type ListPatientCoverageParams = {
   all?: boolean;
+};
+
+export type HomeReadingTrendParams = {
+  days?: number;
 };
 
 export type ListDataRequestsParams = {
@@ -23107,6 +23169,78 @@ export const getListPatientCreditNotesUrl = (patientId: string,) => {
 export const listPatientCreditNotes = async (patientId: string, options?: Parameters<typeof apiFetch>[1]): Promise<listPatientCreditNotesResponse> => {
 
   return apiFetch<listPatientCreditNotesResponse>(getListPatientCreditNotesUrl(patientId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type homeReadingTrendResponse200 = {
+  data: HomeTrend
+  status: 200
+}
+
+export type homeReadingTrendResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type homeReadingTrendResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type homeReadingTrendResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type homeReadingTrendResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+
+export type homeReadingTrendResponse500 = {
+  data: ProblemDetail
+  status: 500
+}
+
+export type homeReadingTrendResponseSuccess = (homeReadingTrendResponse200) & {
+  headers: Headers;
+};
+export type homeReadingTrendResponseError = (homeReadingTrendResponse400 | homeReadingTrendResponse401 | homeReadingTrendResponse403 | homeReadingTrendResponse422 | homeReadingTrendResponse500) & {
+  headers: Headers;
+};
+
+export type homeReadingTrendResponse = (homeReadingTrendResponseSuccess | homeReadingTrendResponseError)
+
+export const getHomeReadingTrendUrl = (patientId: string,
+    params?: HomeReadingTrendParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/patients/${patientId}/home-readings?${stringifiedParams}` : `/api/patients/${patientId}/home-readings`
+}
+
+/**
+ * @summary The patient's home BP and sugar for the consultation, with averages
+ */
+export const homeReadingTrend = async (patientId: string,
+    params?: HomeReadingTrendParams, options?: Parameters<typeof apiFetch>[1]): Promise<homeReadingTrendResponse> => {
+
+  return apiFetch<homeReadingTrendResponse>(getHomeReadingTrendUrl(patientId,params),
   {
     ...options,
     method: 'GET'

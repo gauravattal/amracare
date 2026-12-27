@@ -81,6 +81,7 @@ Last updated: 16 December 2026, after DEV-017 (CI test environment from the prod
 9bf. [Tally export](#9bf-tally-export)
 9bg. [Patient app records, bills and payment](#9bg-patient-app-records-bills-and-payment)
 9bh. [Refills](#9bh-refills)
+9bi. [Home BP and sugar](#9bi-home-bp-and-sugar)
 10. [Staff web app](#10-staff-web-app)
 10a. [Patient mobile app](#10a-patient-mobile-app)
 11. [Local services](#11-local-services)
@@ -908,6 +909,7 @@ Flyway runs on startup as `amracare_owner`. Files are `V<n>__<name>.sql` in `bac
 | 59 | `V59__tally_export.sql` | DEV-082: `tally_setting` (company, ledger names as JSON, version), `tally_export` (insert-only log of periods exported, at most 92 days) |
 | 60 | `V60__patient_login_deletion.sql` | DEV-090: `patient_login_deletion` (platform-wide, no tenant: a patient's request from the app to delete their AmraCare login; one open per login; done by operations) |
 | 61 | `V61__refills.sql` | DEV-091: `refill_request` (insert-only: the prescription and version, the number that asked, a note), `refill_event` (insert-only steps: APPROVED, DECLINED with its reason, READY, COLLECTED, CANCELLED) |
+| 62 | `V62__home_readings.sql` | DEV-092: `home_reading` (insert-only BP or sugar from the patient app, numbers checked), `home_reading_removed` (a reading taken off) |
 | 56 | `V56__attendance.sql` | DEV-078: `attendance_setting`, `attendance_day`, `attendance_punch` (kept; only the selfie is erased), `attendance_tenant` (no RLS) |
 | 55 | `V55__roster.sql` | DEV-077: `shift_template`, `roster_entry` (only cancelled), `shift_swap` |
 | 54 | `V54__payout_statements.sql` | DEV-076: `payout_doctor` (engagement, PAN), `payout_setting` (TDS rates, threshold), `payout_statement` (insert-only) |
@@ -2758,6 +2760,15 @@ DEV-091 (module `refill`). Done-when: **request → doctor approval → pharmacy
 - **The doctor** (PRESCRIPTION_WRITE) sees **Refill requests (N)** on the OPD / Doctor desk with the medicines and the patient's note: **Approve refill**, or **Decline** with the reason (5–300 letters; the patient is told). Approving is refused if the prescription was changed after the request (`rx-changed`); decline it and the patient asks again. The patient gets `refill.approved` or `refill.declined`.
 - **The pharmacy** (DISPENSE) sees **Refills** on the Pharmacy screen: **Mark ready** (the patient gets `refill.ready` with the branch) and **Collected**. Medicines are given and billed as usual (Dispense prescriptions, Billing); a refill only tracks the request. Register the three templates with WhatsApp and DLT.
 - **Steps are events** (like claims): the state is the last event; each step is taken under the refill's advisory lock and only from the state before it (`refill-state`). Audit `refill.requested` (from `patient-app`), `refill.approved`, `refill.declined`, `refill.ready`, `refill.collected`.
+
+## 9bi. Home BP and sugar
+
+DEV-092 (module `homelog`). Done-when: **the doctor sees the trend in the consult screen** (`HomeLogIT`: readings checked on entry, removed ones left out, averages over 7 and 30 days as worked by hand, only staff with PATIENT_READ_CLINICAL; `hometrend.spec.ts` on the OPD / Doctor desk; `homelog.test.tsx` in the app).
+
+- **Patient app:** tile **Home BP & sugar**: BP (upper, lower, pulse) or sugar (mg/dL; fasting, after a meal, any time), measured now; the last 90 days, each marked "higher than usual" or "lower than usual" as a hint; **Take off** for a mistake. Readings older than 30 days or in the future are refused. A guardian logs for a child's record the same way.
+- **Doctor:** on the desk, for the patient with the doctor, **Home BP and sugar (from the patient app)**: BP averages over 7 and 30 days with how many were high, the fasting sugar average, a BP chart (upper and lower lines, dashed 140/90) and a sugar chart (dashed 126), each on its own axis, with a tooltip on each point and the readings as a table. Opening it is audited (`home_readings.viewed`). Nothing is shown when there are no readings.
+- **Marks** (adult targets, a hint only): BP high at 140/90 or more, low under 90/60; sugar low under 70, high at 126+ fasting or 200+ otherwise. The doctor decides.
+- Insert-only; taking a reading off adds a row to `home_reading_removed`.
 
 ## 10. Staff web app
 
